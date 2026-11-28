@@ -95,7 +95,7 @@ begin
       'Späher melden Banner von ' || an || ' vor ' || ziel.name || '. Die Leute dort verrammeln die Tore.'])[1 + floor(random() * 3)::int]
     || ' Kriegsstand: ' || stand || '.';
   sid := sch_neu(art, ziel.id, an, vn, sitz.id, ziel.id,
-                 round(dorf_staerke(sitz.id) * (0.75 + random() * 0.5), 1), round(dorf_staerke(ziel.id) * (0.8 + random() * 0.4), 1), grund, 'banditen', null, null);
+                 round((dorf_staerke(sitz.id) * (0.75 + random() * 0.5))::numeric, 1), round((dorf_staerke(ziel.id) * (0.8 + random() * 0.4))::numeric, 1), grund, 'banditen', null, null);
   update schlachten set krieg_id = k.id where id = sid;
   update welt_kriege set schlachten = schlachten + 1, letzte_schlacht = now() where id = k.id;
   return sid;
