@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=7';
 import { Scene, realMood } from './game/scene.js?v=17';
-import { openCreator } from './game/creator.js?v=4';
+import { openCreator } from './game/creator.js?v=5';
 import { buildTalk } from './game/dialog.js?v=8';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, oddsWord } from './game/rules.js?v=1';
 import { planFromLook, portraitSprite, RACES, PW, PH } from './game/chars.js?v=4';
@@ -12,12 +12,12 @@ import { setMood } from './game/core.js?v=1';
 import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=3';
 import { drawIcon } from './game/icons.js?v=5';
 import { SW, SH } from './game/chars.js?v=4';
-import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=15';
+import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=16';
 import { Weltkarte, reiseDaten, reiseZeichner } from './game/weltkarte.js?v=5';
 let weltkarte = null;
 import { playMinigame } from './game/minigames.js?v=2';
-import { playBattle } from './game/horde.js?v=8';
-import { iconURL } from './game/kampf_icons.js?v=3';
+import { playBattle } from './game/horde.js?v=9';
+import { iconURL } from './game/kampf_icons.js?v=4';
 const KAMPF = () => `<img class="q-kicon" src="${iconURL('kampf')}" alt="">`;
 
 const $ = (id) => document.getElementById(id);

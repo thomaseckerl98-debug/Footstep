@@ -1,9 +1,9 @@
 // Horde-Kämpfe (Scharmützel und Schlachten) im Stil der „Survivors“-Spiele.
 // playBattle(opts) → Promise<{ sieg, aufgegeben, kills, stufe, zeit, boss }>
 // opts: { titel, text, dauer (Sekunden, 0 = endlos), schwer (1–3), gegner ('wald'|'banditen'|'gruft'|'berg'|'tiere'), ort, heroPlan, helfer: [{name, beruf, look}], meta }
-import { ITEMS, ITEM, PRAEG, MERKMALE, LEGENDEN, SELTEN, RELIKTE, partnerVon } from './kampf_items.js?v=2';
+import { ITEMS, ITEM, PRAEG, MERKMALE, LEGENDEN, SELTEN, RELIKTE, partnerVon } from './kampf_items.js?v=3';
 import { sheetData, SW, SH } from './chars.js?v=4';
-import { iconURL } from './kampf_icons.js?v=3';
+import { iconURL } from './kampf_icons.js?v=4';
 
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -22,6 +22,16 @@ const ARCH = {
   schwarm: { hp: 5, spd: 48, dmg: 4, r: 4, xp: 1, wobble: true },
 };
 const H = (o) => ({ skin: '#d49a72', hair: '#2a2018', hairStyle: 'kurz', belt: '#3a2618', boots: '#2a2018', legs: '#3a3028', ...o });
+// Spezialgegner: alle 3 Minuten einer, thematisch passend (je Thema zwei, abwechselnd)
+const SPEZIAL = {
+  wald: [{ name: 'Der Moosvater', fa: 'heiler', col: '#7ab04a', text: 'heilt die Wesen um sich' }, { name: 'Die Dornenhexe', fa: 'beschwoerer', col: '#a0c050', text: 'ruft Schwärme herbei' }],
+  banditen: [{ name: 'Der Brandschatzer', fa: 'bomben', col: '#e0702a', text: 'wirft Brandtöpfe' }, { name: 'Der Söldnerhauptmann', fa: 'beschwoerer', col: '#c8a060', text: 'ruft seine Leute' }],
+  gruft: [{ name: 'Der Grabrufer', fa: 'beschwoerer', col: '#b8a8ff', text: 'erweckt die Toten' }, { name: 'Der Knochenkoloss', fa: 'spalter', col: '#e0dccc', text: 'zerfällt in Teile, wenn er stürzt' }],
+  berg: [{ name: 'Der Frostriese', fa: 'springer', col: '#a8d8ff', text: 'springt auf dich zu' }, { name: 'Der Lawinenbrecher', fa: 'bomben', col: '#d0e8ff', text: 'lässt Felsen und Eis regnen' }],
+  wildnis: [{ name: 'Der Alte Keiler', fa: 'springer', col: '#b08a5a', text: 'stürmt mit gewaltigen Sätzen' }, { name: 'Die Wildmutter', fa: 'heiler', col: '#8ac06a', text: 'heilt ihr Rudel' }],
+  tiere: [{ name: 'Die Rattenmutter', fa: 'spalter', col: '#c09070', text: 'zerfällt in einen Rattenschwarm' }, { name: 'Die Riesenkröte', fa: 'springer', col: '#7aa050', text: 'springt mit wuchtigen Sätzen' }],
+};
+
 const GEGNER = {
   wald: { name: 'Wald', laeufer: ['Moderling', 'blob', '#5a6a3a', '#c8e070'], schnell: ['Wolf', 'vier', '#7a7068', '#e8d070'], tank: ['Keiler', 'vier', '#5a4030', '#f0e0c0'], schuetze: ['Dornspucker', 'blob', '#4a7a3a', '#f08080'], schwarm: ['Krähe', 'vogel', '#2a2a32', '#e0c040'], boss: ['Der Moderkeiler', 'vier', '#4a3a28', '#a0f070'] },
   banditen: { name: 'Söldner', laeufer: ['Söldner', H({ top: '#5a4a48', cape: '#3a2a2a', hat: 'helm', prop: 'schwert' })], schnell: ['Plünderer', H({ top: '#6a3a30', hairStyle: 'wild', prop: 'messer' })], tank: ['Schildträger', H({ top: '#4a4a52', hat: 'helm', vest: '#7a7a82', prop: 'axt' })], schuetze: ['Armbrustschütze', H({ top: '#4a5038', hat: 'kapuze', cape: '#3a4030', prop: 'bogen' })], schwarm: ['Kampfhund', 'vier', '#5a4030', '#e0e0e0'], boss: ['Vogt Kuno', H({ top: '#8a2020', cape: '#a02828', hat: 'helm', prop: 'schwert', beard: 'kurz' })] },
@@ -205,6 +215,12 @@ export function playBattle(opts = {}) {
     const queue = []; const spaeter = (d, fn) => queue.push({ at: t + d, fn });
     const hazards = []; let hazardT = 9; const dmgLog = {}; let dmgQuelle = null;
     const RM = (id) => relics.has(id);
+    // Spezialitems: Laufzustand
+    const SZ = { rage: 0, rageT: 0, seelen: 0, seelenBonus: 0, still: 0, weg: 0, sternT: 6, keilerT: 15, kritT: 0, dyn: 1 };
+    let spezialAt = 180, spezialNr = 0;
+    const schwerpunkt = opts.schwerpunkt !== undefined ? opts.schwerpunkt : (() => { try { return localStorage.getItem('mh_schwerpunkt') || ''; } catch { return ''; } })();
+    const sw = { tag: MERKMALE[schwerpunkt] ? schwerpunkt : '' };
+    const gl = (id) => { const o = owned.get(id); return o ? o.lv * SELTEN[o.q || 0].mult : 0; };
     const marsch = opts.modus === 'marsch', KORR = 115, strecke = opts.strecke || Math.max(3000, (dauer || 600) * 26); let fortschritt = 0;
     // Effektive Kampfzeit: im Marsch zählt auch der Fortschritt (wer durchrennt, trifft auf stärkere Gegner)
     const effT = () => marsch ? Math.max(t, (fortschritt / strecke) * (dauer || 600)) : t;
@@ -214,7 +230,7 @@ export function playBattle(opts = {}) {
     const grid = new Map(), CELL = 32;
 
     /* ───────── Werte berechnen ───────── */
-    function setCounts() { const c = {}; for (const [id] of owned) for (const tg of ITEM[id].tags) c[tg] = (c[tg] || 0) + (tg === 'natur' && RM('herzdeswaldes') ? 2 : 1); return c; }
+    function setCounts() { const c = {}; for (const [id] of owned) for (const tg of ITEM[id].tags) c[tg] = (c[tg] || 0) + (tg === 'natur' && RM('herzdeswaldes') ? 2 : 1); if (sw.tag && c[sw.tag]) c[sw.tag]++; return c; }
     function setBoni(c) {
       const o = {};
       for (const [tg, n] of Object.entries(c)) { const M = MERKMALE[tg]; if (!M) continue; for (const [th, [k, v]] of Object.entries(M.sets)) if (n >= +th) o[k] = (o[k] || 0) + v; }
@@ -234,12 +250,12 @@ export function playBattle(opts = {}) {
       if (RM('sturmauge')) m.projSpd += 0.3;
       const old = ST;
       ST = {
-        maxhp: Math.round((120 + meta.hp) * (1 + m.hpMul + (sb.heilung ? 0 : 0) + ((sc.natur || 0) >= 8 ? 0.2 : 0))),
-        armor: m.armor + meta.armor + (sb.ruestung || 0), lowArmor: m.lowArmor || 0, poisonCurse: m.poisonCurse || 0, pickupHeal: 1 + (m.pickupHeal || 0), bleedMul: 1 + (m.bleed || 0), regen: 0.15 + m.regen + meta.regen + (sb.regen || 0),
+        maxhp: Math.round((120 + meta.hp) * Math.max(0.35, 1 + m.hpMul + (sb.heilung ? 0 : 0) + ((sc.natur || 0) >= 8 ? 0.2 : 0))),
+        armor: m.armor + meta.armor + (sb.ruestung || 0), lowArmor: m.lowArmor || 0, poisonCurse: m.poisonCurse || 0, pickupHeal: 1 + (m.pickupHeal || 0), bleedMul: 1 + (m.bleed || 0) + (sb.blutmul || 0), blutheil: !!sb.blutheil, ausweichen: sb.ausweichen || 0, regen: 0.15 + m.regen + meta.regen + (sb.regen || 0),
         speed: 74 * (1 + m.speed + meta.speed), magnet: 68 * (1 + m.magnet + meta.magnet),
         dmg: 1 + m.dmg + meta.dmg + (sb.schaden || 0), cd: m.cd + meta.cd + (sb.tempo || 0), area: 1 + m.area + meta.area + (sb.flaeche || 0),
         projSpd: 1 + m.projSpd + meta.projSpd + (sb.reichweite || 0), dur: 1 + m.dur + (sb.dauer || 0), amount: m.amount + (sb.anzahl || 0),
-        luck: m.luck + meta.luck, crit: 0.05 + m.crit + meta.crit + (sb.krit || 0), critMul: 2 + m.critMul + ((sc.stahl || 0) >= 8 ? 0.5 : 0),
+        luck: m.luck + meta.luck, crit: 0.05 + m.crit + meta.crit + (sb.krit || 0), critMul: 2 + m.critMul + ((sc.stahl || 0) >= 8 ? 0.5 : 0) + (sb.kritmul || 0),
         xp: 1 + m.xp + meta.xp + (sb.xp || 0), burn: 1 + m.burn + (sb.brand || 0), poison: 1 + m.poison + (sb.giftdmg || 0), frost: m.frost + (sb.frost || 0),
         coldDmg: m.coldDmg + (sb.eisschaden || 0), chain: m.chain + (sb.kette || 0), beast: 1 + m.beast + (sb.ruf || 0), pierce: sb.durch || 0,
         thorns: m.thorns, lvlHeal: m.lvlHeal, heilVoll: !!sb.heilung, brandexplo: !!sb.brandexplo, zerspringen: !!sb.zerspringen, giftsprung: !!sb.giftsprung,
@@ -288,12 +304,12 @@ export function playBattle(opts = {}) {
       }
       return m;
     }
-    const EIGEN = { fackel: { burn: 6 }, eiszapfen: { frost: 0.3 }, frostkranz: { frost: 0.25 }, sturmglocke: { knock: 26 }, moorkrug: { poison: 4 }, wurzelschlag: { stun: 0.6 }, kriegshorn: { knock: 60, curse: 0.15 }, kriegshammer: { stun: 0.2 }, kraeuterbeutel: { curse: 0.08 }, wolfsgeist: { bleed: 4 }, blasrohr: { poison: 4 }, gletscherspeer: { frost: 0.5, freeze: 0.12 }, kugelblitz: { chain: 1 }, sense: { leech: 0.015 }, schildwall: { knock: 40 }, steinhagel: { stun: 0.15 }, peitsche: { bleed: 3 }, pilzring: { poison: 3 }, feuerwirbel: { burn: 5 } };
+    const EIGEN = { fackel: { burn: 6 }, eiszapfen: { frost: 0.3 }, frostkranz: { frost: 0.25 }, sturmglocke: { knock: 26 }, moorkrug: { poison: 4 }, wurzelschlag: { stun: 0.6 }, kriegshorn: { knock: 60, curse: 0.15 }, kriegshammer: { stun: 0.2 }, kraeuterbeutel: { curse: 0.08 }, wolfsgeist: { bleed: 4 }, blasrohr: { poison: 4 }, gletscherspeer: { frost: 0.5, freeze: 0.12 }, kugelblitz: { chain: 1 }, sense: { leech: 0.015 }, schildwall: { knock: 40 }, steinhagel: { stun: 0.15 }, peitsche: { bleed: 3 }, pilzring: { poison: 3 }, feuerwirbel: { burn: 5 }, blutdolch: { bleed: 3 }, harpune: { zug: 1 }, lawine: { frost: 0.4, knock: 10 }, vulkanherz: { burn: 5 }, spinnennetz: { poison: 3 }, gewitterwolke: { chain: 1 }, baerenfalle: { bleed: 8, stun: 1 }, totenglocke: { curse: 0.2, mark: 1 }, irrlicht: { homing: 7 } };
     function waffenWerte(id, lv) {
       const it = ITEM[id], b = it.st(lv), pr = praegungen(id), m = modsAus(pr), fused = pr.some((p) => p.fused);
       for (const [k, v] of Object.entries(EIGEN[id] || {})) m[k] = (m[k] || 0) + v;
       const tier = it.tags.includes('tier') ? ST.beast : 1;
-      const proj = !['kurzschwert', 'kraeuterbeutel', 'sturmglocke', 'kriegshorn', 'kriegshammer', 'sonnenspiegel', 'morgenstern', 'fackel', 'sense', 'peitsche', 'kriegstrommel', 'schildwall'].includes(id), q = qm(id);
+      const proj = !['kurzschwert', 'kraeuterbeutel', 'sturmglocke', 'kriegshorn', 'kriegshammer', 'sonnenspiegel', 'morgenstern', 'fackel', 'sense', 'peitsche', 'kriegstrommel', 'schildwall', 'blutdolch', 'schattenklinge', 'vulkanherz', 'gewitterwolke', 'prisma', 'totenglocke', 'baerenfalle'].includes(id), q = qm(id);
       return {
         dmg: b.dmg * ST.dmg * (1 + (m.wucht || 0)) * (fused ? 1.6 : 1) * tier * q,
         cd: Math.max(0.08, (b.cd || 0.5) / (1 + ST.cd + (m.tempo || 0)) * (fused ? 0.85 : 1)),
@@ -331,8 +347,10 @@ export function playBattle(opts = {}) {
     /* ───────── Treffer ───────── */
     function hit(e, dmg, m = {}, sx = P.x, sy = P.y, sec = false) {
       if (e.dead) return;
-      let d = dmg, crit = false;
-      if (Math.random() < ST.crit + (m.krit || 0)) { d *= ST.critMul; crit = true; }
+      let d = dmg * SZ.dyn, crit = false;
+      if (SZ.kritT > 0 || Math.random() < ST.crit + (m.krit || 0)) { d *= ST.critMul; crit = true; }
+      const fb = gl('frostbrand'); if (fb && e.burnT > 0 && (e.slowT > 0 || e.freezeT > 0)) d *= 1.1 + fb * 0.04;
+      if (m.blutdolch && e.bleedN > 0) { d *= 2; heal(0.5); }
       if (e.curse > 0) d *= 1 + e.curse;
       if (e.slowT > 0 || e.freezeT > 0) d *= 1 + ST.coldDmg;
       if (e.poisonN > 0 && ST.poisonCurse) d *= 1 + ST.poisonCurse;
@@ -347,6 +365,11 @@ export function playBattle(opts = {}) {
       if (m.poison) { e.poisonN = Math.min(10, e.poisonN + 1); e.poisonDps = Math.max(e.poisonDps, m.poison * ST.poison); e.poisonT = 4.5; }
       if (m.bleed) { e.bleedN = Math.min(5, e.bleedN + 1); e.bleedDps = Math.max(e.bleedDps, m.bleed); e.bleedT = 3; }
       if (m.curse) { e.curse = Math.max(e.curse, m.curse); e.curseT = 4; }
+      if (m.mark) e.markT = 6;
+      if (m.zug && !e.boss) { const dx = P.x - e.x, dy = P.y - e.y, l = Math.hypot(dx, dy) || 1, f = (e.arch === 'tank' || e.spez ? 0.4 : 1) * Math.min(1, l / 60); e.kx += (dx / l) * 160 * f; e.ky += (dy / l) * 160 * f; }
+      if (fb && e.burnT > 0) { e.slow = Math.max(e.slow, 0.25); e.slowT = Math.max(e.slowT, 1); }
+      const gb = gl('giftblut'); if (gb) { if (m.bleed) { e.poisonN = Math.min(10, e.poisonN + 1); e.poisonDps = Math.max(e.poisonDps, 1 + gb * 1.2); e.poisonT = 4.5; } if (m.poison) { e.bleedN = Math.min(5, e.bleedN + 1); e.bleedDps = Math.max(e.bleedDps, 1 + gb); e.bleedT = 3; } }
+      if (crit) { const vz = gl('vampirzahn'); if (vz) heal(0.4 + vz * 0.15); const fr2 = gl('funkenregen'); if (fr2 && !sec && Math.random() < 0.6) for (let i = 0; i < 1 + Math.floor(fr2 / 4); i++) shots.push(mkShot({ x: e.x, y: e.y, vx: rnd(-90, 90), vy: rnd(-120, -40), r: 2, dmg: (6 + fr2 * 2) * ST.dmg, life: 1.2, shape: 'funke', col: '#ffc060', homing: 7, m: { burn: 3 + fr2 }, sec: true })); }
       if (m.shield && Math.random() < m.shield) P.shield = Math.min(3, P.shield + 1);
       if (!sec) {
         if (m.explode && Math.random() < m.explode) blast(e.x, e.y, 26 * ST.area, d * 0.6, { col: '#ffb050', sec: true, m: { burn: m.burn } });
@@ -371,11 +394,18 @@ export function playBattle(opts = {}) {
     function tod(e, m = {}) {
       if (e.dead) return; e.dead = true; kills++;
       gems.push({ x: e.x, y: e.y, v: e.xp });
-      if (e.elite || e.boss) pickups.push({ x: e.x, y: e.y, k: 'truhe', n: e.boss ? 6 : 3, boss: e.boss });
+      if (e.elite || e.boss || e.spez) pickups.push({ x: e.x, y: e.y, k: 'truhe', n: e.boss ? 6 : e.spez ? 4 : 3, boss: e.boss });
       else if (e.arch === 'tank' && Math.random() < 0.012) pickups.push({ x: e.x, y: e.y, k: 'truhe', n: 2 });
       else if (Math.random() < 0.005) pickups.push({ x: e.x, y: e.y, k: 'herz' });
       else if (Math.random() < 0.002) pickups.push({ x: e.x, y: e.y, k: 'magnet' });
       if (e.boss) { bossKilled = true; meldung(`${e.name} ist besiegt!`, '#ffe070', true); }
+      if (e.spez) { meldung(`${e.name} ist gefallen!`, '#ffd090', true); pickups.push({ x: e.x + 8, y: e.y, k: 'herz' }); if (e.spez.fa === 'spalter') { const kind = GS.schwarm ? 'schwarm' : 'laeufer'; for (let i = 0; i < 7; i++) { const c = spawn(i < 2 ? 'tank' : kind, {}); c.x = e.x + rnd(-14, 14); c.y = e.y + rnd(-14, 14); } } }
+      const sj = gl('schatzjaeger'); if (sj && !e.boss && !e.elite && Math.random() < 0.002 * sj) pickups.push({ x: e.x, y: e.y, k: Math.random() < 0.3 ? 'truhe' : 'herz', n: 1 });
+      if (gl('blutrausch')) { SZ.rage = Math.min(10 + 2 * owned.get('blutrausch').lv, SZ.rage + 1); SZ.rageT = 3; }
+      const ss = gl('seelensammler'); if (ss && ++SZ.seelen >= Math.max(12, 40 - ss * 2)) { SZ.seelen = 0; SZ.seelenBonus = Math.min(0.6, SZ.seelenBonus + 0.03); if (SZ.seelenBonus * 100 % 15 < 3) meldung(`Seelen gesammelt: +${Math.round(SZ.seelenBonus * 100)} % Schaden`, '#c8b0ff'); }
+      const kr = gl('kettenreaktion'); if (kr && Math.random() < 0.05 + kr * 0.02) { blast(e.x, e.y, 30 * ST.area, (12 + kr * 4) * ST.dmg, { col: '#ffd040', sec: true, m: { burn: 4 } }); kette(e, (10 + kr * 3) * ST.dmg, 2, {}); }
+      if (e.markT > 0) geist(e.x, e.y, (12 + (owned.get('totenglocke')?.lv || 1) * 3) * ST.dmg);
+      if (ST.blutheil && e.bleedN > 0) heal(1);
       fx.push({ k: 'puff', x: e.x, y: e.y, t: 0, life: 0.35, col: e.col || '#aaaaaa', r: e.r });
       if (m.thorns) for (let i = 0; i < m.thorns; i++) { const a = (i / m.thorns) * TAU; shots.push(mkShot({ x: e.x, y: e.y, vx: Math.cos(a) * 220, vy: Math.sin(a) * 220, r: 2, dmg: 8 + m.thorns * 2, life: 0.5, shape: 'dorn', col: '#8ac050', m: {}, sec: true })); }
       if (m.spirit && Math.random() < m.spirit) geist(e.x, e.y, 14 * ST.dmg);
@@ -447,6 +477,38 @@ export function playBattle(opts = {}) {
       kriegstrommel(st) { blast(P.x, P.y, st.area, st.dmg, { m: st.m, col: '#e8a070', kind: 'welle', life: 0.35 }); drumT = 1.2; },
       sternenstaub(st) { for (let i = 0; i < st.n; i++) { const e = randomEnemy(200); const x = e ? e.x + rnd(-10, 10) : P.x + rnd(-150, 150), y = e ? e.y + rnd(-10, 10) : P.y + rnd(-100, 100); fx.push({ k: 'stern', x, y, t: 0, life: 0.6 }); spaeter(0.6, () => { blast(x, y, st.area, st.dmg, { m: st.m, col: '#fff8c0', kind: 'krater', life: 0.5 }); shake = Math.max(shake, 1.5); }); } },
     };
+    function spezialTick(dt) {
+      // Dynamischer Schadensbonus (Blutrausch, Steinhaut, Zornrune, Ruhepuls, Seelen)
+      if (SZ.rageT > 0) SZ.rageT -= dt; else SZ.rage = Math.max(0, SZ.rage - dt * 4);
+      if (SZ.kritT > 0) SZ.kritT -= dt;
+      SZ.still = P.moving ? 0 : SZ.still + dt;
+      const hpq = P.hp / P.maxhp, zr = gl('zornrune'), rp = gl('ruhepuls'), sh = gl('steinhaut');
+      SZ.dyn = (1 + SZ.rage * 0.015) * (1 + SZ.seelenBonus) * (sh && SZ.still >= 0.6 ? 1.04 + sh * 0.02 : 1) * (zr && hpq < 0.5 ? 1 + (0.1 + zr * 0.04) * (hpq < 0.25 ? 2 : 1) : 1) * (rp && hpq >= 0.9 ? 1.06 + rp * 0.03 : 1);
+      SZ.tempo = zr && hpq < 0.5 ? (hpq < 0.25 ? 1.3 : 1.15) : 1;
+      if (rp && hpq < 0.35) heal(ST.regen * 2 * dt);
+      // Sturmläufer: Blitze beim Laufen
+      const sl = gl('sturmlaeufer'); if (sl && P.moving) { SZ.weg += ST.speed * dt; if (SZ.weg >= 70) { SZ.weg = 0; const e = nearest(P.x, P.y, 160); if (e) { fx.push({ k: 'blitz', x: P.x, y: P.y - 6, x2: e.x, y2: e.y, t: 0, life: 0.15 }); hit(e, (10 + sl * 4) * ST.dmg, { chain: 1 + ST.chain }, P.x, P.y); } } }
+      // Sternenschild: lädt Schilde auf
+      const sn = gl('sternenschild'); if (sn) { SZ.sternT -= dt; if (SZ.sternT <= 0) { SZ.sternT = Math.max(4, 12 - sn * 0.6); const max = 1 + Math.floor((owned.get('sternenschild')?.lv || 1) / 4); if (P.shield < max) { P.shield++; fx.push({ k: 'ring', x: P.x, y: P.y - 6, r: 12, t: 0, life: 0.3, col: '#fff0a0' }); } } }
+      // Wildwuchs: ein Keiler stürmt durch
+      const ww = gl('wildwuchs'); if (ww) { SZ.keilerT -= dt; if (SZ.keilerT <= 0) { SZ.keilerT = Math.max(7, 20 - ww); const e = nearest(P.x, P.y, 220); const a = e ? Math.atan2(e.y - P.y, e.x - P.x) : facing(); shots.push(mkShot({ x: P.x - Math.cos(a) * 40, y: P.y - Math.sin(a) * 40, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, r: 7, dmg: (30 + ww * 8) * ST.dmg * ST.beast, life: 1.4, pierce: 99, rehit: 99, shape: 'keiler', col: '#7a5a3a', m: { knock: 50, stun: 0.4 } })); } }
+      // Nebelschleier: verlangsamt Gegner dicht bei dir
+      const nb = gl('nebelschleier'); if (nb) for (const e of near(P.x, P.y, 45 + nb * 3)) { e.slow = Math.max(e.slow, Math.min(0.6, 0.2 + nb * 0.02)); e.slowT = Math.max(e.slowT, 0.3); }
+    }
+    Object.assign(FIRE, {
+      irrlicht(st) { for (let i = 0; i < st.n; i++) { const e = randomEnemy(170); const a = e ? Math.atan2(e.y - P.y, e.x - P.x) : rnd(0, TAU); const s2 = schuss(st, P.x, P.y - 6, a + rnd(-0.4, 0.4), st.spd, { shape: 'irrlicht', col: '#c8f0b0', r: 4, life: 2.2, pierce: 99, rehit: 99, boomer: 0.75 }); s2.target = e; } },
+      blutdolch(st) { const skip = new Set(); for (let i = 0; i < st.n; i++) { const e = nearest(P.x, P.y, st.area + 8, skip); if (!e) break; skip.add(e); const a = Math.atan2(e.y - P.y, e.x - P.x); linie({ m: { ...st.m, blutdolch: 1 } }, P.x, P.y, a, Math.min(st.area, Math.hypot(e.x - P.x, e.y - P.y) + e.r), 4, st.dmg, '#ff6060', 'stoss'); } },
+      schattenklinge(st) { const c = enemies.filter((e) => !e.dead && Math.abs(e.x - P.x) < st.area && Math.abs(e.y - P.y) < st.area * 0.8); for (let i = 0; i < st.n && c.length; i++) { const e = c.splice(Math.floor(Math.random() * c.length), 1)[0]; fx.push({ k: 'hieb', x: e.x - 8, y: e.y, r: 16, a: rnd(0, TAU), s: 1.2, t: 0, life: 0.2, col: '#b0a0e0' }); hit(e, st.dmg, { ...st.m, krit: (st.m.krit || 0) + 0.25 }, e.x, e.y); } },
+      harpune(st) { const e = nearest(P.x, P.y, 280); const a0 = e ? Math.atan2(e.y - P.y, e.x - P.x) : facing(); for (let i = 0; i < st.n; i++) schuss(st, P.x, P.y, a0 + (i - (st.n - 1) / 2) * 0.18, st.spd, { shape: 'haken', col: '#a8c0d0', r: 4, life: 1.2 }); },
+      lawine(st) { const a = facing(); for (let i = 0; i < st.n; i++) schuss(st, P.x, P.y, a + (i - (st.n - 1) / 2) * 0.35, st.spd, { shape: 'schneeball', col: '#f0f8ff', r: st.area, life: 3, pierce: 99, rehit: 0.6, grow: st.area * 0.9, rmax: st.area * 4 }); },
+      vulkanherz(st) { shake = Math.max(shake, 2); for (let i = 0; i < st.n; i++) { const e = randomEnemy(150); const x = e ? e.x + rnd(-15, 15) : P.x + rnd(-110, 110), y = e ? e.y + rnd(-12, 12) : P.y + rnd(-80, 80); fx.push({ k: 'stern', x, y, t: 0, life: 0.45 }); spaeter(0.45, () => { blast(x, y, st.area, st.dmg * 2, { m: st.m, col: '#ff7a3a', kind: 'krater', life: 0.4 }); zones.push({ x, y, r: st.area, kind: 'gift', col: '#ff5a1a', life: st.dur, t: 0, tick: 0, dmg: st.dmg, m: st.m }); }); } },
+      spinnennetz(st) { for (let i = 0; i < st.n; i++) { const e = randomEnemy(160); const tx = e ? e.x : P.x + rnd(-100, 100), ty = e ? e.y : P.y + rnd(-80, 80); fx.push({ k: 'netzflug', x: P.x, y: P.y, x2: tx, y2: ty, t: 0, life: 0.3 }); spaeter(0.3, () => zones.push({ x: tx, y: ty, r: st.area, kind: 'netz', life: st.dur, t: 0, tick: 0, dmg: st.dmg, m: st.m })); } },
+      wirbelklinge(st) { for (let i = 0; i < st.n; i++) shots.push(mkShot({ x: P.x, y: P.y, spiral: { a: (i / st.n) * TAU + t * 2, r: 6, w: 4.5, v: st.spd * 0.45 }, r: 5, dmg: st.dmg, life: 1.8, pierce: 99, rehit: 99, shape: 'axt', col: '#e0e8f0', m: st.m, split: st.m.split || 0 })); },
+      gewitterwolke(st, w) { const c = near(P.x, P.y - 20, st.area); for (let i = 0; i < st.n && c.length; i++) { const e = c.splice(Math.floor(Math.random() * c.length), 1)[0]; fx.push({ k: 'blitz', x: P.x + rnd(-10, 10), y: P.y - 34, x2: e.x, y2: e.y, t: 0, life: 0.18 }); hit(e, st.dmg, st.m, e.x, e.y); } w.state.blitz = 0.15; },
+      baerenfalle(st) { const have = zones.filter((z) => z.kind === 'falle').length; for (let i = 0; i < st.n && have + i < 6 + st.n * 2; i++) zones.push({ x: P.x - P.fx * 16 + rnd(-10, 10), y: P.y - P.fy * 16 + rnd(-8, 8), r: 7, kind: 'falle', life: st.dur, t: 0, trig: st.area, dmg: st.dmg, m: st.m }); },
+      prisma(st) { let cur = { x: P.x, y: P.y - 6 }; const seen = new Set(); for (let i = 0; i <= st.n; i++) { const e = nearest(cur.x, cur.y, i === 0 ? st.area : 110, seen); if (!e) break; seen.add(e); linie(st, cur.x, cur.y, Math.atan2(e.y - cur.y, e.x - cur.x), Math.hypot(e.x - cur.x, e.y - cur.y), 3, st.dmg * (i === 0 ? 1 : 0.75), i % 2 ? '#c8e8ff' : '#ffe8f8', 'strahl'); cur = e; } },
+      totenglocke(st) { blast(P.x, P.y, st.area, st.dmg, { m: st.m, col: '#b0a0d8', kind: 'welle', life: 0.5 }); },
+    });
     function syncSummons(kind, n, st) {
       const mine = summons.filter((s) => s.kind === kind);
       for (let i = mine.length; i < n; i++) summons.push({ kind, x: P.x + rnd(-20, 20), y: P.y + rnd(-20, 20), st, cd: 0, a: (i / n) * TAU, life: 1e9 });
@@ -455,6 +517,9 @@ export function playBattle(opts = {}) {
 
     /* ───────── Legenden ───────── */
     const LFIRE = {
+      blutmond(L, w) { const ws = near(P.x, P.y, 130 * L.area); blast(P.x, P.y, 130 * L.area, L.dmg * 1.2, { m: { ...L.m, bleed: 10 * L.k }, col: '#ff4050', kind: 'welle', life: 0.5 }); heal(Math.min(15, ws.length * 0.6)); w.t = 2.5; },
+      schattenheer(L, w) { for (let i = 0; i < 2; i++) { const e = randomEnemy(180); if (!e) break; fx.push({ k: 'hieb', x: e.x - 10, y: e.y, r: 20, a: rnd(0, TAU), s: 1.3, t: 0, life: 0.22, col: '#a090d0' }); SZ.kritT = Math.max(SZ.kritT, 0.01); hit(e, L.dmg * 1.1, L.m, e.x, e.y); } w.t = 0.35; },
+      urgewalt(L, w) { const e = randomEnemy(200), x = e ? e.x : P.x + rnd(-140, 140), y = e ? e.y : P.y + rnd(-100, 100), feuer = Math.random() < 0.5; fx.push({ k: 'stern', x, y, t: 0, life: 0.6 }); spaeter(0.6, () => { blast(x, y, 50 * L.area, L.dmg * 2.2, { m: feuer ? { ...L.m, burn: 20 * L.k } : { ...L.m, frost: 0.8, freeze: 0.6 }, col: feuer ? '#ff8040' : '#c8f0ff', kind: 'krater', life: 0.5 }); if (feuer) zones.push({ x, y, r: 40 * L.area, kind: 'gift', col: '#ff5a1a', life: 3, t: 0, tick: 0, dmg: L.dmg * 0.3, m: { burn: 10 } }); shake = Math.max(shake, 3); }); w.t = 0.7; },
       feuersturm(L, w) { const n = 8, have = shots.filter((s) => s.leg === 'feuersturm'); if (have.length < n) for (let i = have.length; i < n; i++) shots.push(mkShot({ x: P.x, y: P.y, leg: 'feuersturm', orbit: { a: (i / n) * TAU, r: 78 * L.area, w: 3.4 }, r: 6, dmg: L.dmg, life: 1e9, pierce: 99, rehit: 0.3, shape: 'glut', col: '#ff7a2a', m: { ...L.m, burn: (L.m.burn || 0) + 12 * L.k } })); for (const s of have) { s.dmg = L.dmg; s.orbit.r = 78 * L.area; } w.t = 1; },
       ewigerwinter(L, w) { blast(P.x, P.y, 230 * L.area, L.dmg * 1.5, { m: { ...L.m, frost: 0.8, freeze: 1 }, col: '#d8f8ff', kind: 'welle', life: 0.7 }); w.t = 6; },
       gewitterzorn(L, w) { for (let i = 0; i < 3; i++) { const e = randomEnemy(200); if (!e) break; fx.push({ k: 'einschlag', x: e.x, y: e.y, t: 0, life: 0.2 }); blast(e.x, e.y, 22, L.dmg, { m: { ...L.m, chain: (L.m.chain || 0) + 2 }, quiet: true }); } w.t = 0.18; },
@@ -511,6 +576,22 @@ export function playBattle(opts = {}) {
       const e = { id: nextId++, arch: art, name: boss ? d[0] : (elite ? 'Anführer: ' : '') + d[0], ...spawnPos(ang, extra, opt), r: A.r * (elite ? 1.6 : 1) * (boss ? 2.6 : 1), hp, maxhp: hp, spd: A.spd * (1 + Math.min(0.5, effT() / 600)) * (boss ? 0.9 : 1), dmg: A.dmg * (1 + effT() / 400) * (boss ? 2 : elite ? 1.5 : 1) * ([1, 0.8, 1, 1.25][schwer] || 1), xp: A.xp * (elite ? 25 : 1) * (boss ? 80 : 1), elite, boss, kx: 0, ky: 0, slow: 0, slowT: 0, freezeT: 0, stunT: 0, burnDps: 0, burnT: 0, poisonN: 0, poisonDps: 0, poisonT: 0, bleedN: 0, bleedDps: 0, bleedT: 0, curse: 0, curseT: 0, flash: 0, anim: rnd(0, 2), shootT: rnd(1.5, 3), chargeT: rnd(3, 6), col: typeof d[1] === 'string' ? d[2] : (d[1].top || '#888'), spr: sprFor(art, boss), wob: rnd(0, TAU) };
       enemies.push(e); return e;
     }
+    function spawnSpezial() {
+      const liste = SPEZIAL[opts.gegner] || SPEZIAL.wald, d = liste[spezialNr++ % liste.length];
+      const e = spawn('tank', { elite: true }); e.elite = false; e.spez = d; e.name = d.name; e.col = d.col;
+      e.hp = e.maxhp = e.maxhp * 2.4; e.r *= 1.25; e.dmg *= 1.2; e.xp *= 1.6; e.spezT = 2; e.gross = 1.9;
+      if (marsch) { e.x = P.x + VW / 2 + 30; e.y = rnd(-KORR + 20, KORR - 20); }
+      meldung(`${d.name} erscheint – ${d.text}!`, d.col, true); return e;
+    }
+    function spezFaehigkeit(e, dt, d) {
+      e.spezT -= dt; if (e.spezT > 0) return;
+      const fa = e.spez.fa;
+      if (fa === 'heiler') { e.spezT = 1.2; let n = 0; for (const o of near(e.x, e.y, 110)) if (o !== e && !o.boss) { o.hp = Math.min(o.maxhp, o.hp + o.maxhp * 0.08); n++; } e.hp = Math.min(e.maxhp, e.hp + e.maxhp * 0.006); if (n && onScreen(e.x, e.y)) fx.push({ k: 'ring', x: e.x, y: e.y, r: 110, t: 0, life: 0.4, col: '#9ff0a0' }); }
+      else if (fa === 'beschwoerer') { e.spezT = 4.5; if (enemies.length < 420) { const art = GS.laeufer ? (Math.random() < 0.5 ? 'laeufer' : 'schwarm') : 'laeufer'; for (let i = 0; i < 5; i++) { const c = spawn(art, {}); const a = rnd(0, TAU); c.x = e.x + Math.cos(a) * 18; c.y = e.y + Math.sin(a) * 14; } fx.push({ k: 'ring', x: e.x, y: e.y, r: 24, t: 0, life: 0.35, col: e.col }); } }
+      else if (fa === 'bomben') { e.spezT = 3.2; if (d < 260) for (let i = 0; i < 4; i++) gefahr(P.x + P.fx * 25 + rnd(-45, 45), P.y + P.fy * 25 + rnd(-35, 35), 24, 1.2, e.dmg * 1.1); }
+      else if (fa === 'springer') { e.spezT = 5; if (d < 240) { const hx = P.x, hy = P.y; gefahr(hx, hy, 34, 1.0, e.dmg * 1.6); e.stunT = 1.0; spaeter(1.0, () => { if (!e.dead) { e.x = hx; e.y = hy; shake = Math.max(shake, 3); fx.push({ k: 'ring', x: hx, y: hy, r: 34, t: 0, life: 0.3, col: e.col }); } }); } }
+      else e.spezT = 99;
+    }
     function mix() {
       const f = effT() / 60, r = Math.random();
       if (f < 0.6) return r < 0.7 ? 'laeufer' : 'schwarm';
@@ -524,6 +605,7 @@ export function playBattle(opts = {}) {
       spawnAcc += rate * dt * (enemies.length > 200 ? 0.55 : 1) * (f < 3 ? 0.85 : 1);
       while (spawnAcc >= 1) { spawnAcc--; const a = mix(); if (a === 'schwarm') { spawnAcc -= 1; const ang = rnd(0, TAU); for (let i = 0; i < 3; i++) spawn('schwarm', { ang: ang + rnd(-0.2, 0.2) }); } else spawn(a); }
       if (T >= waveAt) { const gross = Math.round(waveAt / 60) % 5 === 0; waveAt += 60; meldung(gross ? 'Eine gewaltige Welle rollt heran!' : 'Eine Welle rollt heran!', '#ff9a7a', gross); const n = Math.round((14 + Math.floor(f * 8)) * (gross ? 2.5 : 1)); const a0 = marsch ? 0 : rnd(0, TAU), breite = gross ? TAU : 2.4; for (let i = 0; i < n; i++) spawn(f > 2 ? pick(['laeufer', 'schnell', 'tank']) : 'laeufer', { ang: a0 + (i / n - 0.5) * breite }); }
+      if (T >= spezialAt) { spezialAt += 180; if (!(bossOut && enemies.some((x) => x.boss && !x.dead))) spawnSpezial(); }
       if (T >= eliteAt) { eliteAt += 120; const e = spawn(pick(['laeufer', 'tank']), { elite: true }); meldung(`${e.name} taucht auf!`, '#ffb070'); }
       if (!bossOut && (marsch ? fortschritt >= strecke * 0.85 : T >= bossAt)) { bossOut = true; const e = spawn('tank', { boss: true }); if (marsch) { e.x = strecke + 40; e.y = 0; } e.spr = sprFor('boss', true); e.name = opts.boss || GS.boss[0]; e.col = typeof GS.boss[1] === 'string' ? GS.boss[2] : '#a02828'; meldung(`${e.name} erscheint!`, '#ff6060', true); if (endlos) { bossOut = false; bossAt += 300; } }
     }
@@ -538,6 +620,7 @@ export function playBattle(opts = {}) {
         if (owned.size < 3 && it.typ === 'waffe') w *= 1.8;
       }
       for (const l of LEGENDEN) if (l.braucht.includes(it.id) && l.braucht.filter((b) => owned.has(b)).length >= 2) w *= 1.8;
+      if (sw.tag && it.tags.includes(sw.tag)) w *= o ? 1.3 : 3;
       return w * (1 + ST.luck * 0.15);
     }
     function seltenheit() { // würfelt die Seltenheit einer Karte; Glück verschiebt nach oben
@@ -700,7 +783,7 @@ export function playBattle(opts = {}) {
       if (opts.autopilot) [mx, my] = opts.autopilot({ P, enemies, gems, t, hazards, enemyShots });
       const ml = Math.hypot(mx, my);
       P.moving = ml > 0.05;
-      if (P.moving) { const k = Math.min(1, ml); P.x += (mx / ml) * ST.speed * k * dt; P.y += (my / ml) * ST.speed * k * dt; P.fx = mx / ml; P.fy = my / ml; P.walk += dt * 8; P.dir = Math.abs(mx) > Math.abs(my) ? (mx > 0 ? 2 : 3) : my > 0 ? 0 : 1; }
+      if (P.moving) { const k = Math.min(1, ml) * (SZ.tempo || 1); P.x += (mx / ml) * ST.speed * k * dt; P.y += (my / ml) * ST.speed * k * dt; P.fx = mx / ml; P.fy = my / ml; P.walk += dt * 8; P.dir = Math.abs(mx) > Math.abs(my) ? (mx > 0 ? 2 : 3) : my > 0 ? 0 : 1; }
       if (marsch) { P.x = Math.max(P.x, -40); P.y = clamp(P.y, -KORR + 8, KORR - 8); fortschritt = Math.max(fortschritt, P.x); }
       P.inv -= dt; heal(ST.regen * dt); if (buffT > 0) buffT -= dt; if (drumT > 0) drumT -= dt; if (shake > 0) shake = Math.max(0, shake - dt * 12);
       for (let i = queue.length - 1; i >= 0; i--) if (queue[i].at <= t) { const q2 = queue.splice(i, 1)[0]; q2.fn(); }
@@ -708,7 +791,9 @@ export function playBattle(opts = {}) {
       rebuildGrid();
       // Waffen
       const buff = (buffT > 0 ? 1.4 : 1) * (drumT > 0 ? 1.25 : 1);
-      for (const [id, w] of owned) { if (ITEM[id].typ !== 'waffe') continue; w.t -= dt * buff; if (w.t <= 0) { w.t = w.st.cd; FIRE[id](w.st, w); } }
+      const ec = gl('echo');
+      for (const [id, w] of owned) { if (ITEM[id].typ !== 'waffe') continue; w.t -= dt * buff; if (w.t <= 0) { w.t = w.st.cd; FIRE[id](w.st, w); if (ec && Math.random() < 0.04 + ec * 0.03) spaeter(0.15, () => owned.has(id) && FIRE[id](w.st, w)); } }
+      spezialTick(dt);
       for (const [id, w] of legends) { w.t -= dt * buff; if (w.t <= 0) { w.t = 1; LFIRE[id](w.st, w); } }
       if (ST.beben) { quakeT -= dt; if (quakeT <= 0) { quakeT = 6; blast(P.x, P.y, 140 * ST.area, 40 * ST.dmg * (1 + lvl * 0.03), { m: { stun: 0.5 }, col: '#c8a878', kind: 'beben', life: 0.5 }); shake = 4; } }
       // Relikte
@@ -732,6 +817,7 @@ export function playBattle(opts = {}) {
           if (s.back) { const a = Math.atan2(P.y - s.y, P.x - s.x), sp = Math.max(180, Math.hypot(s.vx, s.vy)); s.vx += (Math.cos(a) * sp - s.vx) * Math.min(1, dt * 6); s.vy += (Math.sin(a) * sp - s.vy) * Math.min(1, dt * 6); if (Math.hypot(P.x - s.x, P.y - s.y) < 8) s.life = 0; }
           s.x += s.vx * dt; s.y += s.vy * dt; s.rot += dt * (s.shape === 'axt' || s.shape === 'bumerang' ? 14 : 0);
         }
+        if (s.grow && s.r < s.rmax) s.r = Math.min(s.rmax, s.r + s.grow * dt);
         if (s.zap) { s.zap.t -= dt; if (s.zap.t <= 0) { s.zap.t = 0.35; let n2 = 0; for (const e of near(s.x, s.y, s.zap.r)) { if (n2++ >= 3) break; fx.push({ k: 'blitz', x: s.x, y: s.y, x2: e.x, y2: e.y, t: 0, life: 0.15 }); hit(e, s.dmg, s.m, s.x, s.y); } } }
         if (s.noHit || s.life <= 0) continue;
         for (const e of near(s.x, s.y, s.r)) {
@@ -750,6 +836,8 @@ export function playBattle(opts = {}) {
         if (z.kind === 'gift') { z.tick -= dt; if (z.tick <= 0) { z.tick = 0.5; for (const e of near(z.x, z.y, z.r)) hit(e, z.dmg, z.m, z.x, z.y, true); } }
         else if (z.kind === 'wirbel') { const dx = P.x - z.x, dy = P.y - z.y, d = Math.hypot(dx, dy) || 1; if (d > 80) { z.vx += (dx / d) * 120 * dt; z.vy += (dy / d) * 120 * dt; } z.vx += rnd(-1, 1) * 200 * dt; z.vy += rnd(-1, 1) * 200 * dt; const sp = Math.hypot(z.vx, z.vy) || 1; if (sp > z.spd * 1.4) { z.vx *= z.spd * 1.4 / sp; z.vy *= z.spd * 1.4 / sp; } z.x += z.vx * dt; z.y += z.vy * dt; z.tick -= dt; if (z.tick <= 0) { z.tick = 0.3; for (const e of near(z.x, z.y, z.r)) hit(e, z.dmg, z.m, z.x, z.y, true); } if (Math.random() < dt * 20) fx.push({ k: 'funke', x: z.x + rnd(-z.r, z.r) * 0.5, y: z.y - rnd(0, z.r), t: 0, life: 0.4, col: Math.random() < 0.5 ? '#ffb040' : '#ff6a20' }); }
         else if (z.kind === 'pilz') { if (z.life <= dt) blast(z.x, z.y, z.trig, z.dmg, { m: z.m, col: '#c8e070', kind: 'sporen', life: 0.5 }); }
+        else if (z.kind === 'netz') { z.tick -= dt; for (const e of near(z.x, z.y, z.r)) { e.slow = Math.max(e.slow, e.boss ? 0.4 : 0.85); e.slowT = Math.max(e.slowT, 0.4); } if (z.tick <= 0) { z.tick = 0.5; for (const e of near(z.x, z.y, z.r)) hit(e, z.dmg, z.m, z.x, z.y, true); } }
+        else if (z.kind === 'falle') { if (z.t > 0.4 && near(z.x, z.y, 6).length) { blast(z.x, z.y, z.trig, z.dmg, { m: z.m, col: '#d0c0a0', kind: 'beben', life: 0.3 }); fx.push({ k: 'ring', x: z.x, y: z.y, r: z.trig, t: 0, life: 0.25, col: '#e0d0b0' }); z.life = 0; } }
         else if (z.kind === 'rune') { if (near(z.x, z.y, 8).length) { blast(z.x, z.y, z.trig, z.dmg, { m: z.m, col: '#b8a0f0', kind: 'rune' }); z.life = 0; } }
       }
       for (let i = zones.length - 1; i >= 0; i--) if (zones[i].life <= 0) zones.splice(i, 1);
@@ -784,6 +872,7 @@ export function playBattle(opts = {}) {
         if (e.poisonT > 0) { e.poisonT -= dt; e.hp -= e.poisonDps * e.poisonN * dt; } else e.poisonN = 0;
         if (e.bleedT > 0) { e.bleedT -= dt; e.hp -= e.bleedDps * e.bleedN * dt; } else e.bleedN = 0;
         if (e.curseT > 0) e.curseT -= dt; else e.curse = 0;
+        if (e.markT > 0) e.markT -= dt;
         if (e.slowT > 0) e.slowT -= dt; else e.slow = 0;
         if (e.hp <= 0) { tod(e); continue; }
         if (e.freezeT > 0) { e.freezeT -= dt; continue; }
@@ -797,6 +886,7 @@ export function playBattle(opts = {}) {
         if (e.dashing) { vx = e.dvx; vy = e.dvy; e.dashing -= dt; if (e.dashing <= 0) e.dashing = 0; }
         if ((e.elite || e.boss) && d < 260) { e.hazT = (e.hazT ?? 3) - dt; if (e.hazT <= 0) { e.hazT = e.boss ? 3 : 5; const n = e.boss ? 6 : 3; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + rnd(0, 1); gefahr(P.x + Math.cos(a) * rnd(0, 45), P.y + Math.sin(a) * rnd(0, 35), e.boss ? 34 : 28, 1.25, e.dmg * (e.boss ? 1.1 : 0.85)); } } }
         if (e.boss && Math.random() < dt * 0.25) { for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; enemyShots.push({ x: e.x, y: e.y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, life: 3, dmg: e.dmg * 0.5 }); } }
+        if (e.spez) spezFaehigkeit(e, dt, d);
         e.x += (vx + e.kx) * dt; e.y += (vy + e.ky) * dt; e.kx *= Math.pow(0.02, dt); e.ky *= Math.pow(0.02, dt);
         e.face = vx >= 0 ? 1 : -1;
         if (marsch) e.y = clamp(e.y, -KORR - 14, KORR + 14);
@@ -828,9 +918,10 @@ export function playBattle(opts = {}) {
     }
     const enemyShots = [];
     function treffer(dmg, von) {
-      if (P.shield > 0) { P.shield--; P.inv = 0.5; fx.push({ k: 'ring', x: P.x, y: P.y, r: 14, t: 0, life: 0.25, col: '#9fd8ff' }); return; }
-      const ar = ST.armor + (P.hp < P.maxhp / 2 ? ST.lowArmor : 0);
-      const d = Math.max(1, dmg - ar); P.hp -= d; const qk = von ? (von.boss ? 'boss' : von.elite ? 'elite' : (von.arch || 'feind')) : (dmgQuelle || 'geschoss'); dmgLog[qk] = (dmgLog[qk] || 0) + d; dmgQuelle = null; P.inv = 0.5; zahl(P.x, P.y - 14, d, '#ff6050'); shake = Math.max(shake, 2); flash('rgba(200,30,20,.18)');
+      if (ST.ausweichen && Math.random() < ST.ausweichen) { P.inv = 0.3; zahl(P.x, P.y - 14, 0, '#c8c0ff'); texts[texts.length - 1].v = 'weg'; return; }
+      if (P.shield > 0) { P.shield--; P.inv = 0.5; fx.push({ k: 'ring', x: P.x, y: P.y, r: 14, t: 0, life: 0.25, col: '#9fd8ff' }); const sn = gl('sternenschild'); if (sn) blast(P.x, P.y, 90 * ST.area, (20 + sn * 6) * ST.dmg, { m: { knock: 60 }, col: '#fff0a0', kind: 'welle', life: 0.4 }); return; }
+      const sh = gl('steinhaut'), ar = ST.armor + (P.hp < P.maxhp / 2 ? ST.lowArmor : 0) + (sh && SZ.still >= 0.6 ? 1 + sh * 0.4 : 0);
+      const d = Math.max(1, dmg - ar); P.hp -= d; const qk = von ? (von.boss ? 'boss' : von.elite ? 'elite' : (von.arch || 'feind')) : (dmgQuelle || 'geschoss'); dmgLog[qk] = (dmgLog[qk] || 0) + d; dmgQuelle = null; P.inv = 0.5; const smv = gl('schattenmantel'); if (smv) { P.inv = 0.6 + smv * 0.1; SZ.kritT = 2; } zahl(P.x, P.y - 14, d, '#ff6050'); shake = Math.max(shake, 2); flash('rgba(200,30,20,.18)');
       if (von && ST.thorns) hit(von, ST.thorns, {}, P.x, P.y, true);
       if (P.hp <= 0) {
         if (P.revive > 0) {
@@ -921,7 +1012,9 @@ export function playBattle(opts = {}) {
       for (const z of zones) {
         if (z.kind === 'wirbel') { const r = z.r; for (let i = 0; i < 6; i++) { const a = t * 9 + i * 1.05, rr = r * (0.3 + 0.12 * i); g.fillStyle = i % 2 ? '#ff9a3a' : '#ffd060'; g.globalAlpha = 0.75; g.fillRect(z.x + Math.cos(a) * rr - 2, z.y - i * 3 + Math.sin(a) * rr * 0.4 - 2, 4, 4); } g.globalAlpha = 0.25; g.fillStyle = '#ff7a2a'; g.beginPath(); ell(z.x, z.y, r, r * 0.5, 0, 0, TAU); g.fill(); g.globalAlpha = 1; continue; }
         if (z.kind === 'pilz') { const k2 = Math.min(1, z.t / 1.1); g.fillStyle = '#e8dcc0'; g.fillRect(z.x - 1, z.y - 3 * k2, 2, 3 * k2); g.fillStyle = '#d04a3a'; g.fillRect(z.x - 3 * k2, z.y - 5 * k2, 6 * k2, 3 * k2); g.fillStyle = '#fff'; g.fillRect(z.x - 1, z.y - 5 * k2, 1, 1); continue; }
-        if (z.kind === 'gift') { g.globalAlpha = 0.35 * Math.min(1, z.life); g.fillStyle = '#7ab83a'; g.beginPath(); ell(z.x, z.y, z.r, z.r * 0.6, 0, 0, TAU); g.fill(); g.globalAlpha = 1; }
+        if (z.kind === 'netz') { g.globalAlpha = 0.6 * Math.min(1, z.life); g.strokeStyle = '#e8e8d8'; g.lineWidth = 1; for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI; g.beginPath(); g.moveTo(z.x - Math.cos(a) * z.r, z.y - Math.sin(a) * z.r * 0.6); g.lineTo(z.x + Math.cos(a) * z.r, z.y + Math.sin(a) * z.r * 0.6); g.stroke(); } g.beginPath(); ell(z.x, z.y, z.r * 0.6, z.r * 0.36, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; continue; }
+        if (z.kind === 'falle') { g.fillStyle = '#5a4a3a'; g.fillRect(z.x - 5, z.y - 1, 10, 3); g.fillStyle = '#c8c0b0'; for (let i = -4; i <= 4; i += 2) g.fillRect(z.x + i, z.y - 3, 1, 2); continue; }
+        if (z.kind === 'gift') { g.globalAlpha = (z.col ? 0.5 : 0.35) * Math.min(1, z.life); g.fillStyle = z.col || '#7ab83a'; g.beginPath(); ell(z.x, z.y, z.r, z.r * 0.6, 0, 0, TAU); g.fill(); g.globalAlpha = 1; }
         else if (z.kind === 'rune') { g.fillStyle = (Math.floor(z.t * 4) % 2) ? '#c8b0ff' : '#8a70d0'; g.fillRect(z.x - 3, z.y - 3, 6, 6); g.fillStyle = '#2a2048'; g.fillRect(z.x - 1, z.y - 2, 2, 4); }
       }
       if (owned.has('kraeuterbeutel')) { const r = owned.get('kraeuterbeutel').st.area; g.globalAlpha = 0.13 + Math.sin(t * 3) * 0.03; g.fillStyle = '#9ad070'; g.beginPath(); ell(P.x, P.y, r, r * 0.7, 0, 0, TAU); g.fill(); g.globalAlpha = 1; }
@@ -942,10 +1035,13 @@ export function playBattle(opts = {}) {
         g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(e.x - e.r, e.y + e.r * 0.6, e.r * 2, 2);
         const fr = Math.floor(e.anim) % 2, sp = e.spr;
         if (e.flash > 0) g.filter = 'brightness(3)'; else if (e.freezeT > 0) g.filter = 'saturate(0.2) brightness(1.4) hue-rotate(160deg)'; else if (e.poisonN > 0) g.filter = 'hue-rotate(60deg)';
-        if (sp.kind === 'mon') { const s = sp.size * (e.elite ? 1.5 : 1); g.save(); g.translate(e.x, e.y); if (e.face < 0) g.scale(-1, 1); g.drawImage(sp.cv, fr * sp.size, 0, sp.size, sp.size, -s / 2, -s / 2 - s * 0.15, s, s); g.restore(); }
-        else { const sc2 = sp.scale * (e.elite ? 1.5 : 1), row = e.face < 0 ? 3 : 2, w2 = SW * sc2, h2 = SH * sc2; g.drawImage(sp.cv, (e.stunT > 0 ? 0 : Math.floor(e.anim) % 4) * SW, row * SH, SW, SH, Math.round(e.x - w2 / 2), Math.round(e.y - h2 + 4), w2, h2); }
+        const gm = e.gross || (e.elite ? 1.5 : 1);
+        if (e.spez) { g.globalAlpha = 0.35 + Math.sin(t * 6) * 0.1; g.fillStyle = e.col; g.beginPath(); ell(e.x, e.y + e.r * 0.5, e.r * 1.3, e.r * 0.5, 0, 0, TAU); g.fill(); g.globalAlpha = 1; }
+        if (sp.kind === 'mon') { const s = sp.size * gm; g.save(); g.translate(e.x, e.y); if (e.face < 0) g.scale(-1, 1); g.drawImage(sp.cv, fr * sp.size, 0, sp.size, sp.size, -s / 2, -s / 2 - s * 0.15, s, s); g.restore(); }
+        else { const sc2 = sp.scale * gm, row = e.face < 0 ? 3 : 2, w2 = SW * sc2, h2 = SH * sc2; g.drawImage(sp.cv, (e.stunT > 0 ? 0 : Math.floor(e.anim) % 4) * SW, row * SH, SW, SH, Math.round(e.x - w2 / 2), Math.round(e.y - h2 + 4), w2, h2); }
         g.filter = 'none';
-        if (e.elite || e.boss) { const w = e.boss ? 40 : 20; g.fillStyle = '#300'; g.fillRect(e.x - w / 2, e.y - e.r - 10, w, 2); g.fillStyle = e.boss ? '#ff4040' : '#ffa040'; g.fillRect(e.x - w / 2, e.y - e.r - 10, w * Math.max(0, e.hp / e.maxhp), 2); }
+        // Kleiner Lebensbalken unter großen Gegnern (Boss, Anführer, Spezialgegner, verwundete Brocken)
+        if (e.elite || e.boss || e.spez || (e.arch === 'tank' && e.hp < e.maxhp)) { const w = e.boss ? 36 : e.spez ? 28 : e.elite ? 20 : 14, h = e.boss || e.spez ? 3 : 2, y0 = e.y + e.r * (e.boss ? 0.9 : 0.75) + 3, q = Math.max(0, e.hp / e.maxhp); g.fillStyle = 'rgba(20,6,6,.85)'; g.fillRect(Math.round(e.x - w / 2) - 1, Math.round(y0) - 1, w + 2, h + 2); g.fillStyle = e.boss ? '#ff4040' : e.spez ? e.col : e.elite ? '#ffa040' : '#d06a50'; g.fillRect(Math.round(e.x - w / 2), Math.round(y0), Math.max(0, Math.round(w * q)), h); }
         if (e.burnT > 0) { g.fillStyle = '#ff8a3a'; g.fillRect(e.x - 1, e.y - e.r - 4, 2, 2); }
       }
       // Beschwörungen
@@ -964,6 +1060,7 @@ export function playBattle(opts = {}) {
       g.drawImage(heroCv, fr * SW, row * SH, SW, SH, Math.round(P.x - SW / 2), Math.round(P.y - SH + 4), SW, SH);
       g.globalAlpha = 1;
       if (P.shield > 0) { g.strokeStyle = '#9fd8ff'; g.globalAlpha = 0.6; g.beginPath(); arcS(P.x, P.y - 6, 11, 0, TAU); g.stroke(); g.globalAlpha = 1; }
+      if (owned.has('gewitterwolke')) { const cy = P.y - 36 + Math.sin(t * 2) * 2; g.globalAlpha = 0.8; g.fillStyle = '#6a7090'; g.fillRect(P.x - 10, cy, 20, 5); g.fillRect(P.x - 6, cy - 3, 12, 4); g.fillStyle = '#9098b8'; g.fillRect(P.x - 5, cy - 2, 6, 2); g.globalAlpha = 1; }
       // Leben unter der Figur
       g.fillStyle = '#300'; g.fillRect(P.x - 9, P.y + 6, 18, 2); g.fillStyle = P.hp / P.maxhp < 0.3 ? '#ff5040' : '#60d060'; g.fillRect(P.x - 9, P.y + 6, 18 * Math.max(0, P.hp / P.maxhp), 2);
       // Geschosse
@@ -992,6 +1089,11 @@ export function playBattle(opts = {}) {
           case 'schild': g.fillStyle = '#6a4a2a'; g.fillRect(-5, -5, 10, 10); g.fillStyle = '#a88a5a'; g.fillRect(-4, -4, 8, 8); g.fillStyle = '#e0b040'; g.fillRect(-1, -1, 2, 2); break;
           case 'falke': { g.rotate(a); const wy2 = Math.sin(t * 25) > 0 ? -4 : 1; g.fillStyle = '#9a6a3a'; g.fillRect(-4, -1, 8, 3); g.fillRect(-2, wy2, 5, 2); g.fillRect(-2, -wy2 - 1, 5, 2); g.fillStyle = '#e0b040'; g.fillRect(4, 0, 2, 1); break; }
           case 'krug': g.fillStyle = '#6a8a3a'; g.fillRect(-2, -3, 4, 5); g.fillStyle = '#c8b090'; g.fillRect(-1, -4, 2, 1); break;
+          case 'irrlicht': { g.globalAlpha = 0.5; g.fillStyle = '#90e070'; g.fillRect(-3, -3, 6, 6); g.globalAlpha = 1; g.fillStyle = '#f0ffe0'; g.fillRect(-1.5, -1.5, 3, 3); break; }
+          case 'haken': g.rotate(a); g.fillStyle = '#6a5a4a'; g.fillRect(-10, 0, 10, 1); g.fillStyle = '#c8d8e0'; g.fillRect(0, -1, 4, 3); g.fillRect(2, -3, 2, 2); break;
+          case 'schneeball': { const r3 = s.r; g.fillStyle = '#c8e0f0'; g.beginPath(); arcS(0, 0, r3, 0, TAU); g.fill(); g.fillStyle = '#ffffff'; g.beginPath(); arcS(-r3 * 0.25, -r3 * 0.25, r3 * 0.55, 0, TAU); g.fill(); break; }
+          case 'funke': g.fillStyle = '#ffe080'; g.fillRect(-1, -1, 2, 2); g.globalAlpha = 0.5; g.fillStyle = '#ff8030'; g.fillRect(-1 - Math.cos(a) * 3, -1 - Math.sin(a) * 3, 2, 2); break;
+          case 'keiler': { g.scale(s.vx < 0 ? -1 : 1, 1); g.fillStyle = '#6a4a30'; g.fillRect(-7, -4, 12, 6); g.fillRect(4, -3, 4, 4); g.fillStyle = '#f0e8d0'; g.fillRect(7, 0, 2, 1); g.fillStyle = '#4a3020'; g.fillRect(-6, 2, 2, 2); g.fillRect(2, 2, 2, 2); break; }
           default: g.fillRect(-1, -1, 2, 2);
         }
         g.restore();
@@ -1009,6 +1111,7 @@ export function playBattle(opts = {}) {
         else if (f.k === 'blitz') { g.strokeStyle = '#fff6a0'; g.beginPath(); g.moveTo(f.x, f.y); const mx2 = (f.x + f.x2) / 2 + rnd(-5, 5), my2 = (f.y + f.y2) / 2 + rnd(-5, 5); g.lineTo(mx2, my2); g.lineTo(f.x2, f.y2); g.stroke(); }
         else if (f.k === 'einschlag') { g.strokeStyle = '#fff6a0'; g.lineWidth = 2; g.beginPath(); g.moveTo(f.x + rnd(-6, 6), f.y - 120); g.lineTo(f.x + rnd(-6, 6), f.y - 60); g.lineTo(f.x + rnd(-4, 4), f.y - 30); g.lineTo(f.x, f.y); g.stroke(); g.lineWidth = 1; g.fillStyle = '#ffffa0'; g.fillRect(f.x - 3, f.y - 2, 6, 3); }
         else if (f.k === 'zapfen') { g.fillStyle = '#c8f0ff'; const y = f.y - 80 * (1 - k); g.fillRect(f.x - 1, y - 8, 3, 8); g.fillRect(f.x, y, 1, 2); }
+        else if (f.k === 'netzflug') { g.strokeStyle = '#e8e8d8'; g.lineWidth = 1; g.beginPath(); g.moveTo(f.x, f.y); g.lineTo(f.x + (f.x2 - f.x) * k, f.y + (f.y2 - f.y) * k - Math.sin(k * Math.PI) * 20); g.stroke(); }
         else if (f.k === 'pfeilfall') { g.fillStyle = '#e8e0c8'; const y = f.y - 50 * (1 - k); g.fillRect(f.x, y - 6, 1, 6); }
         else if (f.k === 'puff') { g.fillStyle = f.col; const r = f.r * (0.5 + k); g.fillRect(f.x - r, f.y - 1, 2, 2); g.fillRect(f.x + r - 2, f.y - 1, 2, 2); g.fillRect(f.x - 1, f.y - r, 2, 2); g.fillRect(f.x - 1, f.y + r - 2, 2, 2); }
         else if (f.k === 'funke') { g.fillStyle = f.col; g.fillRect(f.x, f.y - k * 6, 1, 1); }
@@ -1076,10 +1179,16 @@ export function playBattle(opts = {}) {
     const start = [...owned.values()].map((o) => `${ITEM[o.id].name} ${o.lv}`).join(', ');
     intro.append(el('p', 'hb-sub', `Zu Beginn: ${start}.${helferListe.length ? ` Unterstützung: ${helferListe.map((h) => h.name).join(', ')}.` : ''}`));
     if (meta.quellen.length) intro.append(el('p', 'hb-sub small', meta.quellen.slice(0, 5).join(' · ')));
+    // Schwerpunkt: ein Merkmal, dessen Items öfter angeboten werden (und dessen Set um 1 früher greift)
+    const swBox = el('div', 'hb-sw'); swBox.append(el('p', 'hb-sub small', 'Schwerpunkt (Items dieses Merkmals kommen dreimal so oft, ihr Set zählt +1):'));
+    const swRow = el('div', 'hb-swrow');
+    const swWahl = (tag) => { sw.tag = tag; try { localStorage.setItem('mh_schwerpunkt', tag); } catch { /* egal */ } for (const b of swRow.children) b.classList.toggle('an', b.dataset.tag === tag); recompute(); };
+    for (const [tag, M] of [['', { name: 'Keiner', farbe: '#a89878' }], ...Object.entries(MERKMALE)]) { const b = el('button', 'hb-swbtn', M.name); b.dataset.tag = tag; b.style.borderColor = M.farbe; b.onclick = () => swWahl(tag); swRow.append(b); }
+    swBox.append(swRow); intro.append(swBox); swWahl(sw.tag);
     const go = el('button', 'hb-btn', 'Los!'); go.onclick = () => { modal.hidden = true; paused = false; last = performance.now(); };
     const row0 = el('div', 'hb-row'); row0.append(go); intro.append(row0); modal.append(intro);
     if (opts.autostart) go.click();
     raf = requestAnimationFrame(loop);
-    if (opts.debug) opts.debug({ P, enemies, dmgLog, owned, nimm, get ST() { return ST; }, get t() { return t; }, get lvl() { return lvl; }, get kills() { return kills; }, aktiveKombis, legends, modal, zeigeAuswahl, ende, truheOeffnen, nimmRelikt, fusionBereit });
+    if (opts.debug) opts.debug({ P, enemies, dmgLog, owned, nimm, get ST() { return ST; }, get t() { return t; }, get lvl() { return lvl; }, get kills() { return kills; }, aktiveKombis, legends, modal, zeigeAuswahl, ende, truheOeffnen, nimmRelikt, fusionBereit, SZ, sw, spawnSpezial, get spezialAt() { return spezialAt; } });
   });
 }

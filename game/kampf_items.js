@@ -1,4 +1,5 @@
-// Kampf-Items für Scharmützel und Schlachten (Horde-Kämpfe). 28 Waffen + 22 Gaben = 50 Items, je Stufe 1–10.
+// Kampf-Items für Scharmützel und Schlachten (Horde-Kämpfe). 52 Waffen + 48 Gaben = 100 Items, je Stufe 1–10.
+// Spezialitems (die letzten 30) haben eigene Auslöser (beim Kill, beim Krit, beim Laufen, bei wenig Leben …), siehe horde.js.
 // Jedes Item hat Merkmale (Sets), eine Prägung (die es an seine Kombi-Partner weitergibt) und 3–5 Kombi-Partner.
 // Kombi aktiv: beide Items ab Stufe 2 → die Waffe erhält die Prägung des Partners (Stärke wächst mit dessen Stufe).
 // Verschmolzen: beide ab Stufe 8 → Prägung doppelt so stark, Waffe +50 % Schaden, neuer Name.
@@ -17,6 +18,8 @@ export const MERKMALE = {
   tier: { name: 'Tier', farbe: '#c08a5a', sets: { 3: ['ruf', 0.25, 'Tiere +25 % Schaden'], 5: ['anzahl', 1, '+1 Tier/Geschoss'], 8: ['ruf', 0.75, 'Tiere +75 % Schaden'] } },
   erde: { name: 'Erde', farbe: '#9a7a52', sets: { 3: ['ruestung', 2, '+2 Rüstung'], 5: ['flaeche', 0.2, '+20 % Fläche'], 8: ['beben', 1, 'Alle 6 s bebt die Erde um dich'] } },
   licht: { name: 'Licht', farbe: '#fff0b0', sets: { 3: ['xp', 0.15, '+15 % Erfahrung'], 5: ['schaden', 0.15, '+15 % Schaden'], 8: ['heilung', 1, 'Jeder Levelaufstieg heilt dich ganz'] } },
+  blut: { name: 'Blut', farbe: '#d04040', sets: { 3: ['blutmul', 0.4, 'Blutung +40 %'], 5: ['blutheil', 1, 'Blutende Gegner heilen dich beim Tod um 1'], 8: ['schaden', 0.3, '+30 % Schaden'] } },
+  schatten: { name: 'Schatten', farbe: '#7a6a9a', sets: { 3: ['krit', 0.08, '+8 % kritische Treffer'], 5: ['kritmul', 0.5, 'Kritische Treffer +50 % stärker'], 8: ['ausweichen', 0.15, '15 % Chance, Treffern auszuweichen'] } },
   aura: { name: 'Aura', farbe: '#e0b0d0', sets: { 3: ['flaeche', 0.15, '+15 % Fläche'], 5: ['ruestung', 2, '+2 Rüstung'], 8: ['flaeche', 0.3, '+30 % Fläche'] } },
 };
 
@@ -193,6 +196,68 @@ export const ITEMS = [
     text: 'Kritische Treffer +10 % stärker, Blutung +10 %.', mod: (L) => ({ critMul: 0.1 * L, bleed: 0.1 * L }) },
   { id: 'eisherz', typ: G, name: 'Eisherz', farbe: '#9ad8f0', tags: ['eis'], praeg: 'frost', partner: ['gletscherspeer', 'schildwall', 'drachenschuppe'],
     text: 'Verlangsamung +5 %; unter halbem Leben +3 Rüstung.', mod: (L) => ({ frost: 0.05 * L, lowArmor: Math.ceil(L * 0.3) }) },
+  // ───────────── Spezialitems: Waffen ─────────────
+  { id: 'irrlicht', gen: 'n', typ: W, name: 'Irrlicht', farbe: '#c8f0b0', tags: ['geist', 'licht'], praeg: 'heimsuchen', partner: ['mondstein', 'kraehenfeder', 'seelensammler', 'echo'],
+    text: 'Lichter schießen auf Gegner zu und kehren zu dir zurück.', st: (L) => ({ dmg: 12 + L * 4, cd: 1.3 - L * 0.05, n: 1 + Math.floor(L / 3), spd: 210 }) },
+  { id: 'blutdolch', gen: 'm', typ: W, name: 'Blutdolch', farbe: '#d05050', tags: ['blut', 'stahl'], praeg: 'blutung', partner: ['kriegsbemalung', 'vampirzahn', 'blutrausch', 'zahnkette'],
+    text: 'Schnelle Stiche auf den nächsten Gegner. Blutende trifft er doppelt und heilt dich dabei.', st: (L) => ({ dmg: 10 + L * 4, cd: 0.55 - L * 0.02, n: 1 + Math.floor(L / 4), area: 40 + L * 2 }) },
+  { id: 'schattenklinge', gen: 'f', typ: W, name: 'Schattenklinge', farbe: '#8a7ab0', tags: ['schatten', 'stahl'], praeg: 'krit', partner: ['glasklinge', 'schattenmantel', 'zahnkette', 'kurzschwert'],
+    text: 'Trifft aus dem Nichts zufällige Gegner in der Nähe – mit +25 % kritischer Trefferchance.', st: (L) => ({ dmg: 22 + L * 7, cd: 1.6 - L * 0.06, n: 1 + Math.floor(L / 3), area: 160 }) },
+  { id: 'harpune', gen: 'f', typ: W, name: 'Harpune', farbe: '#8aa8b8', tags: ['fern', 'stahl'], praeg: 'durchbohren', partner: ['falkenauge', 'armbrust', 'speer', 'nebelschleier'],
+    text: 'Ein schwerer Haken, der Gegner durchbohrt und zu dir heranzieht.', st: (L) => ({ dmg: 26 + L * 8, cd: 1.8 - L * 0.06, n: 1 + Math.floor(L / 5), spd: 300, pierce: 2 + Math.floor(L / 3) }) },
+  { id: 'lawine', gen: 'f', typ: W, name: 'Lawine', farbe: '#e0f4ff', tags: ['eis', 'erde'], praeg: 'frost', partner: ['frostzahn', 'eisherz', 'steinhaut', 'frostbrand'],
+    text: 'Ein Schneeball rollt los und wird immer größer. Walzt alles nieder und verlangsamt.', st: (L) => ({ dmg: 16 + L * 5, cd: 2.2 - L * 0.08, n: 1 + Math.floor(L / 4), area: 5 + L * 0.5, spd: 110 }) },
+  { id: 'vulkanherz', gen: 'n', typ: W, name: 'Vulkanherz', farbe: '#ff5a2a', tags: ['feuer', 'erde'], praeg: 'brennen', partner: ['drachenschuppe', 'zunderbuechse', 'steinhaut', 'zornrune'],
+    text: 'Bricht aus: rund um dich entstehen Lavafelder, die alles darin verbrennen.', st: (L) => ({ dmg: 9 + L * 3, cd: 3 - L * 0.1, n: 2 + Math.floor(L / 3), area: 22 + L * 1.5, dur: 2.5 + L * 0.2 }) },
+  { id: 'spinnennetz', gen: 'n', typ: W, name: 'Spinnennetz', farbe: '#d8d8c8', tags: ['gift', 'tier'], praeg: 'betaeuben', partner: ['schlangenzahn', 'nachtschatten', 'giftblut', 'wildwuchs'],
+    text: 'Wirft klebrige Netze in Gegnergruppen: Gefangene können sich kaum rühren und werden vergiftet.', st: (L) => ({ dmg: 4 + L * 1.5, cd: 2.6 - L * 0.08, n: 1 + Math.floor(L / 4), area: 22 + L * 1.6, dur: 2.5 + L * 0.25 }) },
+  { id: 'wirbelklinge', gen: 'f', typ: W, name: 'Wirbelklinge', farbe: '#d0d8e0', tags: ['stahl', 'wurf'], praeg: 'vervielfachen', partner: ['schleifstein', 'doppelsehne', 'glasklinge', 'echo'],
+    text: 'Klingen wirbeln spiralförmig von dir weg.', st: (L) => ({ dmg: 13 + L * 4, cd: 1.4 - L * 0.05, n: 2 + Math.floor(L / 3), spd: 200 }) },
+  { id: 'gewitterwolke', gen: 'f', typ: W, name: 'Gewitterwolke', farbe: '#a0a8c8', tags: ['blitz', 'aura'], praeg: 'kette', partner: ['blitzbernstein', 'sturmlaeufer', 'sturmfeder', 'kettenreaktion'],
+    text: 'Eine Wolke zieht über dir mit und schleudert Blitze auf Gegner in der Nähe.', st: (L) => ({ dmg: 15 + L * 5, cd: 1.1 - L * 0.04, n: 1 + Math.floor(L / 3), area: 110 + L * 5 }) },
+  { id: 'baerenfalle', gen: 'f', typ: W, name: 'Bärenfalle', farbe: '#9a8a7a', tags: ['tier', 'erde'], praeg: 'blutung', partner: ['wolfsfell', 'steinhaut', 'blutrausch', 'wildwuchs'],
+    text: 'Legt Fallen hinter dir aus. Wer hineintritt, wird schwer verletzt, blutet und steckt fest.', st: (L) => ({ dmg: 40 + L * 12, cd: 1.8 - L * 0.06, n: 1 + Math.floor(L / 4), area: 24 + L, dur: 9 }) },
+  { id: 'prisma', gen: 'n', typ: W, name: 'Prisma', farbe: '#f0e8ff', tags: ['licht'], praeg: 'splitter', partner: ['sonnenspiegel', 'eulenfeder', 'echo', 'sternenschild'],
+    text: 'Ein Lichtstrahl trifft den nächsten Gegner und bricht sich zu weiteren.', st: (L) => ({ dmg: 14 + L * 5, cd: 0.9 - L * 0.03, n: 2 + Math.floor(L / 3), area: 160 }) },
+  { id: 'totenglocke', gen: 'f', typ: W, name: 'Totenglocke', farbe: '#b0a0c8', tags: ['geist', 'aura'], praeg: 'fluch', partner: ['kraehenfeder', 'seelensammler', 'runenstein', 'mondstein'],
+    text: 'Ihr Läuten zeichnet Gegner um dich. Gezeichnete nehmen mehr Schaden und setzen beim Tod einen Geist frei.', st: (L) => ({ dmg: 8 + L * 3, cd: 2.4 - L * 0.08, area: 70 + L * 5 }) },
+  // ───────────── Spezialitems: Gaben ─────────────
+  { id: 'blutrausch', typ: G, name: 'Blutrausch', farbe: '#e04040', tags: ['blut'], praeg: 'blutung', partner: ['blutdolch', 'baerenfalle', 'peitsche', 'zornrune'],
+    text: 'Jeder Kill: +1,5 % Schaden für 3 s, stapelt sich bis 10 + 2 je Stufe.', mod: (L) => ({ dmg: 0.01 * L }) },
+  { id: 'vampirzahn', typ: G, name: 'Vampirzahn', farbe: '#b02838', tags: ['blut', 'tier'], praeg: 'lebensraub', partner: ['blutdolch', 'sense', 'zahnkette', 'wolfsgeist'],
+    text: '+1 % kritische Treffer; jeder kritische Treffer heilt dich (0,4 + 0,15 je Stufe).', mod: (L) => ({ crit: 0.01 * L }) },
+  { id: 'giftblut', typ: G, name: 'Giftblut', farbe: '#7ab040', tags: ['blut', 'gift'], praeg: 'gift', partner: ['spinnennetz', 'blasrohr', 'peitsche', 'moorkrug'],
+    text: 'Blutungen vergiften zusätzlich, Gift lässt bluten. Gift +5 % je Stufe.', mod: (L) => ({ poison: 0.05 * L }) },
+  { id: 'schattenmantel', typ: G, name: 'Schattenmantel', farbe: '#5a4a7a', tags: ['schatten'], praeg: 'tempo', partner: ['schattenklinge', 'wurfmesser', 'hasenpfote', 'nebelschleier'],
+    text: 'Nach einem Treffer: länger unverwundbar und 2 s lang nur kritische Treffer. +2 % Tempo je Stufe.', mod: (L) => ({ speed: 0.02 * L }) },
+  { id: 'glasklinge', typ: G, name: 'Glasklinge', farbe: '#d0f0ff', tags: ['schatten', 'stahl'], praeg: 'wucht', partner: ['schattenklinge', 'wirbelklinge', 'kurzschwert', 'schleifstein'],
+    text: 'Alles auf eine Karte: +8 % Schaden und stärkere Kritische je Stufe, aber −4 % Leben.', mod: (L) => ({ dmg: 0.08 * L, critMul: 0.05 * L, hpMul: -0.04 * L }) },
+  { id: 'nebelschleier', typ: G, name: 'Nebelschleier', farbe: '#a8b8c8', tags: ['schatten', 'eis'], praeg: 'frost', partner: ['schattenmantel', 'harpune', 'gletscherspeer', 'frostkranz'],
+    text: 'Gegner dicht bei dir werden im Nebel langsamer (20 % + 2 % je Stufe).', mod: () => ({}) },
+  { id: 'funkenregen', typ: G, name: 'Funkenregen', farbe: '#ffb050', tags: ['feuer', 'licht'], praeg: 'explodieren', partner: ['fackel', 'sonnenspiegel', 'glutstein', 'kettenreaktion'],
+    text: 'Jeder kritische Treffer sprüht suchende Funken, die in Brand setzen.', mod: () => ({}) },
+  { id: 'frostbrand', typ: G, name: 'Frostbrand', farbe: '#c0a0ff', tags: ['eis', 'feuer'], praeg: 'brennen', partner: ['eiszapfen', 'fackel', 'lawine', 'vulkanherz'],
+    text: 'Feuer und Eis: Brennende werden langsamer, brennende und verlangsamte Gegner nehmen 10 % + 4 % je Stufe mehr Schaden.', mod: (L) => ({ burn: 0.05 * L }) },
+  { id: 'kettenreaktion', typ: G, name: 'Kettenreaktion', farbe: '#ffd040', tags: ['feuer', 'blitz'], praeg: 'kette', partner: ['glutstein', 'donnerkeil', 'gewitterwolke', 'funkenregen'],
+    text: 'Getötete Gegner explodieren mit 5 % + 2 % je Stufe und schlagen Blitze in ihre Nachbarn.', mod: () => ({}) },
+  { id: 'sturmlaeufer', typ: G, name: 'Sturmläufer', farbe: '#f0f070', tags: ['blitz', 'tier'], praeg: 'tempo', partner: ['gewitterwolke', 'kugelblitz', 'hasenpfote', 'donnerkeil'],
+    text: 'Beim Laufen entlädt sich alle paar Schritte ein Blitz auf den nächsten Gegner. +3 % Tempo je Stufe.', mod: (L) => ({ speed: 0.03 * L }) },
+  { id: 'steinhaut', typ: G, name: 'Steinhaut', farbe: '#9a9080', tags: ['erde'], praeg: 'schild', partner: ['lawine', 'vulkanherz', 'baerenfalle', 'kriegshammer'],
+    text: 'Wurzeln schlagen: wer kurz stehen bleibt, erhält Rüstung und Schaden (je Stufe mehr).', mod: () => ({}) },
+  { id: 'zornrune', typ: G, name: 'Zornrune', farbe: '#d06040', tags: ['erde', 'blut'], praeg: 'wucht', partner: ['vulkanherz', 'morgenstern', 'blutrausch', 'trollblut'],
+    text: 'Unter halbem Leben: +10 % + 4 % je Stufe Schaden und 15 % Tempo, unter einem Viertel doppelt.', mod: () => ({}) },
+  { id: 'seelensammler', typ: G, name: 'Seelensammler', farbe: '#a090e0', tags: ['geist'], praeg: 'geister', partner: ['irrlicht', 'totenglocke', 'sense', 'schatzjaeger'],
+    text: 'Sammelt Seelen: alle 40 Kills (−2 je Stufe) dauerhaft +3 % Schaden für diesen Kampf.', mod: () => ({}) },
+  { id: 'echo', gen: 'n', typ: G, name: 'Echo', farbe: '#e0d0ff', tags: ['geist', 'licht'], praeg: 'vervielfachen', partner: ['irrlicht', 'wirbelklinge', 'prisma', 'bumerang'],
+    text: 'Jede Waffe feuert mit 4 % + 3 % je Stufe Chance ein zweites Mal.', mod: () => ({}) },
+  { id: 'sternenschild', typ: G, name: 'Sternenschild', farbe: '#fff0a0', tags: ['licht', 'aura'], praeg: 'schild', partner: ['prisma', 'schildwall', 'sturmglocke', 'ruhepuls'],
+    text: 'Lädt regelmäßig einen Schutzschild auf. Zerbricht er, entlädt sich eine Lichtwelle.', mod: () => ({}) },
+  { id: 'schatzjaeger', typ: G, name: 'Schatzjäger', farbe: '#e8c040', tags: ['licht'], praeg: 'krit', partner: ['gluecksklee', 'magnetstein', 'eulenfeder', 'seelensammler'],
+    text: '+6 % Glück und +5 % Sammelradius je Stufe; Gegner lassen öfter Truhen und Herzen fallen.', mod: (L) => ({ luck: 0.06 * L, magnet: 0.05 * L }) },
+  { id: 'wildwuchs', typ: G, name: 'Wildwuchs', farbe: '#6aa040', tags: ['natur', 'tier'], praeg: 'groesse', partner: ['spinnennetz', 'baerenfalle', 'bienenkorb', 'wolfsgeist'],
+    text: 'Tiere +4 % je Stufe; regelmäßig stürmt ein wilder Keiler durch die Feinde.', mod: (L) => ({ beast: 0.04 * L }) },
+  { id: 'ruhepuls', typ: G, name: 'Ruhepuls', farbe: '#90e0a0', tags: ['natur', 'licht'], praeg: 'lebensraub', partner: ['quellwasser', 'moosherz', 'wegzehrung', 'sternenschild'],
+    text: 'Bei fast vollem Leben +6 % + 3 % je Stufe Schaden; bei wenig Leben dreifache Erholung. +0,1 Leben/s je Stufe.', mod: (L) => ({ regen: 0.1 * L }) },
 ];
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 
@@ -209,6 +274,9 @@ export const LEGENDEN = [
   { id: 'ahnenhammer', name: 'Hammer der Ahnen', braucht: ['kriegshammer', 'eisenwille', 'ahnenstein'], farbe: '#e0c090', text: 'Ein gewaltiger Schlag erschüttert den ganzen Kampfplatz.' },
   { id: 'sonnenrad', name: 'Sonnenrad', braucht: ['sonnenspiegel', 'mondsichel', 'sanduhr'], farbe: '#fff4c0', text: 'Vier Strahlen drehen sich um dich wie ein Rad.' },
   { id: 'pfeilregen', name: 'Pfeilregen', braucht: ['bogen', 'armbrust', 'falkenauge'], farbe: '#d8f0a0', text: 'Pfeile regnen ununterbrochen auf alles vor dir.' },
+  { id: 'blutmond', name: 'Blutmond', braucht: ['blutdolch', 'vampirzahn', 'blutrausch'], farbe: '#ff4050', text: 'Ein roter Mond pulsiert um dich: jede Welle reißt Wunden und heilt dich für jeden Getroffenen.' },
+  { id: 'schattenheer', name: 'Schattenheer', braucht: ['schattenklinge', 'schattenmantel', 'glasklinge'], farbe: '#a090d0', text: 'Schattengestalten springen ununterbrochen auf deine Feinde – jeder Hieb ist kritisch.' },
+  { id: 'urgewalt', name: 'Urgewalt', braucht: ['vulkanherz', 'lawine', 'steinhaut'], farbe: '#ff9060', text: 'Feuer und Eis fallen vom Himmel: Meteore hinterlassen Lava, Eisbrocken lassen erstarren.' },
   { id: 'sturmwirbel', name: 'Sturmwirbel', braucht: ['bumerang', 'wurfaxt', 'riesenring'], farbe: '#e0c8a0', text: 'Ein Wirbel aus Äxten und Bumerangs dreht sich um dich.' },
 ];
 

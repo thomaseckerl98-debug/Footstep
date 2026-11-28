@@ -739,3 +739,8 @@ body.unterwegs #besch-banner, body.im-dialog #besch-banner { display: none; }
 .sch-aufgabe.erledigt { opacity: .65; }
 .sch-schritt { border: 1px solid #5a4428; padding: 6px 8px; margin: 6px 0; display: grid; gap: 3px; }
 @media (max-width: 640px) { .sch-seiten, .sch-faktoren { grid-template-columns: 1fr; } #schlacht-banner { top: 58px; font-size: .9rem; } }
+/* Schwerpunkt-Wahl vor dem Kampf */
+.hb-sw { margin: 6px 0 4px; }
+.hb-swrow { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.hb-swbtn { background: rgba(0,0,0,.35); color: #e8dcc0; border: 1px solid #8a6a40; border-radius: 4px; padding: 3px 7px; font: inherit; font-size: .78rem; cursor: pointer; }
+.hb-swbtn.an { background: #f0c870; color: #2a1e10; font-weight: bold; }

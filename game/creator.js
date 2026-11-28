@@ -5,7 +5,7 @@ import { RACES, FACES, SKINS, HAIRS, HAIR_STYLES, BEARDS, EYES, CLOAKS, DEFAULT_
 import { heroSprite, HERO_W, gearFromInventory } from './hero.js?v=1';
 
 const START = { waldlaeufer: 'Bogen, Lederwams', krieger: 'Schwert, Kettenhemd', haendler: 'Dolch, feine Kleidung', gelehrter: 'Alte Chronik, Laterne', heiler: 'Kräutertasche, Seil', schurke: 'Dolch, Dietrich, dunkler Umhang' };
-import { iconURL } from './kampf_icons.js?v=3';
+import { iconURL } from './kampf_icons.js?v=4';
 const ROLE_ICON = { waldlaeufer: 'bogen', krieger: 'kurzschwert', haendler: 'gluecksklee', gelehrter: 'geisterlaterne', heiler: 'kraeuterbeutel', schurke: 'wurfmesser' };
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
