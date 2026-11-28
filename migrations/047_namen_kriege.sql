@@ -156,7 +156,7 @@ begin
   -- Eine Schlacht zur Zeit, mindestens 20 Std. Pause, die erste Schlacht kommt in den ersten Stunden
   if not exists (select 1 from schlachten where krieg_id = k.id and status <> 'vorbei')
      and (k.letzte_schlacht is null and k.beginn < now() - interval '2 hours' or k.letzte_schlacht < now() - interval '20 hours')
-     and random() < case when k.letzte_schlacht is null then 0.5 else 0.1 end then
+     and random() < (case when k.letzte_schlacht is null then 0.5 else 0.1 end) then
     perform krieg_schlacht(k.id);
   end if;
 end $$;
