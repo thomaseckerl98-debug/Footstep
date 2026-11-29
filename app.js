@@ -13,7 +13,7 @@ import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=3';
 import { drawIcon } from './game/icons.js?v=5';
 import { SW, SH } from './game/chars.js?v=4';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=18';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=11';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=12';
 let weltkarte = null;
 import { playMinigame } from './game/minigames.js?v=2';
 import { playBattle } from './game/horde.js?v=11';
@@ -589,7 +589,16 @@ async function karteKontext(o, x, y) {
     if (ziel?.hier) { out.push({ text: z.zustand === 'ort' ? 'Hier bist du gerade.' : 'Hier ist dein Zuhause.' }); if (z.zustand === 'ort') out.push({ text: 'Ort ansehen', onclick: () => { weltkarte?.schliessen?.(); openOrt(); } }); }
     else if (ziel) out.push({ text: ziel.heim ? 'Heimreisen' : 'Hinreisen', sub: 'ca. ' + dauerText(ziel.minuten), disabled: !['daheim', 'ort'].includes(z.zustand), onclick: () => reisen(ziel, z) });
     if (ziel && !ziel.hier && !['daheim', 'ort'].includes(z?.zustand)) out.push({ text: z.zustand === 'quest' ? 'Gerade bist du auf einer Reise.' : 'Du bist schon zu Fuß unterwegs.' });
-    for (const k of kampf) out.push(k.geholfen ? { text: `⚔ ${k.text} – du hast hier schon gekämpft.` } : k.hier ? { text: '⚔ Mitkämpfen', sub: k.text, onclick: () => kartenKampf(k) } : { text: `⚔ ${k.text} – mitkämpfen kannst du nur vor Ort.` });
+    for (const k of kampf) {
+      if (k.fehde) {
+        const frei = ['daheim', 'ort'].includes(z?.zustand);
+        if (k.meine_seite || k.geholfen) out.push({ text: `⚔ Fehde mit ${k.gegen} – du hast schon für ${k.meine_seite === 'a' ? k.a_name : k.b_name} gekämpft.` });
+        else if (k.hier) out.push({ text: `⚔ Für ${k.fuer} kämpfen`, sub: `Fehde gegen ${k.gegen}`, onclick: () => kartenKampf(k) });
+        else out.push({ text: `⚔ Für ${k.fuer} kämpfen`, sub: ziel && frei ? `erst hinreisen · ca. ${dauerText(ziel.minuten)}` : 'nur vor Ort möglich', disabled: !(ziel && frei), onclick: () => reisen(ziel, z) });
+        continue;
+      }
+      out.push(k.geholfen ? { text: `⚔ ${k.text} – du hast hier schon gekämpft.` } : k.hier ? { text: '⚔ Mitkämpfen', sub: k.text, onclick: () => kartenKampf(k) } : { text: `⚔ ${k.text} – mitkämpfen kannst du nur vor Ort.` });
+    }
     const gs = gildeCache || (await gildeStatus());
     if (gs?.gilde && ['meister', 'gildenmeister'].includes(gs.ich?.rang) && !ziel?.hier && !(gs.auftraege || []).some((a) => a.status === 'werbung'))
       out.push({ text: `${(ZEICHEN[gs.gilde.zeichen] || ZEICHEN.feder)[1]} Gildenauftrag planen`, sub: gs.gilde.name, onclick: () => { weltkarte?.schliessen?.(); gildeAuftragDialog(o); } });
@@ -1028,6 +1037,13 @@ function karteAktion(o, box) {
     if (!kampf.isConnected || !Array.isArray(data)) return;
     for (const k of data) {
       const d = document.createElement('div'); d.className = 'wk-kampf-item';
+      if (k.fehde) {
+        d.innerHTML = `<b>⚔ Fehde: ${esc(k.a_name)} gegen ${esc(k.b_name)}</b><p class="small">${esc(k.text)}</p><p class="small muted">Wer mitkämpft, gibt den Ausschlag. Bisher gesiegt: ${k.helfer_a} für ${esc(k.a_name)}, ${k.helfer_b} für ${esc(k.b_name)}.</p>`;
+        if (k.meine_seite || k.geholfen) d.append(p(`Du hast schon für ${esc(k.meine_seite === 'a' ? k.a_name : k.b_name)} gekämpft.`, 'small muted'));
+        else if (!k.hier) d.append(p(`Um für ${esc(k.fuer)} zu kämpfen, musst du in ${esc(k.fuer)} sein.`, 'small muted'));
+        else d.append(row(btn(`Für ${k.fuer} kämpfen`, true, () => kartenKampf(k))));
+        kampf.append(d); continue;
+      }
       d.innerHTML = `<b>⚔ ${esc(k.text)}</b>`;
       if (k.geholfen) d.append(p('Du hast hier schon gekämpft.', 'small muted'));
       else if (!k.hier) d.append(p(`Um mitzukämpfen, musst du in ${esc(k.ort_name || o.name)} sein.`, 'small muted'));
@@ -1051,7 +1067,7 @@ async function kartenKampf(k) {
   if (questWin) return;
   const { data: kw } = await db.rpc('kampf_werte');
   weltkarte?.schliessen?.();
-  const res = await playBattle({ titel: k.text, text: 'Die Leute verlassen sich auf dich.', dauer: 180, schwer: 2, gegner: k.gegner, ort: 'wald', heroPlan: heroPlan(), meta: kw || {} });
+  const res = await playBattle({ titel: k.fehde ? `Für ${k.fuer} gegen ${k.gegen}` : k.text, text: k.fehde ? `Die Leute von ${k.fuer} verlassen sich auf dich.` : 'Die Leute verlassen sich auf dich.', dauer: 180, schwer: 2, gegner: k.gegner, ort: 'wald', heroPlan: heroPlan(), meta: kw || {} });
   const ok = !!(res && (res.sieg || res.erfolg || res === true));
   const { data, error } = await db.rpc('welt_kampf_ende', { p_ereignis: k.id, p_erfolg: ok });
   toast(error ? esc(error.message) : `<b>${ok ? 'Gesiegt!' : 'Zurückgeschlagen.'}</b> ${esc(data?.text || '')}`, 8000);

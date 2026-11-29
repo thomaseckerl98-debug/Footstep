@@ -20,7 +20,7 @@ const inPoly = (x, y, pts) => { let c = false; for (let i = 0, j = pts.length - 
 
 export function ortRadius(o) {
   const h = Math.max(0, o.haeuser || 0);
-  return o.art === 'sonder' ? 15 : o.art === 'grossstadt' ? 40 + h * 0.55 : o.art === 'stadt' ? 26 + h * 0.72 : o.art === 'burg' ? 24 + h * 0.6 : o.art === 'kloster' ? 24 : 17 + Math.min(h, 30) * 1.1;
+  return o.art === 'sonder' ? 10 : o.art === 'grossstadt' ? 40 + h * 0.55 : o.art === 'stadt' ? 26 + h * 0.72 : o.art === 'burg' ? 24 + h * 0.6 : o.art === 'kloster' ? 24 : 17 + Math.min(h, 30) * 1.1;
 }
 
 /* ───────── Worker ───────── */
@@ -74,41 +74,53 @@ function burg(c, x, y, farbe) {
   px(c, x + 7, y + 9, 2, 5, '#3a2a1c'); px(c, x + 8, y - 11, 1, 7, '#4a3a2a'); px(c, x + 9, y - 11, 4, 3, farbe || '#c04030');
 }
 function sonderBild(c, cx, cy, typ, R) {
-  const stein = (x, y, w, h) => { px(c, x, y, w, h, '#9a958a'); px(c, x, y, w, 1, '#c8c2b4'); px(c, x, y + h - 1, w, 1, '#5f5a50'); };
-  const baum = (x, y, k = 1) => { px(c, x, y + 6 * k, 2, 4 * k, '#4a3420'); c.fillStyle = '#2f5a26'; c.beginPath(); c.arc(x + 1, y + 3 * k, 5 * k, 0, 7); c.fill(); c.fillStyle = '#3f7230'; c.beginPath(); c.arc(x, y + 2 * k, 3 * k, 0, 7); c.fill(); };
-  const huette = (x, y, dach = '#7a5232') => { px(c, x, y + 4, 10, 6, '#b8a07a'); c.fillStyle = dach; c.beginPath(); c.moveTo(x - 2, y + 5); c.lineTo(x + 5, y - 1); c.lineTo(x + 12, y + 5); c.fill(); px(c, x + 4, y + 7, 2, 3, '#3a2a1c'); };
+  // Kleine Pixelbilder im Maßstab der Dorfhäuser (Häuser 5–7, Bäume ~7 Einheiten) – gleiche Farben, Licht von links oben
+  cx = Math.round(cx); cy = Math.round(cy);
+  const SH = 'rgba(20,24,16,.35)';
+  const tanne = (x, y, h = 7) => { const w = Math.round(h / 2); px(c, x + 1, y + h, 2, 1, SH); for (let j = 0; j < h; j++) { const ww = Math.max(0, Math.round((j / (h - 1)) * w)); px(c, x - ww, y + j, ww, 1, '#2f5636'); px(c, x, y + j, ww + 1, 1, '#24452c'); } px(c, x, y + h, 1, 1, '#4a3424'); };
+  const laub = (x, y, r = 3) => { px(c, x, y + r, 1, 2, '#4a3424'); c.fillStyle = '#2f5a2c'; c.beginPath(); c.arc(x + 0.5, y + 0.5, r, 0, 7); c.fill(); px(c, x - r + 1, y - 1, 2, 2, '#3f6c33'); px(c, x - 1, y - r + 1, 2, 1, '#5d8d3f'); };
+  const fels = (x, y, w, h) => { // unregelmäßiger Fels
+    for (let i = 0; i < w; i++) { const hh = Math.max(1, Math.round(h * (0.55 + 0.45 * Math.sin((i + 0.5) / w * Math.PI)) - (R() < 0.3 ? 1 : 0))); px(c, x + i, y + h - hh, 1, hh, i < w * 0.35 ? '#a8a294' : i > w * 0.7 ? '#6f6a5e' : '#8c877b'); px(c, x + i, y + h - hh, 1, 1, '#c4beb0'); }
+    px(c, x, y + h, w, 1, SH);
+  };
+  const stein = (x, y, w, h) => { px(c, x + 1, y + h, w, 1, SH); px(c, x, y, w, h, '#9a958a'); px(c, x, y, 1, h, '#b8b3a8'); px(c, x + w - 1, y, 1, h, '#7a756a'); px(c, x, y, w, 1, '#c8c2b4'); };
+  const wasser = (x, y, w) => { px(c, x, y, w, 2, '#4a7f9e'); px(c, x + 1, y, Math.max(1, w - 3), 1, '#7ab0c8'); };
+  const kuh = (x, y) => { px(c, x, y, 3, 2, '#f0ede4'); px(c, x + 2, y, 1, 1, '#2a2620'); px(c, x, y + 2, 1, 1, '#3a2a1e'); px(c, x + 2, y + 2, 1, 1, '#3a2a1e'); };
+  const rauch = (x, y) => { px(c, x, y, 1, 1, 'rgba(225,225,220,.7)'); px(c, x + 1, y - 2, 2, 1, 'rgba(225,225,220,.5)'); px(c, x, y - 4, 2, 1, 'rgba(225,225,220,.3)'); };
   switch (typ) {
-    case 'klause': stein(cx - 7, cy - 2, 12, 9); c.fillStyle = '#4a6a3a'; c.beginPath(); c.moveTo(cx - 9, cy - 1); c.lineTo(cx - 1, cy - 8); c.lineTo(cx + 7, cy - 1); c.fill(); px(c, cx - 2, cy + 3, 3, 4, '#2a2018'); baum(cx + 9, cy - 6); baum(cx - 14, cy - 4, 0.9); break;
-    case 'markt': for (let k = 0; k < 4; k++) { const x = cx - 12 + k * 7, y = cy - 2 + (k % 2) * 4; px(c, x, y, 6, 4, '#8a6238'); px(c, x, y - 3, 6, 3, ['#c84a3a', '#e8c25a', '#4a7ac8', '#f0ece0'][k]); px(c, x + 1, y + 4, 1, 2, '#3a2a1c'); px(c, x + 4, y + 4, 1, 2, '#3a2a1c'); } break;
-    case 'koehlerei': for (let k = 0; k < 3; k++) { const x = cx - 10 + k * 9, y = cy + (k % 2) * 3; c.fillStyle = '#3e342a'; c.beginPath(); c.ellipse(x, y, 5, 3.5, 0, Math.PI, 0); c.fill(); px(c, x - 5, y, 10, 1, '#2a2420'); c.fillStyle = 'rgba(200,200,200,.5)'; c.beginPath(); c.arc(x + 1, y - 7 - k, 2.5, 0, 7); c.fill(); } huette(cx + 6, cy - 12); break;
-    case 'steinbruch': c.fillStyle = '#c8c2b4'; c.beginPath(); c.ellipse(cx, cy, 13, 8, 0, 0, 7); c.fill(); px(c, cx - 10, cy - 2, 20, 1, '#8f897c'); px(c, cx - 7, cy + 2, 14, 1, '#8f897c'); stein(cx - 4, cy - 9, 5, 4); stein(cx + 4, cy + 4, 4, 3); break;
-    case 'hexe': px(c, cx - 1, cy + 4, 1, 4, '#3a2a1c'); px(c, cx + 8, cy + 4, 1, 4, '#3a2a1c'); c.save(); c.translate(cx + 3, cy); c.rotate(-0.12); px(c, -6, -2, 12, 6, '#6a5a44'); c.fillStyle = '#3a3226'; c.beginPath(); c.moveTo(-8, -1); c.lineTo(0, -9); c.lineTo(8, -1); c.fill(); px(c, -1, 0, 2, 4, '#1a1410'); px(c, 3, -1, 2, 2, '#e0c060'); c.restore(); c.fillStyle = 'rgba(160,200,120,.4)'; c.beginPath(); c.arc(cx - 8, cy + 6, 3, 0, 7); c.fill(); break;
-    case 'turm': case 'burgruine': stein(cx - 4, cy - 14, 8, 20); for (let i = 0; i < 8; i += 3) px(c, cx - 4 + i, cy - 16, 2, 2, '#9a958a'); px(c, cx - 1, cy - 8, 2, 3, '#2a2420'); if (typ === 'burgruine') { stein(cx - 15, cy - 6, 7, 12); stein(cx + 8, cy - 9, 7, 15); stein(cx - 8, cy + 1, 16, 5); } else { stein(cx + 4, cy + 2, 6, 4); } break;
-    case 'faehre': px(c, cx - 12, cy + 2, 16, 3, '#8a6238'); px(c, cx - 10, cy + 5, 1, 4, '#5a3a20'); px(c, cx + 1, cy + 5, 1, 4, '#5a3a20'); c.fillStyle = '#6a4a2a'; c.beginPath(); c.ellipse(cx + 8, cy + 8, 7, 2.5, 0, 0, Math.PI); c.fill(); huette(cx - 8, cy - 9, '#a0522d'); break;
-    case 'leuchtturm': for (let i = 0; i < 18; i++) px(c, cx - 2, cy - 12 + i, 5, 1, Math.floor(i / 4) % 2 ? '#c84a3a' : '#f0ece0'); px(c, cx - 3, cy - 14, 7, 2, '#3a3434'); px(c, cx - 1, cy - 17, 3, 3, '#ffe890'); c.fillStyle = 'rgba(255,232,144,.25)'; c.beginPath(); c.moveTo(cx, cy - 16); c.lineTo(cx + 22, cy - 22); c.lineTo(cx + 22, cy - 10); c.fill(); break;
-    case 'grab': c.fillStyle = '#5f8a46'; c.beginPath(); c.ellipse(cx, cy, 13, 7, 0, Math.PI, 0); c.fill(); px(c, cx - 13, cy, 26, 1, '#4a6a36'); stein(cx - 3, cy - 4, 6, 4); px(c, cx - 1, cy - 3, 2, 3, '#1a1612'); break;
-    case 'steinkreis': for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.28; stein(cx + Math.cos(a) * 11 - 1, cy + Math.sin(a) * 6 - 4, 3, k === 4 ? 2 : 5); } break;
-    case 'bruch': for (let k = 0; k < 5; k++) baum(cx - 12 + k * 6, cy - 6 + (k % 2) * 3, 0.8); c.fillStyle = 'rgba(70,110,120,.6)'; c.beginPath(); c.ellipse(cx, cy + 8, 10, 2.5, 0, 0, 7); c.fill(); break;
-    case 'beeren': case 'pilze': for (let k = 0; k < 14; k++) { const x = cx + (R() - 0.5) * 26, y = cy + (R() - 0.5) * 14; if (typ === 'pilze') { px(c, x, y + 1, 1, 2, '#e8e0cc'); px(c, x - 1, y, 3, 1, k % 3 ? '#c84a3a' : '#d8b070'); } else { px(c, x, y, 3, 2, '#3f6a30'); px(c, x + 1, y, 1, 1, '#5a2a6a'); } } if (typ === 'beeren') baum(cx + 12, cy - 8); break;
-    case 'alm': huette(cx - 6, cy - 6); for (let k = 0; k < 4; k++) { const x = cx - 14 + k * 8, y = cy + 6; px(c, x, y, 3, 2, '#f0ede4'); px(c, x + 2, y, 1, 1, '#2a2620'); } break;
-    case 'fels': c.fillStyle = '#7a7366'; c.beginPath(); c.moveTo(cx - 14, cy + 6); c.lineTo(cx - 10, cy - 10); c.lineTo(cx + 14, cy - 8); c.lineTo(cx + 6, cy + 6); c.fill(); px(c, cx - 6, cy - 2, 3, 2, '#c84a3a'); px(c, cx, cy - 4, 2, 2, '#c84a3a'); break;
-    case 'wrack': c.save(); c.translate(cx, cy); c.rotate(0.25); c.fillStyle = '#6a4a2a'; c.beginPath(); c.moveTo(-12, -2); c.lineTo(12, -2); c.lineTo(8, 4); c.lineTo(-8, 4); c.fill(); px(c, -1, -14, 2, 12, '#5a3a20'); c.restore(); break;
-    case 'ruine': case 'kapelle': stein(cx - 10, cy - 6, 4, 10); stein(cx + 4, cy - 9, 4, 13); stein(cx - 6, cy + 1, 10, 3); if (typ === 'kapelle') { px(c, cx + 5, cy - 14, 1, 5, '#c8b070'); px(c, cx + 3, cy - 12, 5, 1, '#c8b070'); } break;
-    case 'baum': baum(cx, cy - 10, 2); px(c, cx - 1, cy + 2, 3, 4, '#1a1410'); break;
-    case 'hohlweg': c.strokeStyle = '#8a7048'; c.lineWidth = 4; c.beginPath(); c.moveTo(cx - 14, cy + 6); c.quadraticCurveTo(cx, cy - 4, cx + 14, cy + 6); c.stroke(); baum(cx - 10, cy - 10, 0.8); baum(cx + 8, cy - 12, 0.8); break;
-    case 'muehle': huette(cx - 8, cy - 6, '#8a6a4a'); c.strokeStyle = '#5a3a20'; c.lineWidth = 2; c.beginPath(); c.arc(cx + 8, cy + 2, 5, 0, 7); c.stroke(); px(c, cx + 3, cy + 2, 10, 1, '#5a3a20'); px(c, cx + 8, cy - 3, 1, 10, '#5a3a20'); break;
-    case 'steg': px(c, cx - 14, cy, 28, 3, '#8a6238'); for (let k = -12; k <= 12; k += 6) px(c, cx + k, cy + 3, 1, 4, '#5a3a20'); break;
-    case 'grenzstein': stein(cx - 3, cy - 8, 6, 12); px(c, cx - 2, cy - 6, 2, 2, '#e8c25a'); px(c, cx + 1, cy - 6, 2, 2, '#4a7ac8'); break;
-    case 'klamm': c.fillStyle = '#6f685c'; c.fillRect(cx - 14, cy - 10, 10, 18); c.fillRect(cx + 4, cy - 10, 10, 18); px(c, cx - 4, cy - 10, 8, 18, '#2e2a24'); px(c, cx - 4, cy, 8, 1, '#c84a3a'); break;
-    case 'mine': c.fillStyle = '#7f786c'; c.beginPath(); c.ellipse(cx, cy + 3, 13, 8, 0, 0, 7); c.fill(); px(c, cx - 4, cy - 2, 8, 7, '#1a1612'); px(c, cx - 5, cy - 3, 10, 1, '#6a4a2a'); px(c, cx - 5, cy - 3, 1, 8, '#6a4a2a'); px(c, cx + 4, cy - 3, 1, 8, '#6a4a2a'); break;
-    case 'pass': c.fillStyle = '#e8eef4'; c.beginPath(); c.moveTo(cx - 16, cy + 6); c.lineTo(cx - 6, cy - 10); c.lineTo(cx, cy - 2); c.lineTo(cx + 6, cy - 12); c.lineTo(cx + 16, cy + 6); c.fill(); px(c, cx - 1, cy - 4, 2, 6, '#8a6238'); px(c, cx - 3, cy - 5, 6, 2, '#c84a3a'); break;
-    default: stein(cx - 3, cy - 4, 6, 6);
+    case 'klause': haus(c, cx - 3, cy - 4, 6, 3, 'schiefer', 0.2); px(c, cx - 1, cy - 8, 1, 3, '#c8b070'); px(c, cx - 2, cy - 7, 3, 1, '#c8b070'); tanne(cx + 6, cy - 6); tanne(cx - 7, cy - 4, 6); break;
+    case 'markt': for (let k = 0; k < 3; k++) { const x = cx - 8 + k * 6, y = cy - 2 + (k % 2) * 2, f = ['#c84a3a', '#e8c25a', '#4a7ac8'][k]; px(c, x + 1, y + 4, 4, 1, SH); px(c, x, y + 1, 5, 3, '#8a6238'); px(c, x, y, 5, 1, f); for (let i = 0; i < 5; i += 2) px(c, x + i, y, 1, 1, '#f0ece0'); px(c, x, y - 1, 5, 1, f); } px(c, cx - 2, cy + 4, 2, 1, '#e8c25a'); px(c, cx + 1, cy + 5, 2, 1, '#6a9a4a'); break;
+    case 'koehlerei': for (let k = 0; k < 2; k++) { const x = cx - 7 + k * 7, y = cy + 1 + k; px(c, x - 2, y + 1, 7, 1, SH); px(c, x - 1, y - 1, 5, 2, '#3e342a'); px(c, x, y - 2, 3, 1, '#4e4236'); px(c, x - 2, y, 7, 1, '#2a2420'); rauch(x + 1, y - 4); } haus(c, cx + 4, cy - 6, 5, 3, 'holz', 0.6); for (let j = 0; j < 3; j++) px(c, cx - 8, cy - 4 + j, 4, 1, j % 2 ? '#8a6238' : '#a07448'); break;
+    case 'steinbruch': for (let k = 0; k < 3; k++) px(c, cx - 8 + k * 2, cy - 5 + k * 3, 16 - k * 3, 3, ['#d0cabe', '#bdb7a9', '#a8a294'][k]); px(c, cx - 8, cy - 5, 16, 1, '#e4dfd2'); px(c, cx - 8, cy + 4, 16, 1, SH); stein(cx - 5, cy + 3, 3, 2); stein(cx + 4, cy + 2, 4, 2); px(c, cx + 7, cy - 8, 1, 5, '#6a4a2a'); px(c, cx + 4, cy - 8, 4, 1, '#6a4a2a'); px(c, cx + 4, cy - 7, 1, 2, '#3a3434'); break;
+    case 'hexe': px(c, cx - 3, cy + 1, 1, 2, '#3a2a1e'); px(c, cx + 2, cy + 1, 1, 2, '#3a2a1e'); haus(c, cx - 4, cy - 6, 7, 3, 'schilf', 0.8); px(c, cx + 1, cy - 2, 1, 1, '#c8e070'); laub(cx + 7, cy - 3, 3); px(c, cx - 7, cy + 2, 2, 1, '#c84a3a'); px(c, cx - 7, cy + 3, 1, 1, '#e8e0cc'); px(c, cx - 4, cy + 4, 2, 1, 'rgba(140,200,110,.7)'); break;
+    case 'turm': stein(cx - 2, cy - 9, 5, 12); px(c, cx - 2, cy - 10, 2, 1, '#9a958a'); px(c, cx + 2, cy - 11, 1, 2, '#9a958a'); px(c, cx, cy - 5, 1, 2, '#2a2420'); stein(cx + 4, cy + 1, 3, 2); stein(cx - 6, cy + 2, 2, 1); laub(cx - 7, cy - 4, 2); break;
+    case 'burgruine': stein(cx - 9, cy - 3, 4, 7); stein(cx + 5, cy - 6, 4, 10); stein(cx - 5, cy + 1, 10, 3); px(c, cx + 5, cy - 7, 1, 1, '#9a958a'); px(c, cx + 8, cy - 7, 1, 1, '#9a958a'); px(c, cx - 9, cy - 4, 1, 1, '#9a958a'); px(c, cx - 1, cy - 1, 2, 2, '#2a2420'); laub(cx, cy - 6, 2); break;
+    case 'faehre': wasser(cx - 9, cy + 3, 18); px(c, cx - 6, cy + 1, 9, 2, '#8a6238'); px(c, cx - 6, cy + 1, 9, 1, '#a07448'); px(c, cx - 5, cy + 3, 1, 2, '#5a3a20'); px(c, cx + 1, cy + 3, 1, 2, '#5a3a20'); px(c, cx + 4, cy + 4, 5, 1, '#6a4a2a'); px(c, cx + 5, cy + 3, 3, 1, '#8a6238'); haus(c, cx - 7, cy - 7, 6, 3, 'holz', 0.3); break;
+    case 'leuchtturm': px(c, cx - 2, cy + 3, 6, 1, SH); for (let i = 0; i < 11; i++) px(c, cx - 1, cy - 8 + i, 3, 1, Math.floor(i / 3) % 2 ? '#c84a3a' : '#f0ece0'); px(c, cx - 2, cy - 9, 5, 1, '#3a3434'); px(c, cx - 1, cy - 11, 3, 2, '#ffe890'); px(c, cx, cy - 12, 1, 1, '#3a3434'); fels(cx - 6, cy + 1, 12, 3); break;
+    case 'grab': px(c, cx - 7, cy + 2, 14, 1, SH); for (let i = 0; i < 13; i++) { const hh = Math.round(4 * Math.sin((i + 0.5) / 13 * Math.PI)); px(c, cx - 6 + i, cy + 2 - hh, 1, hh, i < 5 ? '#6f9a52' : '#5a8444'); } stein(cx - 1, cy - 1, 3, 3); px(c, cx, cy, 1, 2, '#1a1612'); break;
+    case 'steinkreis': for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.28 + 0.2; stein(Math.round(cx + Math.cos(a) * 7) - 1, Math.round(cy + Math.sin(a) * 4) - 3, 2, k % 3 ? 4 : 3); } px(c, cx - 1, cy - 1, 2, 1, '#8a7a5a'); break;
+    case 'bruch': px(c, cx - 7, cy + 3, 14, 2, '#4a6a5a'); px(c, cx - 5, cy + 3, 6, 1, '#6a8a7a'); for (const [x, y] of [[-6, -4], [0, -6], [5, -3]]) { px(c, cx + x, cy + y, 1, 7, '#4a3a2a'); px(c, cx + x - 1, cy + y + 1, 1, 1, '#4a3a2a'); px(c, cx + x + 1, cy + y + 2, 1, 1, '#4a3a2a'); } laub(cx + 8, cy - 2, 2); break;
+    case 'beeren': case 'pilze': for (let k = 0; k < 9; k++) { const x = cx + Math.round((R() - 0.5) * 16), y = cy + Math.round((R() - 0.5) * 8); if (typ === 'pilze') { px(c, x, y + 1, 1, 1, '#e8e0cc'); px(c, x - 1, y, 3, 1, k % 3 ? '#c84a3a' : '#d8b070'); } else { px(c, x, y, 3, 2, '#3f6a30'); px(c, x + 1, y, 1, 1, '#7a3a8a'); } } if (typ === 'beeren') laub(cx + 8, cy - 4, 3); else tanne(cx - 8, cy - 7); break;
+    case 'alm': haus(c, cx - 5, cy - 6, 6, 3, 'holz', 0.4); px(c, cx + 2, cy - 3, 7, 1, '#7a5a36'); px(c, cx + 2, cy - 3, 1, 3, '#7a5a36'); px(c, cx + 8, cy - 3, 1, 3, '#7a5a36'); kuh(cx + 3, cy + 1); kuh(cx - 7, cy + 3); kuh(cx + 1, cy + 4); break;
+    case 'fels': fels(cx - 7, cy - 6, 14, 9); px(c, cx - 3, cy - 2, 2, 1, '#c84a3a'); px(c, cx + 1, cy - 4, 1, 1, '#c84a3a'); break;
+    case 'wrack': wasser(cx - 8, cy + 2, 16); px(c, cx - 6, cy, 11, 2, '#6a4a2a'); px(c, cx - 5, cy - 1, 2, 1, '#6a4a2a'); px(c, cx + 2, cy - 1, 3, 1, '#6a4a2a'); px(c, cx - 1, cy - 7, 1, 7, '#5a3a20'); px(c, cx, cy - 6, 3, 1, '#5a3a20'); break;
+    case 'ruine': stein(cx - 6, cy - 4, 3, 7); stein(cx + 3, cy - 6, 3, 9); stein(cx - 3, cy + 1, 6, 2); laub(cx + 8, cy - 1, 2); break;
+    case 'kapelle': stein(cx - 5, cy - 3, 3, 6); stein(cx + 2, cy - 5, 3, 8); stein(cx - 2, cy + 1, 4, 2); px(c, cx + 3, cy - 9, 1, 4, '#c8b070'); px(c, cx + 2, cy - 8, 3, 1, '#c8b070'); break;
+    case 'baum': px(c, cx - 1, cy + 1, 3, 4, '#4a3424'); px(c, cx - 3, cy + 5, 7, 1, SH); c.fillStyle = '#2f5a2c'; c.beginPath(); c.arc(cx + 0.5, cy - 3, 6, 0, 7); c.fill(); c.fillStyle = '#3f6c33'; c.beginPath(); c.arc(cx - 1.5, cy - 5, 3.5, 0, 7); c.fill(); px(c, cx - 3, cy - 7, 2, 1, '#5d8d3f'); break;
+    case 'hohlweg': for (let i = -8; i <= 8; i++) { const y = cy + Math.round(Math.abs(i) / 3); px(c, cx + i, y, 1, 2, '#9a7a50'); px(c, cx + i, y - 1, 1, 1, '#6a8a3a'); } tanne(cx - 6, cy - 8, 6); tanne(cx + 6, cy - 9, 6); break;
+    case 'muehle': wasser(cx - 9, cy + 3, 18); haus(c, cx - 6, cy - 5, 7, 3, 'stroh', 0.5); c.strokeStyle = '#5a3a20'; c.lineWidth = 1; c.beginPath(); c.arc(cx + 4.5, cy + 0.5, 3, 0, 7); c.stroke(); px(c, cx + 4, cy - 3, 1, 7, '#5a3a20'); px(c, cx + 1, cy, 7, 1, '#5a3a20'); break;
+    case 'steg': wasser(cx - 9, cy + 1, 18); px(c, cx - 7, cy - 1, 14, 2, '#8a6238'); px(c, cx - 7, cy - 1, 14, 1, '#a07448'); for (let k = -6; k <= 6; k += 4) px(c, cx + k, cy + 1, 1, 2, '#5a3a20'); break;
+    case 'grenzstein': stein(cx - 1, cy - 4, 3, 6); px(c, cx, cy - 3, 1, 1, '#e8c25a'); px(c, cx - 4, cy + 2, 9, 1, '#9a7a50'); break;
+    case 'klamm': fels(cx - 9, cy - 5, 7, 9); fels(cx + 2, cy - 6, 7, 10); px(c, cx - 2, cy - 5, 4, 10, '#3a3a34'); wasser(cx - 2, cy + 2, 4); px(c, cx - 3, cy - 2, 6, 1, '#8a6238'); tanne(cx + 6, cy - 11, 5); break;
+    case 'mine': fels(cx - 8, cy - 5, 16, 9); px(c, cx - 2, cy - 1, 4, 5, '#1a1612'); px(c, cx - 3, cy - 2, 6, 1, '#6a4a2a'); px(c, cx - 3, cy - 2, 1, 6, '#6a4a2a'); px(c, cx + 2, cy - 2, 1, 6, '#6a4a2a'); px(c, cx + 4, cy + 4, 5, 1, '#5a4a36'); px(c, cx + 5, cy + 2, 3, 2, '#7a6a5a'); break;
+    case 'pass': for (const [x0, h, w] of [[-8, 8, 8], [1, 10, 8]]) for (let i = 0; i < w; i++) { const hh = Math.round(h * (1 - Math.abs(i - w / 2) / (w / 2))); px(c, cx + x0 + i, cy + 3 - hh, 1, hh, i < w / 2 ? '#8c877b' : '#6f6a5e'); px(c, cx + x0 + i, cy + 3 - hh, 1, Math.min(3, hh), '#eef2f6'); } px(c, cx, cy - 1, 1, 5, '#8a6238'); px(c, cx - 2, cy - 1, 4, 1, '#c84a3a'); px(c, cx - 8, cy + 3, 18, 1, SH); break;
+    default: stein(cx - 2, cy - 2, 4, 4);
   }
 }
 function ortBild(o, reiche) {
   if (o.art === 'sonder') {
-    const S = 48, c0 = document.createElement('canvas'); c0.width = S; c0.height = S;
-    const c = c0.getContext('2d'); c.fillStyle = 'rgba(160,140,100,.25)'; c.beginPath(); c.ellipse(S / 2, S / 2 + 6, 15, 7, 0, 0, 7); c.fill();
+    const S = 32, c0 = document.createElement('canvas'); c0.width = S; c0.height = S;
+    const c = c0.getContext('2d'); c.fillStyle = 'rgba(150,130,90,.22)'; c.beginPath(); c.ellipse(S / 2, S / 2 + 3, 11, 5, 0, 0, 7); c.fill();
     sonderBild(c, S / 2, S / 2, (o.spezial || [])[0], rng(hstr(o.id)));
     return { cv: c0, S, r: ortRadius(o) };
   }
@@ -174,16 +186,90 @@ function ortBild(o, reiche) {
   return { cv: c0, S, r };
 }
 
-/* ───────── Position eines Spielers unterwegs ───────── */
+/* ───────── Wegnetz: Figuren laufen auf den Straßen, nicht quer durchs Gelände ───────── */
 const lerp = (a, b, t) => a + (b - a) * t;
+let NETZ = null; const ROUTEN = new Map();
+const plen = (pts) => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; };
+export function setzeWegnetz(wege, orte) {
+  if (!wege?.length) return;
+  const knoten = new Map(orte.map((o) => [o.id, { x: o.x, y: o.y, r: ortRadius(o), kanten: [] }])), kanten = [];
+  for (const w of wege) { if (!knoten.has(w.a) || !knoten.has(w.b) || w.pts.length < 2) continue; const k = { a: w.a, b: w.b, pts: w.pts, L: plen(w.pts) }; kanten.push(k); knoten.get(w.a).kanten.push(k); knoten.get(w.b).kanten.push(k); }
+  NETZ = { knoten, kanten }; ROUTEN.clear();
+}
+// Nächster Punkt auf einer Straße (oder ein Ort, wenn man mitten drin steht)
+function andocken(x, y) {
+  for (const [id, n] of NETZ.knoten) if (n.kanten.length && Math.hypot(n.x - x, n.y - y) < n.r * 1.1) return { ort: id, d: 0 };
+  let best = null;
+  for (const k of NETZ.kanten) for (let i = 0; i < k.pts.length - 1; i++) {
+    const [ax, ay] = k.pts[i], [bx, by] = k.pts[i + 1], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+    const qx = ax + dx * u, qy = ay + dy * u, d = Math.hypot(qx - x, qy - y);
+    if (!best || d < best.d) best = { k, i, q: [qx, qy], d };
+  }
+  return best;
+}
+// Kürzester Weg über die Straßen von (x0,y0) nach (x1,y1) – als Punktliste
+export function route(x0, y0, x1, y1) {
+  const direkt = [[x0, y0], [x1, y1]], D = Math.hypot(x1 - x0, y1 - y0);
+  if (!NETZ || D < 40) return direkt;
+  const key = [x0, y0, x1, y1].map(Math.round).join(','); const alt = ROUTEN.get(key); if (alt) return alt;
+  const s = andocken(x0, y0), e = andocken(x1, y1); let erg = direkt;
+  if (s && e && s.d < 420 && e.d < 420) {
+    // Virtuelle Knoten S und E hängen an den Enden ihrer Straße
+    const nachbarn = (h) => { if (h.ort) return [{ zu: h.ort, pts: [] }]; const p = h.k.pts; return [{ zu: h.k.a, pts: [h.q, ...p.slice(0, h.i + 1).reverse()] }, { zu: h.k.b, pts: [h.q, ...p.slice(h.i + 1)] }]; };
+    const dist = new Map(), vor = new Map(), offen = new Set();
+    for (const n of nachbarn(s)) { const L = plen(n.pts); if (!dist.has(n.zu) || L < dist.get(n.zu)) { dist.set(n.zu, L); vor.set(n.zu, { von: 'S', pts: n.pts }); offen.add(n.zu); } }
+    const ende = new Map(nachbarn(e).map((n) => [n.zu, n.pts.slice().reverse()]));
+    let bestL = Infinity, bestId = null, gleich = null;
+    if (!s.ort && !e.ort && s.k === e.k) { const p = s.k.pts, [i, j] = [s.i, e.i]; const mitte = i <= j ? [s.q, ...p.slice(i + 1, j + 1), e.q] : [s.q, ...p.slice(j + 1, i + 1).reverse(), e.q]; gleich = mitte; bestL = plen(mitte); }
+    while (offen.size) {
+      let id = null, dm = Infinity; for (const k of offen) if (dist.get(k) < dm) { dm = dist.get(k); id = k; }
+      offen.delete(id); if (dm >= bestL) break;
+      if (ende.has(id)) { const L = dm + plen(ende.get(id)); if (L < bestL) { bestL = L; bestId = id; gleich = null; } }
+      for (const k of NETZ.knoten.get(id)?.kanten || []) { const zu = k.a === id ? k.b : k.a, L = dm + k.L; if (L < (dist.get(zu) ?? Infinity)) { dist.set(zu, L); vor.set(zu, { von: id, pts: k.a === id ? k.pts : k.pts.slice().reverse() }); offen.add(zu); } }
+    }
+    let weg = null;
+    if (gleich) weg = gleich;
+    else if (bestId) { const teile = [ende.get(bestId)]; let id = bestId; while (id !== 'S') { const v = vor.get(id); teile.unshift(v.pts); id = v.von; } weg = teile.flat(); }
+    // Nur nehmen, wenn die Straße kein absurder Umweg ist
+    if (weg && weg.length > 1 && bestL + s.d + e.d < D * 2.6 + 120) erg = [[x0, y0], ...weg, [x1, y1]].filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 0.5);
+  }
+  const cum = [0]; for (let i = 1; i < erg.length; i++) cum.push(cum[i - 1] + Math.hypot(erg[i][0] - erg[i - 1][0], erg[i][1] - erg[i - 1][1]));
+  erg.cum = cum; if (ROUTEN.size > 300) ROUTEN.clear(); ROUTEN.set(key, erg); return erg;
+}
+// Punkt bei Anteil t (0…1) entlang der Route, dazu Laufrichtung und der schon gegangene Teil
+function aufRoute(r, t) {
+  const cum = r.cum || [0, Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1])], L = cum[cum.length - 1] || 1, ziel = t * L;
+  let i = 0; while (i < cum.length - 2 && cum[i + 1] < ziel) i++;
+  const seg = cum[i + 1] - cum[i] || 1, u = Math.max(0, Math.min(1, (ziel - cum[i]) / seg)), x = lerp(r[i][0], r[i + 1][0], u), y = lerp(r[i][1], r[i + 1][1], u);
+  return { x, y, dx: r[i + 1][0] - r[i][0], i, gegangen: [...r.slice(0, i + 1), [x, y]], rest: [[x, y], ...r.slice(i + 1)], L };
+}
+
+// Straßen zwischen den Orten (im Worker gerechnet) – für Karte und Reisefenster gleich
+let wegeLaeuft = null;
+export function wegeBerechnen(daten) {
+  if (wegeLaeuft) return wegeLaeuft;
+  wegeLaeuft = (async () => {
+    const orte = daten.orte, paare = new Set(), idx = new Map(orte.map((o, i) => [o.id, i]));
+    orte.forEach((o, i) => { orte.map((q, j) => [j, Math.hypot(q.x - o.x, q.y - o.y)]).filter(([j, d]) => j !== i && d < 950).sort((a, b) => a[1] - b[1]).slice(0, 2).forEach(([j]) => paare.add([Math.min(i, j), Math.max(i, j)].join(','))); });
+    for (const b of daten.beziehungen || []) if (['handel', 'buendnis'].includes(b.art) && idx.has(b.a) && idx.has(b.b)) { const i = idx.get(b.a), j = idx.get(b.b); if (Math.hypot(orte[i].x - orte[j].x, orte[i].y - orte[j].y) < 1700) paare.add([Math.min(i, j), Math.max(i, j)].join(',')); }
+    const list = [...paare].map((x) => x.split(',').map(Number)).sort((a, b) => Math.hypot(orte[a[0]].x - orte[a[1]].x, orte[a[0]].y - orte[a[1]].y) - Math.hypot(orte[b[0]].x - orte[b[1]].x, orte[b[0]].y - orte[b[1]].y));
+    startWorker(); if (!worker) return null;
+    const r = await job({ typ: 'wege', orte: orte.map((o) => ({ id: o.id, x: o.x, y: o.y })), paare: list, w: WELT.w, h: WELT.h });
+    if (r.fehler || !r.wege) { console.warn('Wege:', r.fehler); wegeLaeuft = null; return null; }
+    setzeWegnetz(r.wege, orte); return r.wege;
+  })();
+  return wegeLaeuft;
+}
+
+/* ───────── Position eines Spielers unterwegs ───────── */
 export function spielerPos(sp, orte, jetzt = Date.now()) {
   const home = orte.find((o) => o.id === sp.ort); if (!home) return null;
   const u = sp.unterwegs; if (!u || u.daheim) return { x: home.x, y: home.y + 8, home, unterwegs: false, daheim: true, gegend: 'zu Hause in ' + home.name };
-  // Live: Start- und Zielpunkt mit Zeiten → Position wird jeden Frame aus der Uhrzeit berechnet
+  // Live: Start- und Zielpunkt mit Zeiten → Position wird jeden Frame aus der Uhrzeit berechnet, entlang der Straßen
   if (u.von_pos && u.nach_pos && u.ab && u.bis) {
     const ab = Date.parse(u.ab), bis = Date.parse(u.bis), t = bis > ab ? Math.max(0, Math.min(1, (jetzt - ab) / (bis - ab))) : 1;
-    const x = lerp(u.von_pos.x, u.nach_pos.x, t), y = lerp(u.von_pos.y, u.nach_pos.y, t);
-    return { x, y, home, ziel: [u.nach_pos.x, u.nach_pos.y], von: [u.von_pos.x, u.von_pos.y], t, live: t < 1, bis, pfad: [[u.von_pos.x, u.von_pos.y], [x, y]], unterwegs: true, gegend: gegend(x, y, orte) };
+    const r = route(u.von_pos.x, u.von_pos.y, u.nach_pos.x, u.nach_pos.y), a = aufRoute(r, t);
+    return { x: a.x, y: a.y, richtung: a.dx < -0.01 ? -1 : 1, home, ziel: [u.nach_pos.x, u.nach_pos.y], von: [u.von_pos.x, u.von_pos.y], t, live: t < 1, bis, route: r, gegangen: a.gegangen, rest: a.rest, pfad: a.gegangen, unterwegs: true, gegend: gegend(a.x, a.y, orte) };
   }
   if (u.pos) { const x = u.pos.x, y = u.pos.y; return { x, y, home, ziel: [x, y], t: 1, pfad: [[x, y]], unterwegs: true, gegend: gegend(x, y, orte) }; }
   const seed = u.seed || 0.5, a = seed * Math.PI * 2, dist = u.dist || 150;
@@ -224,8 +310,11 @@ export function gegend(x, y, orte) {
 
 /* ───────── Kleine Pixel-Figur ───────── */
 function figur(c, x, y, t, farbe) {
-  const b = Math.round(Math.sin(t / 180) * 1);
-  px(c, x - 2, y + 4, 5, 1, 'rgba(0,0,0,.35)'); px(c, x - 1, y - 4 + b, 3, 3, '#f0c8a0'); px(c, x - 2, y - 1 + b, 5, 4, farbe || '#3f6a3a'); px(c, x - 1, y + 3, 1, 2, '#3a2a1e'); px(c, x + 1, y + 3, 1, 2, '#3a2a1e'); px(c, x + 3, y - 3 + b, 1, 7, '#7a5a36');
+  // läuft: Schritte im Wechsel, leichtes Wippen; steht: ruhig
+  const geht = t > 0, schritt = geht ? Math.floor(t / 170) % 2 : 0, b = geht ? (schritt ? 0 : -1) : 0;
+  px(c, x - 2, y + 4, 5, 1, 'rgba(0,0,0,.35)'); px(c, x - 1, y - 4 + b, 3, 3, '#f0c8a0'); px(c, x - 2, y - 1 + b, 5, 4, farbe || '#3f6a3a');
+  if (geht) { px(c, x - 1 - schritt, y + 3, 1, 2, '#3a2a1e'); px(c, x + 1 + (1 - schritt), y + 3, 1, 2, '#3a2a1e'); } else { px(c, x - 1, y + 3, 1, 2, '#3a2a1e'); px(c, x + 1, y + 3, 1, 2, '#3a2a1e'); }
+  px(c, x + 3, y - 3 + b, 1, 7, '#7a5a36');
 }
 
 /* ───────── Die Karte ───────── */
@@ -243,10 +332,12 @@ export class Weltkarte {
     el.innerHTML = `<canvas class="wk-cv"></canvas>
       <div class="wk-top"><div class="wk-titel"><b>${ESC(WELT.name)}</b><span class="small">Die Weltkarte – für alle gleich, und sie lebt</span></div>
         <div class="wk-chips"></div>
-        <div class="wk-zoom"><button class="px-btn icon" data-z="in" title="Näher">+</button><button class="px-btn icon" data-z="out" title="Weiter weg">−</button><button class="px-btn icon" data-z="ich" title="Mich zentrieren und folgen">⌖</button><button class="px-btn icon" data-z="home" title="Zu meinem Dorf">⌂</button><button class="px-btn icon" data-z="all" title="Ganze Karte">◎</button><button class="px-btn icon wk-close" title="Schließen">✕</button></div></div>
+        <div class="wk-zoom"><button class="px-btn icon" data-z="in" title="Näher">+</button><button class="px-btn icon" data-z="out" title="Weiter weg">−</button><button class="px-btn icon" data-z="all" title="Ganze Karte">◎</button><button class="px-btn icon wk-close" title="Schließen">✕</button></div></div>
+      <div class="wk-wo"><div class="wk-wo-txt" data-z="ich" title="Zu dir springen"></div><div class="wk-wo-knoepfe"><button class="px-btn" data-z="ich" title="Zu dir – die Karte folgt dir dann">⌖ Wo bin ich?</button><button class="px-btn" data-z="home" title="Zu deinem Dorf">⌂ Mein Dorf</button></div></div>
       <div class="wk-karte" hidden></div><div class="wk-chronik" hidden></div><div class="wk-laden small">Die Karte wird gezeichnet …</div><div class="wk-tip" hidden></div>`;
     document.body.append(el); this.el = el; this.cv = el.querySelector('.wk-cv'); this.c = this.cv.getContext('2d');
     el.querySelector('.wk-close').onclick = () => this.schliessen();
+    el.querySelector('.wk-wo').onclick = (e) => { const z = e.target.closest('[data-z]')?.dataset.z; if (z === 'home') { this.folgen = false; this.zuMeinemDorf(); } else if (z === 'ich') this.michZentrieren(); };
     el.querySelector('.wk-zoom').onclick = (e) => { const z = e.target.closest('[data-z]')?.dataset.z; if (!z) return; if (z === 'in') this.zoomUm(1.6); else if (z === 'out') this.zoomUm(1 / 1.6); else if (z === 'home') { this.folgen = false; this.zuMeinemDorf(); } else if (z === 'ich') this.michZentrieren(); else { this.folgen = false; this.alles(); } };
     const chips = el.querySelector('.wk-chips');
     const CH = [['reiche', 'Reiche'], ['handel', 'Handel & Bündnisse'], ['spannung', 'Spannungen'], ['ereignisse', 'Ereignisse'], ['spieler', 'Spieler'], ['wege', 'Straßen']];
@@ -281,11 +372,11 @@ export class Weltkarte {
   minS() { return Math.min(this.W / WELT.w, this.H / WELT.h) * 0.92; }
   klemmen() { this.s = Math.max(this.minS(), Math.min(3.6, this.s)); const hw = this.W / 2 / this.s, hh = this.H / 2 / this.s; this.cx = Math.max(Math.min(hw - 150, WELT.w / 2), Math.min(Math.max(WELT.w - hw + 150, WELT.w / 2), this.cx)); this.cy = Math.max(Math.min(hh - 150, WELT.h / 2), Math.min(Math.max(WELT.h - hh + 150, WELT.h / 2), this.cy)); }
   zoomUm(f, sx = this.W / 2, sy = this.H / 2) { const wx = this.cx + (sx - this.W / 2) / this.s, wy = this.cy + (sy - this.H / 2) / this.s; this.s *= f; this.klemmen(); this.cx = wx - (sx - this.W / 2) / this.s; this.cy = wy - (sy - this.H / 2) / this.s; this.klemmen(); }
-  flieg(x, y, s) { this.ziel = { x, y, s: s ?? this.s, t0: performance.now(), x0: this.cx, y0: this.cy, s0: this.s }; }
+  flieg(x, y, s) { const d = Math.hypot(x - this.cx, y - this.cy) * Math.min(this.s, s ?? this.s); this.ziel = { x, y, s: s ?? this.s, t0: performance.now(), x0: this.cx, y0: this.cy, s0: this.s, dauer: Math.max(700, Math.min(1600, 500 + d * 0.6)) }; return this.ziel.dauer; }
   alles() { this.flieg(WELT.w / 2, WELT.h / 2, this.minS()); }
   michZentrieren() {
     const me = this.daten?.spieler.find((x) => x.ich), pos = me && spielerPos(me, this.daten.orte, Date.now() + (this.zeit || 0)); if (!pos) return;
-    this.folgen = false; this.flieg(pos.x, pos.y, Math.max(this.s, 1.6)); setTimeout(() => { if (!this.pointers.size) this.folgen = true; }, 720);
+    this.folgen = false; const ms = this.flieg(pos.x, pos.y, Math.max(this.s, 1.6)); setTimeout(() => { if (!this.pointers.size) this.folgen = true; }, ms + 20);
   }
   meinOrt() { return this.daten?.orte.find((o) => o.spieler?.ich); }
   zuMeinemDorf() { const p = this.daten?.spieler.find((x) => x.ich); const o = this.meinOrt() || (p && this.byId?.get(p.ort)); if (o) { this.folgen = false; this.flieg(o.x, o.y, Math.max(this.s, 1.4)); } }
@@ -350,21 +441,14 @@ export class Weltkarte {
     this.reichMitte = Object.entries(sum).filter(([k, v]) => k !== 'frei' && v[2] > 40).map(([k, v]) => ({ k, x: v[0] / v[2], y: v[1] / v[2], n: v[2] }));
   }
   async berechneWege() {
-    const orte = this.daten.orte, paare = new Set(), idx = new Map(orte.map((o, i) => [o.id, i]));
-    orte.forEach((o, i) => { orte.map((q, j) => [j, Math.hypot(q.x - o.x, q.y - o.y)]).filter(([j, d]) => j !== i && d < 950).sort((a, b) => a[1] - b[1]).slice(0, 2).forEach(([j]) => paare.add([Math.min(i, j), Math.max(i, j)].join(','))); });
-    for (const b of this.daten.beziehungen) if (['handel', 'buendnis'].includes(b.art) && idx.has(b.a) && idx.has(b.b)) { const i = idx.get(b.a), j = idx.get(b.b); if (Math.hypot(orte[i].x - orte[j].x, orte[i].y - orte[j].y) < 1700) paare.add([Math.min(i, j), Math.max(i, j)].join(',')); }
-    const list = [...paare].map((s) => s.split(',').map(Number)).sort((a, b) => Math.hypot(orte[a[0]].x - orte[a[1]].x, orte[a[0]].y - orte[a[1]].y) - Math.hypot(orte[b[0]].x - orte[b[1]].x, orte[b[0]].y - orte[b[1]].y));
-    startWorker();
-    if (!worker) return;
-    const r = await job({ typ: 'wege', orte: orte.map((o) => ({ id: o.id, x: o.x, y: o.y })), paare: list, w: WELT.w, h: WELT.h });
-    if (r.fehler) console.warn('Wege:', r.fehler);
-    if (r.wege) { this.wege = r.wege; this.wegIndex = new Map(); for (const w of r.wege) { this.wegIndex.set(w.a + '>' + w.b, w.pts); this.wegIndex.set(w.b + '>' + w.a, w.pts.slice().reverse()); } }
+    const w = await wegeBerechnen(this.daten); if (!w) return;
+    this.wege = w; this.wegIndex = new Map(); for (const x of w) { this.wegIndex.set(x.a + '>' + x.b, x.pts); this.wegIndex.set(x.b + '>' + x.a, x.pts.slice().reverse()); }
   }
 
   /* ───────── Zeichnen ───────── */
   zeichne(t) {
     const c = this.c, d = this.dpr; c.setTransform(d, 0, 0, d, 0, 0); c.imageSmoothingEnabled = false;
-    if (this.ziel) { const k = Math.min(1, (t - this.ziel.t0) / 700), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; this.cx = lerp(this.ziel.x0, this.ziel.x, e); this.cy = lerp(this.ziel.y0, this.ziel.y, e); this.s = Math.exp(lerp(Math.log(this.ziel.s0), Math.log(this.ziel.s), e)); this.klemmen(); if (k >= 1) this.ziel = null; }
+    if (this.ziel) { const k = Math.min(1, (t - this.ziel.t0) / (this.ziel.dauer || 700)), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; this.cx = lerp(this.ziel.x0, this.ziel.x, e); this.cy = lerp(this.ziel.y0, this.ziel.y, e); this.s = Math.exp(lerp(Math.log(this.ziel.s0), Math.log(this.ziel.s), e)); this.klemmen(); if (k >= 1) this.ziel = null; }
     // Live-Positionen aller Spieler (jeden Frame aus der Uhrzeit)
     const jetzt = Date.now() + (this.zeit || 0);
     this.posCache = new Map((this.daten?.spieler || []).map((p) => [p.name, spielerPos(p, this.daten.orte, jetzt)]));
@@ -396,6 +480,27 @@ export class Weltkarte {
     if (this.zeige.spieler) this.zeichneSpieler(c, s, t);
     this.zeichneNamen(c, s);
     this.zeichneRose(c);
+    this.ichPfeil = null; this.zeichneIch(c, t, jetzt);
+  }
+  // Wo bin ich? Statuszeile unten und ein Pfeil am Rand, wenn man außerhalb des Bildes ist
+  zeichneIch(c, t, jetzt) {
+    const me = this.daten.spieler.find((p) => p.ich), pos = me && this.posCache.get(me.name); if (!pos) return;
+    const txt = this.el.querySelector('.wk-wo-txt');
+    const neu = pos.daheim ? `<b>Du</b> bist zu Hause in ${ESC(pos.home.name)}.`
+      : `<b>Du</b> bist ${pos.live ? 'unterwegs ' : ''}${ESC(pos.gegend)}${me.unterwegs?.titel ? ` – <i>${ESC(me.unterwegs.titel)}</i>` : ''}${pos.live ? ` · noch ${Math.max(1, Math.round((pos.bis - jetzt) / 60000))} Min.` : ''}`;
+    if (txt.dataset.h !== neu) { txt.innerHTML = '📍 ' + neu; txt.dataset.h = neu; }
+    const x = this.sx(pos.x), y = this.sy(pos.y), m = 34;
+    if (x > -10 && x < this.W + 10 && y > -10 && y < this.H + 10) return;
+    const cx = this.W / 2, cy = this.H / 2, a = Math.atan2(y - cy, x - cx), fx = Math.cos(a), fy = Math.sin(a);
+    const f = Math.min(fx ? (this.W / 2 - m) / Math.abs(fx) : 1e9, fy ? (this.H / 2 - m - 40) / Math.abs(fy) : 1e9), ax = cx + fx * f, ay = cy + fy * f;
+    const p = 0.75 + 0.25 * Math.sin(t / 260);
+    c.save(); c.translate(ax, ay); c.rotate(a);
+    c.fillStyle = 'rgba(28,20,12,.8)'; c.beginPath(); c.arc(0, 0, 15, 0, 7); c.fill();
+    c.strokeStyle = `rgba(255,214,90,${p})`; c.lineWidth = 2; c.stroke();
+    c.fillStyle = '#ffd65a'; c.beginPath(); c.moveTo(11, 0); c.lineTo(1, -7); c.lineTo(1, 7); c.fill();
+    c.restore();
+    this.schild(c, 'Du', ax - fx * 26, ay - fy * 26 + 1, 11, '#ffe9a8');
+    this.ichPfeil = { x: ax, y: ay };
   }
   zeichneWege(c, s) {
     c.lineCap = 'round'; c.lineJoin = 'round';
@@ -419,11 +524,12 @@ export class Weltkarte {
       else if (this.zeige.spannung && r.art === 'rivalitaet') linie(a, b, 'rgba(240,140,50,.8)', 2, [8, 5]);
       else if (this.zeige.spannung && r.art === 'furcht') linie(a, b, 'rgba(120,100,140,.8)', 1.6, [1, 4]);
     }
+    this.schwertPos = [];
     if (this.zeige.spannung || this.zeige.ereignisse) for (const e of aktiv) {
       const a = this.byId.get(e.ort), b = this.byId.get(e.ziel); if (!a || !b) continue;
       linie(a, b, `rgba(220,40,30,${0.6 + 0.3 * Math.sin(t / 250)})`, 3.2, [10, 6], -t / 40);
       const [qx, qy] = this.kurve(a, b), mx = this.sx((a.x + b.x) / 2 * 0.5 + qx * 0.5), my = this.sy((a.y + b.y) / 2 * 0.5 + qy * 0.5);
-      this.schwerter(c, mx, my, 1 + 0.1 * Math.sin(t / 200));
+      this.schwerter(c, mx, my, 1 + 0.1 * Math.sin(t / 200)); this.schwertPos.push({ x: mx, y: my, e });
     }
     c.setLineDash([]);
   }
@@ -450,7 +556,7 @@ export class Weltkarte {
       }
       c.drawImage(b.cv, Math.round(x - sz / 2), Math.round(y - sz / 2), Math.round(sz), Math.round(sz));
       // Rauch aus Schornsteinen
-      if (s > 0.9) { const n = Math.min(6, 1 + Math.floor((o.haeuser || 0) / 10)), R = rng(hstr(o.id) + 3); for (let k = 0; k < n; k++) { const ox = (R() - 0.5) * b.r * 1.2, oy = (R() - 0.5) * b.r; for (let j = 0; j < 4; j++) { const ph = ((t / 2600 + j / 4 + R()) % 1); c.fillStyle = `rgba(230,230,225,${0.35 * (1 - ph)})`; c.beginPath(); c.arc(x + (ox + ph * 6 + Math.sin(ph * 6 + k) * 2) * s, y + (oy - 6 - ph * 16) * s, (1 + ph * 2.5) * s, 0, 7); c.fill(); } } }
+      if (s > 0.9 && (o.art !== 'sonder' || ['klause', 'alm', 'hexe', 'faehre', 'muehle'].includes((o.spezial || [])[0]))) { const n = o.art === 'sonder' ? 1 : Math.min(6, 1 + Math.floor((o.haeuser || 0) / 10)), R = rng(hstr(o.id) + 3); for (let k = 0; k < n; k++) { const ox = (R() - 0.5) * b.r * 1.2, oy = (R() - 0.5) * b.r; for (let j = 0; j < 4; j++) { const ph = ((t / 2600 + j / 4 + R()) % 1); c.fillStyle = `rgba(230,230,225,${0.35 * (1 - ph)})`; c.beginPath(); c.arc(x + (ox + ph * 6 + Math.sin(ph * 6 + k) * 2) * s, y + (oy - 6 - ph * 16) * s, (1 + ph * 2.5) * s, 0, 7); c.fill(); } } }
       if ((o.spezial || []).includes('leuchtturm') && s > 0.5) { const a = (Math.sin(t / 500) + 1) / 2; c.fillStyle = `rgba(255,230,140,${0.2 + 0.4 * a})`; c.beginPath(); c.arc(x - b.r * 0.9 * s + 1.5 * s, y - b.r * 0.2 * s - 3 * s, 8 * s, 0, 7); c.fill(); }
     }
   }
@@ -491,16 +597,19 @@ export class Weltkarte {
     for (const { p, pos, n } of liste) {
       // Weg: gegangener Teil durchgezogen, Rest gestrichelt bis zum Ziel
       if (pos.von && pos.live) {
-        c.lineWidth = 2; c.strokeStyle = p.ich ? 'rgba(255,220,120,.95)' : 'rgba(225,228,245,.85)';
-        c.beginPath(); c.moveTo(this.sx(pos.von[0]), this.sy(pos.von[1])); c.lineTo(this.sx(pos.x), this.sy(pos.y)); c.stroke();
-        c.setLineDash([4, 5]); c.beginPath(); c.moveTo(this.sx(pos.x), this.sy(pos.y)); c.lineTo(this.sx(pos.ziel[0]), this.sy(pos.ziel[1])); c.stroke(); c.setLineDash([]);
-        c.fillStyle = c.strokeStyle; c.beginPath(); c.arc(this.sx(pos.ziel[0]), this.sy(pos.ziel[1]), 3, 0, 7); c.fill();
+        const linie = (pts) => { c.beginPath(); pts.forEach(([px0, py0], i) => i ? c.lineTo(this.sx(px0), this.sy(py0)) : c.moveTo(this.sx(px0), this.sy(py0))); c.stroke(); };
+        c.lineCap = 'round'; c.lineJoin = 'round';
+        c.lineWidth = 4; c.strokeStyle = 'rgba(30,20,10,.35)'; linie(pos.gegangen);
+        c.lineWidth = 2; c.strokeStyle = p.ich ? 'rgba(255,220,120,.95)' : 'rgba(225,228,245,.85)'; linie(pos.gegangen);
+        c.setLineDash([4, 5]); linie(pos.rest); c.setLineDash([]);
+        const zx = this.sx(pos.ziel[0]), zy = this.sy(pos.ziel[1]);
+        c.fillStyle = 'rgba(30,20,10,.6)'; c.beginPath(); c.arc(zx, zy, 4.5, 0, 7); c.fill(); c.fillStyle = c.strokeStyle; c.beginPath(); c.arc(zx, zy, 3, 0, 7); c.fill();
       } else if (pos.pfad && pos.unterwegs && pos.pfad.length > 2) { c.beginPath(); pos.pfad.forEach(([x, y], i) => i ? c.lineTo(this.sx(x), this.sy(y)) : c.moveTo(this.sx(x), this.sy(y))); c.strokeStyle = p.ich ? 'rgba(255,220,120,.9)' : 'rgba(220,220,240,.8)'; c.lineWidth = 2; c.setLineDash([4, 4]); c.stroke(); c.setLineDash([]); }
       const off = n ? [[0, 0], [10, 2], [-10, 2], [5, 9], [-5, 9], [15, 8], [-15, 8]][n % 7] : [0, 0];
       const x = this.sx(pos.x) + off[0] * k / 3, y = this.sy(pos.y) + off[1] * k / 3;
       if (p.ich) { c.strokeStyle = `rgba(255,214,90,${0.5 + 0.4 * Math.sin(t / 300)})`; c.lineWidth = 2; c.beginPath(); c.arc(x, y - 2, 9 * k / 2 + 3, 0, 7); c.stroke(); }
       // Figur (läuft nur, wenn sie wirklich unterwegs ist)
-      c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(k / 2, k / 2); figur(c, 0, -2, pos.live ? t : 0, p.ich ? '#3f6a3a' : '#4a5a8a'); c.restore();
+      c.save(); c.translate(Math.round(x), Math.round(y)); c.scale((k / 2) * (pos.richtung || 1), k / 2); figur(c, 0, -2, pos.live ? t : 0, p.ich ? '#3f6a3a' : '#4a5a8a'); c.restore();
       if (s >= 0.45 || p.ich) this.schild(c, p.name + (p.ich ? ' (du)' : ''), x, y - 12 * k / 2 - 6, s < 0.8 ? 10 : 12, p.ich ? '#ffe9a8' : '#e8ecf8');
     }
   }
@@ -536,12 +645,13 @@ export class Weltkarte {
     function o2(o) { return (o.spieler?.ich ? -1 : rang[o.art]); }
   }
   zeichneRose(c) {
-    const x = 54, y = this.H - 64; c.save(); c.translate(x, y); c.globalAlpha = 0.85;
+    const x = 54, y = this.H - 64;
+    if (this.W >= 560) { c.save(); c.translate(x, y); c.globalAlpha = 0.85;
     c.fillStyle = 'rgba(244,236,216,.65)'; c.beginPath(); c.arc(0, 0, 30, 0, 7); c.fill(); c.strokeStyle = '#4a3420'; c.lineWidth = 1; c.stroke();
     for (let k = 0; k < 4; k++) { c.rotate(Math.PI / 2); c.fillStyle = k === 3 ? '#a8301e' : '#4a3420'; c.beginPath(); c.moveTo(0, -26); c.lineTo(5, 0); c.lineTo(-5, 0); c.fill(); }
-    c.globalAlpha = 1; c.restore(); this.sperrtext(c, 'N', x, y - 38, 12, 0, '#4a3420');
+    c.globalAlpha = 1; c.restore(); this.sperrtext(c, 'N', x, y - 38, 12, 0, '#4a3420'); }
     // Maßstab: 500 Einheiten ≈ eine halbe Stunde zu Fuß (ganze Karte ≈ 4 Std.)
-    const L = 500 * this.s, bx = x + 50, by = this.H - 20; c.fillStyle = '#4a3420'; c.fillRect(bx, by, L, 3); c.fillStyle = '#f4ecd8'; c.fillRect(bx + L / 2, by, L / 2, 3);
+    const L = 500 * this.s, bx = this.W >= 560 ? x + 50 : 10, by = this.H - 20; c.fillStyle = '#4a3420'; c.fillRect(bx, by, L, 3); c.fillStyle = '#f4ecd8'; c.fillRect(bx + L / 2, by, L / 2, 3);
     c.font = '700 12px "Alegreya Sans", sans-serif'; c.textAlign = 'left'; c.fillStyle = '#3a2614'; c.fillText('½ Std. zu Fuß', bx, by - 9);
   }
 
@@ -553,7 +663,9 @@ export class Weltkarte {
     return best ? { ort: best } : null;
   }
   hover(sx, sy) {
-    const tip = this.el.querySelector('.wk-tip'), h = this.treffer(sx, sy);
+    const tip = this.el.querySelector('.wk-tip'), sw = (this.schwertPos || []).find((q) => Math.hypot(sx - q.x, sy - q.y) < 14);
+    if (sw) { this.cv.style.cursor = 'pointer'; tip.hidden = false; tip.style.left = sx + 14 + 'px'; tip.style.top = sy + 10 + 'px'; tip.innerHTML = `<b>Fehde</b> <span class="small">· ${ESC(this.byId.get(sw.e.ort)?.name || '')} gegen ${ESC(this.byId.get(sw.e.ziel)?.name || '')} – antippen, um mitzukämpfen</span>`; return; }
+    const h = this.treffer(sx, sy);
     this.cv.style.cursor = h ? 'pointer' : 'grab';
     if (!h) { tip.hidden = true; return; }
     tip.hidden = false; tip.style.left = sx + 14 + 'px'; tip.style.top = sy + 10 + 'px';
@@ -561,6 +673,8 @@ export class Weltkarte {
     else tip.innerHTML = `<b>${ESC(h.spieler.name)}</b> <span class="small">${h.pos.daheim ? '' : h.pos.live ? 'unterwegs ' : ''}${ESC(h.pos.gegend)}</span>`;
   }
   tippen(sx, sy) {
+    if (this.ichPfeil && Math.hypot(sx - this.ichPfeil.x, sy - this.ichPfeil.y) < 20) { this.ichPfeil = null; this.michZentrieren(); return; }
+    const sw = (this.schwertPos || []).find((q) => Math.hypot(sx - q.x, sy - q.y) < 14); if (sw) { this.sel = null; this.karteFehde(sw.e); return; }
     const h = this.treffer(sx, sy);
     if (h?.ort) { this.sel = h.ort.id; this.karte(h.ort); }
     else if (h?.spieler) { this.sel = null; this.karteSpieler(h.spieler, h.pos); }
@@ -598,6 +712,15 @@ export class Weltkarte {
     if (this.aktion) { try { this.aktion(o, box); } catch (e) { console.warn('Karte:', e); } }
     box.querySelectorAll('[data-ort]').forEach((li) => { li.onclick = () => { const z = this.byId.get(li.dataset.ort); if (z) { this.sel = z.id; this.flieg(z.x, z.y, Math.max(this.s, 0.9)); this.karte(z); } }; });
   }
+  karteFehde(e) {
+    const box = this.el.querySelector('.wk-karte'), a = this.byId.get(e.ort), b = this.byId.get(e.ziel); if (!a || !b) return;
+    const now = Date.now() + (this.zeit || 0), std = Math.max(1, Math.round((Date.parse(e.bis) - now) / 3600000));
+    box.innerHTML = `<button class="px-btn icon wk-x" title="Schließen">✕</button><span class="wk-art">Fehde</span><h3>${ESC(a.name)} gegen ${ESC(b.name)}</h3>
+      <p>${ESC(e.text)}</p><p class="small muted">Ausgetragen wird sie in etwa ${std} Std. Wer vorher für eine Seite kämpft, gibt den Ausschlag – und macht sich Freunde und Feinde. Kämpfen kannst du in dem Ort, für den du eintrittst.</p>
+      <div class="wk-fehde-seiten"><button class="px-btn" data-o="${ESC(a.id)}">⚔ Für ${ESC(a.name)}</button><button class="px-btn" data-o="${ESC(b.id)}">⚔ Für ${ESC(b.name)}</button></div>`;
+    box.hidden = false; box.querySelector('.wk-x').onclick = () => { box.hidden = true; };
+    box.querySelectorAll('[data-o]').forEach((bt) => { bt.onclick = () => { const o = this.byId.get(bt.dataset.o); this.sel = o.id; this.flieg(o.x, o.y, Math.max(this.s, 1.2)); this.karte(o); }; });
+  }
   karteSpieler(p, pos) {
     const box = this.el.querySelector('.wk-karte'), u = p.unterwegs;
     box.innerHTML = `<button class="px-btn icon wk-x">✕</button><span class="wk-art">${pos.daheim ? 'Zu Hause' : 'Unterwegs'}</span><h3>${ESC(p.name)}${p.ich ? ' (du)' : ''}</h3>
@@ -620,14 +743,16 @@ let reiseCache = null;
 export async function reiseDaten(db, frisch = false) {
   if (!frisch && reiseCache && Date.now() - reiseCache.t < 45000) return reiseCache.d;
   const { data } = await db.rpc('welt_karte'); if (!data) return null;
-  reiseCache = { t: Date.now(), d: data }; return data;
+  reiseCache = { t: Date.now(), d: data }; if (!NETZ) await Promise.race([wegeBerechnen(data), new Promise((r) => setTimeout(r, 2500))]); return data;
 }
 export function reiseZeichner(daten) {
   const me = daten?.spieler?.find((p) => p.ich); if (!me) return null;
-  const pos = spielerPos(me, daten.orte); if (!pos || !pos.unterwegs) return null;
+  const zeit = daten.jetzt ? Date.parse(daten.jetzt) - Date.now() : 0;
+  let pos = spielerPos(me, daten.orte); if (!pos || !pos.unterwegs) return null;
   const bilder = new Map(daten.orte.map((o) => [o.id, ortBild(o, daten.reiche)])), U = 1.6;
   let crop = null, cx = 0, cy = 0;
   return (c, W, H, t) => {
+    pos = spielerPos(me, daten.orte, Date.now() + zeit) || pos;
     if (!crop || Math.hypot(pos.x - cx, pos.y - cy) > 30) {
       cx = pos.x; cy = pos.y;
       const x0 = cx - (W / 2) * U, y0 = cy - (H / 2) * U, buf = zeichneAusschnitt(x0, y0, W, H, U, daten.orte.map((o) => ({ x: o.x, y: o.y, r: ortRadius(o) })));
@@ -636,10 +761,11 @@ export function reiseZeichner(daten) {
     c.imageSmoothingEnabled = false; c.drawImage(crop.cv, 0, 0);
     const X = (x) => (x - crop.x0) / U, Y = (y) => (y - crop.y0) / U;
     for (const o of daten.orte) { const b = bilder.get(o.id), x = X(o.x), y = Y(o.y), sz = b.S / U; if (x + sz < 0 || y + sz < 0 || x - sz > W || y - sz > H) continue; c.drawImage(b.cv, Math.round(x - sz / 2), Math.round(y - sz / 2), Math.round(sz), Math.round(sz)); c.font = '700 8px "Alegreya Sans", sans-serif'; c.textAlign = 'center'; c.lineWidth = 2; c.strokeStyle = 'rgba(20,14,8,.8)'; c.strokeText(o.name, x, y + b.r / U + 6); c.fillStyle = '#f4ecd8'; c.fillText(o.name, x, y + b.r / U + 6); }
+    if (pos.rest) { c.beginPath(); pos.rest.forEach(([x, y], i) => i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y))); c.strokeStyle = 'rgba(255,220,120,.6)'; c.lineWidth = 1; c.setLineDash([2, 3]); c.stroke(); c.setLineDash([]); }
     if (pos.pfad) { c.beginPath(); pos.pfad.forEach(([x, y], i) => i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y))); c.strokeStyle = 'rgba(255,220,120,.9)'; c.lineWidth = 1; c.setLineDash([2, 2]); c.stroke(); c.setLineDash([]); }
     const hx = Math.round(X(pos.x)), hy = Math.round(Y(pos.y));
     c.strokeStyle = `rgba(255,214,90,${0.5 + 0.4 * Math.sin(t / 300)})`; c.lineWidth = 1; c.beginPath(); c.arc(hx, hy - 1, 7, 0, 7); c.stroke();
-    figur(c, hx, hy - 1, t, '#3f6a3a');
+    c.save(); c.translate(hx, hy - 1); c.scale(pos.richtung || 1, 1); figur(c, 0, 0, pos.live === false ? 0 : t, '#3f6a3a'); c.restore();
     c.font = '700 8px "Alegreya Sans", sans-serif'; c.textAlign = 'left'; c.fillStyle = 'rgba(20,14,8,.65)'; c.fillRect(2, H - 12, Math.min(W - 4, c.measureText(pos.gegend).width + 8), 10);
     c.fillStyle = '#f4ecd8'; c.fillText(pos.gegend.charAt(0).toUpperCase() + pos.gegend.slice(1), 6, H - 4);
     return true;
