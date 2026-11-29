@@ -1706,14 +1706,14 @@ function renderOrteDipl(body) {
 }
 const ART_ORT = { dorf: 'Dorf', stadt: 'Stadt', grossstadt: 'Große Stadt', burg: 'Burg', kloster: 'Kloster' };
 function renderRangliste(body) {
-  body.append(p('Wer würde einen Krieg gewinnen? Im Hintergrund wird jedes Dorf gegen jedes gerechnet – mit allen Bewohnern, Mauern und Waffen. Genaue Zahlen verrät dir keiner.', 'muted small'));
+  body.append(p('Wer würde einen Krieg gewinnen? Im Hintergrund wird jeder Ort gegen jeden gerechnet – Dörfer, Burgen und Städte, mit allen Bewohnern, Kriegern, Mauern und Waffen. Gute Krieger zählen viel, aber gegen die Masse einer Stadt kommt ein Dorf nicht an. Genaue Zahlen verrät dir keiner.', 'muted small'));
   const ol = document.createElement('ol'); ol.className = 'rangliste'; body.append(ol); ol.append(p('…', 'muted small'));
   rangliste(true).then((data) => {
     ol.innerHTML = '';
     for (const d of data) {
       const li = document.createElement('li'); li.className = 'rang-' + d.stufe + (d.ich ? ' ich' : '');
       const pips = '<span class="rang-pips">' + Array.from({ length: 6 }, (_, i) => `<i class="${i < d.stufe ? 'on' : ''}"></i>`).join('') + '</span>';
-      li.innerHTML = `<span class="rang-nr">${d.rang}.</span><span class="rang-name"><b>${esc(d.name)}</b>${d.ich ? ' (dein Dorf)' : ''}${d.spieler && !d.ich ? ` <span class="small muted">· ${esc(d.spieler)}</span>` : ''}<br><span class="small"><span class="wk-dot" style="background:${esc(d.farbe || '#999')}"></span>${esc(d.reich || '')}</span></span><span class="rang-st">${esc(d.staerke)}${pips}</span>`;
+      li.innerHTML = `<span class="rang-nr">${d.rang}.</span><span class="rang-name"><b>${esc(d.name)}</b>${d.ich ? ' (dein Dorf)' : ''}${!d.ich && d.art && d.art !== 'dorf' ? ` <span class="small muted">· ${esc(ART_ORT[d.art] || d.art)}</span>` : ''}${d.herr ? ` <span class="small muted">· ♛ ${esc(d.herr)}</span>` : ''}${d.spieler && !d.ich ? ` <span class="small muted">· ${esc(d.spieler)}</span>` : ''}<br><span class="small"><span class="wk-dot" style="background:${esc(d.farbe || '#999')}"></span>${esc(d.reich || '')}</span></span><span class="rang-st">${esc(d.staerke)}${pips}</span>`;
       ol.append(li);
     }
   });
