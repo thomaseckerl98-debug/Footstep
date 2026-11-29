@@ -793,3 +793,11 @@ b.neg { color: #ff8a6a; }
 .wk-wo-knoepfe .px-btn { font-size: .85rem; padding: 5px 10px; white-space: nowrap; }
 @media (max-width: 700px) { .wk-wo { bottom: 34px; } .wk-wo-txt { font-size: .78rem; } body:has(.wk-karte:not([hidden])) .wk-wo { display: none; } }
 .wk-fehde-seiten { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+/* Diplomatie: Reiche */
+.reich-row { margin: 8px 0; padding: 8px 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.18); }
+.reich-row.mein { border-color: rgba(255,214,90,.55); background: rgba(255,214,90,.07); }
+.reich-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.reich-tag { font-size: .72rem; padding: 1px 6px; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; opacity: .9; }
+.reich-macht { height: 5px; background: rgba(255,255,255,.08); margin: 5px 0 3px; }
+.reich-macht i { display: block; height: 100%; }
+.reich-name { width: 100%; font: inherit; padding: 6px 8px; margin: 6px 0; }

@@ -13,7 +13,7 @@ import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=3';
 import { drawIcon } from './game/icons.js?v=5';
 import { SW, SH } from './game/chars.js?v=4';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=18';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=12';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=13';
 let weltkarte = null;
 import { playMinigame } from './game/minigames.js?v=2';
 import { playBattle } from './game/horde.js?v=11';
@@ -1731,9 +1731,9 @@ let diplReiter = 'leute';
 function renderDiplomatie(body) {
   const tabs = document.createElement('div'); tabs.className = 'dipl-tabs'; body.append(tabs);
   const inhalt = document.createElement('div'); body.append(inhalt);
-  const R = [['leute', 'Dorfbewohner'], ['orte', 'Dörfer & Städte'], ['handel', 'Handel'], ['herrschaft', 'Herrschaft'], ['rang', 'Rangliste']];
+  const R = [['leute', 'Dorfbewohner'], ['orte', 'Dörfer & Städte'], ['handel', 'Handel'], ['herrschaft', 'Herrschaft'], ['reiche', 'Reiche'], ['rang', 'Rangliste']];
   const zeig = (id) => { diplReiter = id; tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.r === id)); inhalt.innerHTML = '';
-    if (id === 'leute') renderPeople(inhalt); else if (id === 'orte') renderOrteDipl(inhalt); else if (id === 'handel') renderHandel(inhalt); else if (id === 'herrschaft') renderHerrschaft(inhalt); else renderRangliste(inhalt); };
+    if (id === 'leute') renderPeople(inhalt); else if (id === 'orte') renderOrteDipl(inhalt); else if (id === 'handel') renderHandel(inhalt); else if (id === 'herrschaft') renderHerrschaft(inhalt); else if (id === 'reiche') renderReiche(inhalt); else renderRangliste(inhalt); };
   for (const [id, name] of R) { const b = btn(name, false, () => zeig(id)); b.dataset.r = id; tabs.append(b); }
   zeig(diplReiter);
 }
@@ -1847,6 +1847,51 @@ function renderHerrschaft(body) {
       r.append(f); box.append(r);
     }
   });
+}
+// Reiche: Macht, Bündnisse, und wer ein ganzes Reich übernehmen kann
+function renderReiche(body) {
+  body.append(p('Wer im selben Reich lebt, ist sich näher: Streit verfliegt schneller, Freundschaft wächst leichter, und bei Angriffen schicken Orte des Reichs eher Bewaffnete. Ein ganzes Reich fällt, wenn sein Sitz und mehr als die Hälfte seiner Orte erobert sind – dann könnt ihr es ins eigene Reich eingliedern, oder wer selbst die Mehrheit hält, ruft ein eigenes Reich aus. Wird ein Reich zu mächtig, verbünden sich die anderen gegen es, und in großen Reichen spalten sich ferne Orte ab.', 'muted small'));
+  const box = document.createElement('div'); body.append(box); box.append(p('…', 'muted small'));
+  db.rpc('reiche_status').then(({ data: d, error }) => {
+    box.innerHTML = ''; if (error || !d) { box.append(p(esc(error?.message || 'Konnte die Reiche nicht laden.'), 'muted small')); return; }
+    const max = Math.max(1, ...d.reiche.map((r) => r.macht));
+    for (const r of d.reiche) {
+      const zeile = document.createElement('div'); zeile.className = 'reich-row' + (r.mein ? ' mein' : '');
+      const tags = [r.mein ? 'dein Reich' : '', r.buendnis ? 'verbündet' : '', r.rivalitaet ? 'verfeindet' : '', r.bund_gegen ? 'im Bund gegen ' + r.bund_gegen : '',
+        r.herkunft === 'abtruennig' ? 'abgespalten' : '', r.herkunft === 'spieler' ? 'von einem Spieler gegründet' : ''].filter(Boolean);
+      zeile.innerHTML = `<div class="reich-kopf"><span class="wk-dot" style="background:${esc(r.farbe || '#999')}"></span><b>${esc(r.name)}</b>${tags.map((t) => `<span class="reich-tag">${esc(t)}</span>`).join('')}</div>
+        <div class="small">${esc(r.herrscher || '')} · Sitz: ${esc(r.sitz_name || '–')} · ${r.orte} ${r.orte === 1 ? 'Ort' : 'Orte'}${r.spielerdoerfer ? ` (${r.spielerdoerfer} Spielerdörfer)` : ''}</div>
+        <div class="reich-macht" title="Macht: Bewohner und Orte"><i style="width:${Math.round((r.macht / max) * 100)}%;background:${esc(r.farbe || '#999')}"></i></div>`;
+      if (!r.mein) {
+        const k = r.wir || r.ich, kz = (x) => `${x.gehalten} von ${x.gesamt} Orten${x.sitz ? ', Sitz gehalten' : ', Sitz nicht gehalten'}`;
+        if (r.wir) zeile.append(p(`Dein Reich hält: ${kz(r.wir)}${r.ich && r.ich.gehalten !== r.wir.gehalten ? ` · du selbst: ${r.ich.gehalten}` : ''}`, 'small'));
+        else if (r.ich) zeile.append(p(`Du hältst: ${kz(r.ich)}`, 'small'));
+        const knoepfe = document.createElement('div'); knoepfe.className = 'row';
+        if (r.wir) { const b = btn(`In ${d.mein_name} eingliedern`, true, () => reichUebernehmen(r, 'eingliedern', d)); b.disabled = !r.wir.ok; knoepfe.append(b); }
+        if (r.ich) { const b = btn('Eigenes Reich ausrufen', false, () => reichUebernehmen(r, 'gruenden', d)); b.disabled = !r.ich.ok; knoepfe.append(b); }
+        if (k && (r.wir?.ok || r.ich?.ok)) zeile.append(knoepfe); else if (k) { zeile.append(knoepfe); zeile.append(p(`Nötig: der Sitz ${r.sitz_name} und mehr als ${Math.floor(k.gesamt / 2)} Orte – erobern über die Karte (Rechtsklick → „Erobern“).`, 'muted small')); }
+      }
+      box.append(zeile);
+    }
+  });
+}
+async function reichUebernehmen(r, modus, d) {
+  let name = null, heim = false;
+  if (modus === 'gruenden') {
+    const ov = document.createElement('div'); ov.className = 'amt-overlay ui auf';
+    const box = document.createElement('div'); box.className = 'amt-rolle auf'; ov.append(box); document.body.append(ov);
+    box.append(h3('Ein eigenes Reich ausrufen'), p(`Die Orte von ${r.name} schwören dir die Treue. Wie soll dein Reich heißen?`, 'small'));
+    const inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 40; inp.placeholder = 'z. B. Herzogtum Tannenwacht'; inp.className = 'reich-name';
+    const cb = document.createElement('label'); cb.className = 'small'; cb.innerHTML = `<input type="checkbox"> Mein eigenes Dorf tritt dem neuen Reich bei (und verlässt ${esc(d.mein_name || 'sein Reich')})`;
+    box.append(inp, cb);
+    const ok = await new Promise((res) => { box.append(row(btn('Ausrufen', true, () => res(true)), btn('Abbrechen', false, () => res(false)))); ov.onclick = (e) => { if (e.target === ov) res(false); }; setTimeout(() => inp.focus(), 50); });
+    name = inp.value.trim(); heim = cb.querySelector('input').checked; ov.remove();
+    if (!ok) return;
+  } else if (!(await bestaetige({ titel: `${r.name} eingliedern?`, text: `Alle Orte von ${r.name} gehören danach zu ${d.mein_name}. ${r.herrscher} wird abgesetzt, das Reich verschwindet von der Karte.`, ja: 'Eingliedern' }))) return;
+  const { data, error } = await db.rpc('reich_uebernehmen', { p_reich: r.id, p_modus: modus, p_name: name, p_heim: heim });
+  if (error) { toast(esc(error.message), 8000); return; }
+  toast(`<b>${esc(data.text)}</b>`, 10000); if (weltkarte) weltkarte.reicheNeu = true;
+  const b = document.querySelector('.dipl-tabs [data-r="reiche"]'); b?.click();
 }
 async function eroberungPlanen(o) {
   const { data: info } = await db.rpc('erobern_info', { p_ziel: o.id });

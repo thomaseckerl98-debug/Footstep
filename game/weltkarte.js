@@ -398,7 +398,9 @@ export class Weltkarte {
     this.byId = new Map(data.orte.map((o) => [o.id, o]));
     for (const o of data.orte) { const k = [o.haeuser, o.mauer, o.tuerme, o.art, (o.spezial || []).join()].join('|'); if (this.bilder.get(o.id)?.k !== k) this.bilder.set(o.id, { k, ...ortBild(o, data.reiche) }); }
     this.posCache = new Map(data.spieler.map((p) => [p.name, spielerPos(p, data.orte)]));
-    if (!alt) { this.reicheBild(); this.berechneWege(); const o = this.meinOrt(); if (o && this.s < 0.5) { /* zuerst die ganze Karte */ } }
+    const rk = data.orte.map((o) => o.reich).join() + Object.keys(data.reiche || {}).join();
+    if (!alt) { this.reicheBild(); this.berechneWege(); } else if (rk !== this.reichKey) this.reicheBild();
+    this.reichKey = rk;
     if (this.sel) { const o = this.byId.get(this.sel); if (o) this.karte(o); }
     if (!this.el.querySelector('.wk-chronik').hidden) this.chronik();
   }
