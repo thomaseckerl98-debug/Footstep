@@ -288,7 +288,7 @@ export class Weltkarte {
     this.folgen = false; this.flieg(pos.x, pos.y, Math.max(this.s, 1.6)); setTimeout(() => { if (!this.pointers.size) this.folgen = true; }, 720);
   }
   meinOrt() { return this.daten?.orte.find((o) => o.spieler?.ich); }
-  zuMeinemDorf() { const p = this.daten?.spieler.find((x) => x.ich); const o = this.meinOrt() || (p && this.byId?.get(p.ort)); if (o) { this.sel = o.id; this.flieg(o.x, o.y, Math.max(this.s, 1.4)); } }
+  zuMeinemDorf() { const p = this.daten?.spieler.find((x) => x.ich); const o = this.meinOrt() || (p && this.byId?.get(p.ort)); if (o) { this.folgen = false; this.flieg(o.x, o.y, Math.max(this.s, 1.4)); } }
   sx(x) { return (x - this.cx) * this.s + this.W / 2; } sy(y) { return (y - this.cy) * this.s + this.H / 2; }
 
   async oeffnen() {
