@@ -323,8 +323,8 @@ export class Weltkarte {
     if (this.ziel) { const k = Math.min(1, (t - this.ziel.t0) / 700), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; this.cx = lerp(this.ziel.x0, this.ziel.x, e); this.cy = lerp(this.ziel.y0, this.ziel.y, e); this.s = Math.exp(lerp(Math.log(this.ziel.s0), Math.log(this.ziel.s), e)); this.klemmen(); if (k >= 1) this.ziel = null; }
     // Live-Positionen aller Spieler (jeden Frame aus der Uhrzeit)
     const jetzt = Date.now() + (this.zeit || 0);
-    this.posCache = new Map((this.daten.spieler || []).map((p) => [p.name, spielerPos(p, this.daten.orte, jetzt)]));
-    if (this.folgen && !this.ziel) { const me = this.daten.spieler.find((p) => (this.folgen === 'name' ? p.name === this.folgeName : p.ich)), mp = me && this.posCache.get(me.name); if (mp) { this.cx = mp.x; this.cy = mp.y; this.klemmen(); } }
+    this.posCache = new Map((this.daten?.spieler || []).map((p) => [p.name, spielerPos(p, this.daten.orte, jetzt)]));
+    if (this.folgen && !this.ziel && this.daten) { const me = this.daten.spieler.find((p) => (this.folgen === 'name' ? p.name === this.folgeName : p.ich)), mp = me && this.posCache.get(me.name); if (mp) { this.cx = mp.x; this.cy = mp.y; this.klemmen(); } }
     // Ist jemand angekommen? Dann frische Daten holen (höchstens alle 8 s)
     if ([...this.posCache.values()].some((q) => q && q.bis && q.bis < jetzt - 1500) && (!this.nachLaden || performance.now() - this.nachLaden > 8000)) { this.nachLaden = performance.now(); this.laden(); }
     const s = this.s, W = this.W, H = this.H;
@@ -442,7 +442,7 @@ export class Weltkarte {
       liste.push({ p, pos, n });
     }
     liste.sort((a, b) => (a.p.ich ? 1 : 0) - (b.p.ich ? 1 : 0) || a.pos.y - b.pos.y);
-    const k = Math.max(2, Math.min(7, Math.round(s * 2.4)));
+    const k = Math.max(3, Math.min(9, Math.round(s * 3.4)));
     for (const { p, pos, n } of liste) {
       // Weg: gegangener Teil durchgezogen, Rest gestrichelt bis zum Ziel
       if (pos.von && pos.live) {
