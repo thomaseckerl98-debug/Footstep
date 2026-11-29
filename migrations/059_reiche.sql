@@ -84,7 +84,7 @@ do $p$ declare d text; begin
                     or (o.reich <> 'frei' and o.reich = (select reich from welt_orte where id = coalesce(case when a.seite = 'V' then s.v_ort else s.a_ort end, heim_ort(a.player_id)))
                         and dipl_stufe(dipl_punkte(coalesce(case when a.seite = 'V' then s.v_ort else s.a_ort end, heim_ort(a.player_id)), o.id)) >= 1)) loop
         -- Orte desselben Reichs kommen eher
-        if random() < case when o.reich = (select reich from welt_orte where id = coalesce(case when a.seite = 'V' then s.v_ort else s.a_ort end, heim_ort(a.player_id))) and o.reich <> 'frei' then 0.75 else 0.55 end then$n0$ in d) = 0 then
+        if random() < (case when o.reich = (select reich from welt_orte where id = coalesce((case when a.seite = 'V' then s.v_ort else s.a_ort end), heim_ort(a.player_id))) and o.reich <> 'frei' then 0.75 else 0.55 end) then$n0$ in d) = 0 then
     if position($o0$               and dipl_stufe(dipl_punkte(coalesce(case when a.seite = 'V' then s.v_ort else s.a_ort end, heim_ort(a.player_id)), o.id)) >= 4 loop
         if random() < 0.55 then$o0$ in d) = 0 then raise exception 'Patch sch_aufgaben_pruefen(): Ziel 0 fehlt'; end if;
     d := replace(d, $o0$               and dipl_stufe(dipl_punkte(coalesce(case when a.seite = 'V' then s.v_ort else s.a_ort end, heim_ort(a.player_id)), o.id)) >= 4 loop
@@ -92,7 +92,7 @@ do $p$ declare d text; begin
                     or (o.reich <> 'frei' and o.reich = (select reich from welt_orte where id = coalesce(case when a.seite = 'V' then s.v_ort else s.a_ort end, heim_ort(a.player_id)))
                         and dipl_stufe(dipl_punkte(coalesce(case when a.seite = 'V' then s.v_ort else s.a_ort end, heim_ort(a.player_id)), o.id)) >= 1)) loop
         -- Orte desselben Reichs kommen eher
-        if random() < case when o.reich = (select reich from welt_orte where id = coalesce(case when a.seite = 'V' then s.v_ort else s.a_ort end, heim_ort(a.player_id))) and o.reich <> 'frei' then 0.75 else 0.55 end then$n0$);
+        if random() < (case when o.reich = (select reich from welt_orte where id = coalesce((case when a.seite = 'V' then s.v_ort else s.a_ort end), heim_ort(a.player_id))) and o.reich <> 'frei' then 0.75 else 0.55 end) then$n0$);
   end if;
   execute d;
 end $p$;
