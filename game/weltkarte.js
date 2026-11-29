@@ -132,9 +132,15 @@ function ortBild(o, reiche) {
 
 /* ───────── Position eines Spielers unterwegs ───────── */
 const lerp = (a, b, t) => a + (b - a) * t;
-export function spielerPos(sp, orte) {
+export function spielerPos(sp, orte, jetzt = Date.now()) {
   const home = orte.find((o) => o.id === sp.ort); if (!home) return null;
-  const u = sp.unterwegs; if (!u || u.daheim) return { x: home.x, y: home.y, home, unterwegs: false };
+  const u = sp.unterwegs; if (!u || u.daheim) return { x: home.x, y: home.y + 8, home, unterwegs: false, daheim: true, gegend: 'zu Hause in ' + home.name };
+  // Live: Start- und Zielpunkt mit Zeiten → Position wird jeden Frame aus der Uhrzeit berechnet
+  if (u.von_pos && u.nach_pos && u.ab && u.bis) {
+    const ab = Date.parse(u.ab), bis = Date.parse(u.bis), t = bis > ab ? Math.max(0, Math.min(1, (jetzt - ab) / (bis - ab))) : 1;
+    const x = lerp(u.von_pos.x, u.nach_pos.x, t), y = lerp(u.von_pos.y, u.nach_pos.y, t);
+    return { x, y, home, ziel: [u.nach_pos.x, u.nach_pos.y], von: [u.von_pos.x, u.von_pos.y], t, live: t < 1, bis, pfad: [[u.von_pos.x, u.von_pos.y], [x, y]], unterwegs: true, gegend: gegend(x, y, orte) };
+  }
   if (u.pos) { const x = u.pos.x, y = u.pos.y; return { x, y, home, ziel: [x, y], t: 1, pfad: [[x, y]], unterwegs: true, gegend: gegend(x, y, orte) }; }
   const seed = u.seed || 0.5, a = seed * Math.PI * 2, dist = u.dist || 150;
   let tx = home.x + Math.cos(a) * dist, ty = home.y + Math.sin(a) * dist * 0.85;
@@ -193,11 +199,11 @@ export class Weltkarte {
     el.innerHTML = `<canvas class="wk-cv"></canvas>
       <div class="wk-top"><div class="wk-titel"><b>${ESC(WELT.name)}</b><span class="small">Die Weltkarte – für alle gleich, und sie lebt</span></div>
         <div class="wk-chips"></div>
-        <div class="wk-zoom"><button class="px-btn icon" data-z="in" title="Näher">+</button><button class="px-btn icon" data-z="out" title="Weiter weg">−</button><button class="px-btn icon" data-z="home" title="Zu meinem Dorf">⌂</button><button class="px-btn icon" data-z="all" title="Ganze Karte">◎</button><button class="px-btn icon wk-close" title="Schließen">✕</button></div></div>
+        <div class="wk-zoom"><button class="px-btn icon" data-z="in" title="Näher">+</button><button class="px-btn icon" data-z="out" title="Weiter weg">−</button><button class="px-btn icon" data-z="ich" title="Mich zentrieren und folgen">⌖</button><button class="px-btn icon" data-z="home" title="Zu meinem Dorf">⌂</button><button class="px-btn icon" data-z="all" title="Ganze Karte">◎</button><button class="px-btn icon wk-close" title="Schließen">✕</button></div></div>
       <div class="wk-karte" hidden></div><div class="wk-chronik" hidden></div><div class="wk-laden small">Die Karte wird gezeichnet …</div><div class="wk-tip" hidden></div>`;
     document.body.append(el); this.el = el; this.cv = el.querySelector('.wk-cv'); this.c = this.cv.getContext('2d');
     el.querySelector('.wk-close').onclick = () => this.schliessen();
-    el.querySelector('.wk-zoom').onclick = (e) => { const z = e.target.closest('[data-z]')?.dataset.z; if (!z) return; if (z === 'in') this.zoomUm(1.6); else if (z === 'out') this.zoomUm(1 / 1.6); else if (z === 'home') this.zuMeinemDorf(); else this.alles(); };
+    el.querySelector('.wk-zoom').onclick = (e) => { const z = e.target.closest('[data-z]')?.dataset.z; if (!z) return; if (z === 'in') this.zoomUm(1.6); else if (z === 'out') this.zoomUm(1 / 1.6); else if (z === 'home') { this.folgen = false; this.zuMeinemDorf(); } else if (z === 'ich') this.michZentrieren(); else { this.folgen = false; this.alles(); } };
     const chips = el.querySelector('.wk-chips');
     const CH = [['reiche', 'Reiche'], ['handel', 'Handel & Bündnisse'], ['spannung', 'Spannungen'], ['ereignisse', 'Ereignisse'], ['spieler', 'Spieler'], ['wege', 'Straßen']];
     for (const [k, n] of CH) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wk-chip' + (this.zeige[k] ? ' on' : ''); b.textContent = n; b.onclick = () => { this.zeige[k] = !this.zeige[k]; b.classList.toggle('on', this.zeige[k]); try { localStorage.setItem('mh_karte_zeige', JSON.stringify(this.zeige)); } catch { /* egal */ } }; chips.append(b); }
@@ -218,7 +224,7 @@ export class Weltkarte {
       if (this.pointers.size === 2) {
         const [a, b] = [...this.pointers.values()], d0 = Math.hypot(a.x - b.x, a.y - b.y); p.x = e.offsetX; p.y = e.offsetY;
         const [a2, b2] = [...this.pointers.values()], d1 = Math.hypot(a2.x - b2.x, a2.y - b2.y); if (d0 > 0) this.zoomUm(d1 / d0, (a2.x + b2.x) / 2, (a2.y + b2.y) / 2);
-      } else { this.cx -= (e.offsetX - p.x) / this.s; this.cy -= (e.offsetY - p.y) / this.s; p.x = e.offsetX; p.y = e.offsetY; this.klemmen(); }
+      } else { if (Math.hypot(e.offsetX - p.x0, e.offsetY - p.y0) > 6) this.folgen = false; this.cx -= (e.offsetX - p.x) / this.s; this.cy -= (e.offsetY - p.y) / this.s; p.x = e.offsetX; p.y = e.offsetY; this.klemmen(); }
     });
     const up = (e) => { const p = this.pointers.get(e.pointerId); this.pointers.delete(e.pointerId); if (p) clearTimeout(p.lt); if (p?.lang || e.button === 2) return; if (p && Math.hypot(e.offsetX - p.x0, e.offsetY - p.y0) < 6 && performance.now() - p.t0 < 500) this.tippen(e.offsetX, e.offsetY); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => { clearTimeout(this.pointers.get(e.pointerId)?.lt); this.pointers.delete(e.pointerId); });
@@ -233,6 +239,10 @@ export class Weltkarte {
   zoomUm(f, sx = this.W / 2, sy = this.H / 2) { const wx = this.cx + (sx - this.W / 2) / this.s, wy = this.cy + (sy - this.H / 2) / this.s; this.s *= f; this.klemmen(); this.cx = wx - (sx - this.W / 2) / this.s; this.cy = wy - (sy - this.H / 2) / this.s; this.klemmen(); }
   flieg(x, y, s) { this.ziel = { x, y, s: s ?? this.s, t0: performance.now(), x0: this.cx, y0: this.cy, s0: this.s }; }
   alles() { this.flieg(WELT.w / 2, WELT.h / 2, this.minS()); }
+  michZentrieren() {
+    const me = this.daten?.spieler.find((x) => x.ich), pos = me && spielerPos(me, this.daten.orte, Date.now() + (this.zeit || 0)); if (!pos) return;
+    this.folgen = false; this.flieg(pos.x, pos.y, Math.max(this.s, 1.6)); setTimeout(() => { if (!this.pointers.size) this.folgen = true; }, 720);
+  }
   meinOrt() { return this.daten?.orte.find((o) => o.spieler?.ich); }
   zuMeinemDorf() { const o = this.meinOrt(); const p = this.daten?.spieler.find((x) => x.ich); const pos = p && spielerPos(p, this.daten.orte); if (pos) this.flieg(pos.x, pos.y, Math.max(this.s, 1.4)); else if (o) this.flieg(o.x, o.y, Math.max(this.s, 1.4)); }
   sx(x) { return (x - this.cx) * this.s + this.W / 2; } sy(y) { return (y - this.cy) * this.s + this.H / 2; }
@@ -242,7 +252,7 @@ export class Weltkarte {
     if (!this.daten) { this.s = this.minS(); this.cx = WELT.w / 2; this.cy = WELT.h / 2; }
     await this.laden();
     if (!this.base) this.grundbild();
-    clearInterval(this.timer); this.timer = setInterval(() => this.laden(), 60000);
+    clearInterval(this.timer); this.timer = setInterval(() => this.laden(), 30000);
     cancelAnimationFrame(this.raf); const loop = (t) => { if (!this.offen) return; this.raf = requestAnimationFrame(loop); try { this.zeichne(t); } catch (e) { if (!this.fehlerGemeldet) { this.fehlerGemeldet = true; console.warn('Weltkarte:', e); } } }; this.raf = requestAnimationFrame(loop);
   }
   schliessen() { this.offen = false; clearInterval(this.timer); cancelAnimationFrame(this.raf); if (this.el) this.el.hidden = true; this.onClose?.(); }
@@ -311,6 +321,12 @@ export class Weltkarte {
   zeichne(t) {
     const c = this.c, d = this.dpr; c.setTransform(d, 0, 0, d, 0, 0); c.imageSmoothingEnabled = false;
     if (this.ziel) { const k = Math.min(1, (t - this.ziel.t0) / 700), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; this.cx = lerp(this.ziel.x0, this.ziel.x, e); this.cy = lerp(this.ziel.y0, this.ziel.y, e); this.s = Math.exp(lerp(Math.log(this.ziel.s0), Math.log(this.ziel.s), e)); this.klemmen(); if (k >= 1) this.ziel = null; }
+    // Live-Positionen aller Spieler (jeden Frame aus der Uhrzeit)
+    const jetzt = Date.now() + (this.zeit || 0);
+    this.posCache = new Map((this.daten.spieler || []).map((p) => [p.name, spielerPos(p, this.daten.orte, jetzt)]));
+    if (this.folgen && !this.ziel) { const me = this.daten.spieler.find((p) => (this.folgen === 'name' ? p.name === this.folgeName : p.ich)), mp = me && this.posCache.get(me.name); if (mp) { this.cx = mp.x; this.cy = mp.y; this.klemmen(); } }
+    // Ist jemand angekommen? Dann frische Daten holen (höchstens alle 8 s)
+    if ([...this.posCache.values()].some((q) => q && q.bis && q.bis < jetzt - 1500) && (!this.nachLaden || performance.now() - this.nachLaden > 8000)) { this.nachLaden = performance.now(); this.laden(); }
     const s = this.s, W = this.W, H = this.H;
     // Pergament rundherum
     c.fillStyle = '#d9c79c'; c.fillRect(0, 0, W, H);
@@ -418,14 +434,29 @@ export class Weltkarte {
     }
   }
   zeichneSpieler(c, s, t) {
-    if (s < 0.75) return;
+    // Alle Figuren immer zeigen – unterwegs, in einer Stadt oder zu Hause. Wer am selben Fleck steht, wird nebeneinander gestellt.
+    const plaetze = new Map(), liste = [];
     for (const p of this.daten.spieler) {
-      const pos = this.posCache.get(p.name); if (!pos || !pos.unterwegs) continue;
-      if (pos.pfad) { c.beginPath(); pos.pfad.forEach(([x, y], i) => i ? c.lineTo(this.sx(x), this.sy(y)) : c.moveTo(this.sx(x), this.sy(y))); c.strokeStyle = p.ich ? 'rgba(255,220,120,.9)' : 'rgba(220,220,240,.8)'; c.lineWidth = 2; c.setLineDash([4, 4]); c.stroke(); c.setLineDash([]); }
-      const x = this.sx(pos.x), y = this.sy(pos.y), k = Math.max(3, Math.round(s * 2.4));
-      if (p.ich) { c.strokeStyle = `rgba(255,214,90,${0.5 + 0.4 * Math.sin(t / 300)})`; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 9 * k / 2 + 3, 0, 7); c.stroke(); }
-      c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(k / 2, k / 2); figur(c, 0, -2, t, p.ich ? '#3f6a3a' : '#4a5a8a'); c.restore();
-      this.schild(c, p.name + (p.ich ? ' (du)' : ''), x, y - 12 * k / 2 - 6, 12, p.ich ? '#ffe9a8' : '#e8ecf8');
+      const pos = this.posCache.get(p.name); if (!pos) continue;
+      const key = Math.round(pos.x / 6) + ',' + Math.round(pos.y / 6), n = plaetze.get(key) || 0; plaetze.set(key, n + 1);
+      liste.push({ p, pos, n });
+    }
+    liste.sort((a, b) => (a.p.ich ? 1 : 0) - (b.p.ich ? 1 : 0) || a.pos.y - b.pos.y);
+    const k = Math.max(2, Math.min(7, Math.round(s * 2.4)));
+    for (const { p, pos, n } of liste) {
+      // Weg: gegangener Teil durchgezogen, Rest gestrichelt bis zum Ziel
+      if (pos.von && pos.live) {
+        c.lineWidth = 2; c.strokeStyle = p.ich ? 'rgba(255,220,120,.95)' : 'rgba(225,228,245,.85)';
+        c.beginPath(); c.moveTo(this.sx(pos.von[0]), this.sy(pos.von[1])); c.lineTo(this.sx(pos.x), this.sy(pos.y)); c.stroke();
+        c.setLineDash([4, 5]); c.beginPath(); c.moveTo(this.sx(pos.x), this.sy(pos.y)); c.lineTo(this.sx(pos.ziel[0]), this.sy(pos.ziel[1])); c.stroke(); c.setLineDash([]);
+        c.fillStyle = c.strokeStyle; c.beginPath(); c.arc(this.sx(pos.ziel[0]), this.sy(pos.ziel[1]), 3, 0, 7); c.fill();
+      } else if (pos.pfad && pos.unterwegs && pos.pfad.length > 2) { c.beginPath(); pos.pfad.forEach(([x, y], i) => i ? c.lineTo(this.sx(x), this.sy(y)) : c.moveTo(this.sx(x), this.sy(y))); c.strokeStyle = p.ich ? 'rgba(255,220,120,.9)' : 'rgba(220,220,240,.8)'; c.lineWidth = 2; c.setLineDash([4, 4]); c.stroke(); c.setLineDash([]); }
+      const off = n ? [[0, 0], [10, 2], [-10, 2], [5, 9], [-5, 9], [15, 8], [-15, 8]][n % 7] : [0, 0];
+      const x = this.sx(pos.x) + off[0] * k / 3, y = this.sy(pos.y) + off[1] * k / 3;
+      if (p.ich) { c.strokeStyle = `rgba(255,214,90,${0.5 + 0.4 * Math.sin(t / 300)})`; c.lineWidth = 2; c.beginPath(); c.arc(x, y - 2, 9 * k / 2 + 3, 0, 7); c.stroke(); }
+      // Figur (läuft nur, wenn sie wirklich unterwegs ist)
+      c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(k / 2, k / 2); figur(c, 0, -2, pos.live ? t : 0, p.ich ? '#3f6a3a' : '#4a5a8a'); c.restore();
+      if (s >= 0.45 || p.ich) this.schild(c, p.name + (p.ich ? ' (du)' : ''), x, y - 12 * k / 2 - 6, s < 0.8 ? 10 : 12, p.ich ? '#ffe9a8' : '#e8ecf8');
     }
   }
   schild(c, text, x, y, gr, col = '#f4ecd8', fett = true) {
@@ -472,7 +503,7 @@ export class Weltkarte {
   /* ───────── Bedienung ───────── */
   treffer(sx, sy) {
     const wx = this.cx + (sx - this.W / 2) / this.s, wy = this.cy + (sy - this.H / 2) / this.s;
-    if (this.zeige.spieler && this.s >= 0.75) for (const p of this.daten?.spieler || []) { const pos = this.posCache.get(p.name); if (pos?.unterwegs && Math.hypot(pos.x - wx, pos.y - wy) * this.s < 14) return { spieler: p, pos }; }
+    if (this.zeige.spieler) for (const p of this.daten?.spieler || []) { const pos = this.posCache?.get(p.name); if (pos && Math.hypot(pos.x - wx, pos.y - wy) * this.s < 12) return { spieler: p, pos }; }
     let best = null, bd = 1e9; for (const o of this.daten?.orte || []) { const d = Math.hypot(o.x - wx, o.y - wy), rr = Math.max(ortRadius(o), 12 / this.s); if (d < rr && d < bd) { bd = d; best = o; } }
     return best ? { ort: best } : null;
   }
@@ -482,7 +513,7 @@ export class Weltkarte {
     if (!h) { tip.hidden = true; return; }
     tip.hidden = false; tip.style.left = sx + 14 + 'px'; tip.style.top = sy + 10 + 'px';
     if (h.ort) { const o = h.ort; tip.innerHTML = `<b>${ESC(o.name)}</b> <span class="small">· ${ART_NAME[o.art]}${o.spieler ? ' von ' + ESC(o.spieler.name) : ''}</span>`; }
-    else tip.innerHTML = `<b>${ESC(h.spieler.name)}</b> <span class="small">unterwegs ${ESC(h.pos.gegend)}</span>`;
+    else tip.innerHTML = `<b>${ESC(h.spieler.name)}</b> <span class="small">${h.pos.daheim ? '' : h.pos.live ? 'unterwegs ' : ''}${ESC(h.pos.gegend)}</span>`;
   }
   tippen(sx, sy) {
     const h = this.treffer(sx, sy);
@@ -514,9 +545,11 @@ export class Weltkarte {
   }
   karteSpieler(p, pos) {
     const box = this.el.querySelector('.wk-karte'), u = p.unterwegs;
-    box.innerHTML = `<button class="px-btn icon wk-x">✕</button><span class="wk-art">Unterwegs</span><h3>${ESC(p.name)}${p.ich ? ' (du)' : ''}</h3>
+    box.innerHTML = `<button class="px-btn icon wk-x">✕</button><span class="wk-art">${pos.daheim ? 'Zu Hause' : 'Unterwegs'}</span><h3>${ESC(p.name)}${p.ich ? ' (du)' : ''}</h3>
       <p>${ESC(pos.gegend.charAt(0).toUpperCase() + pos.gegend.slice(1))}${u?.titel ? ` – ${ESC(u.titel)}` : ''}.</p>
-      <p class="small muted">${u?.reist ? 'Auf dem Weg' : 'Am Ziel angekommen'}${pos.home ? ` · Heimat: ${ESC(pos.home.name)}` : ''}</p>`;
+      <p class="small muted">${pos.daheim ? 'Zu Hause' : pos.live ? `Auf dem Weg – Ankunft in ${Math.max(1, Math.round((pos.bis - Date.now() - (this.zeit || 0)) / 60000))} Min.` : u?.reist ? 'Auf dem Weg' : 'Am Ziel'}${pos.home ? ` · Heimat: ${ESC(pos.home.name)}` : ''}</p>
+      <button class="px-btn wk-folgen">Auf der Karte folgen</button>`;
+    box.querySelector('.wk-folgen').onclick = () => { this.folgeName = p.name; this.folgen = false; this.flieg(pos.x, pos.y, Math.max(this.s, 1.4)); setTimeout(() => { this.folgen = 'name'; }, 720); };
     box.hidden = false; box.querySelector('.wk-x').onclick = () => { box.hidden = true; };
   }
   chronik() {

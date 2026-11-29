@@ -12,11 +12,11 @@ import { setMood } from './game/core.js?v=1';
 import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=3';
 import { drawIcon } from './game/icons.js?v=5';
 import { SW, SH } from './game/chars.js?v=4';
-import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=16';
-import { Weltkarte, reiseDaten, reiseZeichner } from './game/weltkarte.js?v=5';
+import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=17';
+import { Weltkarte, reiseDaten, reiseZeichner } from './game/weltkarte.js?v=6';
 let weltkarte = null;
 import { playMinigame } from './game/minigames.js?v=2';
-import { playBattle } from './game/horde.js?v=9';
+import { playBattle } from './game/horde.js?v=10';
 import { iconURL } from './game/kampf_icons.js?v=4';
 const KAMPF = () => `<img class="q-kicon" src="${iconURL('kampf')}" alt="">`;
 

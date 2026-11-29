@@ -183,13 +183,13 @@ export function playBattle(opts = {}) {
     const rr = (v) => (v > 0 ? v : 0);
     const ell = (x, y, a, b, rot, s0, s1) => g.ellipse(x, y, rr(a), rr(b), rot, s0, s1);
     const arcS = (x, y, r, s0, s1, ccw) => g.arc(x, y, rr(r), s0, s1, ccw);
-    let VW = 300, VH = 300, S = 2;
+    let VW = 300, VH = 300, S = 2, vignette = null;
     function resize() {
       const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
-      S = Math.max(1, Math.min(w, h) / 250); VW = Math.ceil(w / S); VH = Math.ceil(h / S);
+      S = Math.max(0.9, Math.min(w, h) / (marsch ? 300 : 350)); VW = Math.ceil(w / S); VH = Math.ceil(h / S); vignette = null;
       cv.width = VW; cv.height = VH; cv.style.width = w + 'px'; cv.style.height = h + 'px'; g.imageSmoothingEnabled = false;
     }
-    resize(); addEventListener('resize', resize);
+    addEventListener('resize', resize);
 
     // ── Grafiken ──
     const ground = g.createPattern(groundTile(ort), 'repeat');
@@ -221,7 +221,7 @@ export function playBattle(opts = {}) {
     const schwerpunkt = opts.schwerpunkt !== undefined ? opts.schwerpunkt : (() => { try { return localStorage.getItem('mh_schwerpunkt') || ''; } catch { return ''; } })();
     const sw = { tag: MERKMALE[schwerpunkt] ? schwerpunkt : '' };
     const gl = (id) => { const o = owned.get(id); return o ? o.lv * SELTEN[o.q || 0].mult : 0; };
-    const marsch = opts.modus === 'marsch', KORR = 115, strecke = opts.strecke || Math.max(3000, (dauer || 600) * 26); let fortschritt = 0;
+    const marsch = opts.modus === 'marsch'; resize(); const KORR = 115, strecke = opts.strecke || Math.max(3000, (dauer || 600) * 26); let fortschritt = 0;
     // Effektive Kampfzeit: im Marsch zählt auch der Fortschritt (wer durchrennt, trifft auf stärkere Gegner)
     const effT = () => marsch ? Math.max(t, (fortschritt / strecke) * (dauer || 600)) : t;
     function gefahr(x, y, r, delay, dmg) { dmg = Math.min(dmg, 8 + P.maxhp * 0.26); if (marsch) y = clamp(y, -KORR + 10, KORR - 10); hazards.push({ x, y, r, delay, dmg, t: 0 }); }
@@ -918,7 +918,7 @@ export function playBattle(opts = {}) {
     }
     const enemyShots = [];
     function treffer(dmg, von) {
-      if (ST.ausweichen && Math.random() < ST.ausweichen) { P.inv = 0.3; zahl(P.x, P.y - 14, 0, '#c8c0ff'); texts[texts.length - 1].v = 'weg'; return; }
+      if (ST.ausweichen && Math.random() < ST.ausweichen) { P.inv = 0.3; fx.push({ k: 'ring', x: P.x, y: P.y - 6, r: 12, t: 0, life: 0.25, col: '#c8c0ff' }); return; }
       if (P.shield > 0) { P.shield--; P.inv = 0.5; fx.push({ k: 'ring', x: P.x, y: P.y, r: 14, t: 0, life: 0.25, col: '#9fd8ff' }); const sn = gl('sternenschild'); if (sn) blast(P.x, P.y, 90 * ST.area, (20 + sn * 6) * ST.dmg, { m: { knock: 60 }, col: '#fff0a0', kind: 'welle', life: 0.4 }); return; }
       const sh = gl('steinhaut'), ar = ST.armor + (P.hp < P.maxhp / 2 ? ST.lowArmor : 0) + (sh && SZ.still >= 0.6 ? 1 + sh * 0.4 : 0);
       const d = Math.max(1, dmg - ar); P.hp -= d; const qk = von ? (von.boss ? 'boss' : von.elite ? 'elite' : (von.arch || 'feind')) : (dmgQuelle || 'geschoss'); dmgLog[qk] = (dmgLog[qk] || 0) + d; dmgQuelle = null; P.inv = 0.5; const smv = gl('schattenmantel'); if (smv) { P.inv = 0.6 + smv * 0.1; SZ.kritT = 2; } zahl(P.x, P.y - 14, d, '#ff6050'); shake = Math.max(shake, 2); flash('rgba(200,30,20,.18)');
@@ -1020,8 +1020,9 @@ export function playBattle(opts = {}) {
       if (owned.has('kraeuterbeutel')) { const r = owned.get('kraeuterbeutel').st.area; g.globalAlpha = 0.13 + Math.sin(t * 3) * 0.03; g.fillStyle = '#9ad070'; g.beginPath(); ell(P.x, P.y, r, r * 0.7, 0, 0, TAU); g.fill(); g.globalAlpha = 1; }
       if (legends.has('seuchenwind')) { g.globalAlpha = 0.18; g.fillStyle = '#9ae04a'; g.beginPath(); ell(P.x, P.y, 120 * ST.area, 84 * ST.area, 0, 0, TAU); g.fill(); g.globalAlpha = 1; }
       for (const h of hazards) { const k2 = Math.min(1, h.t / h.delay); g.globalAlpha = 0.28 + 0.2 * Math.sin(t * 20); g.fillStyle = '#ff3020'; g.beginPath(); ell(h.x, h.y, h.r * k2, h.r * 0.75 * k2, 0, 0, TAU); g.fill(); g.globalAlpha = 0.9; g.strokeStyle = '#ff6a50'; g.lineWidth = 1; g.beginPath(); ell(h.x, h.y, h.r, h.r * 0.75, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; }
+      { const lg = g.createRadialGradient(P.x, P.y - 4, 4, P.x, P.y - 4, 70); lg.addColorStop(0, 'rgba(255,240,200,.16)'); lg.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = lg; g.fillRect(P.x - 70, P.y - 74, 140, 140); }
       // Erfahrung & Fundstücke
-      for (const gm of gems) { if (!onScreen(gm.x, gm.y)) continue; g.fillStyle = gm.v >= 20 ? '#ff70d0' : gm.v >= 3 ? '#60e0ff' : '#70a0ff'; const s = gm.v >= 20 ? 3 : 2; g.fillRect(gm.x - s / 2, gm.y - s, s, s * 2); g.fillStyle = '#ffffff'; g.fillRect(gm.x - s / 2, gm.y - s, 1, 1); }
+      for (const gm of gems) { if (!onScreen(gm.x, gm.y)) continue; g.globalAlpha = 0.25 + 0.15 * Math.sin(t * 6 + gm.x); g.fillStyle = gm.v >= 20 ? '#ff70d0' : gm.v >= 3 ? '#60e0ff' : '#70a0ff'; g.beginPath(); ell(gm.x, gm.y - 1, 4, 3, 0, 0, TAU); g.fill(); g.globalAlpha = 1; g.fillStyle = gm.v >= 20 ? '#ff70d0' : gm.v >= 3 ? '#60e0ff' : '#70a0ff'; const s = gm.v >= 20 ? 3 : 2; g.fillRect(gm.x - s / 2, gm.y - s, s, s * 2); g.fillStyle = '#ffffff'; g.fillRect(gm.x - s / 2, gm.y - s, 1, 1); }
       for (const pu of pickups) {
         const bob = Math.sin(t * 4) * 2, k3 = pu.k === 'truhe' ? (pu.boss ? 'truhegold' : 'truhe') : pu.k === 'magnet' ? 'mondstein' : 'herz', im = bild(k3), sz = pu.k === 'truhe' ? 24 : 16;
         g.globalAlpha = 0.35 + 0.15 * Math.sin(t * 5); g.fillStyle = pu.k === 'truhe' ? '#ffd070' : pu.k === 'herz' ? '#ff6060' : '#c8b0ff'; g.beginPath(); ell(pu.x, pu.y + 2, sz * 0.6, sz * 0.25, 0, 0, TAU); g.fill(); g.globalAlpha = 1;
@@ -1032,7 +1033,7 @@ export function playBattle(opts = {}) {
       enemies.sort((a, b) => a.y - b.y);
       for (const e of enemies) {
         if (!onScreen(e.x, e.y, 30)) continue;
-        g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(e.x - e.r, e.y + e.r * 0.6, e.r * 2, 2);
+        g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); ell(e.x, e.y + e.r * 0.65, e.r * 1.05, e.r * 0.38, 0, 0, TAU); g.fill();
         const fr = Math.floor(e.anim) % 2, sp = e.spr;
         if (e.flash > 0) g.filter = 'brightness(3)'; else if (e.freezeT > 0) g.filter = 'saturate(0.2) brightness(1.4) hue-rotate(160deg)'; else if (e.poisonN > 0) g.filter = 'hue-rotate(60deg)';
         const gm = e.gross || (e.elite ? 1.5 : 1);
@@ -1128,6 +1129,8 @@ export function playBattle(opts = {}) {
       for (const tx of texts) { g.globalAlpha = Math.min(1, 1.6 - tx.t / 0.7 * 1.6); const y = tx.y - tx.t * 18 - (tx.big ? 4 : 0); pixelZahl(g, String(tx.v), tx.x, y, tx.big ? 2 : 1, tx.col); }
       g.globalAlpha = 1;
       g.restore();
+      if (!vignette) { vignette = document.createElement('canvas'); vignette.width = VW; vignette.height = VH; const vg = vignette.getContext('2d'), gr = vg.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.35, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.55); gr.addColorStop(0, 'rgba(8,6,14,0)'); gr.addColorStop(1, 'rgba(8,6,14,.55)'); vg.fillStyle = gr; vg.fillRect(0, 0, VW, VH); }
+      g.drawImage(vignette, 0, 0);
       for (const pu of pickups) { if (pu.k !== 'truhe' || onScreen(pu.x, pu.y, -12)) continue; const a = Math.atan2(pu.y - P.y, pu.x - P.x), ex = clamp(VW / 2 + Math.cos(a) * VW, 16, VW - 16), ey = clamp(VH / 2 + Math.sin(a) * VH, 30, VH - 16); g.save(); g.translate(ex, ey); g.rotate(a); g.fillStyle = '#ffd070'; g.beginPath(); g.moveTo(8, 0); g.lineTo(-4, -6); g.lineTo(-4, 6); g.fill(); g.restore(); const im = bild('truhe'); if (im && im.complete) g.drawImage(im, ex - 8 - Math.cos(a) * 14, ey - 8 - Math.sin(a) * 14, 16, 16); }
       // Rand rot bei wenig Leben
       if (P.hp / P.maxhp < 0.3) { g.fillStyle = `rgba(200,0,0,${0.12 + Math.sin(t * 6) * 0.06})`; g.fillRect(0, 0, VW, 3); g.fillRect(0, VH - 3, VW, 3); g.fillRect(0, 0, 3, VH); g.fillRect(VW - 3, 0, 3, VH); }
