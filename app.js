@@ -13,7 +13,7 @@ import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=3';
 import { drawIcon } from './game/icons.js?v=5';
 import { SW, SH } from './game/chars.js?v=4';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=17';
-import { Weltkarte, reiseDaten, reiseZeichner } from './game/weltkarte.js?v=7';
+import { Weltkarte, reiseDaten, reiseZeichner } from './game/weltkarte.js?v=8';
 let weltkarte = null;
 import { playMinigame } from './game/minigames.js?v=2';
 import { playBattle } from './game/horde.js?v=10';
@@ -409,6 +409,7 @@ async function schlachtCheck() {
   const list = await schlachtLaden();
   let b = $('schlacht-banner');
   const meine = list.find((x) => x.meine && x.status !== 'vorbei') || list.find((x) => x.betroffen && x.status !== 'vorbei');
+  document.body.classList.toggle('sch-banner', !!meine);
   if (!meine) { b?.remove(); } else {
     if (!b) { b = document.createElement('div'); b.id = 'schlacht-banner'; b.className = 'ui'; document.body.append(b); }
     const txt = meine.status === 'angekuendigt' ? `${SCH_ART[meine.art]}: ${meine.a_name} gegen ${meine.v_name}` : meine.status === 'vorbereitung' ? `${SCH_ART[meine.art]}! Noch ${restText(meine.prep_bis)} Vorbereitung` : meine.mein_kampf == null ? 'Der Kampf beginnt – du wirst gebraucht!' : 'Der Kampf läuft – warte auf die anderen';
@@ -584,8 +585,11 @@ async function karteKontext(o, x, y) {
     if (gs?.gilde && ['meister', 'gildenmeister'].includes(gs.ich?.rang) && !ziel?.hier && !(gs.auftraege || []).some((a) => a.status === 'werbung'))
       out.push({ text: `${(ZEICHEN[gs.gilde.zeichen] || ZEICHEN.feder)[1]} Gildenauftrag planen`, sub: gs.gilde.name, onclick: () => { weltkarte?.schliessen?.(); gildeAuftragDialog(o); } });
     for (const sc of (await schlachtLaden()).filter((x) => x.ort === o.id && x.status !== 'vorbei')) out.push({ text: `⚔ ${SCH_ART[sc.art]}: ${sc.a_name} gegen ${sc.v_name}`, sub: sc.meine ? 'du bist dabei' : 'ansehen / beitreten', onclick: () => { weltkarte?.schliessen?.(); showSchlacht(sc.id); } });
-    if (!ziel?.hier && ['dorf', 'burg', 'stadt'].includes(o.art) && o.id !== z?.heim) out.push({ text: '⚔ Angriff planen', sub: 'Belagerung', onclick: () => { weltkarte?.schliessen?.(); angriffPlanen(o); } });
+    if (!ziel?.hier && ['dorf', 'burg', 'stadt', 'grossstadt', 'kloster'].includes(o.art) && o.id !== z?.heim && !o.herr_ich) out.push({ text: '⚔ Angriff planen', sub: 'Belagerung', onclick: () => { weltkarte?.schliessen?.(); angriffPlanen(o); } });
     if (!ziel?.hier && o.spieler && !o.spieler.ich) out.push({ text: '⚔ Zum Zweikampf fordern', onclick: () => { weltkarte?.schliessen?.(); zweikampfFordern(o); } });
+    if (o.id !== z?.heim && !(o.spieler?.ich)) out.push({ text: '⇄ Handelsabkommen anbieten', sub: d ? dauerText(d.minuten) : '', onclick: () => handelAnbieten(o) });
+    if (o.id !== z?.heim && !o.herr_ich) out.push({ text: '⚑ Erobern', sub: o.herr ? 'gehört ' + o.herr : 'Feldzug', onclick: () => { weltkarte?.schliessen?.(); eroberungPlanen(o); } });
+    if (o.spieler?.ich && o.herr && !o.herr_ich) out.push({ text: '⚑ Befreien', sub: 'gegen ' + o.herr, onclick: () => { weltkarte?.schliessen?.(); eroberungPlanen(o); } });
     out.push({ text: 'Alles über den Ort', onclick: () => weltkarte?.karte?.(o) });
     return out;
   })());
@@ -1671,9 +1675,9 @@ let diplReiter = 'leute';
 function renderDiplomatie(body) {
   const tabs = document.createElement('div'); tabs.className = 'dipl-tabs'; body.append(tabs);
   const inhalt = document.createElement('div'); body.append(inhalt);
-  const R = [['leute', 'Dorfbewohner'], ['orte', 'Dörfer & Städte'], ['rang', 'Rangliste']];
+  const R = [['leute', 'Dorfbewohner'], ['orte', 'Dörfer & Städte'], ['handel', 'Handel'], ['herrschaft', 'Herrschaft'], ['rang', 'Rangliste']];
   const zeig = (id) => { diplReiter = id; tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.r === id)); inhalt.innerHTML = '';
-    if (id === 'leute') renderPeople(inhalt); else if (id === 'orte') renderOrteDipl(inhalt); else renderRangliste(inhalt); };
+    if (id === 'leute') renderPeople(inhalt); else if (id === 'orte') renderOrteDipl(inhalt); else if (id === 'handel') renderHandel(inhalt); else if (id === 'herrschaft') renderHerrschaft(inhalt); else renderRangliste(inhalt); };
   for (const [id, name] of R) { const b = btn(name, false, () => zeig(id)); b.dataset.r = id; tabs.append(b); }
   zeig(diplReiter);
 }
@@ -1713,6 +1717,118 @@ function renderRangliste(body) {
       ol.append(li);
     }
   });
+}
+
+
+// ───────── Handel ─────────
+const RES_ICON = { nahrung: '🍞', holz: '🪵', stein: '🪨', waren: '⚒' };
+async function handelAnbieten(o) {
+  if (!(await bestaetige({ titel: `Handelsabkommen mit ${o.name}?`, text: `Wer von euch Mangel hat, bekommt vom anderen aus dessen Überschuss – und zahlt später mit eigenem Überschuss zurück. Wer lange in der Schuld steht, schadet der Beziehung; wer sich hilft, wächst zusammen. ${o.spieler && !o.spieler.ich ? 'Dort muss erst jemand zustimmen.' : 'Der Ort entscheidet nach eurer Beziehung und ob ihr euch etwas zu bieten habt.'}`, ja: 'Anbieten' }))) return;
+  const { data, error } = await db.rpc('handel_anfragen', { p_ziel: o.id });
+  if (error) { toast(esc(error.message)); return; }
+  toast(esc(data.text), 8000); diplOrteCache = null;
+}
+function renderHandel(body) {
+  body.append(p('Handelsabkommen: Wer Mangel hat, bekommt vom Partner aus dessen Überschuss. Zurückgezahlt wird automatisch, sobald ihr selbst etwas übrig habt, das der andere braucht. Höchstens drei Abkommen, höchstens 4 Std. Weg. Neue Abkommen: Rechtsklick (oder lange drücken) auf einen Ort der Karte.', 'muted small'));
+  const box = document.createElement('div'); body.append(box); box.append(p('…', 'muted small'));
+  db.rpc('handel_status').then(({ data: d }) => {
+    box.innerHTML = '';
+    if (!d) return;
+    if (d.profil) box.append(p(`Dein Dorf hat übrig: ${(d.profil.bietet_name || []).join(', ') || 'nichts'} · braucht: ${(d.profil.braucht_name || []).join(', ') || 'nichts'}`, 'small'));
+    if (!d.abkommen?.length) { box.append(p('Noch keine Abkommen.', 'muted small')); return; }
+    for (const a of d.abkommen) {
+      const r = document.createElement('div'); r.className = 'handel-row' + (a.status !== 'aktiv' ? ' ' + a.status : '');
+      const lage = a.status !== 'aktiv' ? (a.status === 'angefragt' ? (a.eingehend ? 'bietet euch ein Abkommen an' : 'Anfrage läuft – Antwort bis ' + clock(a.frist) + ' Uhr') : a.status === 'abgelehnt' ? 'abgelehnt' : 'beendet')
+        : Math.abs(a.schuld) < 1 ? 'ausgeglichen' : a.schuld > 0 ? `ihr schuldet etwa ${Math.round(a.schuld)} Warenwert` : `man schuldet euch etwa ${Math.round(-a.schuld)} Warenwert`;
+      r.innerHTML = `<div><b>${esc(a.partner_name)}</b> <span class="small muted">· ${esc(ART_ORT[a.partner_art] || '')}${a.ki ? '' : ' · Spieler'}</span><br>
+        <span class="small">${esc(lage)}</span><br><span class="small muted">Bietet ${esc((a.profil?.bietet_name || []).join(', ') || '–')} · braucht ${esc((a.profil?.braucht_name || []).join(', ') || '–')}</span>
+        ${a.status === 'aktiv' ? `<div class="handel-konto" title="links: man schuldet euch · rechts: ihr schuldet"><i class="${a.schuld > 0 ? 'neg' : 'pos'}" style="${a.schuld > 0 ? 'left:50%' : `left:${50 - Math.min(50, -a.schuld / 3)}%`};width:${Math.min(50, Math.abs(a.schuld) / 3)}%"></i></div>
+        <span class="small muted">Bekommen ${a.bekommen} · gegeben ${a.gegeben}${(a.letzte || []).length ? ' · zuletzt: ' + a.letzte.slice(0, 3).map((l) => `${RES_ICON[l.res] || ''}${l.menge} ${l.an === d.heim ? '→ euch' : '→ ' + esc(a.partner_name)}`).join(', ') : ''}</span>` : ''}</div>`;
+      const act = document.createElement('div'); act.className = 'handel-act';
+      if (a.darf_antworten) {
+        act.append(btn('Annehmen', true, async () => { const { data: x, error } = await db.rpc('handel_antwort', { p_id: a.id, p_ja: true }); toast(esc(error ? error.message : x.text)); renderHandel(clearIn(body)); hinweiseCheck(); }));
+        act.append(btn('Ablehnen', false, async () => { const { data: x, error } = await db.rpc('handel_antwort', { p_id: a.id, p_ja: false }); toast(esc(error ? error.message : x.text)); renderHandel(clearIn(body)); hinweiseCheck(); }));
+      } else if (d.darf && ['aktiv', 'angefragt'].includes(a.status)) {
+        act.append(btn(a.status === 'aktiv' ? 'Kündigen' : 'Zurückziehen', false, async () => {
+          if (a.status === 'aktiv' && !(await bestaetige({ titel: 'Abkommen kündigen?', text: a.schuld > 5 ? 'Ihr steht noch in der Schuld. Wer mit Schulden kündigt, verliert Ansehen und die Beziehung leidet stark.' : 'Der Handelsweg wird geschlossen.', ja: 'Kündigen' }))) return;
+          const { data: x, error } = await db.rpc('handel_beenden', { p_id: a.id }); toast(esc(error ? error.message : x.text)); renderHandel(clearIn(body));
+        }));
+      }
+      r.append(act); box.append(r);
+    }
+  });
+}
+function clearIn(el) { el.innerHTML = ''; return el; }
+
+// ───────── Herrschaft (Phase 5) ─────────
+const HALTUNG = { friedlich: ['Friedlich', 'weniger Unruhe, normale Abgaben'], wehrhaft: ['Wehrhaft', '+30 % Verteidigung, etwas weniger Abgaben'], angriffslustig: ['Angriffslustig', '+30 % Abgaben, stellt mehr Kämpfer – aber mehr Unruhe'] };
+function renderHerrschaft(body) {
+  body.append(p('Eroberte Orte werden zu Nebendörfern. Dort entscheidest du nur Grundsätzliches: wer als Statthalter herrscht, welche Haltung gilt und wie hoch die Abgaben an dein Dorf sind. Hohe Abgaben und kein Statthalter lassen die Unruhe wachsen – bei 100 erheben sich die Leute.', 'muted small'));
+  const box = document.createElement('div'); body.append(box); box.append(p('…', 'muted small'));
+  db.rpc('herrschaft_status').then(({ data: d }) => {
+    box.innerHTML = ''; if (!d) return;
+    box.append(p(`Deine Streitmacht: etwa ${d.staerke} Kämpfer · Nebendörfer: ${d.nebendoerfer.length} von ${d.max} (mehr mit Ruhm)`, 'small'));
+    if (!d.nebendoerfer.length) { box.append(p('Noch kein Nebendorf. Erobern: Rechtsklick auf einen Ort der Karte → „Erobern“. Nötig sind Ruhm 60, Feindschaft (≤ −4) und genug Kämpfer.', 'muted small')); return; }
+    for (const n of d.nebendoerfer) {
+      const r = document.createElement('div'); r.className = 'herr-row';
+      r.innerHTML = `<b>${esc(n.name)}</b> <span class="small muted">· ${esc(ART_ORT[n.art] || '')}${n.spielerdorf ? ' · Spielerdorf' : ''}</span><br>
+        <span class="small">Unruhe: <b class="${n.unruhe >= 60 ? 'neg' : ''}">${esc(n.unruhe_wort)}</b> (${n.unruhe}/100)${Object.keys(n.ertrag || {}).length ? ' · bisher erhalten: ' + Object.entries(n.ertrag).map(([k, v]) => `${RES_ICON[k] || k} ${Math.round(v)}`).join(' ') : ''}</span>`;
+      const f = document.createElement('div'); f.className = 'herr-form';
+      const st = document.createElement('select');
+      st.innerHTML = `<option value="">– kein Statthalter –</option>` + d.kandidaten.map((k) => `<option value="n${k.id}" ${n.statthalter_npc === k.id ? 'selected' : ''}>${esc(k.name)} (${esc(k.beruf || '')}, +${k.stufe})</option>`).join('')
+        + d.spieler.map((s2) => `<option value="s${s2.id}" ${n.statthalter_spieler === s2.id ? 'selected' : ''}>Spieler: ${esc(s2.name)}</option>`).join('');
+      const ha = document.createElement('select'); ha.innerHTML = Object.entries(HALTUNG).map(([k, v]) => `<option value="${k}" ${n.haltung === k ? 'selected' : ''}>${v[0]} – ${v[1]}</option>`).join('');
+      const ab = document.createElement('input'); ab.type = 'range'; ab.min = 0; ab.max = 30; ab.step = 5; ab.value = n.abgaben;
+      const abl = document.createElement('span'); abl.className = 'small'; abl.textContent = `Abgaben ${n.abgaben} %`; ab.oninput = () => { abl.textContent = `Abgaben ${ab.value} %`; };
+      const lab = (t, el) => { const l = document.createElement('label'); l.className = 'small herr-lab'; l.append(t, el); return l; };
+      f.append(lab('Statthalter ', st), lab('Haltung ', ha), lab('', ab), abl);
+      f.append(btn('Festlegen', true, async () => {
+        const v = st.value; const { data: x, error } = await db.rpc('nebendorf_setzen', { p_ort: n.id, p_npc: v.startsWith('n') ? +v.slice(1) : null, p_spieler: v.startsWith('s') ? v.slice(1) : null, p_haltung: ha.value, p_abgaben: +ab.value });
+        toast(esc(error ? error.message : x.text)); hinweiseCheck();
+      }));
+      if (!d.kandidaten.length) f.append(p('Statthalter kann nur werden, wer dir sehr vertraut (+7). Freunde dich mit Bewohnern an – oder setze einen Mitspieler ein.', 'muted small'));
+      r.append(f); box.append(r);
+    }
+  });
+}
+async function eroberungPlanen(o) {
+  const { data: info } = await db.rpc('erobern_info', { p_ziel: o.id });
+  if (!info) return;
+  if (!info.ok) { toast(`<b>${esc(o.name)} erobern?</b><br>${(info.bedingungen || []).map((b) => `${b.ok ? '✓' : '✗'} ${esc(b.text)}`).join('<br>') || esc(info.grund || '')}`, 10000); return; }
+  if (!(await bestaetige({ titel: info.befreien ? `${o.name} befreien?` : `${o.name} erobern?`, text: info.befreien ? info.text + ' Siegt ihr, ist euer Dorf wieder frei.' : `Eine Belagerung mit dem Ziel, ${o.name} zu erobern. Beide Seiten haben 12 Stunden zur Vorbereitung. Siegt ihr, wird ${o.name} dein Nebendorf – mit Statthalter, Abgaben und Unruhe.`, ja: info.befreien ? 'Erheben' : 'Feldzug beginnen' }))) return;
+  const { data, error } = await db.rpc('schlacht_erobern_planen', { p_ziel: o.id });
+  if (error) { toast(esc(error.message)); return; }
+  toast(esc(data.text), 8000); await schlachtCheck(); showSchlacht(data.id);
+}
+
+// ───────── Hinweise ─────────
+let hinweise = [];
+const HW_TYP = { entscheide: ['Entscheide mit', '⚑'], loese: ['Löse', '⚠'], info: ['Zur Info', 'ℹ'] };
+async function hinweiseCheck() {
+  const { data } = await db.rpc('hinweise_status'); hinweise = Array.isArray(data) ? data : [];
+  let b = $('hinweis-btn');
+  if (!b) { b = document.createElement('button'); b.id = 'hinweis-btn'; b.type = 'button'; b.className = 'px-btn icon'; b.title = 'Hinweise'; b.onclick = zeigeHinweise; $('gear-btn').before(b); }
+  b.innerHTML = `🔔${hinweise.length ? `<span class="hw-zahl ${hinweise.some((h) => h.typ !== 'info') ? 'dringend' : ''}">${hinweise.length}</span>` : ''}`;
+}
+function zeigeHinweise() {
+  const ov = document.createElement('div'); ov.className = 'amt-overlay ui hw-overlay';
+  const box = document.createElement('div'); box.className = 'amt-rolle hw-box'; ov.append(box);
+  const zu = () => ov.remove(); ov.onclick = (e) => { if (e.target === ov) zu(); };
+  box.append(h3('Hinweise'));
+  if (!hinweise.length) box.append(p('Gerade gibt es nichts, worum du dich kümmern müsstest.', 'muted'));
+  for (const h of hinweise) {
+    const r = document.createElement('div'); r.className = 'hw-row hw-' + h.typ;
+    r.innerHTML = `<span class="hw-typ">${HW_TYP[h.typ][1]} ${HW_TYP[h.typ][0]}</span><b>${esc(h.titel)}</b><p class="small">${esc(h.text || '')}</p>`;
+    const act = document.createElement('div'); act.className = 'hw-act';
+    const fertig = async () => { await db.rpc('hinweis_erledigt', { p_id: h.id }); await hinweiseCheck(); r.remove(); };
+    if (h.ref?.schlacht) act.append(btn('Zur Schlacht', true, () => { zu(); showSchlacht(h.ref.schlacht); }));
+    if (h.ref?.handel || h.ref?.schuld) act.append(btn('Zum Handel', true, () => { zu(); diplReiter = 'handel'; openMenu('diplomatie'); }));
+    if (h.ref?.nebendorf || h.ref?.unruhe) act.append(btn('Zur Herrschaft', true, () => { zu(); diplReiter = 'herrschaft'; openMenu('diplomatie'); }));
+    act.append(btn(h.typ === 'info' ? 'Verstanden' : 'Später', false, fertig));
+    r.append(act); box.append(r);
+  }
+  box.append(btn('Schließen', false, zu));
+  document.body.append(ov); requestAnimationFrame(() => ov.classList.add('auf'));
 }
 
 // ───────── Gilde ─────────
@@ -1790,7 +1906,7 @@ async function renderGilde(body) {
     r.append(portraitCanvas(planFromLook(m.look, m.name), 40));
     const info = document.createElement('div'); info.className = 'g-minfo';
     info.innerHTML = `<b>${esc(m.name)}</b>${m.spieler ? ' <span class="tag-spieler">Spieler</span>' : ''}${m.lebensretter ? ' <span class="g-badge leben" title="verdankt dir das Leben">❤</span>' : ''} <span class="small muted">· ${esc(RANG[m.rang])} · ${esc(m.wohnort || '')}${m.verletzt_bis ? ' · verletzt bis ' + clock(m.verletzt_bis) + ' Uhr' : ''}</span>
-      <div class="g-fert">${Object.entries(FERT).map(([k, n]) => `<span title="${n}: ${m.fert?.[k] || 1}">${n.slice(0, 3)} <i>${'●'.repeat(Math.min(10, m.fert?.[k] || 1))}</i></span>`).join('')}</div>`;
+      <div class="g-stufe"><span>Stufe <b>${m.stufe?.stufe || 1}</b></span><span class="g-stufebar" title="${m.stufe?.stufe >= 10 ? 'Höchste Stufe' : 'bis zur nächsten Stufe'}"><i style="width:${Math.round((m.stufe?.anteil || 0) * 100)}%"></i></span></div>`;
     r.append(info);
     if (gm && !m.ich) {
       const sel = document.createElement('select'); sel.className = 'g-rangwahl';
@@ -1924,7 +2040,7 @@ async function startGame() {
     me = data && typeof data === 'object' ? data : { name: 'Du', look: null };
     if (me.look) { refreshHero(true); if (!me.startpaket) setTimeout(() => showCreator(false, true), 800); } else showCreator(true);
   });
-  loadVillageState(); clearInterval(window.__villageTimer); window.__villageTimer = setInterval(() => { loadVillageState(); loadAmt(); beschCheck(); gildeCheck(); schlachtCheck(); }, 120000); beschCheck(); setTimeout(gildeCheck, 4000); setTimeout(schlachtCheck, 2500);
+  loadVillageState(); clearInterval(window.__villageTimer); window.__villageTimer = setInterval(() => { loadVillageState(); loadAmt(); beschCheck(); gildeCheck(); schlachtCheck(); hinweiseCheck(); }, 120000); setTimeout(hinweiseCheck, 3500); beschCheck(); setTimeout(gildeCheck, 4000); setTimeout(schlachtCheck, 2500);
   setTimeout(async () => { await checkAmtPopups(); if (amt?.offen?.length && !document.querySelector('.amt-overlay')) toast(`<b>Am Brett:</b> ${amt.offen.length === 1 ? 'Ein Aushang wartet' : amt.offen.length + ' Aushänge warten'} auf deine Entscheidung als Dorfmeister.`, 9000); }, 3000);
   const { data } = await db.rpc('get_my_village');
   village = Array.isArray(data) ? data[0] : data;

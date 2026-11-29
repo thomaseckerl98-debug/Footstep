@@ -744,3 +744,35 @@ body.unterwegs #besch-banner, body.im-dialog #besch-banner { display: none; }
 .hb-swrow { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 .hb-swbtn { background: rgba(0,0,0,.35); color: #e8dcc0; border: 1px solid #8a6a40; border-radius: 4px; padding: 3px 7px; font: inherit; font-size: .78rem; cursor: pointer; }
 .hb-swbtn.an { background: #f0c870; color: #2a1e10; font-weight: bold; }
+/* Gildenstufe */
+.g-stufe { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cdbf9f; margin-top: 2px; }
+.g-stufe b { color: var(--gold); }
+.g-stufebar { flex: 0 1 110px; height: 5px; background: rgba(0,0,0,.45); border: 1px solid #5a4630; }
+.g-stufebar i { display: block; height: 100%; background: linear-gradient(90deg, #8a5ad0, #c8a0ff); }
+/* Unterwegs-Banner überdeckt auf dem Handy nicht mehr den Kopf des Panels */
+@media (max-width: 700px) { body.unterwegs .panel { top: 118px; max-height: calc(100vh - 250px); } }
+/* Handel */
+.handel-row, .herr-row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px dashed rgba(200,170,110,.25); flex-wrap: wrap; }
+.handel-row > div:first-child, .herr-row { flex: 1 1 220px; }
+.herr-row { display: block; }
+.handel-row.abgelehnt, .handel-row.beendet { opacity: .55; }
+.handel-act { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.handel-konto { position: relative; height: 6px; margin: 5px 0 3px; background: rgba(0,0,0,.4); border: 1px solid #5a4630; max-width: 260px; }
+.handel-konto::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #c8b08a; }
+.handel-konto i { position: absolute; top: 0; bottom: 0; }
+.handel-konto i.pos { background: #6ac04a; } .handel-konto i.neg { background: #d0603a; }
+.herr-form { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 6px; }
+.herr-lab { display: flex; gap: 4px; align-items: center; }
+.herr-form select { max-width: 230px; font: inherit; font-size: .85rem; }
+b.neg { color: #ff8a6a; }
+/* Hinweise */
+#hinweis-btn { position: relative; margin-right: 6px; }
+#hinweis-btn .hw-zahl { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; border-radius: 9px; background: #8a7a5a; color: #fff; font-size: 11px; line-height: 17px; text-align: center; padding: 0 4px; }
+#hinweis-btn .hw-zahl.dringend { background: #c0402a; box-shadow: 0 0 8px rgba(255,90,50,.7); }
+.top-right { display: flex; align-items: flex-start; }
+.hw-box { max-width: 520px; max-height: 80vh; overflow: auto; }
+.hw-row { padding: 9px 10px; margin: 8px 0; border-left: 3px solid #8a7a5a; background: rgba(90,60,20,.1); }
+.hw-row.hw-entscheide { border-color: #e0a040; } .hw-row.hw-loese { border-color: #d0503a; }
+.hw-typ { display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
+.hw-act { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 700px) { body.sch-banner .panel { top: 112px; max-height: calc(100vh - 240px); } body.sch-banner.unterwegs .panel { top: 160px; max-height: calc(100vh - 290px); } body.sch-banner.unterwegs #schlacht-banner { top: 112px; } }

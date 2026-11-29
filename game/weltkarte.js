@@ -486,7 +486,7 @@ export class Weltkarte {
       const r = ortRadius(o), y = this.sy(o.y) + (s < 0.42 ? 12 : r * s * 0.95 + 9), x = this.sx(o.x), gr = o.art === 'grossstadt' ? 17 : o.art === 'stadt' || o.art === 'burg' ? 14.5 : 13;
       const w = (o.name.length * gr * 0.52) + 8; if (placed.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 && Math.abs(p.y - y) < gr + 2)) continue;
       placed.push({ x, y, w });
-      this.schild(c, o.name, x, y, gr, o.spieler?.ich ? '#ffe08a' : o.spieler ? '#d8e8ff' : '#f4ecd8');
+      this.schild(c, o.name + (o.herr ? ' ♛' : ''), x, y, gr, o.herr_ich ? '#ffd27a' : o.spieler?.ich ? '#ffe08a' : o.spieler ? '#d8e8ff' : '#f4ecd8');
     }
     function o2(o) { return (o.spieler?.ich ? -1 : rang[o.art]); }
   }
@@ -535,6 +535,7 @@ export class Weltkarte {
     box.innerHTML = `<button class="px-btn icon wk-x" title="Schließen">✕</button>
       <span class="wk-art">${ART_NAME[o.art]}${o.spieler ? ' · Spielerdorf' : ''}</span><h3>${ESC(o.name)}</h3>
       <p class="small"><span class="wk-dot" style="background:${R.farbe || '#999'}"></span>${ESC(R.name || '')}${R.herrscher ? ' · ' + ESC(R.herrscher) : ''}</p>
+      ${o.herr ? `<p class="small">♛ Unter der Herrschaft von <b>${ESC(o.herr)}</b>${o.herr_ich ? ' (dir)' : ''}</p>` : ''}
       ${o.spieler ? `<p class="small"><b>${ESC(o.spieler.name)}</b>${o.spieler.ich ? ' (du)' : ''} · geführt von ${ESC(o.spieler.fuehrung || '')}</p>` : ''}
       <p class="small">${gr} · ${MAUER_NAME[o.mauer] || ''}${o.tuerme ? ` · ${o.tuerme} ${o.tuerme === 1 ? 'Turm' : 'Türme'}` : ''} · ${ESC(o.wohlstand)}</p>
       <p>${ESC(o.text || '')}</p>${o.existenz ? `<p class="small wk-ex"><b>Warum es besteht:</b> ${ESC(o.existenz)}</p>` : ''}
