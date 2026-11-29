@@ -17,6 +17,17 @@ sql = f"""-- 061: {len(rows)} Brett-Quests mit Tiefe (Mehrheitsentscheidungen, G
 insert into public.quest_templates (id, titel, beschreibung, kurz, art, schwierigkeit, rollen, def)
 select e->>'id', e->>'titel', e->>'kurz', e->>'kurz', 'brett', (e->>'schwierigkeit')::int, e->'rollen', e->'def' from jsonb_array_elements($q${J}$q$::jsonb) e
 on conflict (id) do update set titel = excluded.titel, beschreibung = excluded.beschreibung, kurz = excluded.kurz, art = excluded.art, schwierigkeit = excluded.schwierigkeit, rollen = excluded.rollen, def = excluded.def;
+
+-- Abgenommene Aushänge blockieren ihren Platz nicht mehr (auch nicht am selben Tag)
+update public.quest_offers set tag = tag - 40 where status = 'abgelaufen' and tag >= berlin_day() - 2;
+do $p$ declare d text; begin
+  d := pg_get_functiondef('public.quest_board()'::regprocedure);
+  if position('or (tag = d and status <> ''abgelaufen'')' in d) = 0 then
+    if position('or tag = d));' in d) = 0 then raise exception 'Patch quest_board: Ziel fehlt'; end if;
+    d := replace(d, 'or tag = d));', 'or (tag = d and status <> ''abgelaufen'')));');
+  end if;
+  execute d;
+end $p$;
 """
 out = pathlib.Path(__file__).resolve().parent.parent / 'migrations' / '061_quests_tiefe.sql'
 out.write_text(sql); print(out, len(sql), len(rows), sum(len(r['def']['szenen']) for r in rows), 'Szenen')
