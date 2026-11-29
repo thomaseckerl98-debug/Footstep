@@ -41,6 +41,7 @@ html, body { margin: 0; height: 100%; background: #0b0f14; color: var(--text); f
 .tabs { display: flex; gap: 8px; margin-bottom: 14px; } .tabs .px-btn { flex: 1; }
 label { display: block; margin-bottom: 12px; font-size: 0.9rem; color: var(--muted); }
 input { display: block; width: 100%; margin-top: 4px; padding: 10px; font-family: var(--font); font-size: 1rem; color: var(--text); background: #120c08; border: 3px solid var(--wood-d); box-shadow: inset 0 0 0 2px #4a3522; }
+input[type=checkbox], input[type=radio] { display: inline-block; width: auto; height: auto; padding: 0; margin: 0 6px 0 0; border: 0; box-shadow: none; background: none; vertical-align: middle; accent-color: #c8a060; }
 input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold); }
 
 /* ---------- Bühne (Szene) ---------- */
@@ -801,3 +802,102 @@ b.neg { color: #ff8a6a; }
 .reich-macht { height: 5px; background: rgba(255,255,255,.08); margin: 5px 0 3px; }
 .reich-macht i { display: block; height: 100%; }
 .reich-name { width: 100%; font: inherit; padding: 6px 8px; margin: 6px 0; }
+/* ───── Minispiele: Erklärung mit Vorschau ───── */
+.mg-erk { display: flex; flex-direction: column; gap: 8px; }
+.mg-erk-kopf { font-family: var(--font-pixel); color: #f0c870; font-size: .9rem; letter-spacing: .05em; }
+.mg-demo { position: relative; min-height: 90px; padding: 8px; background: rgba(0,0,0,.25); border: 1px dashed #6a5238; border-radius: 6px; display: flex; flex-direction: column; gap: 6px; justify-content: center; pointer-events: none; }
+.mg-demo .mg-grid { grid-template-columns: repeat(4, 1fr); } .mg-demo .mg-cell { min-height: 34px; font-size: .78rem; }
+.mg-demo-finger { position: absolute; right: 10px; bottom: 4px; font-size: 1.5rem; opacity: .35; transition: transform .1s, opacity .1s; }
+.mg-demo-finger.tipp { opacity: 1; transform: translateY(4px) scale(.9); }
+.mg-zone.treffer { background: rgba(155,215,126,.45); }
+.mg-erk-liste { margin: 0; padding-left: 18px; line-height: 1.45; } .mg-erk-liste li { margin: 2px 0; } .mg-erk-thema { color: #c8b898; font-style: italic; }
+.mg-erk-nie { display: flex; gap: 6px; align-items: center; color: #c8b898; cursor: pointer; }
+/* Schleichen */
+.mg-schleich { position: relative; height: 70px; background: linear-gradient(#1a1d26, #11141a); border: 2px solid #5a4630; border-radius: 4px; overflow: hidden; }
+.mg-schleich-du { position: absolute; bottom: 10px; font-size: 1.6rem; transition: left .08s linear; } .mg-schleich-du.geht { filter: drop-shadow(0 0 3px #000); }
+.mg-schleich-wache { position: absolute; right: 6px; bottom: 10px; font-size: 1.7rem; }
+.mg-schleich-licht { position: absolute; right: 0; top: 0; bottom: 0; width: 100%; transition: background .15s; }
+.mg-schleich-licht.weg { background: radial-gradient(ellipse at 100% 60%, rgba(255,220,120,.12), transparent 30%); }
+.mg-schleich-licht.dreht { background: radial-gradient(ellipse at 100% 60%, rgba(255,210,90,.35), transparent 45%); animation: mgFlacker .12s infinite alternate; }
+.mg-schleich-licht.sieht { background: radial-gradient(ellipse at 100% 60%, rgba(255,235,160,.6), rgba(255,220,120,.15) 75%); }
+@keyframes mgFlacker { from { opacity: .5; } to { opacity: 1; } }
+/* Feilschen */
+.mg-feilsch { text-align: center; } .mg-feilsch-gesicht { font-size: 2.6rem; line-height: 1.2; } .mg-feilsch-zahl { font-size: 1.1rem; margin: 4px 0; }
+/* Fluss / Hang */
+.mg-fluss { position: relative; height: 170px; background: repeating-linear-gradient(180deg, #2f5f7a 0 14px, #346a86 14px 28px); border: 2px solid #5a4630; border-radius: 4px; overflow: hidden; animation: mgFluss 1s linear infinite; }
+.mg-fluss.schnee { background: repeating-linear-gradient(180deg, #e8eef2 0 14px, #dfe7ec 14px 28px); }
+@keyframes mgFluss { from { background-position: 0 0; } to { background-position: 0 28px; } }
+.mg-fluss-floss { position: absolute; bottom: 8px; font-size: 1.7rem; transform: translateX(-50%); transition: left .12s; }
+.mg-fluss-hin { position: absolute; font-size: 1.5rem; transform: translate(-50%, -50%); } .mg-fluss-hin.treffer { filter: drop-shadow(0 0 6px #f44); }
+/* Takt */
+.mg-takt { position: relative; height: 170px; background: linear-gradient(90deg, rgba(255,255,255,.03) 0 33%, rgba(255,255,255,.06) 33% 66%, rgba(255,255,255,.03) 66%); border: 2px solid #5a4630; border-radius: 4px; overflow: hidden; }
+.mg-takt-linie { position: absolute; left: 0; right: 0; top: 84%; height: 3px; background: #f0c870; box-shadow: 0 0 8px #f0c870; }
+.mg-takt-note { position: absolute; transform: translate(-50%, -50%); background: #3a2e22; border: 2px solid #c8a060; border-radius: 6px; padding: 1px 6px; font-size: .85rem; white-space: nowrap; }
+.mg-takt-note.ok { background: #4f7a3a; border-color: #9bd77e; }
+.mg-btns .mg-takt-knopf { min-width: 76px; flex: 1; }
+/* Hütchen */
+.mg-huet { position: relative; height: 90px; } .mg-huet-becher { position: absolute; top: 18px; width: 48px; height: 52px; font-size: 2rem; background: #6a4a2a; color: #e8d0a0; border: 2px solid #3a2a1a; border-radius: 10px 10px 4px 4px; cursor: pointer; }
+.mg-huet-becher.stein::after { content: '●'; position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); font-size: .9rem; color: #c8c8c8; }
+.mg-huet-becher.auf { transform: translateY(-12px); }
+/* Paare */
+.mg-grid.paare { grid-template-columns: repeat(4, 1fr); } .mg-cell.karte { min-height: 54px; font-size: 1.6rem; background: repeating-linear-gradient(45deg, #4a3826 0 6px, #3a2e22 6px 12px); }
+.mg-cell.karte.offen { background: #efe6d0; color: #2a2219; } .mg-cell.karte.ok { background: #a8d090; }
+/* Stapeln */
+.mg-stapel { position: relative; height: 140px; background: linear-gradient(#3a4a5a, #2a3440); border: 2px solid #5a4630; border-radius: 4px; overflow: hidden; }
+.mg-stapel-teil { position: absolute; height: 15px; background: linear-gradient(#b07a48, #8a5a30); border: 1px solid #4a3020; border-radius: 3px; }
+.mg-stapel.stein .mg-stapel-teil { background: linear-gradient(#b8b2a4, #8f897c); border-color: #5f5a50; border-radius: 1px; }
+.mg-stapel-teil.bewegt { box-shadow: 0 0 6px rgba(255,230,160,.6); }
+/* Höhle */
+.mg-hoehle { display: grid; gap: 0; aspect-ratio: 1; max-width: 300px; margin: 0 auto; width: 100%; background: #060505; border: 2px solid #5a4630; }
+.mg-h-zelle { border: 0 solid #9a8a70; display: flex; align-items: center; justify-content: center; font-size: .95rem; background: #060505; border-color: transparent; }
+.mg-h-zelle.hell { background: #4a3a26; border-color: #c8a870; } .mg-h-zelle.gesehen { background: #1e1812; border-color: #5a4a34; }
+.mg-hoehle-demo { display: grid; grid-template-columns: repeat(3, 34px); gap: 2px; margin: 0 auto; } .mg-hoehle-demo span { height: 34px; background: #0c0a08; display: flex; align-items: center; justify-content: center; } .mg-hoehle-demo span.hell { background: #4a3a26; }
+.mg-btns .mg-pfeil { min-width: 54px; }
+/* Schiebebild */
+.mg-schiebe { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; max-width: 240px; margin: 0 auto; width: 100%; }
+.mg-schiebe button, .mg-schiebe span { aspect-ratio: 1; font: inherit; font-family: var(--font-pixel); font-size: 1.1rem; background: #8a6a40; color: #fff3d8; border: 2px solid #4a3620; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.mg-schiebe button.richtig { background: #6a8a40; } .mg-schiebe .leer { background: #1a1510 !important; border-style: dashed; }
+.mg-schiebe.klein { max-width: 130px; } .mg-schiebe.klein span { font-size: .75rem; }
+/* Waage */
+.mg-waage { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.mg-waage-balken { display: flex; justify-content: space-between; width: 92%; min-height: 46px; border-bottom: 4px solid #b89a60; transition: transform .4s; padding: 0 4px 4px; gap: 10px; }
+.mg-waage-balken span { flex: 1; display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; align-items: flex-end; min-height: 40px; background: rgba(255,255,255,.04); border-radius: 0 0 20px 20px; }
+.mg-waage-tisch { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.mg-muenze { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #f4f0e0, #b8b0a0 60%, #7a7468); border: 2px solid #5a5448; font: inherit; font-weight: bold; color: #3a3428; cursor: pointer; }
+.mg-muenze.waehlbar { box-shadow: 0 0 0 2px #f0c870; } .mg-muenze.falsch { background: radial-gradient(circle at 35% 35%, #ffe0a0, #c8902a); }
+.mg-waage-log { color: #c8b898; text-align: left; width: 100%; }
+.mg-waage-demo { text-align: center; } .mg-waage-demo .mg-waage-balken span { min-height: 26px; }
+.mg-erk-nie input[type=checkbox] { width: 18px; height: 18px; flex: none; margin: 0; appearance: auto; -webkit-appearance: checkbox; accent-color: #c8a060; }
+.mg-h-zelle { border-color: #b8a07a; } .mg-h-zelle:not(.hell):not(.gesehen) { border-color: #060505; }
+/* ───── Großes Auftragsbrett ───── */
+.panel.breit { width: min(1240px, calc(100vw - 24px)); max-height: calc(100vh - 180px); }
+@media (max-width: 640px) { .panel.breit { width: 94vw; max-height: calc(100vh - 150px); } }
+.brett-gross { display: grid; grid-template-columns: minmax(260px, 330px) 1fr; gap: 6px 16px; align-items: start; }
+.brett-gross > .brett-links, .brett-gross > .brett-rechts { min-width: 0; }
+.brett-links .zettel-grid { grid-template-columns: 1fr; }
+.brett-links > .brett-schild:first-child { margin-top: 4px; }
+@media (max-width: 860px) { .brett-gross { grid-template-columns: 1fr; } }
+.brett-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr)); gap: 14px 12px; }
+.zettel .auf-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 2px; }
+.zettel .auf-zeit { font-size: .74rem; color: #5a4024; background: rgba(90,64,36,.1); border: 1px solid rgba(90,64,36,.35); border-radius: 3px; padding: 0 5px; white-space: nowrap; }
+.zettel .auf-kurz { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.zettel.aufgeklappt .auf-kurz { -webkit-line-clamp: unset; display: block; }
+.zettel .auf-fuss { font-size: .78rem; }
+.zettel .q-kampfbadge img { width: 11px; height: 11px; vertical-align: -1px; margin-right: 2px; image-rendering: pixelated; }
+/* Papiersorten: leicht, mittel, schwer, Folgeauftrag, Brieftaube, eigenes Abenteuer, Streifzug */
+.zettel.q-leicht { background: radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.45), rgba(255,255,255,0) 60%), linear-gradient(180deg, #f4ead2, #e7d9b6); }
+.zettel.q-mittel { background: radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.35), rgba(255,255,255,0) 60%), linear-gradient(180deg, #efdcae, #ddc28a); }
+.zettel.q-schwer { background: radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.25), rgba(255,255,255,0) 60%), linear-gradient(180deg, #e2c896, #c9a86e); box-shadow: 0 3px 0 rgba(0,0,0,.4), 2px 7px 12px rgba(0,0,0,.45), inset 0 0 18px rgba(110,60,20,.3); }
+.zettel.q-schwer::after { content: ''; position: absolute; right: 10px; bottom: 10px; width: 22px; height: 22px; border-radius: 46% 54% 50% 50%; background: radial-gradient(circle at 40% 35%, #e0584a, #9a1f14 55%, #5a0f08); box-shadow: 0 0 0 2px rgba(154,31,20,.3); opacity: .85; }
+.zettel.q-schwer.erledigt::after { content: 'erledigt'; width: auto; height: auto; border-radius: 0; background: none; right: 8px; bottom: auto; top: 8px; }
+.zettel.q-folge { background: radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.4), rgba(255,255,255,0) 60%), linear-gradient(180deg, #dfe3df, #c9d0c8); outline: 2px dashed rgba(60,80,90,.5); outline-offset: -6px; }
+.zettel.q-folge .q-slot { color: #2e5a6a; } .zettel.q-folge::before { background: radial-gradient(circle at 35% 35%, #9ad0ff, #2a6a9b 60%, #10304a); }
+.zettel.taube { background: radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.45), rgba(255,255,255,0) 60%), linear-gradient(180deg, #f1ece0, #ddd5c2); clip-path: polygon(3% 0, 97% 2%, 100% 50%, 97% 98%, 3% 100%, 0 50%); padding-left: 16px; padding-right: 16px; }
+.zettel.taube::before { content: '🕊'; background: none; box-shadow: none; width: auto; height: auto; top: 2px; margin-left: -8px; font-size: 14px; }
+.zettel.taube .q-slot { color: #4a5a6a; }
+.zettel.indiv { background: radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.4), rgba(255,255,255,0) 60%), linear-gradient(180deg, #ece2ef, #d9cbe0); }
+.zettel.erkunden { background: radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.4), rgba(255,255,255,0) 60%), linear-gradient(180deg, #e4ead2, #cfd8b6); }
+.zettel.erkunden .q-slot { color: #4a6a2a; } .zettel.geschichte .q-slot { color: #6a4a2a; }
+.brett-grid .zettel.aufgeklappt { grid-column: span 2; } @media (max-width: 560px) { .brett-grid .zettel.aufgeklappt { grid-column: auto; } }
+@media (max-width: 860px) { .brett-gross > .brett-rechts { order: -1; } }
+@media (max-width: 640px) { .panel.breit { max-height: calc(100vh - 250px); } }

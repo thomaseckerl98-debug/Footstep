@@ -12,10 +12,10 @@ import { setMood } from './game/core.js?v=1';
 import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=3';
 import { drawIcon } from './game/icons.js?v=5';
 import { SW, SH } from './game/chars.js?v=4';
-import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=18';
+import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=19';
 import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=13';
 let weltkarte = null;
-import { playMinigame } from './game/minigames.js?v=2';
+import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=3';
 import { playBattle } from './game/horde.js?v=11';
 import { iconURL } from './game/kampf_icons.js?v=4';
 const KAMPF = () => `<img class="q-kicon" src="${iconURL('kampf')}" alt="">`;
@@ -157,6 +157,7 @@ const row = (...items) => { const e = document.createElement('div'); e.className
 
 function renderPanel(id) {
   const body = $('panel-body'); body.innerHTML = '';
+  $('panel').classList.toggle('breit', id === 'quests');
   $('panel-title').textContent = MENUS.find((m) => m.id === id).name;
   if (id === 'dorf') {
     renderDorf(body);
@@ -1011,7 +1012,7 @@ async function aufbruchOk(id, titel) {
   const { data: d, error } = await db.rpc('quest_dauer', { p_quest: id });
   if (error || !d || (d.max || 0) < 20) return true;
   const weg = d.min === d.max ? `ca. ${dauerText(d.max)}` : `je nach Weg ${dauerText(d.min)} bis ${dauerText(d.max)}`;
-  return bestaetige({ titel: `Aufbrechen: ${titel}`, text: `Die Wege dauern ${weg}${d.heimweg ? `, dazu kommt der Rückweg (ca. ${dauerText(d.heimweg)})` : ''}.${d.kampf ? ` Unterwegs wartet ein Kampf (ca. ${d.kampf} Min.).` : ''} Solange du fort bist, kannst du im Dorf nichts tun und dein Platz dort bleibt leer.`, ja: 'Aufbrechen' });
+  return bestaetige({ titel: `Aufbrechen: ${titel}`, text: `Die Wege dauern ${weg}${d.heimweg ? `, dazu kommt der Rückweg (ca. ${dauerText(d.heimweg)})` : ''}.${d.anzeige && d.kampf ? ` ${d.anzeige === 'Belagerung' ? 'Es geht um eine Belagerung' : d.anzeige === 'Schlacht' ? 'Es wird eine Schlacht geben' : 'Es wird gekämpft'} (ca. ${d.kampf} Min.).` : ''} Solange du fort bist, kannst du im Dorf nichts tun und dein Platz dort bleibt leer.`, ja: 'Aufbrechen' });
 }
 let zieleCache = null, zieleAt = 0;
 async function reiseZiele(neu = false) {
@@ -1481,12 +1482,12 @@ function renderHeute(wrap, h) {
     g.append(z);
   });
 }
-function renderUnterwegs(wrap, h) {
-  wrap.append(schild('Hinaus vor das Dorf'));
-  const g = document.createElement('div'); g.className = 'zettel-grid'; wrap.append(g);
+function renderUnterwegs(wrap, h, imBrett = false) {
+  let g = wrap;
+  if (!imBrett) { wrap.append(schild('Hinaus vor das Dorf')); g = document.createElement('div'); g.className = 'zettel-grid'; wrap.append(g); }
   const e = h.erkunden || {};
-  const ec = zettel('', -0.9);
-  ec.innerHTML = `<b>Umgebung erkunden</b><p class="small">Kurze Streifzüge rund ums Dorf: Bachläufe, Ruinen, Fremde am Weg. Du bist gleich wieder zurück.</p><p class="small q-kampfhint">${KAMPF()}Manche enden in einem Kampf (ca. 10 Min.).</p>`;
+  const ec = zettel('erkunden', -0.9);
+  ec.innerHTML = `<div class="auf-kopf"><span class="q-slot">Streifzug</span><span class="auf-zeit">⏳ ca. 10–20 Min.</span></div><b class="auf-titel">Umgebung erkunden</b><p class="small auf-kurz">Kurze Streifzüge rund ums Dorf: Bachläufe, Ruinen, Fremde am Weg. Du bist gleich wieder zurück.</p>`;
   if (e.lauf) ec.append(row(btn('Weiter erkunden', true, () => resumeQuest(e.lauf))));
   else if (e.rest > 0) {
     const msg = p('', 'small error');
@@ -1502,86 +1503,119 @@ function renderUnterwegs(wrap, h) {
 }
 const SLOT = { einfach: ['Leicht', 'q-leicht'], einfach2: ['Leicht', 'q-leicht'], mittel: ['Mittel', 'q-mittel'], mittel2: ['Mittel', 'q-mittel'], schwer: ['Schwer', 'q-schwer'], individuell: ['Individuell', 'q-indiv'], folge: ['Folgeauftrag', 'q-folge'] };
 const slotInfo = (s) => SLOT[s] || (String(s).startsWith('folge') ? SLOT.folge : ['Auftrag', '']);
+// Gesamtdauer eines Auftrags grob schätzen: Wege (Mitte zwischen kürzestem und längstem), Heimweg und Lesen
+function auftragDauer(o) {
+  const d = o.dauer || {}, weg = ((d.min || 0) + (d.max || 0)) / 2 + (d.heimweg || 0), lesen = Math.min(45, Math.max(6, (o.szenen || 8) * 0.7));
+  const m = weg + lesen;
+  if (m < 55) return `ca. ${Math.max(10, Math.round(m / 5) * 5)} Min.`;
+  if (m < 36 * 60) { const h = Math.round(m / 30) / 2; return `ca. ${String(h).replace('.', ',')} Std.`; }
+  return `ca. ${Math.round(m / 1440)} Tage`;
+}
+const ANZEIGE = { Kampf: 'Kampf', Schlacht: 'Schlacht', Belagerung: 'Belagerung' };
+function auftragZettel(o, i, list) {
+  const [lab, cls] = slotInfo(o.slot);
+  const z = zettel('auftrag ' + cls + (o.folge ? ' q-folge' : '') + (o.status === 'erledigt' ? ' erledigt' : ''), ROT[(i + 2) % ROT.length]);
+  const bleibt = o.bis && o.status === 'offen' ? Math.round((new Date(o.bis + 'T23:59:59') - Date.now()) / 86400000) : null;
+  z.innerHTML = `<div class="auf-kopf"><span class="q-slot">${lab}</span><span class="auf-zeit" title="Geschätzte Gesamtdauer mit Wegen">⏳ ${esc(auftragDauer(o))}</span>${o.anzeige ? `<span class="q-kampfbadge">${KAMPF()}${esc(ANZEIGE[o.anzeige] || o.anzeige)}</span>` : ''}</div>
+    <b class="auf-titel">${esc(o.titel)}</b>${o.status === 'angenommen' ? ' <span class="muted small">· läuft</span>' : ''}
+    <p class="small auf-kurz">${esc(o.kurz)}</p>
+    <p class="muted small auf-fuss">${o.rollen.length ? 'Mit ' + o.rollen.map((r) => `${esc(r.name)} <i>(${esc(r.beruf)})</i>`).join(', ') : ''}${bleibt != null ? ` · ${bleibt <= 0 ? 'nur noch heute am Brett' : `hängt noch ${bleibt + 1} Tage`}` : o.folge ? ' · wartet auf dich' : ''}</p>`;
+  if (o.status === 'offen' && list.laufend) z.append(p('Erst die laufende Reise beenden.', 'muted small'));
+  if (o.status === 'offen' && !list.laufend) {
+    const open = btn('Ansehen', false, () => {
+      open.remove();
+      const pk = companionPicker(list.begleiter, new Set(o.rollen.map((r) => r.id))); const msg = p('', 'small error');
+      z.classList.add('aufgeklappt'); z.append(pk.el, row(btn('Aufbrechen', true, async () => {
+        if (o.template && !(await aufbruchOk(o.template, o.titel))) return;
+        const { data: r, error: e } = await db.rpc('quest_take', { p_angebot: o.id, p_begleiter: [...pk.chosen] });
+        if (e) { msg.textContent = e.message; return; } if (!r.ok) { msg.textContent = r.grund; return; }
+        launchQuest(r.view);
+      })), msg);
+    });
+    z.append(row(open));
+  }
+  return z;
+}
+function taubeZettel(sc, i) {
+  const z = zettel('taube', ROT[(i + 4) % ROT.length]);
+  z.innerHTML = `<div class="auf-kopf"><span class="q-slot">Brieftaube</span><span class="q-kampfbadge">${KAMPF()}${esc(SCH_ART[sc.art] || 'Schlacht')}</span></div>
+    <b class="auf-titel">${esc(sc.a_name)} gegen ${esc(sc.v_name)}</b><p class="small auf-kurz">${esc(sc.grund || '')}</p>
+    <p class="muted small auf-fuss">bei ${esc(sc.ort_name || '')}${sc.meine ? ' · du bist dabei' : sc.betroffen ? ' · es geht um dein Dorf' : ' · jeder kann sich anschließen'}</p>`;
+  z.append(row(btn(sc.meine ? 'Zur Schlacht' : 'Ansehen', !!sc.betroffen, () => showSchlacht(sc.id))));
+  return z;
+}
 function renderQuests(body) {
-  const wrap = document.createElement('div'); wrap.className = 'brett'; wrap.append(p('…', 'small')); body.append(wrap);
-  Promise.all([db.rpc('quest_board'), db.rpc('quest_list'), db.rpc('heute'), loadAmt(false)]).then(([b, l, hh]) => {
+  const wrap = document.createElement('div'); wrap.className = 'brett brett-gross'; wrap.append(p('…', 'small')); body.append(wrap);
+  Promise.all([db.rpc('quest_board'), db.rpc('quest_list'), db.rpc('heute'), loadAmt(false), schlachtLaden()]).then(([b, l, hh, , sch]) => {
     wrap.innerHTML = '';
     if (b.error || l.error) { wrap.append(p('Konnte die Quests nicht laden.', 'error')); return; }
     const board = b.data, list = l.data;
-    renderHaupt(wrap, list);
-    if (list.welt?.length) renderWelt(wrap, list);
+    // Links: das Dorf (Hauptquest, laufend, Aushänge, Bitten). Rechts: das große Brett mit allen Aufträgen.
+    const links = document.createElement('div'); links.className = 'brett-links';
+    const rechts = document.createElement('div'); rechts.className = 'brett-rechts';
+    wrap.append(links, rechts);
+    renderHaupt(links, list);
     if (list.laufend) {
       const run = (board.angebote || []).find((o) => o.run === list.laufend.run);
       const q = list.quests.find((x) => x.id === list.laufend.quest);
       const z = zettel('laufend', 0.6);
       z.innerHTML = `<b>Unterwegs: ${esc(list.laufend.titel || run?.titel || q?.titel || 'ein Abenteuer')}</b>`;
       z.append(row(btn('Weiterspielen', true, () => resumeQuest(list.laufend.run)), btn('Abbrechen', false, async () => { const { data } = await db.rpc('quest_abort', { p_run: list.laufend.run }); abbruchFolge(data); renderPanel('quests'); })));
-      wrap.append(z);
+      links.append(z);
     }
-    renderAushaenge(wrap);
-    if (hh.data) renderHeute(wrap, hh.data); else if (hh.error) console.warn('Heute:', hh.error.message);
-    wrap.append(schild('Aufträge am Brett'));
-    wrap.append(p('Jeden Tag neu (ab Mitternacht). Die Geschichten spielen mit echten Bewohnern deines Dorfes – was du tust, merken sie sich.', 'brett-hinweis small'));
-    const g = document.createElement('div'); g.className = 'zettel-grid'; wrap.append(g);
-    board.angebote.filter((x) => x.slot !== 'individuell').forEach((o, i) => {
-      const [lab, cls] = slotInfo(o.slot);
-      const z = zettel('auftrag ' + cls + (o.status === 'erledigt' ? ' erledigt' : ''), ROT[(i + 2) % ROT.length]);
-      z.innerHTML = `<span class="q-slot">${lab}</span>${o.kampf ? ` <span class="q-kampfbadge" title="In diesem Abenteuer kommt es zu einem Kampf.">${KAMPF()}ca. ${o.kampf} Min.</span>` : ''}<b class="auf-titel">${esc(o.titel)}</b>${o.status === 'erledigt' ? ' <span class="muted small">· erledigt</span>' : o.status === 'angenommen' ? ' <span class="muted small">· läuft</span>' : ''}<p class="small">${esc(o.kurz)}</p><p class="muted small">Beteiligt: ${o.rollen.map((r) => `${esc(r.name)} (${esc(r.beruf)})`).join(', ')}</p>`;
-      if (o.status === 'offen' && list.laufend) z.append(p('Erst die laufende Reise beenden – du kannst nur auf einer gleichzeitig sein.', 'muted small'));
-      if (o.status === 'offen' && !list.laufend) {
-        const open = btn('Ansehen', false, () => {
-          open.remove();
-          const pk = companionPicker(list.begleiter, new Set(o.rollen.map((r) => r.id))); const msg = p('', 'small error');
-          z.append(pk.el, row(btn('Aufbrechen', true, async () => {
-            if (o.template && !(await aufbruchOk(o.template, o.titel))) return;
-            const { data: r, error: e } = await db.rpc('quest_take', { p_angebot: o.id, p_begleiter: [...pk.chosen] });
-            if (e) { msg.textContent = e.message; return; } if (!r.ok) { msg.textContent = r.grund; return; }
-            launchQuest(r.view);
-          })), msg);
-        });
-        z.append(row(open));
-      }
-      g.append(z);
-    });
-    if (hh.data) renderUnterwegs(wrap, hh.data);
-    // Eigenes Abenteuer (KI)
+    if (list.welt?.length) renderWelt(links, list);
+    renderAushaenge(links);
+    if (hh.data) renderHeute(links, hh.data); else if (hh.error) console.warn('Heute:', hh.error.message);
+    // Das große Brett
+    rechts.append(schild('Aufträge am Brett'));
+    rechts.append(p('Ein Auftrag hängt bis zu drei Tage, dann kommt ein neuer. Dieselbe Geschichte kommt frühestens nach einem Monat wieder. Folgeaufträge warten, bis du sie annimmst.', 'brett-hinweis small'));
+    const g = document.createElement('div'); g.className = 'zettel-grid brett-grid'; rechts.append(g);
+    let i = 0;
+    for (const sc of (sch || []).filter((x) => x.status !== 'vorbei' && x.art !== 'zweikampf')) g.append(taubeZettel(sc, i++));
+    for (const o of board.angebote.filter((x) => x.slot !== 'individuell')) g.append(auftragZettel(o, i++, list));
+    // Eigenes Abenteuer (KI) als Zettel im selben Brett
     const ind = board.angebote.find((x) => x.slot === 'individuell');
-    wrap.append(schild('Dein eigenes Abenteuer'));
-    const ic = zettel('indiv', -0.5);
+    const ic = zettel('indiv', ROT[(i++ + 3) % ROT.length]);
     if (ind && ind.status !== 'fehlgeschlagen') {
-      ic.innerHTML = `<span class="q-slot">Individuell</span> <b>${esc(ind.titel)}</b><p class="small">Ziel: ${esc(ind.ziel || '')}</p><p class="muted small">${ind.status === 'erledigt' ? 'Heute schon erlebt. Morgen kannst du ein neues Ziel setzen.' : ind.status === 'wird_geschrieben' ? 'Die Geschichte wird gerade geschrieben …' : 'Läuft.'}</p>`;
+      ic.innerHTML = `<div class="auf-kopf"><span class="q-slot">Eigenes Abenteuer</span></div><b class="auf-titel">${esc(ind.titel)}</b><p class="small">Ziel: ${esc(ind.ziel || '')}</p><p class="muted small">${ind.status === 'erledigt' ? 'Heute schon erlebt. Morgen kannst du ein neues Ziel setzen.' : ind.status === 'wird_geschrieben' ? 'Die Geschichte wird gerade geschrieben …' : 'Läuft.'}</p>`;
     } else {
-      ic.innerHTML = `<span class="q-slot">Individuell</span> <b>Ein Ziel, eine Geschichte</b><p class="small">Setz dir ein Ziel – die KI baut daraus eine Geschichte mit Wendungen, Entscheidungen und Folgen. Einmal pro Tag.</p>`;
-      const ta = document.createElement('textarea'); ta.className = 'q-goal'; ta.maxLength = 200; ta.rows = 2; ta.placeholder = 'z. B. „Ein Bündnis mit dem Dorf am Fluss schließen“';
-      ic.append(ta);
+      ic.innerHTML = `<div class="auf-kopf"><span class="q-slot">Eigenes Abenteuer</span></div><b class="auf-titel">Ein Ziel, eine Geschichte</b><p class="small auf-kurz">Setz dir ein Ziel – daraus wird eine Geschichte mit Wendungen und Folgen. Einmal am Tag.</p>`;
       if (list.laufend) ic.append(p('Erst das laufende Abenteuer beenden.', 'muted small'));
       else {
-        const pk = companionPicker(list.begleiter); const msg = p('', 'small error');
-        ic.append(pk.el, row(btn('Abenteuer erschaffen', true, async () => {
-          const ziel = ta.value.trim(); if (ziel.length < 8) { msg.textContent = 'Beschreib dein Ziel in ein paar Worten.'; return; }
-          msg.textContent = '';
-          const { data: r, error: e } = await db.rpc('quest_custom_start', { p_ziel: ziel, p_begleiter: [...pk.chosen] });
-          if (e) { msg.textContent = e.message; return; } if (!r.ok) { msg.textContent = r.grund; return; }
-          launchQuest(r.view);
-          db.functions.invoke('quest-weaver', { body: { run: r.view.run } }).then(({ data: w, error: we }) => { if (we || !w?.ok) console.warn('Quest-Weber:', we?.message || w?.grund); });
-        })), msg);
+        const open = btn('Ziel setzen', false, () => {
+          open.remove(); ic.classList.add('aufgeklappt');
+          const ta = document.createElement('textarea'); ta.className = 'q-goal'; ta.maxLength = 200; ta.rows = 2; ta.placeholder = 'z. B. „Ein Bündnis mit dem Dorf am Fluss schließen“';
+          const pk = companionPicker(list.begleiter); const msg = p('', 'small error');
+          ic.append(ta, pk.el, row(btn('Abenteuer erschaffen', true, async () => {
+            const ziel = ta.value.trim(); if (ziel.length < 8) { msg.textContent = 'Beschreib dein Ziel in ein paar Worten.'; return; }
+            msg.textContent = '';
+            const { data: r, error: e } = await db.rpc('quest_custom_start', { p_ziel: ziel, p_begleiter: [...pk.chosen] });
+            if (e) { msg.textContent = e.message; return; } if (!r.ok) { msg.textContent = r.grund; return; }
+            launchQuest(r.view);
+            db.functions.invoke('quest-weaver', { body: { run: r.view.run } }).then(({ data: w, error: we }) => { if (we || !w?.ok) console.warn('Quest-Weber:', we?.message || w?.grund); });
+          })), msg);
+          ta.focus();
+        });
+        ic.append(row(open));
       }
     }
-    wrap.append(ic);
-    // Größere Geschichten (Nebenquests, freigeschaltet durch Wissen)
+    g.append(ic);
+    // Umgebung erkunden – ebenfalls ein Zettel am Brett
+    if (hh.data) renderUnterwegs(g, hh.data, true);
+    // Größere Geschichten
     if (list.nachschub) nachschub(list.nachschub);
     if (list.quests.length) {
-      wrap.append(schild('Geschichten'));
-      if (list.nachschub?.schreibt || nachschubLaeuft) wrap.append(p('Eine neue Geschichte wird gerade für dich geschrieben … sie erscheint hier in ein paar Minuten.', 'brett-hinweis small'));
-      const g2 = document.createElement('div'); g2.className = 'zettel-grid'; wrap.append(g2);
-      list.quests.forEach((q, i) => {
-        const z = zettel('geschichte' + (q.offen ? '' : ' gesperrt'), ROT[(i + 5) % ROT.length]);
-        z.innerHTML = `<b>${esc(q.titel)}</b>${q.erledigt ? ' <span class="muted small">· schon erlebt</span>' : ''}<p class="small">${esc(q.beschreibung)}</p>`;
+      rechts.append(schild('Geschichten'));
+      if (list.nachschub?.schreibt || nachschubLaeuft) rechts.append(p('Eine neue Geschichte wird gerade für dich geschrieben … sie erscheint hier in ein paar Minuten.', 'brett-hinweis small'));
+      const g2 = document.createElement('div'); g2.className = 'zettel-grid brett-grid'; rechts.append(g2);
+      list.quests.forEach((q, k) => {
+        const z = zettel('geschichte' + (q.offen ? '' : ' gesperrt'), ROT[(k + 5) % ROT.length]);
+        z.innerHTML = `<div class="auf-kopf"><span class="q-slot">Geschichte</span></div><b class="auf-titel">${esc(q.titel)}</b>${q.erledigt ? ' <span class="muted small">· schon erlebt</span>' : ''}<p class="small auf-kurz">${esc(q.beschreibung)}</p>`;
         if (!q.offen) { z.append(p(q.hinweis ? `Du weißt noch zu wenig darüber. Vielleicht erzählen dir ${q.hinweis} mehr.` : 'Du weißt noch zu wenig darüber.', 'muted small')); g2.append(z); return; }
         if (list.laufend) z.append(p('Erst die laufende Reise beenden.', 'muted small'));
         if (!list.laufend) {
           const open = btn('Ansehen', false, () => {
-            open.remove(); const pk = companionPicker(list.begleiter); const msg = p('', 'small error');
+            open.remove(); z.classList.add('aufgeklappt'); const pk = companionPicker(list.begleiter); const msg = p('', 'small error');
             z.append(pk.el, row(btn(q.erledigt ? 'Nochmal erleben (Testphase)' : 'Aufbrechen', true, async () => {
               if (!(await aufbruchOk(q.id, q.titel))) return;
               const { data: r, error: e } = await db.rpc('quest_start', { p_quest: q.id, p_begleiter: [...pk.chosen] });
@@ -2111,6 +2145,7 @@ function renderPeople(body) {
 function updateChip() { if (!scene) return; $('mood-chip').textContent = `${SEASON_NAMES[scene.mood.season]} · ${TIME_NAMES[scene.mood.time]} · ${WEATHER_NAMES[weatherNow] || 'Klar'}`; }
 
 $('gear-btn').onclick = () => { $('gear-menu').hidden = !$('gear-menu').hidden; };
+$('mg-erk-btn').onclick = () => { erklaerungenZuruecksetzen(); $('gear-menu').hidden = true; toast('Vor jedem Minispiel kommt wieder die Erklärung.'); };
 $('logout-btn').onclick = () => db.auth.signOut();
 
 async function startGame() {
