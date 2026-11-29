@@ -28,16 +28,16 @@ create or replace function public.q_art(p_run bigint) returns text language sql 
 $$;
 -- Zielpunkt einer Quest ohne festen Ort: ein passender Landpunkt in sinnvoller Entfernung, fest je Lauf
 create or replace function public.q_ziel(p_run bigint, p_ax numeric, p_ay numeric) returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare art text := q_art(p_run); seed numeric := ((p_run * 2654435761) % 10007) / 10007.0; schnee boolean; n int; z record;
+declare v_art text := q_art(p_run); seed numeric := ((p_run * 2654435761) % 10007) / 10007.0; schnee boolean; n int; z record;
 begin
-  schnee := art = 'berg' and exists (select 1 from quest_runs r join quest_templates t on t.id = r.quest_id where r.id = p_run and (t.titel ~* 'wei(ß|ss)|schnee|eis' or t.def::text ~* 'schnee'));
-  select count(*) into n from welt_gegend g where g.art = q_ziel.art and (not schnee or g.schnee) and sqrt(power(g.x - p_ax, 2) + power(g.y - p_ay, 2)) between 300 and 1900;
-  if n = 0 then schnee := false; select count(*) into n from welt_gegend g where g.art = q_ziel.art and sqrt(power(g.x - p_ax, 2) + power(g.y - p_ay, 2)) between 300 and 1900; end if;
+  schnee := v_art = 'berg' and exists (select 1 from quest_runs r join quest_templates t on t.id = r.quest_id where r.id = p_run and (t.titel ~* 'wei(ß|ss)|schnee|eis' or t.def::text ~* 'schnee'));
+  select count(*) into n from welt_gegend g where g.art = v_art and (not schnee or g.schnee) and sqrt(power(g.x - p_ax, 2) + power(g.y - p_ay, 2)) between 300 and 1900;
+  if n = 0 then schnee := false; select count(*) into n from welt_gegend g where g.art = v_art and sqrt(power(g.x - p_ax, 2) + power(g.y - p_ay, 2)) between 300 and 1900; end if;
   if n > 0 then
-    select g.x, g.y into z from welt_gegend g where g.art = q_ziel.art and (not schnee or g.schnee) and sqrt(power(g.x - p_ax, 2) + power(g.y - p_ay, 2)) between 300 and 1900
+    select g.x, g.y into z from welt_gegend g where g.art = v_art and (not schnee or g.schnee) and sqrt(power(g.x - p_ax, 2) + power(g.y - p_ay, 2)) between 300 and 1900
       order by sqrt(power(g.x - p_ax, 2) + power(g.y - p_ay, 2)) offset floor(seed * least(8, n))::int limit 1;
   else
-    select g.x, g.y into z from welt_gegend g where g.art = q_ziel.art order by sqrt(power(g.x - p_ax, 2) + power(g.y - p_ay, 2)) limit 1;
+    select g.x, g.y into z from welt_gegend g where g.art = v_art order by sqrt(power(g.x - p_ax, 2) + power(g.y - p_ay, 2)) limit 1;
   end if;
   if z.x is null then return null; end if;
   return jsonb_build_object('x', z.x, 'y', z.y);
