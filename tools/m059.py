@@ -174,15 +174,15 @@ begin
       exit;
     end loop;
   end if;
-  -- 2) Bündnis gegen den Stärksten: wenn ein Reich viel mächtiger ist als das zweite
+  -- 2) Bündnis gegen den Stärksten: wenn ein Reich viel mächtiger ist als das zweite (Spielerreiche entscheiden selbst, sie werden nicht hineingezogen)
   select id, reich_macht(id) m into s from welt_reiche where aufgeloest is null and id <> 'frei' and exists (select 1 from welt_orte where reich = welt_reiche.id) order by reich_macht(id) desc limit 1;
   select reich_macht(id) into zweit from welt_reiche where aufgeloest is null and id not in ('frei', s.id) order by reich_macht(id) desc limit 1;
   -- Bestehende Bünde lösen sich, wenn der Stärkste nicht mehr übermächtig ist
   update reich_beziehungen set aktiv = false, ende = now() where aktiv and gegen is not null and (gegen <> s.id or s.m < coalesce(zweit, 0) * 1.3);
   if s.id is not null and s.m > coalesce(zweit, 0) * 1.6 and not exists (select 1 from reich_beziehungen where aktiv and gegen = s.id) and random() < 0.01 then
-    select x.id into m1 from welt_reiche x where x.aufgeloest is null and x.id not in ('frei', s.id) and not reich_bez(x.id, s.id, 'buendnis') and exists (select 1 from welt_orte where reich = x.id)
+    select x.id into m1 from welt_reiche x where x.aufgeloest is null and x.herkunft <> 'spieler' and x.id not in ('frei', s.id) and not reich_bez(x.id, s.id, 'buendnis') and exists (select 1 from welt_orte where reich = x.id)
       order by reich_macht(x.id) desc limit 1;
-    select x.id into m2 from welt_reiche x where x.aufgeloest is null and x.id not in ('frei', s.id, coalesce(m1, '')) and not reich_bez(x.id, s.id, 'buendnis') and not reich_bez(x.id, m1, 'rivalitaet') and exists (select 1 from welt_orte where reich = x.id)
+    select x.id into m2 from welt_reiche x where x.aufgeloest is null and x.herkunft <> 'spieler' and x.id not in ('frei', s.id, coalesce(m1, '')) and not reich_bez(x.id, s.id, 'buendnis') and not reich_bez(x.id, m1, 'rivalitaet') and exists (select 1 from welt_orte where reich = x.id)
       order by reich_macht(x.id) desc limit 1;
     if m1 is not null and m2 is not null then
       insert into reich_beziehungen (a, b, art, grund, gegen) values (least(m1, m2), greatest(m1, m2), 'buendnis', 'Bund gegen ' || (select name from welt_reiche where id = s.id), s.id) on conflict do nothing;
