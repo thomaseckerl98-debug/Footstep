@@ -1500,7 +1500,8 @@ function renderUnterwegs(wrap, h) {
   } else ec.append(p('Für heute bist du genug herumgestreift. Morgen gibt es Neues.', 'muted small'));
   g.append(ec);
 }
-const SLOT = { einfach: ['Leicht', 'q-leicht'], mittel: ['Mittel', 'q-mittel'], schwer: ['Schwer', 'q-schwer'], individuell: ['Individuell', 'q-indiv'] };
+const SLOT = { einfach: ['Leicht', 'q-leicht'], einfach2: ['Leicht', 'q-leicht'], mittel: ['Mittel', 'q-mittel'], mittel2: ['Mittel', 'q-mittel'], schwer: ['Schwer', 'q-schwer'], individuell: ['Individuell', 'q-indiv'], folge: ['Folgeauftrag', 'q-folge'] };
+const slotInfo = (s) => SLOT[s] || (String(s).startsWith('folge') ? SLOT.folge : ['Auftrag', '']);
 function renderQuests(body) {
   const wrap = document.createElement('div'); wrap.className = 'brett'; wrap.append(p('…', 'small')); body.append(wrap);
   Promise.all([db.rpc('quest_board'), db.rpc('quest_list'), db.rpc('heute'), loadAmt(false)]).then(([b, l, hh]) => {
@@ -1523,7 +1524,7 @@ function renderQuests(body) {
     wrap.append(p('Jeden Tag neu (ab Mitternacht). Die Geschichten spielen mit echten Bewohnern deines Dorfes – was du tust, merken sie sich.', 'brett-hinweis small'));
     const g = document.createElement('div'); g.className = 'zettel-grid'; wrap.append(g);
     board.angebote.filter((x) => x.slot !== 'individuell').forEach((o, i) => {
-      const [lab, cls] = SLOT[o.slot];
+      const [lab, cls] = slotInfo(o.slot);
       const z = zettel('auftrag ' + cls + (o.status === 'erledigt' ? ' erledigt' : ''), ROT[(i + 2) % ROT.length]);
       z.innerHTML = `<span class="q-slot">${lab}</span>${o.kampf ? ` <span class="q-kampfbadge" title="In diesem Abenteuer kommt es zu einem Kampf.">${KAMPF()}ca. ${o.kampf} Min.</span>` : ''}<b class="auf-titel">${esc(o.titel)}</b>${o.status === 'erledigt' ? ' <span class="muted small">· erledigt</span>' : o.status === 'angenommen' ? ' <span class="muted small">· läuft</span>' : ''}<p class="small">${esc(o.kurz)}</p><p class="muted small">Beteiligt: ${o.rollen.map((r) => `${esc(r.name)} (${esc(r.beruf)})`).join(', ')}</p>`;
       if (o.status === 'offen' && list.laufend) z.append(p('Erst die laufende Reise beenden – du kannst nur auf einer gleichzeitig sein.', 'muted small'));
