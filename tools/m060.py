@@ -30,6 +30,9 @@ alter table public.quest_offers add constraint quest_offers_slot_check check (sl
 alter table public.quest_offers drop constraint if exists quest_offers_status_check;
 alter table public.quest_offers add constraint quest_offers_status_check check (status in ('offen', 'angenommen', 'erledigt', 'wird_geschrieben', 'fehlgeschlagen', 'abgelaufen'));
 create index if not exists quest_offers_spieler_vorlage on public.quest_offers (player_id, template_id, tag);
+-- Einmal aufräumen: alte, nie genommene Aushänge und solche zu Geschichten, die man im letzten Monat schon gespielt hat
+update public.quest_offers o set status = 'abgelaufen' where o.status = 'offen' and o.slot <> 'individuell'
+  and (o.tag < berlin_day() or exists (select 1 from quest_runs r where r.player_id = o.player_id and r.quest_id = o.template_id and r.status = 'fertig' and r.started_at > now() - interval '30 days'));
 
 -- Das Brett: 5 Aufträge (2 leicht, 2 mittel, 1 schwer). Ein Auftrag hängt bis zu 3 Tage, bis ihn jemand nimmt.
 -- Dieselbe Geschichte erscheint frühestens nach 30 Tagen wieder (erst wenn der Vorrat erschöpft ist, nach 10 Tagen – aber nie, wenn man sie in den letzten 30 Tagen gespielt hat).
@@ -76,7 +79,7 @@ begin
         'bis', case when o.slot like 'folge%' or o.slot = 'individuell' then null else o.tag + 2 end,
         'titel', coalesce(tp.titel, 'Eigenes Abenteuer'), 'template', o.template_id, 'schwierigkeit', tp.schwierigkeit,
         'folge', o.slot like 'folge%', 'anzeige', tp.def->>'anzeige', 'kampf', case when tp.def ? 'anzeige' then q_kampf(tp.def) end,
-        'dauer', case when tp.id is not null then quest_dauer(tp.id) end,
+        'dauer', case when tp.id is not null then quest_dauer(tp.id) end, 'szenen', (select count(*) from jsonb_object_keys(coalesce(tp.def->'szenen', '{}'::jsonb))),
         'kurz', q_fill(coalesce(tp.kurz, o.ziel, ''), (select coalesce(jsonb_object_agg(key, value->>'name'), '{}'::jsonb) from jsonb_each(o.rollen))),
         'rollen', (select coalesce(json_agg(json_build_object('rolle', tp.rollen->>key, 'id', (value->>'id')::bigint, 'name', value->>'name', 'beruf', value->>'beruf')), '[]'::json) from jsonb_each(o.rollen) where value ? 'id'))
       order by (o.slot like 'folge%') desc, coalesce(tp.schwierigkeit, 9), o.slot), '[]'::json)
