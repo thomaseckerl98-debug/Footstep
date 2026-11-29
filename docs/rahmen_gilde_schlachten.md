@@ -207,7 +207,7 @@ Stand: 28.11.2026. Dieses Dokument beschreibt, wie die großen Systeme zusammens
 | 2 | Wohnen und Wahl: Einziehen, mehrere Spieler pro Dorf, Wahl sonntags 18 Uhr, Ansehen pro Dorf | live seit 28.11. (erste Wahl 29.11. 18 Uhr) |
 | 3 | Gilde: Reiter, Mitglieder, Brieftauben, geheim/öffentlich, Gildenaufträge (Auskundschaften, Einschüchtern, Sabotage, Diebstahl) | live seit 28.11. |
 | 4 | Schlachten: Belagerung, offene Schlacht, Zweikampf, Vorbereitung, Beitreten, Würfel und Erzählungen | live seit 28.11. |
-| 5 | Eroberung, Nebendörfer, Statthalter, Konflikt-Hinweise | |
+| 5 | Eroberung, Nebendörfer, Statthalter, Konflikt-Hinweise | live seit 29.11. |
 
 ## 8. Entscheidungen von Tommi (28.11.)
 
@@ -273,3 +273,21 @@ Stand: 28.11.2026. Dieses Dokument beschreibt, wie die großen Systeme zusammens
 - Während der Vorbereitung sperrt `pruefe_frei` andere Abenteuer.
 - NPCs können nur sterben, wenn alles drei zutrifft: Chance unter 25 %, verloren, und niemand hat Kinder und Alte in Sicherheit gebracht. Auch dann höchstens einer, mit 35 % Wahrscheinlichkeit.
 - Halber Heimweg nach Abbruch oder Scheitern und auf dem Heimweg von einem Besuch: Migration 045 (`heim_halb`, `q_misserfolg`).
+
+
+## 8. Umsetzung Phase 5 und Ergänzungen (29.11.2026)
+
+**Gilde:** Statt Einzel-Fertigkeiten hat jedes Mitglied eine Gildenstufe 1–10. Einstieg nach dem Durchschnitt seiner Fertigkeiten; jede Mission gibt Punkte (Erfolg 3, Teilerfolg 2, Fehlschlag 1), Stufe n → n+1 braucht n × 3. Die Fertigkeiten wachsen im Hintergrund weiter und bestimmen die Erfolgschancen.
+
+**Handelsabkommen** (Diplomatie → Handel, Rechtsklick auf einen Ort → „Handelsabkommen anbieten“):
+- Mit Spielerdörfern (der Entscheider dort stimmt per Brieftaube zu, 48 Std. Frist) und KI-Orten (entscheiden sofort nach Beziehung, gegenseitigem Nutzen, Entfernung).
+- Höchstens 3 Abkommen je Dorf, höchstens 4 Std. Weg. Auf der Karte als Handelslinie.
+- Ausgleichskonto: Fällt ein Vorrat unter 25 %, liefert der Partner aus seinem Überschuss (KI-Orte aus dem, was sie anbieten: Dörfer Nahrung/Holz, Burgen Stein, Städte Waren/Stein, Klöster Waren/Nahrung). Zurückgezahlt wird automatisch mit eigenem Überschuss, den der Partner braucht. Warenwert: Nahrung 1, Holz 1,2, Stein 1,5, Waren 3.
+- Lieferungen stärken die Beziehung (+0,4 alle 6 Std.). Über 40 Warenwert Schulden länger als 3 Tage → −1 Beziehung pro Tag und ein Hinweis „Löse“. Über 150 Schulden gibt es nichts mehr. Kündigen mit Schulden: −4 Beziehung, −3 Ansehen.
+
+**Eroberung** (Rechtsklick → „Erobern“): Dörfer, Klöster, Burgen, Städte und große Städte. Voraussetzungen: Ruhm ≥ 60, Beziehung ≤ −4, Streitmacht (Hauptdorf + ½ jedes Nebendorfs) mindestens Dorf 15 / Kloster 10 / Burg 40 / Stadt 60 / große Stadt 150, freier Platz (Nebendörfer: 1 + Ruhm/120). Belagerung mit 12 Std. Vorbereitung; Sieg → Nebendorf.
+- Spielerdorf erobert: Bewohner bleiben, verlieren das Amt, keine Dorfwahl mehr. „Befreien“ (Rechtsklick aufs eigene Dorf) ohne Voraussetzungen.
+- **Nebendorf** (Diplomatie → Herrschaft): Statthalter (NPC mit ≥ +7 oder ein Mitspieler), Haltung (friedlich / wehrhaft +30 % Verteidigung / angriffslustig +30 % Abgaben, mehr Kämpfer), Abgaben 0–30 %.
+- **Unruhe** pro Stunde: Abgaben/20, +0,4 ohne Statthalter (−0,3 mit), friedlich −0,5, angriffslustig +0,4. Ab 70 Hinweis, bei 100 Aufstand (Belagerung durch die eigenen Leute; gewinnen sie, ist der Ort frei).
+
+**Hinweise** (🔔 oben rechts): „Entscheide mit“ (Angriff auf eigenes Dorf/Nebendorf, Handelsangebot, neues Nebendorf), „Löse“ (Schulden, Unruhe), „Zur Info“ (Kriege in der Nähe, Eroberungen, Antworten).
