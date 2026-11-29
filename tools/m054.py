@@ -15,6 +15,9 @@ rows = []
 for o in orte:
     sp = [o['typ']] + EXTRA.get(o['id'], [])
     rows.append(f"({q(o['id'])}, {q(o['name'])}, {q(o['art'])}, {q(o['reich'])}, {o['x']}, {o['y']}, {q(o['stil'])}, array[{', '.join(q(s) for s in sp)}]::text[], {o['haeuser']}, 0, {1 if o['typ'] in ('turm', 'burgruine') else 0}, {o['einwohner']}, 45, {q(o['text'])}, {q(o['existenz'])})")
+A("""-- Neuer Orts-Typ „sonder“ (mit Zustimmung von Tommi, 29.11.): nur die Typ-Prüfung wird erweitert, keine Daten betroffen
+alter table public.welt_orte drop constraint if exists welt_orte_art_check;
+alter table public.welt_orte add constraint welt_orte_art_check check (art = any (array['dorf', 'stadt', 'grossstadt', 'burg', 'kloster', 'sonder']));""")
 A("insert into public.welt_orte (id, name, art, reich, x, y, stil, spezial, haeuser, mauer, tuerme, einwohner, wohlstand, text, existenz) values\n" + ',\n'.join(rows) + "\non conflict (id) do nothing;")
 
 # Quests laufen zu ihren echten Orten

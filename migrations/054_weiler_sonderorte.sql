@@ -1,4 +1,7 @@
 -- 054: Weiler, Sonderorte, Quest-Orte, Rangliste mit Wochenvergleich (erzeugt von tools/m054.py)
+-- Neuer Orts-Typ „sonder“ (mit Zustimmung von Tommi, 29.11.): nur die Typ-Prüfung wird erweitert, keine Daten betroffen
+alter table public.welt_orte drop constraint if exists welt_orte_art_check;
+alter table public.welt_orte add constraint welt_orte_art_check check (art = any (array['dorf', 'stadt', 'grossstadt', 'burg', 'kloster', 'sonder']));
 insert into public.welt_orte (id, name, art, reich, x, y, stil, spezial, haeuser, mauer, tuerme, einwohner, wohlstand, text, existenz) values
 ('lauterquell', 'Lauterquell', 'dorf', 'frei', 2860, 170, 'schiefer', array['weiler', 'salz']::text[], 4, 0, 0, 28, 45, 'Ein paar Steinhäuser jenseits des Weißen Passes, um eine Quelle, die nie zufriert. Hier holt man Salz und Neuigkeiten aus dem Norden.', 'Wer über den Pass kommt, rastet hier.'),
 ('birkenrode', 'Birkenrode', 'dorf', 'rabenfels', 900, 640, 'holz', array['weiler', 'harz', 'holz']::text[], 4, 0, 0, 26, 45, 'Eine Rodung zwischen Birken, kaum mehr als vier Höfe. Man lebt von Harz, Pilzen und Brennholz.', 'Holz und Harz für Rabenfels.'),
