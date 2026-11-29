@@ -87,8 +87,8 @@ patch('q_enter(bigint,text)', [
     ("'draussen', case when zo = 'dorf' and flags->>'start_ort' is null then 0 else d + m end)",
      "'draussen', case when zo = 'dorf' and flags->>'start_ort' is null then 0 else d + m end, 'u_von', uo, 'u', un, 'hin', hin, 'back', bk)"),
 ])
-patch('quest_abort()', [("weg_pos = case when von is null then q_pos(r.id, d) end", "weg_pos = case when von is null then q_jetzt_pos(r.id) end")])
-patch('quest_heimweg()', [("weg_pos = case when von is null then q_pos(r.id, d) end", "weg_pos = case when von is null then q_jetzt_pos(r.id) end")])
+patch('quest_abort(bigint)', [("weg_pos = case when von is null then q_pos(r.id, d) end", "weg_pos = case when von is null then q_jetzt_pos(r.id) end")])
+patch('quest_heimweg(bigint,text)', [("weg_pos = case when von is null then q_pos(r.id, d) end", "weg_pos = case when von is null then q_jetzt_pos(r.id) end")])
 A(r"""
 -- Kartenfigur aus der Quest-Lage
 create or replace function public.welt_spieler(p_uid uuid, p_ort text, p_ich boolean) returns json language plpgsql stable security definer set search_path = public as $$

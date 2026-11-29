@@ -97,18 +97,18 @@ $n1$);
 end $p$;
 
 do $p$ declare d text; begin
-  d := pg_get_functiondef('public.quest_abort()'::regprocedure);
+  d := pg_get_functiondef('public.quest_abort(bigint)'::regprocedure);
   if position($n0$weg_pos = case when von is null then q_jetzt_pos(r.id) end$n0$ in d) = 0 then
-    if position($o0$weg_pos = case when von is null then q_pos(r.id, d) end$o0$ in d) = 0 then raise exception 'Patch quest_abort(): Ziel 0 fehlt'; end if;
+    if position($o0$weg_pos = case when von is null then q_pos(r.id, d) end$o0$ in d) = 0 then raise exception 'Patch quest_abort(bigint): Ziel 0 fehlt'; end if;
     d := replace(d, $o0$weg_pos = case when von is null then q_pos(r.id, d) end$o0$, $n0$weg_pos = case when von is null then q_jetzt_pos(r.id) end$n0$);
   end if;
   execute d;
 end $p$;
 
 do $p$ declare d text; begin
-  d := pg_get_functiondef('public.quest_heimweg()'::regprocedure);
+  d := pg_get_functiondef('public.quest_heimweg(bigint,text)'::regprocedure);
   if position($n0$weg_pos = case when von is null then q_jetzt_pos(r.id) end$n0$ in d) = 0 then
-    if position($o0$weg_pos = case when von is null then q_pos(r.id, d) end$o0$ in d) = 0 then raise exception 'Patch quest_heimweg(): Ziel 0 fehlt'; end if;
+    if position($o0$weg_pos = case when von is null then q_pos(r.id, d) end$o0$ in d) = 0 then raise exception 'Patch quest_heimweg(bigint,text): Ziel 0 fehlt'; end if;
     d := replace(d, $o0$weg_pos = case when von is null then q_pos(r.id, d) end$o0$, $n0$weg_pos = case when von is null then q_jetzt_pos(r.id) end$n0$);
   end if;
   execute d;
