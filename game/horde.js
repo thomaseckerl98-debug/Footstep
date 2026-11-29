@@ -148,6 +148,12 @@ export function metaBoni(meta = {}) {
     if (bau === 'schreibstube') { b.xp += 0.05 * lv; b.quellen.push('Schreibstube: mehr Erfahrung'); }
     if (bau === 'gasthaus') { b.hp += 4 * lv; }
   }
+  // Trank der Moorhexe (einmal, für diesen Kampf)
+  const tr = meta.trank;
+  if (tr) {
+    b.dmg += Number(tr.dmg) || 0; b.hp += (Number(tr.hp) || 0) - (Number(tr.hp_minus) || 0); b.speed += Number(tr.speed) || 0; b.cd += Number(tr.cd) || 0;
+    b.quellen.push(`${tr.name || 'Trank'} der Moorhexe${tr.neben ? ' (mit Nebenwirkung)' : ''}`);
+  }
   return b;
 }
 

@@ -4,7 +4,13 @@
 import { WELT, BESCHRIFTUNG, ORT_ZIEL, WAELDER, MOORE, HEIDEN, GEBIRGE } from './welt_daten.js?v=1';
 import { punkt, hash2, zeichneAusschnitt } from './welt_gelaende.js?v=1';
 
-export const ART_NAME = { dorf: 'Dorf', stadt: 'Stadt', grossstadt: 'Großstadt', burg: 'Burg', kloster: 'Kloster' };
+export const ART_NAME = { dorf: 'Dorf', stadt: 'Stadt', grossstadt: 'Großstadt', burg: 'Burg', kloster: 'Kloster', sonder: 'Ort' };
+// Sonderorte: mit Aktion (einmal pro Woche) oder reine Quest-Orte (nur der Name)
+export const SONDER_AKTION = new Set(['klause', 'markt', 'koehlerei', 'steinbruch', 'hexe', 'turm', 'faehre', 'leuchtturm']);
+export const SONDER_NAME = { klause: 'Einsiedelei', markt: 'Markt', koehlerei: 'Köhlerei', steinbruch: 'Steinbruch', hexe: 'Hexenkate', turm: 'Turmruine', faehre: 'Fährhaus', leuchtturm: 'Leuchtturm',
+  grab: 'Hügelgrab', steinkreis: 'Steinkreis', bruch: 'Bruchwald', beeren: 'Beerenhang', pilze: 'Lichtung', alm: 'Alm', fels: 'Felsen', wrack: 'Wrack', ruine: 'Ruine', baum: 'Alter Baum',
+  hohlweg: 'Hohlweg', muehle: 'Mühle', steg: 'Steg', grenzstein: 'Grenzstein', klamm: 'Klamm', mine: 'Mine', pass: 'Pass', burgruine: 'Burgruine', kapelle: 'Kapellenruine' };
+export const istQuestOrt = (o) => o?.art === 'sonder' && !SONDER_AKTION.has((o.spezial || [])[0]);
 const MAUER_NAME = ['keine Mauer', 'eine Palisade', 'eine Steinmauer', 'mächtige Wehrmauern'];
 const BEZ_NAME = { handel: 'Handel', buendnis: 'Bündnis', rivalitaet: 'Rivalität', furcht: 'Furcht', nachbar: 'Nachbarn', vasall: 'Untertan' };
 const ESC = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -14,7 +20,7 @@ const inPoly = (x, y, pts) => { let c = false; for (let i = 0, j = pts.length - 
 
 export function ortRadius(o) {
   const h = Math.max(0, o.haeuser || 0);
-  return o.art === 'grossstadt' ? 40 + h * 0.55 : o.art === 'stadt' ? 26 + h * 0.72 : o.art === 'burg' ? 24 + h * 0.6 : o.art === 'kloster' ? 24 : 17 + Math.min(h, 30) * 1.1;
+  return o.art === 'sonder' ? 15 : o.art === 'grossstadt' ? 40 + h * 0.55 : o.art === 'stadt' ? 26 + h * 0.72 : o.art === 'burg' ? 24 + h * 0.6 : o.art === 'kloster' ? 24 : 17 + Math.min(h, 30) * 1.1;
 }
 
 /* ───────── Worker ───────── */
@@ -67,7 +73,45 @@ function burg(c, x, y, farbe) {
   px(c, x + 5, y - 4, 6, 8, '#b4aea2'); px(c, x + 5, y - 4, 6, 1, '#d0cabe'); for (let i = 0; i < 6; i += 2) px(c, x + 5 + i, y - 5, 1, 1, '#d0cabe');
   px(c, x + 7, y + 9, 2, 5, '#3a2a1c'); px(c, x + 8, y - 11, 1, 7, '#4a3a2a'); px(c, x + 9, y - 11, 4, 3, farbe || '#c04030');
 }
+function sonderBild(c, cx, cy, typ, R) {
+  const stein = (x, y, w, h) => { px(c, x, y, w, h, '#9a958a'); px(c, x, y, w, 1, '#c8c2b4'); px(c, x, y + h - 1, w, 1, '#5f5a50'); };
+  const baum = (x, y, k = 1) => { px(c, x, y + 6 * k, 2, 4 * k, '#4a3420'); c.fillStyle = '#2f5a26'; c.beginPath(); c.arc(x + 1, y + 3 * k, 5 * k, 0, 7); c.fill(); c.fillStyle = '#3f7230'; c.beginPath(); c.arc(x, y + 2 * k, 3 * k, 0, 7); c.fill(); };
+  const huette = (x, y, dach = '#7a5232') => { px(c, x, y + 4, 10, 6, '#b8a07a'); c.fillStyle = dach; c.beginPath(); c.moveTo(x - 2, y + 5); c.lineTo(x + 5, y - 1); c.lineTo(x + 12, y + 5); c.fill(); px(c, x + 4, y + 7, 2, 3, '#3a2a1c'); };
+  switch (typ) {
+    case 'klause': stein(cx - 7, cy - 2, 12, 9); c.fillStyle = '#4a6a3a'; c.beginPath(); c.moveTo(cx - 9, cy - 1); c.lineTo(cx - 1, cy - 8); c.lineTo(cx + 7, cy - 1); c.fill(); px(c, cx - 2, cy + 3, 3, 4, '#2a2018'); baum(cx + 9, cy - 6); baum(cx - 14, cy - 4, 0.9); break;
+    case 'markt': for (let k = 0; k < 4; k++) { const x = cx - 12 + k * 7, y = cy - 2 + (k % 2) * 4; px(c, x, y, 6, 4, '#8a6238'); px(c, x, y - 3, 6, 3, ['#c84a3a', '#e8c25a', '#4a7ac8', '#f0ece0'][k]); px(c, x + 1, y + 4, 1, 2, '#3a2a1c'); px(c, x + 4, y + 4, 1, 2, '#3a2a1c'); } break;
+    case 'koehlerei': for (let k = 0; k < 3; k++) { const x = cx - 10 + k * 9, y = cy + (k % 2) * 3; c.fillStyle = '#3e342a'; c.beginPath(); c.ellipse(x, y, 5, 3.5, 0, Math.PI, 0); c.fill(); px(c, x - 5, y, 10, 1, '#2a2420'); c.fillStyle = 'rgba(200,200,200,.5)'; c.beginPath(); c.arc(x + 1, y - 7 - k, 2.5, 0, 7); c.fill(); } huette(cx + 6, cy - 12); break;
+    case 'steinbruch': c.fillStyle = '#c8c2b4'; c.beginPath(); c.ellipse(cx, cy, 13, 8, 0, 0, 7); c.fill(); px(c, cx - 10, cy - 2, 20, 1, '#8f897c'); px(c, cx - 7, cy + 2, 14, 1, '#8f897c'); stein(cx - 4, cy - 9, 5, 4); stein(cx + 4, cy + 4, 4, 3); break;
+    case 'hexe': px(c, cx - 1, cy + 4, 1, 4, '#3a2a1c'); px(c, cx + 8, cy + 4, 1, 4, '#3a2a1c'); c.save(); c.translate(cx + 3, cy); c.rotate(-0.12); px(c, -6, -2, 12, 6, '#6a5a44'); c.fillStyle = '#3a3226'; c.beginPath(); c.moveTo(-8, -1); c.lineTo(0, -9); c.lineTo(8, -1); c.fill(); px(c, -1, 0, 2, 4, '#1a1410'); px(c, 3, -1, 2, 2, '#e0c060'); c.restore(); c.fillStyle = 'rgba(160,200,120,.4)'; c.beginPath(); c.arc(cx - 8, cy + 6, 3, 0, 7); c.fill(); break;
+    case 'turm': case 'burgruine': stein(cx - 4, cy - 14, 8, 20); for (let i = 0; i < 8; i += 3) px(c, cx - 4 + i, cy - 16, 2, 2, '#9a958a'); px(c, cx - 1, cy - 8, 2, 3, '#2a2420'); if (typ === 'burgruine') { stein(cx - 15, cy - 6, 7, 12); stein(cx + 8, cy - 9, 7, 15); stein(cx - 8, cy + 1, 16, 5); } else { stein(cx + 4, cy + 2, 6, 4); } break;
+    case 'faehre': px(c, cx - 12, cy + 2, 16, 3, '#8a6238'); px(c, cx - 10, cy + 5, 1, 4, '#5a3a20'); px(c, cx + 1, cy + 5, 1, 4, '#5a3a20'); c.fillStyle = '#6a4a2a'; c.beginPath(); c.ellipse(cx + 8, cy + 8, 7, 2.5, 0, 0, Math.PI); c.fill(); huette(cx - 8, cy - 9, '#a0522d'); break;
+    case 'leuchtturm': for (let i = 0; i < 18; i++) px(c, cx - 2, cy - 12 + i, 5, 1, Math.floor(i / 4) % 2 ? '#c84a3a' : '#f0ece0'); px(c, cx - 3, cy - 14, 7, 2, '#3a3434'); px(c, cx - 1, cy - 17, 3, 3, '#ffe890'); c.fillStyle = 'rgba(255,232,144,.25)'; c.beginPath(); c.moveTo(cx, cy - 16); c.lineTo(cx + 22, cy - 22); c.lineTo(cx + 22, cy - 10); c.fill(); break;
+    case 'grab': c.fillStyle = '#5f8a46'; c.beginPath(); c.ellipse(cx, cy, 13, 7, 0, Math.PI, 0); c.fill(); px(c, cx - 13, cy, 26, 1, '#4a6a36'); stein(cx - 3, cy - 4, 6, 4); px(c, cx - 1, cy - 3, 2, 3, '#1a1612'); break;
+    case 'steinkreis': for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.28; stein(cx + Math.cos(a) * 11 - 1, cy + Math.sin(a) * 6 - 4, 3, k === 4 ? 2 : 5); } break;
+    case 'bruch': for (let k = 0; k < 5; k++) baum(cx - 12 + k * 6, cy - 6 + (k % 2) * 3, 0.8); c.fillStyle = 'rgba(70,110,120,.6)'; c.beginPath(); c.ellipse(cx, cy + 8, 10, 2.5, 0, 0, 7); c.fill(); break;
+    case 'beeren': case 'pilze': for (let k = 0; k < 14; k++) { const x = cx + (R() - 0.5) * 26, y = cy + (R() - 0.5) * 14; if (typ === 'pilze') { px(c, x, y + 1, 1, 2, '#e8e0cc'); px(c, x - 1, y, 3, 1, k % 3 ? '#c84a3a' : '#d8b070'); } else { px(c, x, y, 3, 2, '#3f6a30'); px(c, x + 1, y, 1, 1, '#5a2a6a'); } } if (typ === 'beeren') baum(cx + 12, cy - 8); break;
+    case 'alm': huette(cx - 6, cy - 6); for (let k = 0; k < 4; k++) { const x = cx - 14 + k * 8, y = cy + 6; px(c, x, y, 3, 2, '#f0ede4'); px(c, x + 2, y, 1, 1, '#2a2620'); } break;
+    case 'fels': c.fillStyle = '#7a7366'; c.beginPath(); c.moveTo(cx - 14, cy + 6); c.lineTo(cx - 10, cy - 10); c.lineTo(cx + 14, cy - 8); c.lineTo(cx + 6, cy + 6); c.fill(); px(c, cx - 6, cy - 2, 3, 2, '#c84a3a'); px(c, cx, cy - 4, 2, 2, '#c84a3a'); break;
+    case 'wrack': c.save(); c.translate(cx, cy); c.rotate(0.25); c.fillStyle = '#6a4a2a'; c.beginPath(); c.moveTo(-12, -2); c.lineTo(12, -2); c.lineTo(8, 4); c.lineTo(-8, 4); c.fill(); px(c, -1, -14, 2, 12, '#5a3a20'); c.restore(); break;
+    case 'ruine': case 'kapelle': stein(cx - 10, cy - 6, 4, 10); stein(cx + 4, cy - 9, 4, 13); stein(cx - 6, cy + 1, 10, 3); if (typ === 'kapelle') { px(c, cx + 5, cy - 14, 1, 5, '#c8b070'); px(c, cx + 3, cy - 12, 5, 1, '#c8b070'); } break;
+    case 'baum': baum(cx, cy - 10, 2); px(c, cx - 1, cy + 2, 3, 4, '#1a1410'); break;
+    case 'hohlweg': c.strokeStyle = '#8a7048'; c.lineWidth = 4; c.beginPath(); c.moveTo(cx - 14, cy + 6); c.quadraticCurveTo(cx, cy - 4, cx + 14, cy + 6); c.stroke(); baum(cx - 10, cy - 10, 0.8); baum(cx + 8, cy - 12, 0.8); break;
+    case 'muehle': huette(cx - 8, cy - 6, '#8a6a4a'); c.strokeStyle = '#5a3a20'; c.lineWidth = 2; c.beginPath(); c.arc(cx + 8, cy + 2, 5, 0, 7); c.stroke(); px(c, cx + 3, cy + 2, 10, 1, '#5a3a20'); px(c, cx + 8, cy - 3, 1, 10, '#5a3a20'); break;
+    case 'steg': px(c, cx - 14, cy, 28, 3, '#8a6238'); for (let k = -12; k <= 12; k += 6) px(c, cx + k, cy + 3, 1, 4, '#5a3a20'); break;
+    case 'grenzstein': stein(cx - 3, cy - 8, 6, 12); px(c, cx - 2, cy - 6, 2, 2, '#e8c25a'); px(c, cx + 1, cy - 6, 2, 2, '#4a7ac8'); break;
+    case 'klamm': c.fillStyle = '#6f685c'; c.fillRect(cx - 14, cy - 10, 10, 18); c.fillRect(cx + 4, cy - 10, 10, 18); px(c, cx - 4, cy - 10, 8, 18, '#2e2a24'); px(c, cx - 4, cy, 8, 1, '#c84a3a'); break;
+    case 'mine': c.fillStyle = '#7f786c'; c.beginPath(); c.ellipse(cx, cy + 3, 13, 8, 0, 0, 7); c.fill(); px(c, cx - 4, cy - 2, 8, 7, '#1a1612'); px(c, cx - 5, cy - 3, 10, 1, '#6a4a2a'); px(c, cx - 5, cy - 3, 1, 8, '#6a4a2a'); px(c, cx + 4, cy - 3, 1, 8, '#6a4a2a'); break;
+    case 'pass': c.fillStyle = '#e8eef4'; c.beginPath(); c.moveTo(cx - 16, cy + 6); c.lineTo(cx - 6, cy - 10); c.lineTo(cx, cy - 2); c.lineTo(cx + 6, cy - 12); c.lineTo(cx + 16, cy + 6); c.fill(); px(c, cx - 1, cy - 4, 2, 6, '#8a6238'); px(c, cx - 3, cy - 5, 6, 2, '#c84a3a'); break;
+    default: stein(cx - 3, cy - 4, 6, 6);
+  }
+}
 function ortBild(o, reiche) {
+  if (o.art === 'sonder') {
+    const S = 48, c0 = document.createElement('canvas'); c0.width = S; c0.height = S;
+    const c = c0.getContext('2d'); c.fillStyle = 'rgba(160,140,100,.25)'; c.beginPath(); c.ellipse(S / 2, S / 2 + 6, 15, 7, 0, 0, 7); c.fill();
+    sonderBild(c, S / 2, S / 2, (o.spezial || [])[0], rng(hstr(o.id)));
+    return { cv: c0, S, r: ortRadius(o) };
+  }
   const r = ortRadius(o), S = Math.ceil(r * 2.6), c0 = document.createElement('canvas'); c0.width = S; c0.height = S;
   const c = c0.getContext('2d'), R = rng(hstr(o.id)), cx = S / 2, cy = S / 2, stil = o.stil || 'stroh', sp = new Set(o.spezial || []);
   const farbe = reiche?.[o.reich]?.farbe || '#c04030', gross = o.art === 'stadt' || o.art === 'grossstadt';
@@ -396,6 +440,7 @@ export class Weltkarte {
       if (o.spieler?.ich) { c.fillStyle = `rgba(255,214,90,${0.18 + 0.1 * Math.sin(t / 400)})`; c.beginPath(); c.arc(x, y, Math.max(10, b.r * s * 1.35), 0, 7); c.fill(); }
       if (s < 0.42) {
         // aus der Ferne: Symbol statt Häuser
+        if (o.art === 'sonder') { if (s < 0.3) continue; c.fillStyle = 'rgba(30,20,10,.6)'; c.beginPath(); c.arc(x, y, 3.2, 0, 7); c.fill(); c.fillStyle = SONDER_AKTION.has((o.spezial || [])[0]) ? '#ffd27a' : '#e8e0cc'; c.beginPath(); c.arc(x, y, 2, 0, 7); c.fill(); continue; }
         const k = o.art === 'grossstadt' ? 7 : o.art === 'stadt' ? 5.5 : o.art === 'burg' ? 5 : 3.5;
         c.fillStyle = 'rgba(30,20,10,.55)'; c.beginPath(); c.arc(x + 1, y + 1, k + 1.5, 0, 7); c.fill();
         c.fillStyle = this.daten.reiche[o.reich]?.farbe || '#ccc'; c.beginPath(); c.arc(x, y, k, 0, 7); c.fill();
@@ -479,14 +524,14 @@ export class Weltkarte {
     }
     if (this.zeige.reiche && this.reichMitte && s < 0.75) for (const m of this.reichMitte) { const R = this.daten.reiche[m.k]; this.sperrtext(c, R.kurz.toUpperCase(), this.sx(m.x), this.sy(m.y) - 40 * s, Math.max(16, 44 * s), 10 * s + 3, R.farbe, 0, false, 'rgba(30,20,10,.55)'); }
     // Orte mit Vorrang: große zuerst
-    const rang = { grossstadt: 0, stadt: 1, burg: 2, kloster: 3, dorf: 4 }, placed = [];
+    const rang = { grossstadt: 0, stadt: 1, burg: 2, kloster: 3, dorf: 4, sonder: 5 }, placed = [];
     for (const o of this.daten.orte.slice().sort((a, b) => (o2(a) - o2(b)))) {
-      const minS = o.spieler ? 0.2 : { grossstadt: 0, stadt: 0.2, burg: 0.26, kloster: 0.4, dorf: 0.34 }[o.art];
+      const minS = o.spieler ? 0.2 : { grossstadt: 0, stadt: 0.2, burg: 0.26, kloster: 0.4, dorf: (o.spezial || []).includes('weiler') ? 0.45 : 0.34, sonder: 0.6 }[o.art];
       if (s < minS) continue;
-      const r = ortRadius(o), y = this.sy(o.y) + (s < 0.42 ? 12 : r * s * 0.95 + 9), x = this.sx(o.x), gr = o.art === 'grossstadt' ? 17 : o.art === 'stadt' || o.art === 'burg' ? 14.5 : 13;
+      const r = ortRadius(o), y = this.sy(o.y) + (s < 0.42 ? 12 : r * s * 0.95 + 9), x = this.sx(o.x), gr = o.art === 'grossstadt' ? 17 : o.art === 'stadt' || o.art === 'burg' ? 14.5 : o.art === 'sonder' ? 11.5 : 13;
       const w = (o.name.length * gr * 0.52) + 8; if (placed.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 && Math.abs(p.y - y) < gr + 2)) continue;
       placed.push({ x, y, w });
-      this.schild(c, o.name + (o.herr ? ' ♛' : ''), x, y, gr, o.herr_ich ? '#ffd27a' : o.spieler?.ich ? '#ffe08a' : o.spieler ? '#d8e8ff' : '#f4ecd8');
+      this.schild(c, o.name + (o.herr ? ' ♛' : ''), x, y, gr, o.herr_ich ? '#ffd27a' : o.spieler?.ich ? '#ffe08a' : o.spieler ? '#d8e8ff' : o.art === 'sonder' ? '#e6dcc0' : '#f4ecd8');
     }
     function o2(o) { return (o.spieler?.ich ? -1 : rang[o.art]); }
   }
@@ -523,6 +568,15 @@ export class Weltkarte {
   }
   karte(o) {
     const box = this.el.querySelector('.wk-karte'), R = this.daten.reiche[o.reich] || {}, now = Date.now() + (this.zeit || 0);
+    if (o.art === 'sonder') {
+      const typ = (o.spezial || [])[0], aktion = SONDER_AKTION.has(typ);
+      box.innerHTML = `<button class="px-btn icon wk-x" title="Schließen">✕</button><span class="wk-art">${ESC(SONDER_NAME[typ] || 'Ort')}</span><h3>${ESC(o.name)}</h3>
+        ${aktion ? `<p>${ESC(o.text || '')}</p><p class="small muted">${ESC(o.existenz || '')} Einmal pro Woche kann man hier etwas Besonderes tun – vor Ort im Ortsfenster.</p>` : '<p class="small muted">Hierhin führt dich eine Geschichte.</p>'}
+        <div class="wk-aktionen"></div>`;
+      box.hidden = false; box.querySelector('.wk-x').onclick = () => { box.hidden = true; this.sel = null; };
+      if (aktion && this.aktion) { try { this.aktion(o, box); } catch (e) { console.warn('Karte:', e); } }
+      return;
+    }
     const bez = this.daten.beziehungen.filter((b) => b.a === o.id || b.b === o.id).map((b) => {
       const anderer = this.byId.get(b.a === o.id ? b.b : b.a); if (!anderer) return '';
       const txt = b.art === 'handel' ? (b.a === o.id ? `liefert ${ESC(b.grund)} nach ${ESC(anderer.name)}` : `bekommt ${ESC(b.grund)} aus ${ESC(anderer.name)}`)

@@ -12,11 +12,11 @@ import { setMood } from './game/core.js?v=1';
 import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=3';
 import { drawIcon } from './game/icons.js?v=5';
 import { SW, SH } from './game/chars.js?v=4';
-import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=17';
-import { Weltkarte, reiseDaten, reiseZeichner } from './game/weltkarte.js?v=8';
+import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=18';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=9';
 let weltkarte = null;
 import { playMinigame } from './game/minigames.js?v=2';
-import { playBattle } from './game/horde.js?v=10';
+import { playBattle } from './game/horde.js?v=11';
 import { iconURL } from './game/kampf_icons.js?v=4';
 const KAMPF = () => `<img class="q-kicon" src="${iconURL('kampf')}" alt="">`;
 
@@ -573,9 +573,18 @@ function szeneKontext(h) {
 }
 async function karteKontext(o, x, y) {
   kontextMenu(x, y, o.name, (async () => {
+    if (o.art === 'sonder') {
+      const typ = (o.spezial || [])[0];
+      if (istQuestOrt(o)) return [{ html: `<span class="muted">${esc(SONDER_NAME[typ] || 'Ort')}</span>` }, { text: 'Hierhin führt dich eine Geschichte.' }];
+      const z = await reiseZiele(), ziel = (z?.ziele || []).find((q) => q.id === o.id), out = [{ html: `<span class="muted">${esc(SONDER_NAME[typ] || 'Ort')} · einmal pro Woche etwas Besonderes</span>` }];
+      if (ziel?.hier) out.push({ text: 'Ort ansehen', onclick: () => { weltkarte?.schliessen?.(); openOrt(); } });
+      else if (ziel) out.push({ text: 'Hinreisen', sub: 'ca. ' + dauerText(ziel.minuten), disabled: !['daheim', 'ort'].includes(z.zustand), onclick: () => reisen(ziel, z) });
+      out.push({ text: 'Alles über den Ort', onclick: () => weltkarte?.karte?.(o) });
+      return out;
+    }
     const [z, kampf, dipl, rang] = await Promise.all([reiseZiele(), db.rpc('welt_kampf_info', { p_ort: o.id }).then((r) => r.data || []), diplOrte(), rangliste()]);
     const ziel = (z?.ziele || []).find((q) => q.id === o.id), d = dipl.find((q) => q.id === o.id), rg = rang.find((q) => q.id === o.id), out = [];
-    if (rg) out.push({ html: `Rang <b>${rg.rang}.</b> · ${esc(rg.staerke)}` });
+    if (rg) out.push({ html: `Rang <b>${rg.rang}.</b>${rg.vorher && rg.vorher !== rg.rang ? (rg.vorher > rg.rang ? ' <span class="rang-auf">▲</span>' : ' <span class="rang-ab">▼</span>') : ''}` });
     if (d) out.push({ html: `Zu deinem Dorf: <b>${esc(d.name_stufe)}</b> (${d.stufe > 0 ? '+' : ''}${d.stufe})` });
     if (ziel?.hier) { out.push({ text: z.zustand === 'ort' ? 'Hier bist du gerade.' : 'Hier ist dein Zuhause.' }); if (z.zustand === 'ort') out.push({ text: 'Ort ansehen', onclick: () => { weltkarte?.schliessen?.(); openOrt(); } }); }
     else if (ziel) out.push({ text: ziel.heim ? 'Heimreisen' : 'Hinreisen', sub: 'ca. ' + dauerText(ziel.minuten), disabled: !['daheim', 'ort'].includes(z.zustand), onclick: () => reisen(ziel, z) });
@@ -977,7 +986,7 @@ function renderWelt(wrap, list) {
   });
 }
 /* ───────────── Reisen, fremde Orte, Beschäftigung, Abschluss ───────────── */
-const ORT_ART = { grossstadt: 'Großstadt', stadt: 'Stadt', dorf: 'Dorf', burg: 'Burg' };
+const ORT_ART = { grossstadt: 'Großstadt', stadt: 'Stadt', dorf: 'Dorf', burg: 'Burg', kloster: 'Kloster', sonder: 'Ort' };
 const FERT_IDS = ['anpacken', 'flink', 'spuren', 'heilkunde', 'ueberreden', 'einschuechtern', 'beruhigen', 'feilschen', 'menschenkenntnis', 'altes_wissen', 'kampf'];
 const FERT_STUFE = ['Ungeübt', 'Anfänger', 'Geübt', 'Erfahren', 'Gewandt', 'Meister', 'Großmeister'];
 const FERT_NAME = (id) => (id === 'kampf' ? 'Waffenübung' : CHECKS[id]?.name || id);
@@ -1057,6 +1066,37 @@ async function openOrt() {
   box.append(ortBildCanvas(o.bild));
   const kopf = document.createElement('div');
   kopf.innerHTML = `<span class="amt-label">${esc(ORT_ART[o.art] || 'Ort')}${o.reich?.name ? ' · ' + esc(o.reich.name) : ''}</span><h2>${esc(o.name)}</h2><p>${esc(o.text || '')}</p>${o.existenz ? `<p class="small muted">${esc(o.existenz)}</p>` : ''}`;
+  if (o.art === 'sonder') {
+    box.append(kopf);
+    const typ = (o.spezial || [])[0];
+    if (!SONDER_AKTION.has(typ)) { box.append(p('Ein stiller Ort. Was es hier zu tun gibt, erzählt dir eine Geschichte.', 'muted small')); box.append(btn('Schließen', false, close)); return; }
+    box.append(h3('Was man hier tun kann'));
+    const ak = document.createElement('div'); ak.className = 'sonder-aktionen'; box.append(ak, btn('Schließen', false, close)); ak.append(p('…', 'muted small'));
+    const { data: si } = await db.rpc('sonder_info', { p_ort: o.id });
+    ak.innerHTML = '';
+    if (!si) return;
+    if (si.frei_ab) { ak.append(p(`Das hast du diese Woche hier schon getan. Wieder möglich ab ${new Date(si.frei_ab).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}.`, 'muted small')); return; }
+    const tun = async (wahl, titel) => {
+      if (!(await bestaetige({ titel: `${titel}?`, text: 'Das geht hier nur einmal pro Woche.', ja: 'Ja' }))) return;
+      const { data: r, error } = await db.rpc('sonder_aktion', { p_ort: o.id, p_wahl: wahl });
+      if (error) { toast(esc(error.message)); return; }
+      ak.innerHTML = ''; ak.append(p(esc(r.text)));
+      if (r.reise) { close(); loadVillageState?.(); }
+    };
+    if (typ === 'klause') {
+      ak.append(p('Der Einsiedler lehrt dich eine Fertigkeit deiner Wahl – ein großer Schritt nach vorn.', 'small'));
+      const sel = document.createElement('select'); sel.className = 'sonder-sel'; sel.innerHTML = si.aktionen.map((a) => `<option value="${esc(a.id)}">${esc(FERT_NAME(a.id))}</option>`).join('');
+      ak.append(sel, btn('Lernen', true, () => tun(sel.value, `${FERT_NAME(sel.value)} lernen`)));
+    } else {
+      for (const a of si.aktionen) {
+        const r = document.createElement('div'); r.className = 'sonder-row';
+        r.innerHTML = `<div><b>${esc(a.titel)}</b>${a.gut ? ' <span class="small rang-auf">guter Kurs</span>' : ''}${a.text ? `<br><span class="small muted">${esc(a.text)}</span>` : ''}</div>`;
+        r.append(btn(typ === 'markt' ? 'Tauschen' : typ === 'hexe' ? 'Brauen lassen' : typ === 'faehre' || typ === 'leuchtturm' ? 'Übersetzen' : 'Los', true, () => tun(a.id, a.titel)));
+        ak.append(r);
+      }
+    }
+    return;
+  }
   box.append(kopf, h3('Leute hier'));
   const grid = document.createElement('div'); grid.className = 'ort-leute'; box.append(grid);
   const karte = (look, name, html, cls) => { const d = document.createElement('div'); d.className = 'ort-person ' + (cls || ''); d.append(portraitCanvas(planFromLook(look, name), 56)); const t = document.createElement('div'); t.innerHTML = html; d.append(t); grid.append(d); return t; };
@@ -1706,14 +1746,15 @@ function renderOrteDipl(body) {
 }
 const ART_ORT = { dorf: 'Dorf', stadt: 'Stadt', grossstadt: 'Große Stadt', burg: 'Burg', kloster: 'Kloster' };
 function renderRangliste(body) {
-  body.append(p('Wer würde einen Krieg gewinnen? Im Hintergrund wird jeder Ort gegen jeden gerechnet – Dörfer, Burgen und Städte, mit allen Bewohnern, Kriegern, Mauern und Waffen. Gute Krieger zählen viel, aber gegen die Masse einer Stadt kommt ein Dorf nicht an. Genaue Zahlen verrät dir keiner.', 'muted small'));
+  body.append(p('Das Machtverhältnis im Moosland: Jeder Ort wird im Hintergrund mit jedem verglichen – Bewohner, Krieger, Mauern, Gebäude. Gute Krieger zählen viel, aber gegen die Masse einer Stadt kommt ein Dorf nicht an. Die Pfeile zeigen, wer seit letzter Woche auf- oder abgestiegen ist.', 'muted small'));
   const ol = document.createElement('ol'); ol.className = 'rangliste'; body.append(ol); ol.append(p('…', 'muted small'));
   rangliste(true).then((data) => {
     ol.innerHTML = '';
     for (const d of data) {
-      const li = document.createElement('li'); li.className = 'rang-' + d.stufe + (d.ich ? ' ich' : '');
-      const pips = '<span class="rang-pips">' + Array.from({ length: 6 }, (_, i) => `<i class="${i < d.stufe ? 'on' : ''}"></i>`).join('') + '</span>';
-      li.innerHTML = `<span class="rang-nr">${d.rang}.</span><span class="rang-name"><b>${esc(d.name)}</b>${d.ich ? ' (dein Dorf)' : ''}${!d.ich && d.art && d.art !== 'dorf' ? ` <span class="small muted">· ${esc(ART_ORT[d.art] || d.art)}</span>` : ''}${d.herr ? ` <span class="small muted">· ♛ ${esc(d.herr)}</span>` : ''}${d.spieler && !d.ich ? ` <span class="small muted">· ${esc(d.spieler)}</span>` : ''}<br><span class="small"><span class="wk-dot" style="background:${esc(d.farbe || '#999')}"></span>${esc(d.reich || '')}</span></span><span class="rang-st">${esc(d.staerke)}${pips}</span>`;
+      const li = document.createElement('li'); li.className = d.ich ? 'ich' : '';
+      const seit = d.seit ? (Date.now() - Date.parse(d.seit) >= 6.5 * 864e5 ? 'seit letzter Woche' : 'seit ' + new Date(d.seit).toLocaleDateString('de-DE', { weekday: 'long' })) : '';
+      const pfeil = d.vorher && d.vorher !== d.rang ? (d.vorher > d.rang ? `<span class="rang-auf" title="ist ${seit} aufgestiegen (von Platz ${d.vorher})">▲ ${d.vorher - d.rang}</span>` : `<span class="rang-ab" title="ist ${seit} abgestiegen (von Platz ${d.vorher})">▼ ${d.rang - d.vorher}</span>`) : '<span class="rang-gleich">–</span>';
+      li.innerHTML = `<span class="rang-nr">${d.rang}.</span><span class="rang-name"><b>${esc(d.name)}</b>${d.ich ? ' (dein Dorf)' : ''}${!d.ich && d.art && d.art !== 'dorf' ? ` <span class="small muted">· ${esc(ART_ORT[d.art] || d.art)}</span>` : ''}${d.herr ? ` <span class="small muted">· ♛ ${esc(d.herr)}</span>` : ''}<br><span class="small"><span class="rang-dot" style="background:${esc(d.farbe || '#888')}"></span>${esc(d.reich || '')}${d.spieler ? ' · ' + esc(d.spieler) : ''}</span></span><span class="rang-pfeil">${pfeil}</span>`;
       ol.append(li);
     }
   });

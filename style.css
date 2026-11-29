@@ -776,3 +776,10 @@ b.neg { color: #ff8a6a; }
 .hw-typ { display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
 .hw-act { display: flex; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 700px) { body.sch-banner .panel { top: 112px; max-height: calc(100vh - 240px); } body.sch-banner.unterwegs .panel { top: 160px; max-height: calc(100vh - 290px); } body.sch-banner.unterwegs #schlacht-banner { top: 112px; } }
+/* Rangliste: Auf- und Abstieg */
+.rang-pfeil { min-width: 42px; text-align: right; font-weight: bold; }
+.rang-auf { color: #6ad04a; } .rang-ab { color: #e0503a; } .rang-gleich { color: #8a7a5a; }
+.rang-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+/* Sonderorte */
+.sonder-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px dashed rgba(110,80,40,.35); }
+.sonder-sel { font: inherit; margin-right: 8px; }
