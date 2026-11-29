@@ -114,7 +114,7 @@ begin
     k := reich_kontrolle(w.id, uid, true);
     if not (k->>'ok')::boolean then raise exception 'Dazu müsst ihr den Sitz (%) und mehr als die Hälfte der Orte halten (% von %).', ort_name(w.sitz), k->>'gehalten', k->>'gesamt'; end if;
     ziel := meins;
-    txt := w.name || ' ist nicht mehr. Seine Orte gehören fortan zu ' || (select name from welt_reiche where id = meins) || ' – ' || nm || ' und die Seinen haben es vollbracht.';
+    txt := 'Das Reich „' || w.name || '“ ist nicht mehr. Seine Orte gehören fortan zu ' || (select name from welt_reiche where id = meins) || ' – ' || nm || ' und die Seinen haben es vollbracht.';
   elsif p_modus = 'gruenden' then
     k := reich_kontrolle(w.id, uid, false);
     if not (k->>'ok')::boolean then raise exception 'Ein eigenes Reich kann nur ausrufen, wer selbst den Sitz (%) und mehr als die Hälfte der Orte hält (% von %).', ort_name(w.sitz), k->>'gehalten', k->>'gesamt'; end if;
@@ -125,7 +125,7 @@ begin
     insert into welt_reiche (id, name, kurz, herrscher, farbe, wappen, sitz, herkunft, gruender)
       values (v_neu, p_name, split_part(regexp_replace(p_name, '^(Königreich|Reich|Grafschaft|Mark|Bund|Herzogtum|Fürstentum)\s+', '', 'i'), ' ', 1), nm, fb, null, w.sitz, 'spieler', uid);
     ziel := v_neu;
-    txt := nm || ' ruft das ' || p_name || ' aus. ' || w.name || ' ist nicht mehr; seine Orte schwören dem neuen Herrscher die Treue.';
+    txt := nm || ' ruft ein neues Reich aus: ' || p_name || '. Das Reich „' || w.name || '“ ist nicht mehr; seine Orte schwören dem neuen Herrscher die Treue.';
   else raise exception 'Ungültige Wahl.'; end if;
   update welt_orte set reich = ziel where reich = w.id;
   get diagnostics n = row_count;
