@@ -24,6 +24,11 @@ patch('quest_dauer(text)', [
   ("'kampf', q_kampf(t.def));", "'kampf', case when t.def ? 'anzeige' then q_kampf(t.def) end, 'anzeige', t.def->>'anzeige');"),
 ])
 A(r'''
+-- Neue Plätze und der Status „abgelaufen“ (Regel ersetzt mit Zustimmung des Nutzers)
+alter table public.quest_offers drop constraint if exists quest_offers_slot_check;
+alter table public.quest_offers add constraint quest_offers_slot_check check (slot in ('einfach', 'einfach2', 'mittel', 'mittel2', 'schwer', 'individuell') or slot like 'folge\_%');
+alter table public.quest_offers drop constraint if exists quest_offers_status_check;
+alter table public.quest_offers add constraint quest_offers_status_check check (status in ('offen', 'angenommen', 'erledigt', 'wird_geschrieben', 'fehlgeschlagen', 'abgelaufen'));
 create index if not exists quest_offers_spieler_vorlage on public.quest_offers (player_id, template_id, tag);
 
 -- Das Brett: 5 Aufträge (2 leicht, 2 mittel, 1 schwer). Ein Auftrag hängt bis zu 3 Tage, bis ihn jemand nimmt.
