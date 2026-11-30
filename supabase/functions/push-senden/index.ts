@@ -1,5 +1,6 @@
 // Verschickt wartende Mossheart-Nachrichten als Web Push. Wird jede Minute von pg_cron angestoßen.
-// Geheimnisse (nur als Edge-Function-Secrets, nie im Repo): VAPID_PUBLIC, VAPID_PRIVATE, VAPID_SUB, PUSH_TOKEN
+// Keine eigenen Geheimnisse: Das Token aus dem Aufruf wird an die Datenbank weitergereicht,
+// die es prüft und erst dann die Nachrichten samt VAPID-Schlüssel herausgibt.
 import { senden } from './webpush.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
@@ -11,14 +12,14 @@ const rpc = async (name: string, args: unknown) => {
 };
 
 Deno.serve(async (req) => {
-  const token = Deno.env.get('PUSH_TOKEN');
-  if (!token || req.headers.get('x-push-token') !== token) return new Response('nein', { status: 403 });
-  const vapid = { pub: Deno.env.get('VAPID_PUBLIC')!, priv: Deno.env.get('VAPID_PRIVATE')!, sub: Deno.env.get('VAPID_SUB') || 'https://mossheart.onrender.com' };
-  const liste = (await rpc('push_holen', { p_token: token })) as { endpoint: string; p256dh: string; auth: string; titel: string; text: string; tag: string; url: string }[];
+  const token = req.headers.get('x-push-token');
+  if (!token) return new Response('nein', { status: 403 });
+  let d: { vapid: { pub: string; priv: string; sub: string }; liste: { endpoint: string; p256dh: string; auth: string; titel: string; text: string; tag: string; url: string }[] };
+  try { d = await rpc('push_holen', { p_token: token }); } catch { return new Response('nein', { status: 403 }); }
   const tote: string[] = []; const fehler: string[] = []; let ok = 0;
-  await Promise.all((liste || []).map(async (m) => {
+  await Promise.all((d.liste || []).map(async (m) => {
     try {
-      const r = await senden(m, { titel: m.titel, text: m.text, tag: m.tag, url: m.url }, vapid);
+      const r = await senden(m, { titel: m.titel, text: m.text, tag: m.tag, url: m.url }, d.vapid);
       if (r.tot) tote.push(m.endpoint); else if (r.status >= 300) fehler.push(`${r.status} ${r.text}`); else ok++;
     } catch (e) { fehler.push(String(e).slice(0, 200)); }
   }));

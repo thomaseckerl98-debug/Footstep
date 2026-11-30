@@ -29,7 +29,7 @@ create index if not exists push_queue_offen on public.push_queue (erstellt) wher
 alter table public.push_queue enable row level security;
 
 -- Token und Adresse der Edge Function (nur für Datenbank-Funktionen lesbar)
-create table if not exists public.push_konfig (id int primary key default 1 check (id = 1), token text, url text);
+create table if not exists public.push_konfig (id int primary key default 1 check (id = 1), token text, url text, vapid_pub text, vapid_priv text, vapid_sub text);
 alter table public.push_konfig enable row level security;
 revoke all on public.push_konfig from anon, authenticated;
 insert into public.push_konfig (id, url) values (1, 'https://jmybnbmfkbgnzrxbijrv.supabase.co/functions/v1/push-senden') on conflict (id) do nothing;
@@ -102,7 +102,7 @@ create or replace function public.push_holen(p_token text) returns json language
 declare k push_konfig; h int := extract(hour from now() at time zone 'Europe/Berlin'); nachts boolean; r json;
 begin
   select * into k from push_konfig where id = 1;
-  if k.token is null or p_token is distinct from k.token then raise exception 'nein'; end if;
+  if k.token is null or k.vapid_priv is null or p_token is distinct from k.token then raise exception 'nein'; end if;
   nachts := h >= 22 or h < 8;
   update push_queue set gesendet = now() where gesendet is null and erstellt < now() - interval '2 days';
   with offen as (
@@ -113,10 +113,11 @@ begin
   ), markiert as (
     update push_queue set gesendet = now() where id in (select unnest(ids) from proSpieler) returning id
   )
-  select coalesce(json_agg(json_build_object('endpoint', a.endpoint, 'p256dh', a.p256dh, 'auth', a.auth,
+  select json_build_object('vapid', json_build_object('pub', k.vapid_pub, 'priv', k.vapid_priv, 'sub', coalesce(k.vapid_sub, 'https://mossheart.onrender.com')),
+           'liste', coalesce(json_agg(json_build_object('endpoint', a.endpoint, 'p256dh', a.p256dh, 'auth', a.auth,
            'titel', case when s.n > 1 then 'Mossheart: ' || s.n || ' Neuigkeiten' else s.titel end,
            'text', case when s.n > 1 then left(s.alle, 280) else s.text end,
-           'tag', case when s.n > 1 then 'sammel' else s.tag end, 'url', './')), '[]'::json)
+           'tag', case when s.n > 1 then 'sammel' else s.tag end, 'url', './')), '[]'::json))
     into r from proSpieler s join push_abos a on a.player_id = s.player_id;
   update push_abos set zuletzt = now() where player_id in (select player_id from push_queue where gesendet > now() - interval '5 seconds');
   return r;
