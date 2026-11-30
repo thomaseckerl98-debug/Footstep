@@ -62,12 +62,12 @@ begin
 end $$;
 
 create or replace function public.hilfe_senden(p_an uuid, p_gueter jsonb, p_items jsonb, p_gear bigint[], p_nachricht text) returns json language plpgsql security definer set search_path = public as $$
-declare uid uuid := auth.uid(); hv bigint := mein_dorf(uid); von text := heim_ort(uid); nach text := heim_ort(p_an); e village_eco; k text; m numeric; mx jsonb := '{"holz": 40, "stein": 40, "waren": 25, "nahrung": 150}'::jsonb;
+declare uid uuid := auth.uid(); hv bigint := mein_dorf(uid); v_von text := heim_ort(uid); v_nach text := heim_ort(p_an); e village_eco; k text; m numeric; mx jsonb := '{"holz": 40, "stein": 40, "waren": 25, "nahrung": 150}'::jsonb;
         g jsonb := '{}'::jsonb; it jsonb := '[]'::jsonb; x jsonb; hat int; gr bigint[] := '{}'; min int; nm text; an_nm text; teile text[] := '{}'; n int := 0;
 begin
   if p_an is null or p_an = uid then raise exception 'An wen soll es gehen?'; end if;
-  if von is null or nach is null then raise exception 'Nur zwischen zwei Dörfern kann man etwas schicken.'; end if;
-  if (select count(*) from hilfe_lieferungen where von = uid and erstellt >= (berlin_day()::timestamp at time zone 'Europe/Berlin')) >= 2 then
+  if v_von is null or v_nach is null then raise exception 'Nur zwischen zwei Dörfern kann man etwas schicken.'; end if;
+  if (select count(*) from hilfe_lieferungen where hilfe_lieferungen.von = uid and erstellt >= (berlin_day()::timestamp at time zone 'Europe/Berlin')) >= 2 then
     raise exception 'Heute sind schon zwei Karren aus deinem Dorf unterwegs. Morgen wieder.'; end if;
   select character_name into nm from profiles where id = uid; select character_name into an_nm from profiles where id = p_an;
   -- Güter aus dem Dorflager
@@ -105,11 +105,11 @@ begin
     teile := teile || (select array_agg(name) from player_gear where id = any(gr));
   end if;
   if coalesce(array_length(teile, 1), 0) = 0 then raise exception 'Der Karren ist leer.'; end if;
-  min := greatest(10, reise_minuten(von, nach));
+  min := greatest(10, reise_minuten(v_von, v_nach));
   insert into hilfe_lieferungen (von, an, von_ort, an_ort, gueter, items, gear, nachricht, ankunft)
-    values (uid, p_an, von, nach, g, it, coalesce(gr, '{}'), nullif(left(trim(coalesce(p_nachricht, '')), 200), ''), now() + make_interval(mins => min));
-  if hv is not null then perform eco_log(hv, 'handel', 'Ein Karren geht an ' || an_nm || ' nach ' || ort_name(nach) || ': ' || array_to_string(teile, ', ') || '.', null, now()); end if;
-  return json_build_object('ok', true, 'minuten', min, 'text', 'Der Karren rollt los: ' || array_to_string(teile, ', ') || '. In etwa ' || case when min >= 90 then round(min / 60.0) || ' Stunden' else min || ' Minuten' end || ' ist er bei ' || an_nm || ' in ' || ort_name(nach) || '.');
+    values (uid, p_an, v_von, v_nach, g, it, coalesce(gr, '{}'), nullif(left(trim(coalesce(p_nachricht, '')), 200), ''), now() + make_interval(mins => min));
+  if hv is not null then perform eco_log(hv, 'handel', 'Ein Karren geht an ' || an_nm || ' nach ' || ort_name(v_nach) || ': ' || array_to_string(teile, ', ') || '.', null, now()); end if;
+  return json_build_object('ok', true, 'minuten', min, 'text', 'Der Karren rollt los: ' || array_to_string(teile, ', ') || '. In etwa ' || case when min >= 90 then round(min / 60.0) || ' Stunden' else min || ' Minuten' end || ' ist er bei ' || an_nm || ' in ' || ort_name(v_nach) || '.');
 end $$;
 
 -- Angekommene Karren abladen (Takt alle paar Minuten)
