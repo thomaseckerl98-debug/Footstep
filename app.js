@@ -1156,7 +1156,7 @@ async function openOrt() {
     ein.append(h3('Hier wohnen?'));
     const folgen = [
       e.zurueck ? 'Du kehrst zurück: Dein altes Ansehen hier gilt wieder.' : 'Hier kennt dich noch kaum jemand – dein Ansehen beginnt bei null.',
-      'Die sieben Tage bis zur Wahl beginnen von vorn. Gewählt wird jeden Sonntag um 18 Uhr.',
+      'Die sieben Tage bis zur Wahl beginnen von vorn. Gewählt wird jeden Montag um 18 Uhr.',
       e.spieler?.length ? `Hier wohnt schon ${liste(e.spieler)}. Ihr wärt Nachbarn – und Konkurrenten um das Amt des Jarls.` : '',
       e.jarl ? 'Du bist Jarl in deinem Dorf. Wenn du gehst, legst du das Amt nieder.' : '',
       'Dein bisheriges Dorf lebt ohne dich weiter.'].filter(Boolean);
@@ -1660,7 +1660,7 @@ function showWahl(w) {
     ja.append(row(btn('Den Eid leisten', true, () => antworten(true)))); nein.append(row(btn('Ablehnen', false, () => antworten(false))));
     wahl.append(ja, nein); box.append(wahl, msg);
   } else {
-    box.append(p(`Die Versammlung stimmte ${w.nein} zu ${w.ja}. Die meisten Stimmen gingen an ${w.gegner || 'den Vorsteher'} – die Leute vertrauen dir noch nicht genug. Am nächsten Sonntag um 18 Uhr wird wieder gewählt.`, ''));
+    box.append(p(`Die Versammlung stimmte ${w.nein} zu ${w.ja}. Die meisten Stimmen gingen an ${w.gegner || 'den Vorsteher'} – die Leute vertrauen dir noch nicht genug. Am nächsten Montag um 18 Uhr wird wieder gewählt.`, ''));
     box.append(row(btn('Verstanden', true, async () => { await db.rpc('amt_gesehen', { p_wahl: w.id }); close(); loadAmt(false); })));
   }
 }
