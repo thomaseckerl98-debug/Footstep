@@ -1376,10 +1376,14 @@ function ansehenBar(a, meister = false) {
   if (a.zuletzt?.length) { const z = document.createElement('div'); z.className = 'ans-last small'; z.innerHTML = a.zuletzt.slice(0, 3).map((x) => `<span>${x.delta > 0 ? '+' : '−'} ${esc(x.grund)}</span>`).join(''); d.append(z); }
   return d;
 }
-function wahlHinweis(t) {
-  const ms = new Date(t) - Date.now(), tage = Math.ceil(ms / 86400000);
-  const wann = ms <= 0 ? 'heute' : tage <= 1 ? 'morgen' : `in ${tage} Tagen`;
-  return p(`Die nächste Wahl des Dorfmeisters ist ${wann} (${new Date(t).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}).`, 'small wahl-hinweis');
+// Kalendertage in Berliner Zeit (nicht Stunden), damit heute 18 Uhr nicht „morgen“ heißt
+const berlinTag = (d) => { const [y, m, t] = new Date(d).toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' }).split('-').map(Number); return Date.UTC(y, m - 1, t) / 86400000; };
+const istWahltag = (t) => !!t && berlinTag(t) === berlinTag(Date.now());
+function wahlHinweis(t, frei) {
+  const tage = berlinTag(t) - berlinTag(Date.now()), uhr = new Date(t).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+  if (tage <= 0) return p(`Heute ist Wahl des Dorfmeisters – um ${uhr} Uhr wird abgestimmt.${frei ? ' Bis dahin kannst du zur Versammlung gehen und dich selbst zur Wahl stellen.' : ''}`, 'small wahl-hinweis heute');
+  const wann = tage === 1 ? 'morgen' : `in ${tage} Tagen`;
+  return p(`Die nächste Wahl des Dorfmeisters ist ${wann} (${new Date(t).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', weekday: 'long', day: 'numeric', month: 'long' })}, ${uhr} Uhr).`, 'small wahl-hinweis');
 }
 function wegBox(w) {
   const d = document.createElement('div'); d.className = 'weg';
@@ -1403,12 +1407,12 @@ function renderHaupt(wrap, list) {
     <p class="small">${c ? esc(c.kurz) : A.amt.ich ? 'Als Dorfmeister wartet bald der König auf dich. Die nächsten Kapitel der Chronik sind in Arbeit.' : 'Die Chronik geht bald weiter.'}</p>
     <p class="small haupt-amt">${amtTxt}</p>`;
   z.append(ansehenBar(A.ansehen, A.amt.ich));
-  if (!A.amt.ich && A.naechste_wahl && !A.lagerfeuer) z.append(wahlHinweis(A.naechste_wahl));
+  if (!A.amt.ich && A.naechste_wahl && !A.lagerfeuer) z.append(wahlHinweis(A.naechste_wahl, c?.kapitel === 3 && c.frei && !c.run));
   if (A.lagerfeuer && !A.amt.ich) z.append(row(btn('Zum Lagerfeuer', true, () => showLagerfeuer(A.lagerfeuer))));
   if (c) {
     if (c.run) z.append(row(btn('Weiterspielen', true, () => resumeQuest(c.run))));
     else if (c.frei) {
-      const open = btn(c.erledigt ? 'Erneut antreten' : 'Aufbrechen', true, () => {
+      const open = btn(c.kapitel === 3 && istWahltag(A.naechste_wahl) ? 'Zur Versammlung' : c.erledigt ? 'Erneut antreten' : 'Aufbrechen', true, () => {
         open.remove(); const pk = companionPicker(list.begleiter); const msg = p('', 'small error');
         z.append(pk.el, row(btn('Los geht’s', true, async () => {
           if (!(await aufbruchOk('chronik_' + c.kapitel, c.titel))) return;
@@ -1568,7 +1572,7 @@ function renderQuests(body) {
     if (hh.data) renderHeute(links, hh.data); else if (hh.error) console.warn('Heute:', hh.error.message);
     // Das große Brett
     rechts.append(schild('Aufträge am Brett'));
-    rechts.append(p('Ein Auftrag hängt bis zu drei Tage, dann kommt ein neuer. Dieselbe Geschichte kommt frühestens nach einem Monat wieder. Folgeaufträge warten, bis du sie annimmst.', 'brett-hinweis small'));
+    rechts.append(p('Am Brett hängt je Stufe nur ein Auftrag. Einen neuen gibt es erst am Tag, nachdem du einen erledigt hast – was eine Woche niemand nimmt, wird abgenommen. Dieselbe Geschichte kommt frühestens nach einem Monat wieder.', 'brett-hinweis small'));
     const g = document.createElement('div'); g.className = 'zettel-grid brett-grid'; rechts.append(g);
     let i = 0;
     for (const sc of (sch || []).filter((x) => x.status !== 'vorbei' && x.art !== 'zweikampf')) g.append(taubeZettel(sc, i++));

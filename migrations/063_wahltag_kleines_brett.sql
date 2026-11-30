@@ -86,3 +86,9 @@ do $p$ declare d text; begin
   end if;
   execute d;
 end $p$;
+
+
+-- Jetzt schon verkleinern: hängt in einer Stufe ein zweiter offener Auftrag, wird er abgenommen
+update public.quest_offers o set status = 'abgelaufen', tag = tag - 40
+ where o.status = 'offen' and o.slot in ('einfach2', 'mittel2')
+   and exists (select 1 from public.quest_offers b where b.player_id = o.player_id and b.slot = replace(o.slot, '2', '') and b.status in ('offen', 'angenommen') and b.tag >= public.berlin_day() - 6);

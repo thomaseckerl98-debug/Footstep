@@ -46,5 +46,11 @@ patch('quest_board()', [
   ("else o.tag + 2 end", "else o.tag + 6 end"),
   ("((o.status in ('offen', 'angenommen') and o.tag >= d - 2) or (o.status = 'erledigt' and o.tag = d))", "((o.status in ('offen', 'angenommen') and o.tag >= d - 6) or (o.status = 'erledigt' and o.tag = d))"),
 ])
+A(r'''
+-- Jetzt schon verkleinern: hängt in einer Stufe ein zweiter offener Auftrag, wird er abgenommen
+update public.quest_offers o set status = 'abgelaufen', tag = tag - 40
+ where o.status = 'offen' and o.slot in ('einfach2', 'mittel2')
+   and exists (select 1 from public.quest_offers b where b.player_id = o.player_id and b.slot = replace(o.slot, '2', '') and b.status in ('offen', 'angenommen') and b.tag >= public.berlin_day() - 6);
+''')
 OUT.write_text('-- 063: Wahltag + kleines Brett (erzeugt von tools/m063.py)\n' + '\n'.join(_p))
 print(OUT)
