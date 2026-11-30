@@ -170,7 +170,7 @@ end $$;
 -- Fertige Aufträge auswerten (Takt alle 5 Minuten und beim Öffnen der Gilde)
 create or replace function public.gilde_missionen_pruefen() returns int language plpgsql security definer set search_path = public as $$
 declare ms gilde_missionen; g gilden; v jsonb; wurf numeric; ausg text; namen text; anz int; fak numeric; t record; vor int; nach int; auf text[]; verl text[]; k text;
-        lohn jsonb; rufp int; hv bigint; txt text; n int := 0; xpg numeric;
+        v_lohn jsonb; rufp int; hv bigint; txt text; n int := 0; xpg numeric;
 begin
   for ms in select * from gilde_missionen where status = 'laeuft' and ende <= now() order by ende for update skip locked loop
     select * into g from gilden where id = ms.gilde_id; v := gk_vorlagen()->ms.vorlage;
@@ -201,9 +201,9 @@ begin
         verl := verl || t.nm;
       end if;
     end loop;
-    lohn := case when ausg = 'fehl' then '{}'::jsonb else (select coalesce(jsonb_object_agg(key, ceil(value::numeric * fak)), '{}'::jsonb) from jsonb_each_text(ms.lohn)) end;
+    v_lohn := case when ausg = 'fehl' then '{}'::jsonb else (select coalesce(jsonb_object_agg(key, ceil(value::numeric * fak)), '{}'::jsonb) from jsonb_each_text(ms.lohn)) end;
     hv := mein_dorf(ms.von);
-    if hv is not null and lohn <> '{}'::jsonb then perform eco_add(hv, lohn); end if;
+    if hv is not null and v_lohn <> '{}'::jsonb then perform eco_add(hv, v_lohn); end if;
     rufp := case ausg when 'erfolg' then 1 + ms.stufe * 2 when 'teil' then ms.stufe else 0 end;
     if v->>'art' = 'furcht' and not g.geheim then rufp := ceil(rufp * 0.7); end if;
     if v->>'art' = 'ansehen' and g.geheim then rufp := ceil(rufp * 0.7); end if;
@@ -212,7 +212,7 @@ begin
     txt := gk_text(v->>ausg, namen, anz, ort_name(ms.ort));
     if array_length(verl, 1) > 0 then txt := txt || ' Verletzt: ' || array_to_string(verl, ', ') || '.'; end if;
     if array_length(auf, 1) > 0 then txt := txt || ' Aufgestiegen: ' || array_to_string(auf, ', ') || '.'; end if;
-    update gilde_missionen set status = 'fertig', ergebnis = jsonb_build_object('ausgang', ausg, 'text', txt, 'lohn', lohn, 'ruf', rufp, 'verletzt', to_jsonb(verl), 'aufgestiegen', to_jsonb(auf), 'namen', namen) where id = ms.id;
+    update gilde_missionen set status = 'fertig', ergebnis = jsonb_build_object('ausgang', ausg, 'text', txt, 'lohn', v_lohn, 'ruf', rufp, 'verletzt', to_jsonb(verl), 'aufgestiegen', to_jsonb(auf), 'namen', namen) where id = ms.id;
     if ms.von is not null then
       perform hinweis_neu(ms.von, 'info', case ausg when 'erfolg' then 'Gildenauftrag erfüllt: ' when 'teil' then 'Gildenauftrag halb erfüllt: ' else 'Gildenauftrag gescheitert: ' end || (v->>'titel'), txt, jsonb_build_object('gilde_mission', ms.id));
     end if;
