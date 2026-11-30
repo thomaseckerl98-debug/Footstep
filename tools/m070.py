@@ -194,7 +194,7 @@ begin
       end loop;
       nach := (gilde_stufe(t.id)->>'stufe')::int;
       if nach > vor then auf := auf || (t.nm || ' (Stufe ' || nach || ')'); end if;
-      if random() < (v->>'risiko')::numeric * case ausg when 'fehl' then 2 when 'teil' then 1 else 0.3 end then
+      if random() < ((v->>'risiko')::numeric * (case ausg when 'fehl' then 2 when 'teil' then 1 else 0.3 end)) then
         update gilde_mitglieder set verletzt_bis = now() + make_interval(days => 1 + floor(random() * 2)::int) where id = t.id;
         if t.npc_id is not null then update npcs set zustand = 'verletzt', zustand_bis = now() + interval '2 days' where id = t.npc_id; end if;
         if t.player_id is not null then update profiles set zustand = 'verletzt', zustand_bis = now() + interval '4 hours' where id = t.player_id; end if;
