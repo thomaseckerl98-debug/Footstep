@@ -2,7 +2,7 @@
 -- Reihenfolge: laufende Geschichte, dann noch nicht erlebte (für dich geschriebene zuerst, dann die ältesten),
 -- dann noch verschlossene (Andeutung), zuletzt schon erlebte. Ist keine der beiden spielbar, rückt eine schon erlebte nach.
 create or replace function public.quest_list() returns json language plpgsql stable security definer set search_path = public as $$
-declare v villages; uid uuid := auth.uid(); lauf text; r record; auswahl jsonb := '[]'::jsonb; spielbar boolean := false; n int := 0;
+declare v villages; uid uuid := auth.uid(); lauf text; r record; auswahl jsonb := '[]'::jsonb; spielbar boolean := false; anz int := 0;
 begin
   if uid is null then raise exception 'Nicht angemeldet'; end if;
   select * into v from villages where id = mein_dorf(uid);
@@ -18,11 +18,11 @@ begin
     select k.*, case when k.id = lauf then 0 when k.offen and not k.erledigt then 1 when not k.erledigt then 2 else 3 end prio from k
      order by prio, (k.owner_id is not null) desc, k.erstellt_at nulls last, k.id
   loop
-    exit when n >= 2;
+    exit when anz >= 2;
     -- der zweite Platz darf nicht auch noch verschlossen sein, wenn sonst nichts spielbar wäre
-    continue when n = 1 and not spielbar and not r.offen;
+    continue when anz = 1 and not spielbar and not r.offen;
     auswahl := auswahl || jsonb_build_object('id', r.id, 'titel', r.titel, 'beschreibung', r.beschreibung, 'offen', r.offen, 'erledigt', r.erledigt, 'hinweis', r.hinweis);
-    spielbar := spielbar or r.offen; n := n + 1;
+    spielbar := spielbar or r.offen; anz := anz + 1;
   end loop;
   return json_build_object(
     'laufend', (select json_build_object('run', q.id, 'quest', q.quest_id, 'titel', t.titel) from quest_runs q join quest_templates t on t.id = q.quest_id where q.player_id = uid and q.status = 'laeuft' and not q_nebenbei(q.quest_id) order by q.id desc limit 1),
