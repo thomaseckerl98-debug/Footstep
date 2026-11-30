@@ -65,7 +65,7 @@ begin
     st := greatest(1, least(5, round(coalesce(avg_st, 1)) + (array[-1, 0, 0, 1, 2])[1 + floor(random() * 5)::int]));
     select k into vk from jsonb_object_keys(gk_vorlagen()) k
       where k not in (select vorlage from gilde_kontrakte where gilde_id = p_gid and status = 'offen') order by random() limit 1;
-    select wo.id into o from welt_orte wo, welt_orte h where h.id = heim and wo.id <> heim and coalesce(wo.art, '') <> 'sonder'
+    select wo.id into o from welt_orte wo, welt_orte h where h.id = heim and wo.id <> heim and coalesce(wo.art, '') <> 'sonder' and wo.village_id is null
       and sqrt(power(wo.x - h.x, 2) + power(wo.y - h.y, 2)) <= 900 order by random() limit 1;
     if vk is null or o is null then exit; end if;
     v := gk_vorlagen()->vk;
