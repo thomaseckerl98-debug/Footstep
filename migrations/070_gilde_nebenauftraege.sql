@@ -117,7 +117,7 @@ begin
     if v->>'art' = 'ansehen' and g.geheim then rufp := ceil(rufp * 0.7); end if;
     update gilden set ruf = ruf + rufp where id = g.id;
     if v->>'art' = 'ansehen' and ausg <> 'fehl' and ms.von is not null then perform ansehen_add(ms.von, ms.stufe, 'Die Gilde hat in ' || ort_name(ms.ort) || ' geholfen'); end if;
-    txt := gk_text(v->>ausg, namen, anz, ort_name(ms.ort));
+    txt := gk_text(v->>(case ausg when 'erfolg' then 'ok' else ausg end), namen, anz, ort_name(ms.ort));
     if array_length(verl, 1) > 0 then txt := txt || ' Verletzt: ' || array_to_string(verl, ', ') || '.'; end if;
     if array_length(auf, 1) > 0 then txt := txt || ' Aufgestiegen: ' || array_to_string(auf, ', ') || '.'; end if;
     update gilde_missionen set status = 'fertig', ergebnis = jsonb_build_object('ausgang', ausg, 'text', txt, 'lohn', v_lohn, 'ruf', rufp, 'verletzt', to_jsonb(verl), 'aufgestiegen', to_jsonb(auf), 'namen', namen) where id = ms.id;
@@ -157,7 +157,9 @@ begin
           'warum', case when gk_unterwegs(m.id) then 'unterwegs' when m.verletzt_bis > now() then 'verletzt'
                         when m.player_id is not null and m.player_id <> uid then 'Mitspieler'
                         when m.player_id = uid and l->>'zustand' not in ('daheim', 'ort') then 'du bist auf Reisen'
-                        when m.player_id = uid then 'beschäftigt' end)
+                        when m.player_id = uid then 'beschäftigt'
+                        when x.tot_at is not null then 'tot'
+                        when exists (select 1 from quest_runs q where q.status = 'laeuft' and m.npc_id = any(q.begleiter)) then 'begleitet dich gerade' end)
           order by m.player_id is not null, array_position(array['gildenmeister', 'meister', 'klinge', 'anwaerter'], m.rang), m.id), '[]'::json)
         from gilde_mitglieder m left join profiles p on p.id = m.player_id left join npcs x on x.id = m.npc_id
         where m.gilde_id = gid and (m.player_id is null or m.player_id = uid)));
