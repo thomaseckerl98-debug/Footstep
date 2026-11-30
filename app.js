@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=7';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
 import { Scene, realMood } from './game/scene.js?v=17';
 import { openCreator } from './game/creator.js?v=5';
 import { buildTalk } from './game/dialog.js?v=8';
@@ -2329,9 +2329,58 @@ function updateChip() { if (!scene) return; $('mood-chip').textContent = `${SEAS
 $('gear-btn').onclick = () => { $('gear-menu').hidden = !$('gear-menu').hidden; };
 $('mg-erk-btn').onclick = () => { erklaerungenZuruecksetzen(); $('gear-menu').hidden = true; toast('Vor jedem Minispiel kommt wieder die Erklärung.'); };
 $('logout-btn').onclick = () => db.auth.signOut();
+$('push-btn').onclick = () => { $('gear-menu').hidden = true; pushDialog(); };
+
+// Benachrichtigungen aufs Handy (Web Push)
+const pushGeht = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const istIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const istApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const keyBytes = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); };
+const geraetName = () => { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : istIOS() ? 'iPhone/iPad' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Gerät') + (/Firefox/.test(u) ? ' · Firefox' : /Edg\//.test(u) ? ' · Edge' : /Chrome/.test(u) ? ' · Chrome' : /Safari/.test(u) ? ' · Safari' : ''); };
+async function pushAbo() { if (!pushGeht()) return null; const r = await navigator.serviceWorker.getRegistration('./'); return r ? r.pushManager.getSubscription() : null; }
+async function pushSpeichern(sub) { const j = sub.toJSON(); return db.rpc('push_abo_speichern', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_geraet: geraetName() }); }
+async function pushAuffrischen() { try { if (pushGeht() && Notification.permission === 'granted') { const s = await pushAbo(); if (s) await pushSpeichern(s); } } catch { /* egal */ } }
+async function pushDialog() {
+  const { box, close } = amtOverlay(); box.classList.add('aushang-rolle');
+  box.innerHTML = '<span class="amt-label">Benachrichtigungen</span><h2>Mossheart aufs Handy</h2>';
+  box.append(p('Du bekommst eine Nachricht, wenn etwas auf dich wartet: Ankunft nach einer Reise, eine fertige Arbeit, eine Entscheidung im Dorf, ein Karren von Freunden, ein Kampf, die Wahl in einer Stunde. Nachts zwischen 22 und 8 Uhr wird gesammelt und morgens geschickt.', 'small'));
+  const stand = p('…', 'small'); const knoepfe = document.createElement('div'); knoepfe.className = 'row'; const msg = p('', 'small error');
+  box.append(stand, msg, knoepfe);
+  const zeig = async () => {
+    knoepfe.innerHTML = ''; msg.textContent = '';
+    if (!pushGeht()) {
+      stand.textContent = istIOS() && !istApp()
+        ? 'Auf dem iPhone geht das nur, wenn Mossheart auf dem Home-Bildschirm liegt: In Safari unten auf „Teilen“ tippen → „Zum Home-Bildschirm“. Dann Mossheart über das neue Symbol öffnen und hier einschalten (ab iOS 16.4).'
+        : 'Dieser Browser kann leider keine Benachrichtigungen empfangen. Am besten Chrome, Edge oder Firefox nehmen – auf dem iPhone über den Home-Bildschirm (siehe oben).';
+      knoepfe.append(btn('Schließen', false, close)); return;
+    }
+    if (Notification.permission === 'denied') { stand.textContent = 'Benachrichtigungen sind für diese Seite im Browser gesperrt. In den Browser- bzw. Handy-Einstellungen für mossheart.onrender.com erlauben, dann hier erneut versuchen.'; knoepfe.append(btn('Schließen', false, close)); return; }
+    const sub = await pushAbo();
+    if (sub) {
+      stand.textContent = `Auf diesem Gerät eingeschaltet (${geraetName()}).`;
+      knoepfe.append(btn('Test schicken', true, async () => { await pushSpeichern(sub); const { data: r, error } = await db.rpc('push_test'); msg.className = error ? 'small error' : 'small'; msg.textContent = error ? error.message : r.text; }));
+      knoepfe.append(btn('Ausschalten', false, async () => { const ep = sub.endpoint; await sub.unsubscribe().catch(() => {}); await db.rpc('push_abo_loeschen', { p_endpoint: ep }); zeig(); }));
+    } else {
+      stand.textContent = 'Auf diesem Gerät noch aus.';
+      knoepfe.append(btn('Einschalten', true, async (ev) => {
+        ev.target.disabled = true;
+        try {
+          if (await Notification.requestPermission() !== 'granted') { msg.textContent = 'Ohne Erlaubnis geht es nicht.'; ev.target.disabled = false; return; }
+          const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' }); await navigator.serviceWorker.ready;
+          const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(PUSH_PUBLIC_KEY) });
+          const { error } = await pushSpeichern(s); if (error) throw error;
+          toast('Benachrichtigungen sind an. Probier „Test schicken“.'); zeig();
+        } catch (e) { msg.textContent = 'Das hat nicht geklappt: ' + (e.message || e); ev.target.disabled = false; }
+      }));
+    }
+    knoepfe.append(btn('Schließen', false, close));
+  };
+  zeig();
+}
 
 async function startGame() {
   $('auth-screen').hidden = true; $('game').hidden = false;
+  pushAuffrischen();
   buildDock();
   if (!scene) {
     scene = new Scene($('stage'), {
