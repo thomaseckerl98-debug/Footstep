@@ -161,7 +161,7 @@ begin
   bew := (e.rates->>'bewohner')::int; wr := (e.rates->>'wohnraum')::int; meister := amt_ist_meister(uid, vid);
   return json_build_object('darf', meister or coalesce(prof.ansehen, 0) >= 70, 'meister', meister, 'bewohner', bew, 'wohnraum', wr, 'platz', bew <= wr + 1,
     'gaeste', (select coalesce(json_agg(json_build_object('id', w.id, 'name', w.name, 'job', w.job, 'look', w.look, 'wesen', npc_wesen(w.traits), 'stimmung', npc_stimmung(coalesce(w.sympathy, 0)),
-        'arbeitsplatz', exists (select 1 from eco_jobs j, villages vv where vv.id = vid and j.job = w.job and exists (select 1 from jsonb_array_elements(coalesce(vv.layout, '[]'::jsonb)) x where x->>0 = j.gebaeude)),
+        'arbeitsplatz', exists (select 1 from eco_jobs j, villages vv where vv.id = vid and j.job = w.job and exists (select 1 from jsonb_array_elements(coalesce(vv.layout, '[]'::jsonb)) lx where lx->>0 = j.gebaeude)),
         'gefragt_ab', (select max(at) + interval '3 days' from dorf_einladungen d where d.player_id = uid and d.npc_id = w.id and d.at > now() - interval '3 days'))), '[]'::json)
       from (select n.id, n.name, n.job, n.look, n.traits, r.sympathy from npcs n left join npc_relations r on r.npc_id = n.id and r.player_id = uid
             where n.village_id is null and n.travel_to is null and n.tot_at is null and not n.namenlos and not n.reserviert
@@ -191,7 +191,7 @@ begin
     return json_build_object('ok', false, 'text', n.name || ' zögert. „So ein großes Dorf? Da kennt doch keiner keinen.“ (Das Dorf muss erst noch wachsen.)');
   end if;
   select * into r from npc_relations where npc_id = p_npc and player_id = uid;
-  arbeit := exists (select 1 from eco_jobs j, villages vv where vv.id = vid and j.job = n.job and exists (select 1 from jsonb_array_elements(coalesce(vv.layout, '[]'::jsonb)) x where x->>0 = j.gebaeude))
+  arbeit := exists (select 1 from eco_jobs j, villages vv where vv.id = vid and j.job = n.job and exists (select 1 from jsonb_array_elements(coalesce(vv.layout, '[]'::jsonb)) lx where lx->>0 = j.gebaeude))
             and not exists (select 1 from npcs o where o.village_id = vid and o.job = n.job and o.tot_at is null);
   ch := 0.3 + coalesce(r.sympathy, 0) / 150.0 + (e.stimmung - 50) / 200.0 + case when arbeit then 0.15 else 0 end
         + fert_bonus(uid, 'ueberreden') * 0.05 + case when bew > wr then -0.1 else 0 end + case when meister then 0.05 else 0 end;
