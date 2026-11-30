@@ -12,8 +12,8 @@ import { setMood } from './game/core.js?v=1';
 import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=3';
 import { drawIcon } from './game/icons.js?v=5';
 import { SW, SH } from './game/chars.js?v=4';
-import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=20';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=13';
+import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=21';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=14';
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
 import { playBattle } from './game/horde.js?v=11';
@@ -614,6 +614,20 @@ async function showSchlacht(id) {
       if (!data?.length || !sp.isConnected) return;
       const sel = document.createElement('select'); sel.innerHTML = data.map((x) => `<option value="${x.id}">${esc(x.name)} (${esc(x.wohnort || '?')})</option>`).join('');
       sp.append(p('Mitspieler per Brieftaube um Hilfe bitten:', 'small'), row(sel, btn('Brieftaube schicken', false, () => rpc('schlacht_hilfe_rufen', { p_id: s.id, p_an: sel.value }))));
+    });
+  }
+  // Die Gilde rufen
+  if (meineSeite && ['angekuendigt', 'vorbereitung'].includes(s.status) && s.art !== 'zweikampf') {
+    const gz = document.createElement('div'); box.append(gz);
+    db.rpc('gilde_schatten').then(({ data: sch }) => {
+      if (!sch || !gz.isConnected) return;
+      const gerufen = [...(kr.v || []), ...(kr.a || [])].some((t) => t.typ === 'ort' && /Zeichen|Gilde/.test(t.name) && (t.name.includes(sch.gilde) || t.name.includes(sch.zeichen)));
+      gz.append(h3(sch.geheim ? 'Die Bruderschaft rufen' : 'Die Gilde rufen'));
+      if (sch.stufe < 1) { gz.append(p(`Deine Gilde wirft noch keinen Schatten (${sch.naechste}). Erst dann kommt sie, wenn du rufst.`, 'small muted')); return; }
+      if (gerufen) { gz.append(p('Deine Gilde steht schon an deiner Seite.', 'small')); return; }
+      gz.append(p(`Deine Gilde ist ${sch.wort}. Ihre freien Leute kämpfen mit${sch.stufe >= 2 ? ' – und beim Gegner verlieren manche den Mut, wenn sie hören, wer auf deiner Seite steht' : ''}. Einmal pro Kampf.`, 'small'));
+      const b = btn(sch.geheim ? 'Das Zeichen senden' : 'Die Gilde rufen', true, async () => { b.disabled = true; if (await rpc('gilde_schlacht_rufen', { p_id: s.id })) neu(); else b.disabled = false; });
+      gz.append(row(b));
     });
   }
   // Kampf
@@ -1837,6 +1851,17 @@ function showEntscheidung(e) {
     opts.remove(); spaeter.remove(); box.append(p('„' + t + '“', 'small muted'), p(r.text, 'ent-ergebnis'));
     box.append(row(btn('Schließen', true, async () => { close(); await loadAmt(false); loadVillageState(); if (!$('panel').hidden && ['quests', 'dorf'].includes(active)) renderPanel(active); })));
   })));
+  if (e.gilde) {
+    const gb = btn('', false, async () => {
+      opts.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      const { data: r, error: er } = await db.rpc('amt_entscheiden', { p_ereignis: e.id, p_wahl: 99 });
+      if (er || !r?.ok) { opts.append(p(er?.message || r?.grund || 'Das hat nicht geklappt.', 'small error')); opts.querySelectorAll('button').forEach((b) => { b.disabled = false; }); return; }
+      opts.remove(); spaeter.remove(); box.append(p('„' + e.gilde.text + '“', 'small muted'), p(r.text, 'ent-ergebnis'));
+      box.append(row(btn('Schließen', true, async () => { close(); await loadAmt(false); loadVillageState(); if (!$('panel').hidden && ['quests', 'dorf'].includes(active)) renderPanel(active); })));
+    });
+    gb.classList.add('gilde-opt'); gb.innerHTML = `<span class="tag">[Gilde]</span> ${esc(e.gilde.text)} <span class="small muted">(${esc(e.gilde.hint)})</span>`;
+    opts.append(gb);
+  }
   const spaeter = row(btn('Später entscheiden', false, close));
   box.append(opts, spaeter);
 }
@@ -2076,6 +2101,7 @@ async function lehenAudienz(neu) {
       if (error) { toast(esc(error.message), 6000); wahl.querySelectorAll('button').forEach((x) => { x.disabled = false; }); return; }
       wahl.remove(); box.append(p(`${r.probe ? (r.erfolg ? 'Gelungen. ' : 'Misslungen. ') : ''}${r.text}`, 'ent-ergebnis'), row(btn('Weiter', true, () => { close(); neu(); })));
     });
+    if (o.gilde) b.classList.add('gilde-opt');
     b.innerHTML = `${o.tag ? `<span class="tag">[${esc(o.tag)}]</span> ` : ''}${esc(o.text)}${o.kosten ? `<span class="small muted"> (kostet ${Object.keys(o.kosten).map((x) => LEHEN_GUT[x] || x).join(', ')} aus deinem Dorf)</span>` : ''}`;
     wahl.append(b);
   });
@@ -2312,6 +2338,11 @@ async function renderGildenbrett(box, meister) {
   const { data: b, error } = await db.rpc('gilde_brett');
   if (error || !b) { box.append(p(error ? error.message : '', 'small error')); return; }
   const neu = () => renderGildenbrett(box, meister);
+  if (b.schatten) {
+    const sc = b.schatten, z = document.createElement('div'); z.className = 'g-schatten stufe' + sc.stufe;
+    z.innerHTML = `<b>Schatten der Gilde: ${esc(groß(sc.wort))}</b>${sc.kann.length ? `<ul class="small">${sc.kann.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p class="small">Noch kennt niemand ${sc.geheim ? 'euer Zeichen' : 'euren Namen'}. Erfüllte Aufträge bringen Ruf – dann öffnet die Gilde dir Türen, in Gesprächen, am Aushang und in Kämpfen.</p>`}${sc.naechste ? `<p class="small muted">${esc(sc.naechste)}</p>` : ''}`;
+    box.append(z);
+  }
   box.append(h3('Nebenaufträge'));
   box.append(p(`Schick deine Leute los: Sie sind ein paar Stunden fort und kommen mit Erfahrung, Beute und ${b.geheim ? 'Furcht' : 'Ansehen'} für die Gilde zurück. Gleichzeitig unterwegs: ${b.belegt} von ${b.slots} Aufträgen${b.slots < 5 ? ' – mehr Ruf bringt mehr Plätze' : ''}.`, 'small muted'));
   // unterwegs
@@ -2412,7 +2443,9 @@ async function renderGilde(body) {
   kopf.append(t); body.append(kopf, fehler);
   for (const an of g.angebote || []) {
     const z = document.createElement('div'); z.className = 'g-karte bote'; z.innerHTML = `<b>Ein Bote</b><p class="small">${esc(an.text)}</p>`;
-    if (gm) z.append(row(btn('Bündnis annehmen', true, () => rpc('gilde_angebot_antwort', { p_id: an.id, p_ja: true })), btn('Ablehnen', false, () => rpc('gilde_angebot_antwort', { p_id: an.id, p_ja: false }))));
+    const ja = { schutz: 'Unter Schutz stellen', anwaerter: 'Aufnehmen' }[an.art] || 'Bündnis annehmen';
+    if (an.art === 'anwaerter') z.querySelector('b').textContent = 'Jemand will dazugehören'; else if (an.art === 'schutz') z.querySelector('b').textContent = 'Eine Bitte um Schutz';
+    if (gm) z.append(row(btn(ja, true, () => rpc('gilde_angebot_antwort', { p_id: an.id, p_ja: true })), btn('Ablehnen', false, () => rpc('gilde_angebot_antwort', { p_id: an.id, p_ja: false }))));
     else z.append(p('Darüber entscheidet der Gildenmeister.', 'small muted'));
     body.append(z);
   }

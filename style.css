@@ -1036,3 +1036,12 @@ b.neg { color: #ff8a6a; }
 .gast .px-btn { margin-left: auto; flex-shrink: 0; }
 @media (max-width: 520px) { .bau-option { flex-direction: column; align-items: stretch; } .bau-option .px-btn { align-self: flex-start; } }
 .gast .g-minfo { flex: 1; min-width: 0; }
+
+/* Schatten der Gilde */
+.g-schatten { border: 1px solid rgba(150,120,200,.4); background: rgba(40,30,60,.35); border-radius: 5px; padding: 8px 10px; margin: 6px 0 10px; }
+.g-schatten ul { margin: 4px 0 2px; padding-left: 18px; } .g-schatten li { margin: 2px 0; }
+.g-schatten.stufe3, .g-schatten.stufe4 { border-color: rgba(200,160,255,.7); box-shadow: 0 0 10px rgba(120,80,180,.25) inset; }
+.gilde-opt { border-color: #6a4a8a !important; background: linear-gradient(90deg, rgba(60,40,90,.35), transparent) !important; }
+.gilde-opt .tag { color: #b89ae0; }
+.dl-opt.gilde { border-left: 3px solid #8a6ac0; }
+.dl-opt.gilde .tag { color: #c8a8f0; }

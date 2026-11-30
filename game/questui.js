@@ -149,7 +149,7 @@ export function openQuest({ db, box, view, heroPlan, companionCv, CHECKS, ATTRS,
   const probeLine = (pr) => {
     const name = CHECKS[pr.id]?.name || pr.id, parts = [`${ATTRS[pr.eigenschaft] || pr.eigenschaft} ${pr.mod >= 0 ? '+' : '−'}${Math.abs(pr.mod)}`];
     if (pr.herkunft) parts.push(`Herkunft +${pr.herkunft}`); if (pr.items) parts.push(`Ausrüstung ${pr.items > 0 ? '+' : '−'}${Math.abs(pr.items)}`);
-    if (pr.begleiter) parts.push(`Begleiter +${pr.begleiter}`); if (pr.wunde) parts.push(`Wunde ${pr.wunde}`);
+    if (pr.begleiter) parts.push(`Begleiter +${pr.begleiter}`); if (pr.gilde) parts.push(pr.gilde >= 99 ? 'Gilde: gelingt sicher' : `Gilde +${pr.gilde}`); if (pr.wunde) parts.push(`Wunde ${pr.wunde}`);
     const res = pr.wurf === 20 ? 'Kritischer Erfolg' : pr.wurf === 1 ? 'Patzer' : pr.erfolg ? 'Erfolg' : 'Misserfolg';
     return `${esc(name)} · Wurf <b>${pr.wurf}</b> (${esc(parts.join(', '))}) = ${pr.gesamt} gegen ${pr.dc} · <b class="${pr.erfolg ? 'ok' : 'bad'}">${res}</b>${pr.hilfe ? `<br><span class="muted">${esc(pr.hilfe)}</span>` : ''}`;
   };
@@ -255,7 +255,7 @@ export function openQuest({ db, box, view, heroPlan, companionCv, CHECKS, ATTRS,
       wrap.append(f); opts.append(wrap); setTimeout(() => inp.focus(), 50);
     }
     v.optionen.forEach((o, i) => {
-      const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button'; b.className = 'dl-opt' + (o.probe ? ' check' : '');
+      const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button'; b.className = 'dl-opt' + (o.probe ? ' check' : '') + (o.gilde ? ' gilde' : '');
       b.innerHTML = `<span class="num">${i + 1}.</span> ${o.tag ? `<span class="tag">${esc(o.tag)}</span> ` : ''}<span class="txt">${esc(o.text)}</span>${o.hint ? ` <span class="hint">(${esc(o.hint)})</span>` : ''}${o.reise_min ? ` <span class="hint weg">· Weg ca. ${esc(dauerText(o.reise_min))}</span>` : ''}`;
       b.onclick = () => {
         if (o.reise_min && !b.dataset.sure) { b.dataset.sure = '1'; b.insertAdjacentHTML('beforeend', ` <span class="hint warn">Damit brichst du auf und bist ca. ${esc(dauerText(o.reise_min))} unterwegs. Nochmal klicken.</span>`); return; }

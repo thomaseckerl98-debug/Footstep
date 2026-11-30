@@ -395,6 +395,7 @@ export class Weltkarte {
     const { data, error } = await this.db.rpc('welt_karte');
     if (error || !data) { this.el.querySelector('.wk-laden').textContent = 'Die Karte konnte nicht geladen werden.'; return; }
     const alt = this.daten; this.daten = data; this.zeit = Date.parse(data.jetzt) - Date.now();
+    this.db.rpc('welt_unterwegs').then(({ data: u }) => { if (u) this.unterwegs = u; });
     this.byId = new Map(data.orte.map((o) => [o.id, o]));
     for (const o of data.orte) { const k = [o.haeuser, o.mauer, o.tuerme, o.art, (o.spezial || []).join()].join('|'); if (this.bilder.get(o.id)?.k !== k) this.bilder.set(o.id, { k, ...ortBild(o, data.reiche) }); }
     this.posCache = new Map(data.spieler.map((p) => [p.name, spielerPos(p, data.orte)]));
@@ -479,7 +480,7 @@ export class Weltkarte {
     this.zeichneBeziehungen(c, s, t);
     this.zeichneOrte(c, s, t, now);
     if (this.zeige.ereignisse) this.zeichneEreignisse(c, s, t, now);
-    if (this.zeige.spieler) this.zeichneSpieler(c, s, t);
+    if (this.zeige.spieler) { this.zeichneUnterwegs(c, s, t, jetzt); this.zeichneSpieler(c, s, t); }
     this.zeichneNamen(c, s);
     this.zeichneRose(c);
     this.ichPfeil = null; this.zeichneIch(c, t, jetzt);
@@ -586,6 +587,49 @@ export class Weltkarte {
       }
     }
   }
+  // Karren an Freunde und Gildentrupps auf Nebenaufträgen – laufen wie die Spieler über die Straßen
+  zeichneUnterwegs(c, s, t, jetzt) {
+    this.uwTreffer = []; const U = this.unterwegs; if (!U || !this.daten) return;
+    const weg = (von, nach, ab, bis, ort) => spielerPos({ ort, unterwegs: { von_pos: von, nach_pos: nach, ab: new Date(ab).toISOString(), bis: new Date(bis).toISOString() } }, this.daten.orte, jetzt);
+    const linie = (pts, farbe, strich) => { if (!pts || pts.length < 2) return; c.beginPath(); pts.forEach(([px0, py0], i) => i ? c.lineTo(this.sx(px0), this.sy(py0)) : c.moveTo(this.sx(px0), this.sy(py0))); c.lineWidth = 2; c.strokeStyle = farbe; if (strich) c.setLineDash([3, 5]); c.stroke(); c.setLineDash([]); };
+    const k = Math.max(3, Math.min(9, Math.round(s * 3.4)));
+    for (const w of U.karren || []) {
+      const ab = Date.parse(w.ab), bis = Date.parse(w.bis); if (jetzt > bis + 30000) continue;
+      const pos = weg(w.von_pos, w.nach_pos, ab, bis, w.von); if (!pos) continue;
+      c.lineCap = 'round'; linie(pos.gegangen, 'rgba(120,80,40,.55)'); linie(pos.rest, w.ich ? 'rgba(255,214,140,.9)' : 'rgba(240,226,200,.75)', true);
+      const x = this.sx(pos.x), y = this.sy(pos.y), m = Math.max(1.2, Math.min(3, s * 1.8)), dir = pos.richtung || 1;
+      c.fillStyle = w.ich ? 'rgba(255,220,130,.28)' : 'rgba(250,240,220,.2)'; c.beginPath(); c.arc(x, y - m, 9 * m, 0, 7); c.fill();
+      if (s > 0.3) {
+        c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(dir, 1);
+        c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-6 * m, 2 * m, 13 * m, 2 * m);
+        c.fillStyle = '#7a4e2a'; c.fillRect(-5 * m, -3 * m, 8 * m, 4 * m); c.fillStyle = '#e8dcc0'; c.fillRect(-5 * m, -6 * m, 8 * m, 3 * m); c.fillStyle = '#c8b890'; c.fillRect(-5 * m, -6 * m, 8 * m, 1 * m);
+        const rad = Math.floor(jetzt / 220) % 2; c.fillStyle = '#3a2a1c'; c.fillRect(-4 * m, (1 + rad * 0.3) * m, 2 * m, 2 * m); c.fillRect(1 * m, (1 + (1 - rad) * 0.3) * m, 2 * m, 2 * m);
+        c.fillStyle = '#6a4a2a'; c.fillRect(4 * m, -2 * m, 4 * m, 3 * m); c.fillStyle = '#3a2a1c'; c.fillRect(7 * m, -3 * m, 1 * m, 1 * m);
+        c.restore();
+      } else { c.fillStyle = '#f0d890'; c.beginPath(); c.arc(x, y, 2.5, 0, 7); c.fill(); }
+      if (s >= 0.45 || w.ich) this.schild(c, `Karren → ${w.an_name}`, x, y - 10 * m - 4, s < 0.8 ? 10 : 11, w.ich ? '#ffe9a8' : '#f0e4c8', false);
+      const rest = Math.max(1, Math.round((bis - jetzt) / 60000));
+      this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>Karren</b> <span class="small">von ${ESC(w.von_name)} an ${ESC(w.an_name)} · ${ESC(pos.gegend)} · noch ${rest >= 90 ? Math.round(rest / 60) + ' Std.' : rest + ' Min.'}</span>` });
+    }
+    for (const m of U.trupps || []) {
+      const st = Date.parse(m.start), en = Date.parse(m.ende), rm = Math.max(1, m.reise_min) * 60000; if (jetzt > en + 30000) continue;
+      let pos, phase;
+      if (jetzt < st + rm) { pos = weg(m.heim_pos, m.ort_pos, st, st + rm, m.heim); phase = 'auf dem Weg nach ' + m.ort_name; }
+      else if (jetzt > en - rm) { pos = weg(m.ort_pos, m.heim_pos, en - rm, en, m.ort); phase = 'auf dem Rückweg'; }
+      else { pos = { x: m.ort_pos.x + 14, y: m.ort_pos.y + 10, live: false, richtung: 1 }; phase = 'bei der Arbeit in ' + m.ort_name; }
+      if (!pos) continue;
+      if (pos.live) linie(pos.rest, m.geheim ? 'rgba(90,80,110,.7)' : 'rgba(200,190,230,.7)', true);
+      const x = this.sx(pos.x), y = this.sy(pos.y), n = Math.min(3, m.anzahl || 1), farbe = m.geheim ? '#3a2f4a' : (m.farbe || '#4a3a5a');
+      c.fillStyle = m.geheim ? 'rgba(170,140,220,.28)' : 'rgba(220,210,255,.25)'; c.beginPath(); c.arc(x, y - 2 * k / 2, 7.5 * k / 2 + 2, 0, 7); c.fill();
+      for (let i = n - 1; i >= 0; i--) {
+        c.save(); c.translate(Math.round(x + (i - (n - 1) / 2) * 3.2 * k / 2 * -(pos.richtung || 1)), Math.round(y + i * 0.8 * k / 2)); c.scale((k / 2) * (pos.richtung || 1), k / 2);
+        figur(c, 0, -2, pos.live ? t + i * 90 : 0, farbe); c.restore();
+      }
+      if (m.farbe) { c.fillStyle = m.farbe; c.beginPath(); c.arc(x, y - 7 * k / 2 - 3, Math.max(2, k * 0.55), 0, 7); c.fill(); c.strokeStyle = 'rgba(20,14,8,.8)'; c.lineWidth = 1; c.stroke(); }
+      if (s >= 0.45 || m.eigene) this.schild(c, (m.geheim ? '✦ ' : '') + m.gilde, x, y - 9 * k / 2 - 10, s < 0.8 ? 10 : 11, m.geheim ? '#d8cce8' : '#ece4ff', false);
+      this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>${ESC(m.titel)}</b> <span class="small">· ${ESC(m.gilde)}${m.geheim ? ' (nur für euch sichtbar)' : ''}<br>${ESC(m.namen)} – ${ESC(phase)} · zurück gegen ${new Date(en).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr</span>` });
+    }
+  }
   zeichneSpieler(c, s, t) {
     // Alle Figuren immer zeigen – unterwegs, in einer Stadt oder zu Hause. Wer am selben Fleck steht, wird nebeneinander gestellt.
     const plaetze = new Map(), liste = [];
@@ -661,6 +705,7 @@ export class Weltkarte {
   treffer(sx, sy) {
     const wx = this.cx + (sx - this.W / 2) / this.s, wy = this.cy + (sy - this.H / 2) / this.s;
     if (this.zeige.spieler) for (const p of this.daten?.spieler || []) { const pos = this.posCache?.get(p.name); if (pos && Math.hypot(pos.x - wx, pos.y - wy) * this.s < 12) return { spieler: p, pos }; }
+    if (this.zeige.spieler) for (const u of this.uwTreffer || []) if (Math.hypot(u.wx - wx, u.wy - wy) * this.s < 12) return { uw: u };
     let best = null, bd = 1e9; for (const o of this.daten?.orte || []) { const d = Math.hypot(o.x - wx, o.y - wy), rr = Math.max(ortRadius(o), 12 / this.s); if (d < rr && d < bd) { bd = d; best = o; } }
     return best ? { ort: best } : null;
   }
@@ -671,6 +716,7 @@ export class Weltkarte {
     this.cv.style.cursor = h ? 'pointer' : 'grab';
     if (!h) { tip.hidden = true; return; }
     tip.hidden = false; tip.style.left = sx + 14 + 'px'; tip.style.top = sy + 10 + 'px';
+    if (h.uw) { tip.innerHTML = h.uw.html; return; }
     if (h.ort) { const o = h.ort; tip.innerHTML = `<b>${ESC(o.name)}</b> <span class="small">· ${ART_NAME[o.art]}${o.spieler ? ' von ' + ESC(o.spieler.name) : ''}</span>`; }
     else tip.innerHTML = `<b>${ESC(h.spieler.name)}</b> <span class="small">${h.pos.daheim ? '' : h.pos.live ? 'unterwegs ' : ''}${ESC(h.pos.gegend)}</span>`;
   }
@@ -678,6 +724,7 @@ export class Weltkarte {
     if (this.ichPfeil && Math.hypot(sx - this.ichPfeil.x, sy - this.ichPfeil.y) < 20) { this.ichPfeil = null; this.michZentrieren(); return; }
     const sw = (this.schwertPos || []).find((q) => Math.hypot(sx - q.x, sy - q.y) < 14); if (sw) { this.sel = null; this.karteFehde(sw.e); return; }
     const h = this.treffer(sx, sy);
+    if (h?.uw) { const tip = this.el.querySelector('.wk-tip'); tip.hidden = false; tip.style.left = sx + 14 + 'px'; tip.style.top = sy + 10 + 'px'; tip.innerHTML = h.uw.html; return; }
     if (h?.ort) { this.sel = h.ort.id; this.karte(h.ort); }
     else if (h?.spieler) { this.sel = null; this.karteSpieler(h.spieler, h.pos); }
     else { this.sel = null; this.el.querySelector('.wk-karte').hidden = true; }
