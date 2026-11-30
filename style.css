@@ -964,3 +964,21 @@ b.neg { color: #ff8a6a; }
 .mg-ufer { position: absolute; bottom: 0; height: 30%; background: linear-gradient(#6a8a3a 0 6px, #6a5232 6px); }
 .mg-brett { position: absolute; bottom: 30%; width: 5px; margin-left: -2px; background: #a07448; border: 1px solid #5a3a20; transform-origin: 50% 100%; transition: transform .35s ease-in; }
 .mg-planke-held { position: absolute; bottom: 30%; font-size: 1.5rem; transform: translateX(-50%); transition: left .5s, bottom .4s; } .mg-planke-held.faellt { bottom: -20%; }
+
+/* Lehenseid */
+.lehen { border: 1px solid rgba(216,168,58,.45); background: rgba(60,40,15,.25); border-radius: 6px; padding: 10px 12px; margin-bottom: 14px; }
+.lehen-kopf { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.lehen-rat { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.lehen-person { display: flex; flex-direction: column; gap: 2px; padding: 7px 8px; border: 1px solid rgba(200,170,110,.3); border-radius: 5px; background: rgba(0,0,0,.15); }
+.lehen-person.zugetan { border-color: #8fbf5a; box-shadow: inset 0 0 0 1px rgba(143,191,90,.35); }
+.lehen-akt { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 10px; }
+.lehen-akt .row { margin: 4px 0 0; }
+.lehen-akt p { margin: 0 0 4px; }
+.lehen-bed { list-style: none; padding: 0; margin: 6px 0; }
+.lehen-bed li { padding: 2px 0; opacity: .75; }
+.lehen-bed li.ok { opacity: 1; color: #a9d47a; }
+.amt-rolle .lehen-bed li.ok { color: #3f6b1c; }
+.lehen-log summary { cursor: pointer; margin: 6px 0; }
+.lehen-log p { margin: 3px 0; opacity: .85; }
+.lehen-stimmen { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+.lehen-stimmen .ja { color: #3f6b1c; } .lehen-stimmen .nein { color: #8a2a1a; }

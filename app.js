@@ -607,6 +607,11 @@ async function karteKontext(o, x, y) {
     if (!ziel?.hier && ['dorf', 'burg', 'stadt', 'grossstadt', 'kloster'].includes(o.art) && o.id !== z?.heim && !o.herr_ich) out.push({ text: '⚔ Angriff planen', sub: 'Belagerung', onclick: () => { weltkarte?.schliessen?.(); angriffPlanen(o); } });
     if (!ziel?.hier && o.spieler && !o.spieler.ich) out.push({ text: '⚔ Zum Zweikampf fordern', onclick: () => { weltkarte?.schliessen?.(); zweikampfFordern(o); } });
     if (o.id !== z?.heim && !(o.spieler?.ich)) out.push({ text: '⇄ Handelsabkommen anbieten', sub: d ? dauerText(d.minuten) : '', onclick: () => handelAnbieten(o) });
+    const li = o.id !== z?.heim ? (await db.rpc('lehen_info', { p_ort: o.id })).data : null;
+    if (li?.moeglich) {
+      if (li.laeuft) out.push(li.meine ? { text: '🤝 Lehenseid: deine Werbung', sub: 'ansehen', onclick: () => { weltkarte?.schliessen?.(); lehenOeffnen(); } } : { text: `🤝 ${li.von} wirbt um ${o.name}` });
+      else out.push({ text: '🤝 Um den Lehenseid werben', sub: li.ok ? 'friedlich – braucht einige Tage' : 'Voraussetzungen ansehen', onclick: () => lehenStartDialog(o, li) });
+    }
     if (o.id !== z?.heim && !o.herr_ich) out.push({ text: '⚑ Erobern', sub: o.herr ? 'gehört ' + o.herr : 'Feldzug', onclick: () => { weltkarte?.schliessen?.(); eroberungPlanen(o); } });
     if (o.spieler?.ich && o.herr && !o.herr_ich) out.push({ text: '⚑ Befreien', sub: 'gegen ' + o.herr, onclick: () => { weltkarte?.schliessen?.(); eroberungPlanen(o); } });
     out.push({ text: 'Alles über den Ort', onclick: () => weltkarte?.karte?.(o) });
@@ -1034,6 +1039,12 @@ async function reisen(ziel, z) {
 // Info-Karte der Weltkarte: Reise-Knopf für die Orte, die man besuchen kann
 function karteAktion(o, box) {
   const kampf = document.createElement('div'); kampf.className = 'wk-kampf'; box.append(kampf);
+  const lehen = document.createElement('div'); box.append(lehen);
+  db.rpc('lehen_info', { p_ort: o.id }).then(({ data: li }) => {
+    if (!lehen.isConnected || !li?.moeglich) return;
+    if (li.laeuft) { lehen.append(p(li.meine ? `Du wirbst um den Lehenseid von ${o.name}.` : `${li.von} wirbt um den Lehenseid von ${o.name}.`, 'small')); if (li.meine) lehen.append(row(btn('Werbung ansehen', false, () => { weltkarte?.schliessen?.(); lehenOeffnen(); }))); return; }
+    lehen.append(row(btn('🤝 Um den Lehenseid werben', false, () => lehenStartDialog(o, li))));
+  });
   db.rpc('welt_kampf_info', { p_ort: o.id }).then(({ data }) => {
     if (!kampf.isConnected || !Array.isArray(data)) return;
     for (const k of data) {
@@ -1157,8 +1168,8 @@ async function openOrt() {
     const folgen = [
       e.zurueck ? 'Du kehrst zurück: Dein altes Ansehen hier gilt wieder.' : 'Hier kennt dich noch kaum jemand – dein Ansehen beginnt bei null.',
       'Die sieben Tage bis zur Wahl beginnen von vorn. Gewählt wird jeden Montag um 18 Uhr.',
-      e.spieler?.length ? `Hier wohnt schon ${liste(e.spieler)}. Ihr wärt Nachbarn – und Konkurrenten um das Amt des Jarls.` : '',
-      e.jarl ? 'Du bist Jarl in deinem Dorf. Wenn du gehst, legst du das Amt nieder.' : '',
+      e.spieler?.length ? `Hier wohnt schon ${liste(e.spieler)}. Ihr wärt Nachbarn – und Konkurrenten um das Amt des Dorfmeisters.` : '',
+      e.jarl ? 'Du bist Dorfmeister in deinem Dorf. Wenn du gehst, legst du das Amt nieder.' : '',
       'Dein bisheriges Dorf lebt ohne dich weiter.'].filter(Boolean);
     ein.append(p(folgen.join(' '), 'small'));
     const msg = p('', 'small error');
@@ -1858,13 +1869,101 @@ function clearIn(el) { el.innerHTML = ''; return el; }
 
 // ───────── Herrschaft (Phase 5) ─────────
 const HALTUNG = { friedlich: ['Friedlich', 'weniger Unruhe, normale Abgaben'], wehrhaft: ['Wehrhaft', '+30 % Verteidigung, etwas weniger Abgaben'], angriffslustig: ['Angriffslustig', '+30 % Abgaben, stellt mehr Kämpfer – aber mehr Unruhe'] };
+const LEHEN_ROLLE = { schutz: 'will Schutz', handel: 'will Wohlstand', recht: 'will die alten Rechte' };
+const LEHEN_GUT = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Vorräte' };
+function lehenOeffnen() { diplReiter = 'herrschaft'; openMenu('diplomatie'); }
+function lehenStartDialog(o, li) {
+  const { box, close } = amtOverlay(); box.classList.add('aushang-rolle');
+  box.innerHTML = `<span class="amt-label">Lehenseid</span><h2>${esc(o.name)} für dich gewinnen</h2>`;
+  box.append(p(`Ohne Schwert: Du wirbst um ${o.name}, bis der Rat des Ortes dir den Lehenseid leistet. Drei Leute haben dort das Sagen, und jede und jeder will etwas anderes. Gewinne sie mit Geschenken, mit Wachen, die du schickst, und in Audienzen vor Ort. Das dauert mindestens drei Tage, und es kann scheitern.`, 'small'));
+  const ul = document.createElement('ul'); ul.className = 'small lehen-bed'; ul.innerHTML = (li.bedingungen || []).map((b) => `<li class="${b.ok ? 'ok' : ''}">${b.ok ? '✓' : '○'} ${esc(b.text)}</li>`).join(''); box.append(ul);
+  const msg = p('', 'small error');
+  const los = btn('Boten schicken', true, async () => {
+    const { data, error } = await db.rpc('lehen_start', { p_ort: o.id });
+    if (error) { msg.textContent = error.message; return; }
+    close(); weltkarte?.schliessen?.(); toast(esc(data.text), 9000); lehenOeffnen();
+  }); los.disabled = !li.ok;
+  box.append(msg, row(los, btn('Später', false, close)));
+}
+function renderLehen(box) {
+  db.rpc('lehen_status').then(({ data: d }) => {
+    const w = d?.werbung; if (!w) return;
+    if (w.status !== 'laeuft' && w.ende && Date.now() - Date.parse(w.ende) > 3 * 86400000) return;
+    const k = document.createElement('div'); k.className = 'lehen'; box.prepend(k);
+    const titel = { laeuft: `Werben um ${w.ort_name}`, erfolg: `${w.ort_name} hat dir den Lehenseid geleistet`, abgelehnt: `${w.ort_name} hat abgelehnt`, abgebrochen: `Werben um ${w.ort_name} aufgegeben` }[w.status];
+    k.innerHTML = `<div class="lehen-kopf"><span class="amt-label">Lehenseid</span><b>${esc(titel)}</b></div>`;
+    if (w.status !== 'laeuft') { if (w.log?.[0]) k.append(p(w.log[0].text, 'small')); return; }
+    const rat = document.createElement('div'); rat.className = 'lehen-rat';
+    rat.innerHTML = w.rat.map((r) => `<div class="lehen-person ${r.zugetan ? 'zugetan' : ''}"><b>${esc(r.name)}</b><span class="small muted">${esc(r.titel)} · ${LEHEN_ROLLE[r.rolle]}</span><span class="small">${esc(r.name)} ${esc(r.wort)}.${r.zugetan ? ' ✓' : ''}</span></div>`).join('');
+    k.append(rat, p(`${w.ort_name} und euer Dorf: ${w.freundschaft}${w.gruende?.length ? ' · Es zählt auch: ' + w.gruende.join(', ') : ''}`, 'small'));
+    // Handlungen
+    const akt = document.createElement('div'); akt.className = 'lehen-akt';
+    const sel = document.createElement('select'); sel.innerHTML = Object.entries(LEHEN_GUT).map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+    const tu = async (art, wert) => { const { data: r, error } = await db.rpc('lehen_aktion', { p_art: art, p_wert: wert ?? null }); if (error) { toast(esc(error.message), 6000); return null; } return r; };
+    const neu = () => { const b2 = document.querySelector('.dipl-tabs [data-r="herrschaft"]'); b2?.click(); };
+    const gb = btn('Geschenk schicken', false, async () => { const r = await tu('geschenk', sel.value); if (r) { toast(esc(r.text), 7000); neu(); } }); gb.disabled = w.geschenk_heute;
+    const wachAktiv = w.wachen_bis && Date.parse(w.wachen_bis) > Date.now();
+    const wb = btn(wachAktiv ? 'Deine Wachen sind dort' : 'Wachen schicken', false, async () => { const r = await tu('wachen'); if (r) { toast(esc(r.text), 7000); neu(); } }); wb.disabled = wachAktiv;
+    const ab = btn(w.frage ? 'Audienz fortsetzen' : 'Audienz beim Rat', !!w.hier, async () => { const r = await tu('audienz'); if (r) lehenAudienz(neu); }); ab.disabled = !w.frage && (!w.hier || w.audienz_heute);
+    const z1 = document.createElement('div'); z1.className = 'row'; z1.append(sel, gb); 
+    akt.append(z1, p(w.geschenk_heute ? 'Heute ist schon ein Geschenk unterwegs.' : 'Ein Karren aus deinem Dorf – was ihnen fehlt, freut sie am meisten.', 'small muted'));
+    akt.append(row(wb), p(wachAktiv ? `Bis ${new Date(w.wachen_bis).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} halten deine Leute dort Wache.` : 'Vier deiner Leute halten dort zwei Tage Wache. Kostet Vorräte.', 'small muted'));
+    akt.append(row(ab), p(w.hier ? (w.audienz_heute && !w.frage ? 'Der Rat hat dich heute schon angehört.' : 'Einmal am Tag hört dich der Rat an.') : `Für eine Audienz musst du selbst in ${w.ort_name} sein.`, 'small muted'));
+    k.append(akt);
+    // Huldigung
+    const ul = document.createElement('ul'); ul.className = 'small lehen-bed';
+    ul.innerHTML = w.bedingungen.map((b) => `<li class="${b.ok ? 'ok' : ''}">${b.ok ? '✓' : '○'} ${esc(b.text)}${!b.ok && b.ab ? ` (ab ${esc(new Date(b.ab).toLocaleString('de-DE', { weekday: 'long', hour: '2-digit', minute: '2-digit' }))})` : ''}</li>`).join('');
+    k.append(h3('Die Huldigung'), p('Wenn alles bereit ist, rufst du den Rat zusammen. Drei Ratsleute und die Gemeinde stimmen ab – drei von vier Stimmen braucht es.', 'small muted'), ul);
+    const hb = btn('Zur Huldigung rufen', true, () => lehenHuldigung(w, neu)); hb.disabled = !w.bereit; k.append(row(hb));
+    if (w.log?.length) { const lg = document.createElement('details'); lg.className = 'lehen-log'; lg.innerHTML = `<summary class="small">Bisher geschehen</summary>${w.log.map((x) => `<p class="small">${esc(x.text)}</p>`).join('')}`; k.append(lg); }
+    k.append(row(btn('Werben aufgeben', false, async () => { if (await bestaetige({ titel: 'Aufgeben?', text: `Das Werben um ${w.ort_name} endet. Alles, was du dort erreicht hast, verblasst.`, ja: 'Aufgeben' })) { await tu('aufgeben'); neu(); } })));
+  });
+}
+async function lehenAudienz(neu) {
+  const { data: d } = await db.rpc('lehen_status'); const f = d?.werbung?.frage; if (!f) return;
+  const { box, close } = amtOverlay(); box.classList.add('aushang-rolle');
+  box.innerHTML = `<span class="amt-label">Audienz in ${esc(d.werbung.ort_name)}</span>`;
+  box.append(p(f.text, 'ent-text'));
+  const wahl = document.createElement('div'); wahl.className = 'ent-opts';
+  f.opts.forEach((o, i) => {
+    const b = btn('', false, async () => {
+      wahl.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+      const { data: r, error } = await db.rpc('lehen_antwort', { p_option: i });
+      if (error) { toast(esc(error.message), 6000); wahl.querySelectorAll('button').forEach((x) => { x.disabled = false; }); return; }
+      wahl.remove(); box.append(p(`${r.probe ? (r.erfolg ? 'Gelungen. ' : 'Misslungen. ') : ''}${r.text}`, 'ent-ergebnis'), row(btn('Weiter', true, () => { close(); neu(); })));
+    });
+    b.innerHTML = `${o.tag ? `<span class="tag">[${esc(o.tag)}]</span> ` : ''}${esc(o.text)}${o.kosten ? `<span class="small muted"> (kostet ${Object.keys(o.kosten).map((x) => LEHEN_GUT[x] || x).join(', ')} aus deinem Dorf)</span>` : ''}`;
+    wahl.append(b);
+  });
+  box.append(wahl);
+}
+function lehenHuldigung(w, neu) {
+  const { box, close } = amtOverlay(); box.classList.add('aushang-rolle');
+  box.innerHTML = `<div class="amt-siegel gold"></div><span class="amt-label">Huldigung</span><h2>${esc(w.ort_name)}</h2>`;
+  box.append(p(`Unter der Linde steht die halbe Gemeinde. ${w.rat.map((r) => r.name).join(', ')} sitzen am Tisch, das Gemeindebuch liegt offen. Bevor sie abstimmen, sollst du ein letztes Wort sagen. Was versprichst du ${w.ort_name}?`, 'small'));
+  const V = [['schutz', 'Schutz', '„Niemand wird euch angreifen, ohne dass wir kommen.“'], ['handel', 'Wohlstand', '„Euer Handwerk wird blühen – mit uns, nicht für uns.“'], ['recht', 'Eure Rechte', '„Was hier seit hundert Jahren gilt, gilt auch morgen.“']];
+  const wahl = document.createElement('div'); wahl.className = 'ent-opts';
+  for (const [k, n, t] of V) {
+    const b = btn('', false, async () => {
+      wahl.remove(); const { data: r, error } = await db.rpc('lehen_huldigung', { p_versprechen: k });
+      if (error) { box.append(p(error.message, 'small error'), row(btn('Schließen', false, close))); return; }
+      const liste = document.createElement('div'); liste.className = 'lehen-stimmen'; box.append(liste);
+      for (const st of r.stimmen) { await new Promise((ok) => setTimeout(ok, 900)); const e = document.createElement('div'); e.className = 'small ' + (st.ja ? 'ja' : 'nein'); e.innerHTML = `${st.ja ? '✓' : '✗'} <b>${esc(st.name)}</b> <span class="muted">(${esc(st.titel)})</span> – ${st.ja ? 'Ja' : 'Nein'}`; liste.append(e); }
+      await new Promise((ok) => setTimeout(ok, 700));
+      box.append(p(r.text, 'ent-ergebnis'), row(btn('Schließen', true, () => { close(); neu(); })));
+    });
+    b.innerHTML = `<b>${n}</b> – ${esc(t)}`; wahl.append(b);
+  }
+  box.append(wahl, row(btn('Doch noch nicht', false, close)));
+}
 function renderHerrschaft(body) {
   body.append(p('Eroberte Orte werden zu Nebendörfern. Dort entscheidest du nur Grundsätzliches: wer als Statthalter herrscht, welche Haltung gilt und wie hoch die Abgaben an dein Dorf sind. Hohe Abgaben und kein Statthalter lassen die Unruhe wachsen – bei 100 erheben sich die Leute.', 'muted small'));
+  const lb = document.createElement('div'); body.prepend(lb); renderLehen(lb);
   const box = document.createElement('div'); body.append(box); box.append(p('…', 'muted small'));
   db.rpc('herrschaft_status').then(({ data: d }) => {
     box.innerHTML = ''; if (!d) return;
     box.append(p(`Deine Streitmacht: etwa ${d.staerke} Kämpfer · Nebendörfer: ${d.nebendoerfer.length} von ${d.max} (mehr mit Ruhm)`, 'small'));
-    if (!d.nebendoerfer.length) { box.append(p('Noch kein Nebendorf. Erobern: Rechtsklick auf einen Ort der Karte → „Erobern“. Nötig sind Ruhm 60, Feindschaft (≤ −4) und genug Kämpfer.', 'muted small')); return; }
+    if (!d.nebendoerfer.length) { box.append(p('Noch kein Nebendorf. Zwei Wege: friedlich über den Lehenseid (Rechtsklick auf ein Nachbardorf → „Um den Lehenseid werben“) oder mit Gewalt (→ „Erobern“; nötig sind Ruhm 60, Feindschaft und genug Kämpfer).', 'muted small')); return; }
     for (const n of d.nebendoerfer) {
       const r = document.createElement('div'); r.className = 'herr-row';
       r.innerHTML = `<b>${esc(n.name)}</b> <span class="small muted">· ${esc(ART_ORT[n.art] || '')}${n.spielerdorf ? ' · Spielerdorf' : ''}</span><br>
