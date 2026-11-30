@@ -99,7 +99,7 @@ end $$;
 
 -- Für die Edge Function: wartende Nachrichten holen (nachts 22–8 Uhr wird gesammelt, nicht gesendet)
 create or replace function public.push_holen(p_token text) returns json language plpgsql security definer set search_path = public as $$
-declare k push_konfig; h int := extract(hour from now() at time zone 'Europe/Berlin'); nachts boolean; r json; ids bigint[];
+declare k push_konfig; h int := extract(hour from now() at time zone 'Europe/Berlin'); nachts boolean; r json;
 begin
   select * into k from push_konfig where id = 1;
   if k.token is null or p_token is distinct from k.token then raise exception 'nein'; end if;
