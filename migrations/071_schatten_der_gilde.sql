@@ -59,7 +59,7 @@ begin
     continue when not (o ? 'probe') or o->'probe'->>'id' not in ('einschuechtern', 'ueberreden', 'feilschen') or not q_cond(p_run, o->'wenn');
     ctx := q_ctx(p_run, o->'wenn'); m := q_mods(p_run, o->'probe');
     txt := case o->'probe'->>'id'
-      when 'einschuechtern' then case when (info->>'geheim')::boolean then 'Wie zufällig das Zeichen des ' || (info->>'zeichen') || ' zeigen – wer es kennt, wird blass.' else '„Ich spreche für „' || (info->>'gilde') || '“. Überleg dir gut, was du jetzt sagst.“' end
+      when 'einschuechtern' then case when (info->>'geheim')::boolean then 'Wie zufällig das Zeichen ' || (info->>'zeichen') || ' zeigen – wer es kennt, wird blass.' else '„Ich spreche für „' || (info->>'gilde') || '“. Überleg dir gut, was du jetzt sagst.“' end
       when 'feilschen' then case when (info->>'geheim')::boolean then 'Beiläufig erwähnen, dass du Freunde hast, die sich Preise merken.' else '„Die Gilde „' || (info->>'gilde') || '“ kauft gern wieder bei dir – wenn der Preis stimmt.“' end
       else case when (info->>'geheim')::boolean then 'Durchblicken lassen, wer hinter dir steht – ohne den Namen auszusprechen.' else '„Wer der Gilde „' || (info->>'gilde') || '“ einen Gefallen tut, vergisst man nicht.“' end end;
     acc := acc || jsonb_build_object('nr', 100 + i, 'text', txt, 'tag', case when (info->>'geheim')::boolean then '[Bruderschaft]' else '[Gilde]' end, 'probe', o->'probe'->>'id', 'gilde', true,
@@ -110,7 +110,7 @@ begin
         on conflict (npc_id, player_id) do update set sympathy = greatest(-100, npc_relations.sympathy - 2), updated_at = now();
     end loop;
     perform eco_add(e.village_id, '{"stimmung": 1}'::jsonb);
-    txt := case when geheim then 'Am nächsten Morgen ist der Streit beigelegt. Keiner will mehr darüber reden – und an zwei Türen hängt ein kleines Zeichen: ein ' || z || '.'
+    txt := case when geheim then 'Am nächsten Morgen ist der Streit beigelegt. Keiner will mehr darüber reden – und an zwei Türen hängt ein kleines Zeichen in Form ' || z || '.'
                 else 'Zwei Leute von „' || nm || '“ reden mit den Streithähnen. Danach ist Ruhe im Dorf. Eine sehr stille Ruhe.' end;
   elsif t.art = 'handel' then
     perform eco_add(e.village_id, jsonb_build_object('waren', 2 * d));
@@ -139,7 +139,7 @@ begin
   if d < 1 or (select count(*) from jsonb_array_elements_text(p_w.flags) f where f in ('gilde1', 'gilde2')) >= 2 then return '[]'::jsonb; end if;
   info := gilde_druck_info(p_w.player_id);
   return jsonb_build_array(jsonb_build_object('tag', case when (info->>'geheim')::boolean then 'Bruderschaft' else 'Gilde' end, 'gilde', true,
-    'text', case when (info->>'geheim')::boolean then 'Das Zeichen des ' || (info->>'zeichen') || ' auf den Tisch legen – ohne ein Wort.' else '„Hinter mir steht „' || (info->>'gilde') || '“. Wer zu uns gehört, dem tut keiner etwas.“' end));
+    'text', case when (info->>'geheim')::boolean then 'Das Zeichen ' || (info->>'zeichen') || ' auf den Tisch legen – ohne ein Wort.' else '„Hinter mir steht „' || (info->>'gilde') || '“. Wer zu uns gehört, dem tut keiner etwas.“' end));
 end $$;
 
 create or replace function public.lehen_gilde_antwort(p_w lehen_werbung) returns json language plpgsql security definer set search_path = public as $$
@@ -175,7 +175,7 @@ begin
   select count(*) into n from gilde_mitglieder gm left join npcs x on x.id = gm.npc_id
     where gm.gilde_id = gid and gm.npc_id is not null and not gk_unterwegs(gm.id) and coalesce(gm.verletzt_bis, now() - interval '1 second') < now() and x.tot_at is null;
   kf := n + 2 * d;
-  nm := case when g.geheim then 'Vermummte mit dem Zeichen des ' || gilde_zeichen_name(g.zeichen) else 'Die Gilde „' || g.name || '“' end;
+  nm := case when g.geheim then 'Vermummte mit dem Zeichen ' || gilde_zeichen_name(g.zeichen) else 'Die Gilde „' || g.name || '“' end;
   insert into schlacht_teilnehmer (schlacht_id, seite, typ, name, herkunft, kaempfer, modus, ankunft) values (p_id, sd, 'ort', nm, 'gilde#' || gid, kf, 'offen', now());
   ab := case d when 1 then 0 when 2 then 0.08 when 3 then 0.16 else 0.28 end;
   if ab > 0 then
@@ -231,11 +231,11 @@ begin
         order by sqrt(power(w.x - h.x, 2) + power(w.y - h.y, 2)) limit 1;
       if o.id is not null then
         perform dipl_aendern(heim, o.id, -3);
-        txt := case when geheim then 'In ' || o.name || ' reden die Ratsherren über eine Bruderschaft mit dem Zeichen des ' || z || '. Man stellt mehr Wachen auf und ist Fremden gegenüber vorsichtiger.'
+        txt := case when geheim then 'In ' || o.name || ' reden die Ratsherren über eine Bruderschaft mit dem Zeichen ' || z || '. Man stellt mehr Wachen auf und ist Fremden gegenüber vorsichtiger.'
                     else 'Der Rat von ' || o.name || ' sieht „' || g.name || '“ mit Sorge: Neben den Herren der Städte wächst eine Macht, die niemand gewählt hat. Man ist vorsichtiger geworden – auch euch gegenüber.' end;
         perform hinweis_neu(g.gm_uid, 'info', 'Misstrauen in ' || o.name, txt, jsonb_build_object('gilde', g.id));
-        perform welt_tat_neu('gilde', o.id, case when geheim then 'Gerede über das Zeichen des ' || z else 'Sorge über „' || g.name || '“' end, txt,
-          case when geheim then 'Man sagt, eine Bruderschaft mit dem Zeichen des ' || z || ' habe mehr Einfluss als mancher Fürst.' else 'Man sagt, „' || g.name || '“ sei mächtiger, als den Städten lieb ist.' end, 1, null, jsonb_build_object('gilde', g.id));
+        perform welt_tat_neu('gilde', o.id, case when geheim then 'Gerede über das Zeichen ' || z else 'Sorge über „' || g.name || '“' end, txt,
+          case when geheim then 'Man sagt, eine Bruderschaft mit dem Zeichen ' || z || ' habe mehr Einfluss als mancher Fürst.' else 'Man sagt, „' || g.name || '“ sei mächtiger, als den Städten lieb ist.' end, 1, null, jsonb_build_object('gilde', g.id));
       end if;
     else
       -- Jemand will dazugehören
@@ -292,7 +292,7 @@ begin
     return 'Der Held gehört wie du zur Gilde „' || (info->>'gilde') || '“ (dort ' || case info->>'rang' when 'gildenmeister' then 'der Gildenmeister – du schuldest ihm Gehorsam' when 'meister' then 'ein Meister' when 'klinge' then 'eine Klinge' else 'ein Anwärter' end || '). Ihr sprecht darüber nur unter vier Augen.';
   end if;
   if (info->>'geheim')::boolean then
-    if d >= 3 then return 'Man erzählt sich von einer Bruderschaft mit dem Zeichen des ' || (info->>'zeichen') || ', vor der selbst Fürsten Angst haben. Dass der Held dazugehört, weißt du nicht.'; end if;
+    if d >= 3 then return 'Man erzählt sich von einer Bruderschaft mit dem Zeichen ' || (info->>'zeichen') || ', vor der selbst Fürsten Angst haben. Dass der Held dazugehört, weißt du nicht.'; end if;
     return null;
   end if;
   if d < 1 then return null; end if;
