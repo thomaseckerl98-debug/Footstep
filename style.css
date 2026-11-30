@@ -902,3 +902,65 @@ b.neg { color: #ff8a6a; }
 @media (max-width: 860px) { .brett-gross > .brett-rechts { order: -1; } }
 @media (max-width: 640px) { .panel.breit { max-height: calc(100vh - 250px); } }
 .wahl-hinweis.heute { background: rgba(200,140,40,.22); border-left-color: #c8781c; font-weight: 600; }
+/* ───── Minispiele 2 ───── */
+.mg-big { font-size: 3rem; text-align: center; line-height: 1.2; transition: transform .1s; user-select: none; }
+.mg-big.wackel { animation: mgWackel .2s; } .mg-big.kipp { transform: rotate(-6deg); }
+@keyframes mgWackel { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-6px); } 70% { transform: translateX(6px); } }
+.mg-big.schatten { filter: brightness(0) drop-shadow(0 0 6px rgba(240,200,112,.35)); }
+.mg-demo-zeile { display: flex; justify-content: space-between; gap: 8px; }
+.mg-demo-taste { flex: 1; text-align: center; padding: 4px; border: 2px solid #6a5238; border-radius: 4px; background: #3a2e22; } .mg-demo-taste.an { background: #f0c870; color: #2a2219; }
+.mg-halten { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.mg-reel.klein { height: 70px; width: 30px; } .mg-reel .mg-zone.treffer { background: rgba(155,215,126,.45); }
+.mg-btns .gedrueckt { transform: translateY(2px); filter: brightness(1.2); }
+.mg-wurf { position: relative; height: 150px; background: linear-gradient(#41627a 0 60%, #3f5a30 60%); border: 2px solid #5a4630; border-radius: 4px; overflow: hidden; }
+.mg-wurf.klein { height: 70px; }
+.mg-wurf-ding { position: absolute; font-size: 1.4rem; transform: translateX(-50%); color: #c8c4b8; font-weight: bold; text-shadow: 0 1px 0 #000; }
+.mg-wurf-ziel { position: absolute; bottom: 4px; font-size: 1.6rem; transform: translateX(-50%); }
+.mg-wurf-zone { position: absolute; bottom: 0; height: 6px; background: rgba(240,200,112,.6); }
+.mg-wurf-linie { position: absolute; left: 6%; bottom: 18px; width: 46px; height: 2px; background: rgba(255,255,255,.75); transform-origin: 0 50%; }
+.mg-pfeil-gross { font-size: 3.4rem; text-align: center; line-height: 1.1; color: #efe6d0; transition: color .1s, transform .1s; }
+.mg-pfeil-gross.an { color: #f0c870; transform: scale(1.08); } .mg-pfeil-gross.ok { color: #9bd77e; } .mg-pfeil-gross.bad { color: #e88a6e; }
+.mg-pfeil-name { text-align: center; min-height: 1.2em; color: #c8b898; }
+.mg-sort-karte { align-self: center; min-width: 200px; text-align: center; padding: 14px 18px; background: #efe6d0; color: #2a2219; border: 2px solid #8a6a40; border-radius: 6px; font-size: 1.05rem; transition: transform .2s; }
+.mg-sort-karte.ok { background: #cfe6b8; } .mg-sort-karte.bad { background: #f0c0b0; }
+.mg-weide { position: relative; height: 120px; background: linear-gradient(#6a8a4a, #4f6e36); border: 2px solid #5a4630; border-radius: 4px; overflow: hidden; }
+.mg-weide.klein { height: 64px; } .mg-weide-tier { position: absolute; font-size: 1.6rem; transform: scaleX(-1); }
+.mg-rechnen { background: #efe6d0; color: #2a2219; padding: 10px 12px; border-radius: 6px; line-height: 1.45; }
+.mg-grid.zwei { grid-template-columns: repeat(2, 1fr); }
+.mg-rohr-wrap { position: relative; padding: 0 22px; max-width: 320px; margin: 0 auto; width: 100%; }
+.mg-rohr-ein, .mg-rohr-aus { position: absolute; transform: translateY(-50%); font-size: 1.1rem; } .mg-rohr-ein { left: 0; } .mg-rohr-aus { right: 0; } .mg-rohr-aus.ok { filter: drop-shadow(0 0 6px #6aa8c8); }
+.mg-rohr-grid { display: grid; gap: 2px; }
+.mg-rohr { position: relative; aspect-ratio: 1; background: #4a3a28; border: 1px solid #2a2016; border-radius: 3px; padding: 0; cursor: pointer; min-height: 22px; }
+.mg-rohr i { position: absolute; background: #9a7a50; }
+.mg-rohr i.n { left: 38%; width: 24%; top: 0; height: 50%; } .mg-rohr i.s { left: 38%; width: 24%; bottom: 0; height: 50%; }
+.mg-rohr i.w { top: 38%; height: 24%; left: 0; width: 50%; } .mg-rohr i.o { top: 38%; height: 24%; right: 0; width: 50%; }
+.mg-rohr i.m { left: 38%; top: 38%; width: 24%; height: 24%; }
+.mg-rohr.nass i { background: #5aa0d0; box-shadow: 0 0 4px rgba(90,160,208,.6); }
+.mg-lat-grid { display: grid; gap: 6px; max-width: 260px; margin: 0 auto; width: 100%; }
+.mg-lat { aspect-ratio: 1; min-height: 28px; background: #1a1612; border: 2px solid #4a3a28; border-radius: 6px; font-size: 1.5rem; cursor: pointer; padding: 0; }
+.mg-lat.an { background: radial-gradient(#6a4a20, #2a1e12); border-color: #f0c870; box-shadow: 0 0 10px rgba(240,180,80,.45); }
+.mg-cell.gross { font-size: 1.7rem; }
+.mg-obst { position: relative; height: 180px; background: linear-gradient(#5a7a8a, #40603a 85%); border: 2px solid #5a4630; border-radius: 4px; overflow: hidden; }
+.mg-obst.klein { height: 80px; }
+.mg-obst-korb { position: absolute; bottom: 4px; font-size: 1.8rem; transform: translateX(-50%); transition: left .1s; }
+.mg-obst-ding { position: absolute; font-size: 1.4rem; transform: translate(-50%, -50%); }
+.mg-reflex { text-align: center; font-size: 1.6rem; padding: 18px 10px; border: 2px solid #5a4630; border-radius: 6px; background: #1a1612; transition: background .08s; }
+.mg-reflex.klein { font-size: 1rem; padding: 8px; } .mg-reflex.jetzt { background: #7a5a20; color: #fff3c8; } .mg-reflex.ok { background: #3f6a30; } .mg-reflex.bad { background: #6a2a20; }
+.mg-mitte { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.3); }
+.mg-bar.kraft { background: linear-gradient(90deg, rgba(232,138,110,.35), #1a1510 30%, #1a1510 70%, rgba(155,215,126,.35)); }
+.mg-marker.stoss { box-shadow: 0 0 12px #f0c870; }
+.mg-stein-reihe { text-align: center; font-size: 1.5rem; letter-spacing: 4px; word-break: break-all; color: #c8c0b0; min-height: 2em; }
+.mg-such-grid { display: grid; gap: 3px; max-width: 280px; margin: 0 auto; width: 100%; }
+.mg-such { aspect-ratio: 1; min-height: 20px; background: #6a5a3a; border: 1px solid #3a2e1e; border-radius: 3px; cursor: pointer; padding: 0; font-size: 1.1rem; }
+.mg-such.kalt { background: #4a6a8a; } .mg-such.lau { background: #b8a050; } .mg-such.warm { background: #d07a30; } .mg-such.heiss { background: #c83a2a; } .mg-such.fund { background: #f0c870; }
+.mg-karte-gross { align-self: center; width: 80px; height: 110px; display: flex; align-items: center; justify-content: center; background: #efe6d0; color: #2a2219; border: 3px solid #8a6a40; border-radius: 8px; font-family: var(--font-pixel); font-size: 2.2rem; transition: background .15s; }
+.mg-karte-gross.klein { width: 46px; height: 62px; font-size: 1.3rem; } .mg-karte-gross.ok { background: #cfe6b8; } .mg-karte-gross.bad { background: #f0c0b0; }
+.mg-web-grid { display: grid; gap: 3px; margin: 0 auto; --web: #b84a3a; }
+.mg-web-grid.gross { max-width: 230px; width: 100%; }
+.mg-web { aspect-ratio: 1; min-height: 22px; background: repeating-linear-gradient(90deg, #d8ccb0 0 3px, #cabd9e 3px 6px); border: 1px solid #8a7a5a; cursor: pointer; padding: 0; }
+.mg-web.an { background: var(--web, #b84a3a); } .mg-web.vorlage { outline: 2px dashed #f0c870; outline-offset: -3px; } .mg-web.bad { box-shadow: inset 0 0 0 3px #e88a6e; }
+.mg-planke { position: relative; height: 170px; background: linear-gradient(#5a7a90 0 72%, #2f4f6a 72%); border: 2px solid #5a4630; border-radius: 4px; overflow: hidden; }
+.mg-planke.klein { height: 100px; }
+.mg-ufer { position: absolute; bottom: 0; height: 30%; background: linear-gradient(#6a8a3a 0 6px, #6a5232 6px); }
+.mg-brett { position: absolute; bottom: 30%; width: 5px; margin-left: -2px; background: #a07448; border: 1px solid #5a3a20; transform-origin: 50% 100%; transition: transform .35s ease-in; }
+.mg-planke-held { position: absolute; bottom: 30%; font-size: 1.5rem; transform: translateX(-50%); transition: left .5s, bottom .4s; } .mg-planke-held.faellt { bottom: -20%; }

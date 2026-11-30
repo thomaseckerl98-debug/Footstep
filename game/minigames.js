@@ -40,10 +40,13 @@ const THEMEN = {
   karte: { titel: 'Die zerrissene Karte', hilfe: 'Schieb die Stücke zurecht, bis die Karte wieder stimmt.', bild: 'Karte' },
   waage: { titel: 'Das falsche Silberstück', hilfe: 'Eine Münze ist schwerer als die anderen. Leg Münzen auf beide Schalen, wiege – und finde sie mit wenigen Wägungen.', ding: 'Münze' },
 };
+import { THEMEN2, SPIEL2, ART2, ERK2, DEMO2, GAMES2 } from './minigames2.js?v=1';
+Object.assign(THEMEN, THEMEN2);
 const ART_THEMA = { timing: 'schloss', merken: 'spuren', finden: 'kraeuter', fangen: 'huehner', balance: 'steg', schleichen: 'schleichen', feilschen: 'feilschen', floss: 'floss', takt: 'rudern', huetchen: 'huetchen', paare: 'paare', stapeln: 'stapeln', hoehle: 'hoehle', schiebe: 'schiebe', waage: 'waage' };
 const THEMA_SPIEL = { schloss: 'timing', axt: 'timing', hammer: 'timing', meissel: 'timing', nadel: 'timing', spuren: 'merken', bestellung: 'merken', runen: 'merken', lied: 'merken', kraeuter: 'finden', pilze: 'finden', huehner: 'fangen', laemmer: 'fangen', ratten: 'fangen', steg: 'balance', eis: 'balance', seil: 'balance',
   dieb: 'schleichen', schlitten: 'floss', rudern: 'takt', tanz: 'takt', trommel: 'takt', beutel: 'huetchen', kraeuterpaare: 'paare', mauer: 'stapeln', nebel: 'hoehle', karte: 'schiebe' };
-export const MINISPIELE = ['timing', 'bogen', 'angeln', 'merken', 'finden', 'fangen', 'wuerfel', 'balance', 'schleichen', 'feilschen', 'floss', 'takt', 'huetchen', 'paare', 'stapeln', 'hoehle', 'schiebe', 'waage'];
+Object.assign(ART_THEMA, ART2); Object.assign(THEMA_SPIEL, SPIEL2);
+export const MINISPIELE = ['timing', 'bogen', 'angeln', 'merken', 'finden', 'fangen', 'wuerfel', 'balance', 'schleichen', 'feilschen', 'floss', 'takt', 'huetchen', 'paare', 'stapeln', 'hoehle', 'schiebe', 'waage', ...Object.keys(GAMES2)];
 
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -70,7 +73,7 @@ export function playMinigame(art, opts = {}) {
     };
     const give = el('button', 'px-btn mg-giveup', 'Aufgeben'); give.onclick = () => finish(false, 'Du lässt es bleiben.');
     const ctx = { stage, status, btns, schwer, T, thema, finish, cleanups, give };
-    const games = { timing, bogen, angeln, merken, finden, fangen, wuerfel, balance, schleichen, feilschen, floss, takt, huetchen, paare, stapeln, hoehle, schiebe, waage };
+    const games = { timing, bogen, angeln, merken, finden, fangen, wuerfel, balance, schleichen, feilschen, floss, takt, huetchen, paare, stapeln, hoehle, schiebe, waage, ...GAMES2 };
     const spiel = games[art] ? art : 'timing';
     const los = () => { help.hidden = false; games[spiel](ctx); };
     // Erklärung mit Vorschau – bis man sagt, dass man sie nicht mehr braucht
@@ -103,6 +106,7 @@ const ERKLAERUNG = {
   schiebe: ['Ein Bild ist in Teile zerfallen, ein Feld ist frei.', 'Tipp ein Teil neben dem freien Feld, um es hineinzuschieben.', 'Bring alle Teile in die richtige Reihenfolge.'],
   waage: ['Eine Münze ist schwerer als die anderen.', 'Tipp Münzen an, um sie auf die linke oder rechte Schale zu legen, und wiege.', 'Die Waage zeigt, welche Seite schwerer ist. Danach: Münze wählen. Mit wenigen Wägungen findet man sie.'],
 };
+Object.assign(ERKLAERUNG, ERK2);
 function zeigeErklaerung(ctx, art, los) {
   const { stage, btns } = ctx;
   const wrap = el('div', 'mg-erk'), demo = el('div', 'mg-demo'), liste = el('ul', 'mg-erk-liste');
@@ -156,6 +160,7 @@ const DEMO = {
   waage(d, lebt) { const f = el('div', 'mg-waage-demo'); d.append(f);
     demoLoop(lebt, (t) => { const i = Math.floor(t / 1.6) % 3; f.innerHTML = `<div class="mg-waage-balken" style="transform:rotate(${[0, -8, 0][i]}deg)"><span>${['🪙🪙🪙', '🪙🪙🪙', ''][i]}</span><span>${['🪙🪙🪙', '🪙🪙🪙', ''][i]}</span></div><div class="small">${['Drei gegen drei …', '… links ist schwerer!', 'Jetzt nur noch unter den drei linken suchen.'][i]}</div>`; }); },
 };
+Object.assign(DEMO, DEMO2);
 
 function onKey(ctx, fn) { const k = (e) => fn(e); window.addEventListener('keydown', k); ctx.cleanups.push(() => window.removeEventListener('keydown', k)); }
 function loop(ctx, fn) { let id, last = performance.now(); const f = (t) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; if (fn(dt, t) !== false) id = requestAnimationFrame(f); }; id = requestAnimationFrame(f); ctx.cleanups.push(() => cancelAnimationFrame(id)); }
