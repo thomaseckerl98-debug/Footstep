@@ -8,7 +8,8 @@ const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
 const rpc = async (name: string, args: unknown) => {
   const r = await fetch(`${URL_}/rest/v1/rpc/${name}`, { method: 'POST', headers: { apikey: ANON, Authorization: `Bearer ${ANON}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
   if (!r.ok) throw new Error(`${name}: ${r.status} ${await r.text()}`);
-  return r.json();
+  const t = await r.text();
+  return t ? JSON.parse(t) : null;
 };
 
 Deno.serve(async (req) => {
