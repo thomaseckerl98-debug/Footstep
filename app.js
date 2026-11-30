@@ -606,6 +606,7 @@ async function karteKontext(o, x, y) {
     for (const sc of (await schlachtLaden()).filter((x) => x.ort === o.id && x.status !== 'vorbei')) out.push({ text: `⚔ ${SCH_ART[sc.art]}: ${sc.a_name} gegen ${sc.v_name}`, sub: sc.meine ? 'du bist dabei' : 'ansehen / beitreten', onclick: () => { weltkarte?.schliessen?.(); showSchlacht(sc.id); } });
     if (!ziel?.hier && ['dorf', 'burg', 'stadt', 'grossstadt', 'kloster'].includes(o.art) && o.id !== z?.heim && !o.herr_ich) out.push({ text: '⚔ Angriff planen', sub: 'Belagerung', onclick: () => { weltkarte?.schliessen?.(); angriffPlanen(o); } });
     if (!ziel?.hier && o.spieler && !o.spieler.ich) out.push({ text: '⚔ Zum Zweikampf fordern', onclick: () => { weltkarte?.schliessen?.(); zweikampfFordern(o); } });
+    if (o.spieler && !o.spieler.ich) out.push({ text: `🎁 ${o.spieler.name} helfen`, sub: 'Vorräte, Gegenstände, Bewaffnete', onclick: () => { weltkarte?.schliessen?.(); hilfeOeffnen(o.id); } });
     if (o.id !== z?.heim && !(o.spieler?.ich)) out.push({ text: '⇄ Handelsabkommen anbieten', sub: d ? dauerText(d.minuten) : '', onclick: () => handelAnbieten(o) });
     const li = o.id !== z?.heim ? (await db.rpc('lehen_info', { p_ort: o.id })).data : null;
     if (li?.moeglich) {
@@ -1781,9 +1782,9 @@ let diplReiter = 'leute';
 function renderDiplomatie(body) {
   const tabs = document.createElement('div'); tabs.className = 'dipl-tabs'; body.append(tabs);
   const inhalt = document.createElement('div'); body.append(inhalt);
-  const R = [['leute', 'Dorfbewohner'], ['orte', 'Dörfer & Städte'], ['handel', 'Handel'], ['herrschaft', 'Herrschaft'], ['reiche', 'Reiche'], ['rang', 'Rangliste']];
+  const R = [['leute', 'Dorfbewohner'], ['orte', 'Dörfer & Städte'], ['handel', 'Handel'], ['herrschaft', 'Herrschaft'], ['reiche', 'Reiche'], ['freunde', 'Freunde'], ['rang', 'Rangliste']];
   const zeig = (id) => { diplReiter = id; tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.r === id)); inhalt.innerHTML = '';
-    if (id === 'leute') renderPeople(inhalt); else if (id === 'orte') renderOrteDipl(inhalt); else if (id === 'handel') renderHandel(inhalt); else if (id === 'herrschaft') renderHerrschaft(inhalt); else if (id === 'reiche') renderReiche(inhalt); else renderRangliste(inhalt); };
+    if (id === 'leute') renderPeople(inhalt); else if (id === 'orte') renderOrteDipl(inhalt); else if (id === 'handel') renderHandel(inhalt); else if (id === 'herrschaft') renderHerrschaft(inhalt); else if (id === 'reiche') renderReiche(inhalt); else if (id === 'freunde') renderFreunde(inhalt); else renderRangliste(inhalt); };
   for (const [id, name] of R) { const b = btn(name, false, () => zeig(id)); b.dataset.r = id; tabs.append(b); }
   zeig(diplReiter);
 }
@@ -1906,7 +1907,7 @@ function renderLehen(box) {
     const wb = btn(wachAktiv ? 'Deine Wachen sind dort' : 'Wachen schicken', false, async () => { const r = await tu('wachen'); if (r) { toast(esc(r.text), 7000); neu(); } }); wb.disabled = wachAktiv;
     const ab = btn(w.frage ? 'Audienz fortsetzen' : 'Audienz beim Rat', !!w.hier, async () => { const r = await tu('audienz'); if (r) lehenAudienz(neu); }); ab.disabled = !w.frage && (!w.hier || w.audienz_heute);
     const z1 = document.createElement('div'); z1.className = 'row'; z1.append(sel, gb); 
-    akt.append(z1, p(w.geschenk_heute ? 'Heute ist schon ein Geschenk unterwegs.' : 'Ein Karren aus deinem Dorf – was ihnen fehlt, freut sie am meisten.', 'small muted'));
+    akt.append(z1, p(w.geschenk_heute ? 'Heute ist schon ein Geschenk unterwegs.' : `Ein Karren aus deinem Dorf. Was ihnen fehlt, freut sie am meisten${w.braucht?.length ? ` – in ${w.ort_name} fehlt es an ${w.braucht.join(' und ')}` : ''}.`, 'small muted'));
     akt.append(row(wb), p(wachAktiv ? `Bis ${new Date(w.wachen_bis).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} halten deine Leute dort Wache.` : 'Vier deiner Leute halten dort zwei Tage Wache. Kostet Vorräte.', 'small muted'));
     akt.append(row(ab), p(w.hier ? (w.audienz_heute && !w.frage ? 'Der Rat hat dich heute schon angehört.' : 'Einmal am Tag hört dich der Rat an.') : `Für eine Audienz musst du selbst in ${w.ort_name} sein.`, 'small muted'));
     k.append(akt);
@@ -1956,6 +1957,84 @@ function lehenHuldigung(w, neu) {
   }
   box.append(wahl, row(btn('Doch noch nicht', false, close)));
 }
+// Einander helfen: Freunden Vorräte, Gegenstände und Bewaffnete schicken
+const HILFE_GUT = [['holz', 'Holz'], ['stein', 'Stein'], ['waren', 'Waren'], ['nahrung', 'Vorräte']];
+const SELTEN_NAME = { gewoehnlich: 'gewöhnlich', gut: 'gut', selten: 'selten', meister: 'Meisterstück', legendaer: 'legendär' };
+async function hilfeOeffnen(ort) {
+  const { data: d, error } = await db.rpc('hilfe_info'); if (error || !d) { toast(esc(error?.message || 'Das geht gerade nicht.')); return; }
+  const f = (d.freunde || []).find((x) => x.ort === ort || x.id === ort); if (!f) { toast('Dort wohnt gerade niemand, dem du etwas schicken kannst.'); return; }
+  hilfeDialog(f, d);
+}
+function renderFreunde(body) {
+  body.append(p('Deine Mitspieler. Schick ihnen einen Karren mit Vorräten oder Ausrüstung, oder Bewaffnete, wenn ihr Dorf angegriffen wird. Pro Tag rollen höchstens zwei Karren aus deinem Dorf.', 'small muted'));
+  const box = document.createElement('div'); body.append(box); box.append(p('…', 'muted small'));
+  db.rpc('hilfe_info').then(({ data: d }) => {
+    box.innerHTML = ''; if (!d) return;
+    if (!d.freunde.length) { box.append(p('Noch spielt niemand sonst.', 'muted small')); return; }
+    box.append(p(`Heute ${d.heute >= d.pro_tag ? 'sind schon beide Karren unterwegs' : `noch ${d.pro_tag - d.heute} von ${d.pro_tag} Karren frei`}.`, 'small'));
+    for (const f of d.freunde) {
+      const r = document.createElement('div'); r.className = 'herr-row freund-row';
+      r.innerHTML = `<b>${esc(f.name)}</b> <span class="small muted">· ${esc(f.dorf)}${f.minuten != null ? ' · ein Karren braucht ' + esc(dauerText(f.minuten)) : ''}</span>`;
+      const k = btn('Etwas schicken', false, () => hilfeDialog(f, d)); k.disabled = d.heute >= d.pro_tag; r.append(row(k));
+      for (const s of f.kaempfe) r.append(hilfeKampfZeile(f, s, d, () => renderFreunde(clearIn(body))));
+      box.append(r);
+    }
+  });
+}
+function hilfeKampfZeile(f, s, d, neu) {
+  const z = document.createElement('div'); z.className = 'freund-kampf';
+  z.innerHTML = `<span class="small">⚔ <b>${esc(s.titel)}</b> in ${esc(s.ort_name)}${s.bis ? ' · gekämpft wird ab ' + esc(new Date(s.bis).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })) : ' · noch nicht begonnen'}</span>`;
+  if (s.geschickt) { z.append(p('Deine Leute sind schon unterwegs.', 'small muted')); return z; }
+  if (s.gegner) { z.append(p('Du stehst hier auf der anderen Seite.', 'small muted')); return z; }
+  if (!d.lager) { z.append(p('Bewaffnete schickt nur der Dorfmeister.', 'small muted')); return z; }
+  const sel = document.createElement('select'); for (let i = 1; i <= d.kaempfer_max; i++) sel.innerHTML += `<option value="${i}" ${i === d.kaempfer_max ? 'selected' : ''}>${i} Bewaffnete (${i * d.kaempfer_kosten} Vorräte)</option>`;
+  const b = btn('Losschicken', true, async () => {
+    b.disabled = true; const { data: r, error } = await db.rpc('hilfe_kaempfer', { p_schlacht: s.id, p_an: f.id, p_anzahl: +sel.value });
+    toast(esc(error ? error.message : r.text), 8000); if (!error) neu?.(); else b.disabled = false;
+  });
+  const zr = document.createElement('div'); zr.className = 'row'; zr.append(sel, b); z.append(zr);
+  z.append(p(`Ein Spieler zählt im Kampf wie drei Bewaffnete. Dein Dorf kann bis zu ${d.kaempfer_max} entbehren.${s.minuten != null ? ' Der Marsch dauert ca. ' + dauerText(s.minuten).replace(/\.$/, '') + '.' : ''}`, 'small muted'));
+  return z;
+}
+function hilfeDialog(f, d) {
+  const { box, close } = amtOverlay(); box.classList.add('aushang-rolle', 'hilfe-box');
+  box.innerHTML = `<span class="amt-label">Ein Karren nach ${esc(f.dorf)}</span><h2>${esc(f.name)} helfen</h2>`;
+  if (d.heute >= d.pro_tag) { box.append(p('Heute sind schon zwei Karren aus deinem Dorf unterwegs. Morgen wieder.', 'small'), row(btn('Schließen', false, close))); return; }
+  box.append(p(`Der Karren ist etwa ${dauerText(f.minuten || 10)} unterwegs. Heute ${d.pro_tag - d.heute === 1 ? 'kann noch ein Karren' : 'können noch zwei Karren'} losfahren.`, 'small muted'));
+  const menge = {};
+  if (d.lager) {
+    box.append(h3('Aus dem Dorflager'));
+    const g = document.createElement('div'); g.className = 'hilfe-gueter';
+    for (const [k, n] of HILFE_GUT) {
+      const hat = Math.floor(d.res?.[k] || 0), mx = Math.min(d.max[k], hat);
+      const l = document.createElement('label'); l.className = 'small';
+      const i = document.createElement('input'); i.type = 'number'; i.min = 0; i.max = mx; i.step = 1; i.value = 0; i.disabled = mx <= 0; menge[k] = i;
+      l.append(Object.assign(document.createElement('span'), { textContent: n }), i, Object.assign(document.createElement('span'), { className: 'muted', textContent: `im Lager ${hat} · höchstens ${d.max[k]}` })); g.append(l);
+    }
+    box.append(g);
+  } else box.append(p('Über das Dorflager entscheidet euer Dorfmeister. Gegenstände kannst du aber selbst verschenken.', 'small muted'));
+  const haken = [];
+  if (d.items.length || d.gear.length) {
+    box.append(h3('Gegenstände'));
+    const l = document.createElement('div'); l.className = 'hilfe-liste';
+    for (const it of d.items) { const c = document.createElement('label'); c.className = 'small'; const i = document.createElement('input'); i.type = 'checkbox'; haken.push(['item', it.id, i]); c.append(i, ` ${it.name}${it.menge > 1 ? ' (eins von ' + it.menge + ')' : ''}`); l.append(c); }
+    for (const g of d.gear) { const c = document.createElement('label'); c.className = 'small'; const i = document.createElement('input'); i.type = 'checkbox'; haken.push(['gear', g.id, i]); c.append(i, ` ${g.name} `, Object.assign(document.createElement('span'), { className: 'muted', textContent: '(' + (SELTEN_NAME[g.seltenheit] || g.seltenheit) + ')' })); l.append(c); }
+    box.append(l);
+  }
+  const zettel = document.createElement('input'); zettel.type = 'text'; zettel.maxLength = 200; zettel.placeholder = 'Ein paar Worte dazu (freiwillig)'; zettel.className = 'hilfe-zettel';
+  const msg = p('', 'small error');
+  const los = btn('Karren losschicken', true, async () => {
+    const gueter = Object.fromEntries(Object.entries(menge).map(([k, i]) => [k, Math.max(0, Math.floor(+i.value || 0))]).filter(([, v]) => v > 0));
+    const items = haken.filter(([t, , i]) => t === 'item' && i.checked).map(([, id]) => ({ id, menge: 1 }));
+    const gear = haken.filter(([t, , i]) => t === 'gear' && i.checked).map(([, id]) => id);
+    if (!Object.keys(gueter).length && !items.length && !gear.length) { msg.textContent = 'Der Karren ist noch leer.'; return; }
+    los.disabled = true;
+    const { data: r, error } = await db.rpc('hilfe_senden', { p_an: f.id, p_gueter: gueter, p_items: items, p_gear: gear.length ? gear : null, p_nachricht: zettel.value || null });
+    if (error) { msg.textContent = error.message; los.disabled = false; return; }
+    close(); toast(esc(r.text), 9000); loadVillageState?.(); if (document.querySelector('.dipl-tabs [data-r="freunde"].on')) document.querySelector('.dipl-tabs [data-r="freunde"]').click();
+  });
+  box.append(zettel, msg, row(los, btn('Abbrechen', false, close)));
+}
 function renderHerrschaft(body) {
   body.append(p('Eroberte Orte werden zu Nebendörfern. Dort entscheidest du nur Grundsätzliches: wer als Statthalter herrscht, welche Haltung gilt und wie hoch die Abgaben an dein Dorf sind. Hohe Abgaben und kein Statthalter lassen die Unruhe wachsen – bei 100 erheben sich die Leute.', 'muted small'));
   const lb = document.createElement('div'); body.prepend(lb); renderLehen(lb);
@@ -1966,7 +2045,7 @@ function renderHerrschaft(body) {
     if (!d.nebendoerfer.length) { box.append(p('Noch kein Nebendorf. Zwei Wege: friedlich über den Lehenseid (Rechtsklick auf ein Nachbardorf → „Um den Lehenseid werben“) oder mit Gewalt (→ „Erobern“; nötig sind Ruhm 60, Feindschaft und genug Kämpfer).', 'muted small')); return; }
     for (const n of d.nebendoerfer) {
       const r = document.createElement('div'); r.className = 'herr-row';
-      r.innerHTML = `<b>${esc(n.name)}</b> <span class="small muted">· ${esc(ART_ORT[n.art] || '')}${n.spielerdorf ? ' · Spielerdorf' : ''}</span><br>
+      r.innerHTML = `<b>${esc(n.name)}</b> <span class="small muted">· ${esc(ART_ORT[n.art] || '')}${n.spielerdorf ? ' · Spielerdorf' : ''}${n.geadelt ? ' · durch Lehenseid' : ''}</span><br>
         <span class="small">Unruhe: <b class="${n.unruhe >= 60 ? 'neg' : ''}">${esc(n.unruhe_wort)}</b> (${n.unruhe}/100)${Object.keys(n.ertrag || {}).length ? ' · bisher erhalten: ' + Object.entries(n.ertrag).map(([k, v]) => `${RES_ICON[k] || k} ${Math.round(v)}`).join(' ') : ''}</span>`;
       const f = document.createElement('div'); f.className = 'herr-form';
       const st = document.createElement('select');

@@ -982,3 +982,19 @@ b.neg { color: #ff8a6a; }
 .lehen-log p { margin: 3px 0; opacity: .85; }
 .lehen-stimmen { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
 .lehen-stimmen .ja { color: #3f6b1c; } .lehen-stimmen .nein { color: #8a2a1a; }
+
+/* Einander helfen */
+.freund-row .row { margin: 6px 0 2px; }
+.freund-kampf { margin: 8px 0 2px; padding: 6px 8px; border-left: 3px solid #a8572e; background: rgba(0,0,0,.15); }
+.freund-kampf .row { margin: 6px 0 2px; gap: 6px; flex-wrap: wrap; }
+.freund-kampf p { margin: 2px 0; }
+.hilfe-gueter, .hilfe-liste { display: flex; flex-direction: column; gap: 5px; margin: 4px 0 8px; }
+.hilfe-liste { max-height: 180px; overflow-y: auto; }
+.hilfe-liste label { display: flex; align-items: center; gap: 4px; }
+.hilfe-zettel { width: 100%; margin: 6px 0; padding: 6px 8px; box-sizing: border-box; }
+.hilfe-box h3 { margin: 10px 0 4px; font-size: .95rem; }
+.hilfe-box label { color: #2b1d10; margin: 0; }
+.hilfe-gueter label { display: grid; grid-template-columns: 70px 74px 1fr; align-items: center; gap: 8px; }
+.hilfe-gueter input[type=number] { width: 74px; margin: 0; padding: 4px 6px; font-size: .9rem; }
+.hilfe-gueter .muted, .hilfe-liste .muted { color: #7a5f3c; }
+.hilfe-box .hilfe-zettel { margin: 8px 0 4px; padding: 7px 8px; font-size: .9rem; }
