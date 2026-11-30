@@ -998,3 +998,41 @@ b.neg { color: #ff8a6a; }
 .hilfe-gueter input[type=number] { width: 74px; margin: 0; padding: 4px 6px; font-size: .9rem; }
 .hilfe-gueter .muted, .hilfe-liste .muted { color: #7a5f3c; }
 .hilfe-box .hilfe-zettel { margin: 8px 0 4px; padding: 7px 8px; font-size: .9rem; }
+
+/* Gildenbrett */
+.g-brett { margin-bottom: 8px; }
+.gk-karte { border: 1px solid rgba(200,170,110,.3); background: rgba(0,0,0,.18); border-radius: 5px; padding: 8px 10px; margin: 8px 0; }
+.gk-karte p { margin: 4px 0; }
+.gk-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.gk-sterne { color: #d8a83a; letter-spacing: 1px; font-size: .9rem; white-space: nowrap; }
+.gk-wahl { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.gk-person { display: flex; align-items: center; gap: 6px; }
+.gk-person.weg { opacity: .55; }
+.gk-lauf { border-left: 3px solid #d8a83a; background: rgba(0,0,0,.15); padding: 6px 8px; margin: 6px 0; }
+.gk-lauf .bar { margin: 5px 0; }
+.gk-zurueck summary { cursor: pointer; margin: 8px 0 4px; }
+
+/* Dorfverwaltung */
+.dorf-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 10px; }
+.dorf-tabs .px-btn { padding-left: 4px; padding-right: 4px; font-size: .88rem; min-width: 0; }
+.bau-lager { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 6px 0 4px; }
+.bau-res { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; background: rgba(0,0,0,.18); border-radius: 5px; }
+.bau-res .bar { margin: 3px 0; height: 6px; }
+.bau-res .neg { color: #e08a6a; }
+.bau-auftrag { display: flex; align-items: flex-start; gap: 10px; padding: 7px 8px; margin: 6px 0; border: 1px solid rgba(200,170,110,.25); border-radius: 5px; background: rgba(0,0,0,.15); }
+.bau-auftrag.erster { border-color: rgba(216,168,58,.6); }
+.bau-nr { font-weight: bold; color: #d8a83a; min-width: 18px; font-size: 1.05rem; }
+.bau-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.bau-info .warn { color: #e0b060; } .bau-info .ok { color: #a9d47a; }
+.bau-knoepfe { display: flex; gap: 4px; }
+.bau-knoepfe .px-btn { padding: 2px 8px; min-width: 0; }
+.bau-optionen { display: flex; flex-direction: column; gap: 6px; }
+.bau-option { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 1px solid rgba(200,170,110,.2); border-radius: 5px; background: rgba(0,0,0,.12); }
+.bau-option.empfohlen { border-color: rgba(143,191,90,.5); }
+.bau-option .px-btn { flex-shrink: 0; }
+.tag-empf { align-self: flex-start; font-size: .7rem; background: #4f7a34; color: #fff; padding: 1px 5px; border-radius: 3px; vertical-align: middle; }
+.bau-tipps { padding-left: 18px; margin: 4px 0 8px; }
+.bau-tipps li { margin: 3px 0; }
+.gast .px-btn { margin-left: auto; flex-shrink: 0; }
+@media (max-width: 520px) { .bau-option { flex-direction: column; align-items: stretch; } .bau-option .px-btn { align-self: flex-start; } }
+.gast .g-minfo { flex: 1; min-width: 0; }

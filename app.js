@@ -98,7 +98,7 @@ function translateError(err) {
 
 /* ───────────── Spiel-Oberfläche ───────────── */
 const MENUS = [
-  { id: 'dorf', name: 'Dorf', tip: 'Wie es dem Dorf geht, was gerade gebaut wird und was es bei uns gibt.' },
+  { id: 'dorf', name: 'Dorf', tip: 'Dorfverwaltung: wie es dem Dorf geht, Bauliste und Bauaufträge, Gäste einladen, Rat und Arbeitstag.' },
   { id: 'bewohner', name: 'Bewohner', tip: 'Deine Dorfbewohner, ihre Berufe und Beziehungen.' },
   { id: 'charakter', name: 'Charakter', tip: 'Dein Held: Aussehen, Fähigkeiten, Erfahrungen.' },
   { id: 'inventar', name: 'Inventar', tip: 'Ausrüstung und Gegenstände.' },
@@ -299,10 +299,146 @@ function renderFuehrung(body) {
   }
   body.append(box);
 }
+// Dorfverwaltung: Reiter Übersicht · Bauen · Bewohner · Rat
+let dorfReiter = 'uebersicht', dorfZeig = () => {};
 function renderDorf(body) {
-  const D = villageState?.dorf;
+  const meister = !!amt?.amt?.ich;
   body.append(p(village ? village.village_name : 'Dein Dorf'));
-  renderFuehrung(body);
+  const tabs = document.createElement('div'); tabs.className = 'dipl-tabs dorf-tabs'; body.append(tabs);
+  const inhalt = document.createElement('div'); body.append(inhalt);
+  const R = [['uebersicht', 'Übersicht'], ['bauen', 'Bauen'], ['bewohner', 'Bewohner'], ['rat', meister ? 'Rat' : 'Führung']];
+  dorfZeig = (id) => {
+    dorfReiter = id; tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.r === id)); inhalt.innerHTML = '';
+    if (id === 'bauen') renderBauen(inhalt); else if (id === 'bewohner') renderBewohner(inhalt); else if (id === 'rat') renderRat(inhalt); else renderDorfUebersicht(inhalt);
+  };
+  for (const [id, name] of R) { const b = btn(name, false, () => dorfZeig(id)); b.dataset.r = id; tabs.append(b); }
+  dorfZeig(dorfReiter);
+}
+const RES_NAME = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Vorräte' };
+const kostenText = (k, fehlt) => Object.entries(k || {}).map(([r, v]) => `${v} ${RES_NAME[r] || r}${fehlt?.[r] ? ` (fehlt ${fehlt[r]})` : ''}`).join(', ');
+const etaText = (h) => (h == null ? 'kommt so kaum zusammen – Material besorgen' : h <= 0 ? 'Material liegt bereit' : h < 24 ? `Material in etwa ${Math.max(1, Math.round(h))} Std. zusammen` : `Material in etwa ${Math.round(h / 24)} Tagen zusammen`);
+async function renderBauen(box) {
+  box.append(p('…', 'small muted'));
+  const { data: d, error } = await db.rpc('dorf_bauliste');
+  box.innerHTML = ''; if (error || !d) { box.append(p(error?.message || 'Gerade nicht erreichbar.', 'error')); return; }
+  const neu = () => { box.innerHTML = ''; renderBauen(box); loadVillageState(); };
+  const tu = async (fn, args) => { const { data: r, error: e } = await db.rpc(fn, args); if (e) { toast(esc(e.message), 6000); return null; } if (r?.text) toast(esc(r.text), 7000); neu(); return r; };
+  // Lager
+  const lager = document.createElement('div'); lager.className = 'bau-lager';
+  lager.innerHTML = ['holz', 'stein', 'waren', 'nahrung'].map((r) => { const v = Math.floor(d.res?.[r] || 0), c = d.cap?.[r] || 0, t = d.pro_tag?.[r] || 0;
+    return `<div class="bau-res"><b>${RES_NAME[r]}</b><span>${v} / ${c}</span><span class="bar"><span style="width:${Math.round(Math.min(1, v / Math.max(1, c)) * 100)}%"></span></span><span class="small ${t < 0 ? 'neg' : 'muted'}">${t >= 0 ? '+' : ''}${String(t).replace('.', ',')} am Tag</span></div>`; }).join('');
+  box.append(lager);
+  // Im Bau
+  box.append(h3('Gerade im Bau'));
+  if (d.bau) {
+    const b = document.createElement('div'); b.className = 'bau-box';
+    b.innerHTML = `<b>${esc(d.bau.art === 'ausbau' ? d.bau.name + ' wird ausgebaut (Stufe ' + d.bau.stufe + ')' : d.bau.name)}</b><div class="bar"><span style="width:${Math.round(d.bau.fortschritt * 100)}%"></span></div><span class="small">Fertig vermutlich ${esc(whenText(d.bau.fertig_etwa))}.</span>`;
+    b.append(row(btn('Mit anpacken', false, async () => { await mithelfen(); neu(); })));
+    box.append(b);
+  } else box.append(p('Gerade wird nichts gebaut.', 'small muted'));
+  // Bauliste
+  box.append(h3('Bauliste'));
+  box.append(p(d.meister ? 'Was hier steht, wird der Reihe nach gebaut, sobald das Material da ist. Bis zu drei Aufträge – umsortieren und streichen jederzeit.' : 'Was der Dorfrat als Nächstes bauen will. Bestimmen kann das nur ein Dorfmeister – du kannst etwas vorschlagen.', 'small muted'));
+  if (!d.liste.length) box.append(p(d.meister ? 'Die Bauliste ist leer. Wähle unten etwas aus – sonst entscheidet der Rat selbst.' : 'Gerade ist nichts geplant.', 'small'));
+  d.liste.forEach((q, i) => {
+    const z = document.createElement('div'); z.className = 'bau-auftrag' + (i === 0 ? ' erster' : '');
+    z.innerHTML = `<span class="bau-nr">${i + 1}</span><div class="bau-info"><b>${esc(q.art === 'ausbau' ? q.name + ' ausbauen (Stufe ' + q.stufe + ')' : q.name)}</b><span class="small">${esc(kostenText(q.kosten, q.fehlt))}</span><span class="small ${Object.keys(q.fehlt || {}).length ? 'warn' : 'ok'}">${esc(etaText(q.eta_h))}</span>${q.vom_meister ? '' : '<span class="small muted">vom Rat geplant</span>'}</div>`;
+    if (d.meister) {
+      const k = document.createElement('div'); k.className = 'bau-knoepfe';
+      const hoch = btn('▲', false, () => tu('dorf_bau_aendern', { p_id: q.id, p_aktion: 'hoch' })); hoch.title = 'Nach vorn'; hoch.disabled = i === 0;
+      const runter = btn('▼', false, () => tu('dorf_bau_aendern', { p_id: q.id, p_aktion: 'runter' })); runter.title = 'Nach hinten'; runter.disabled = i === d.liste.length - 1;
+      const weg = btn('✕', false, () => tu('dorf_bau_aendern', { p_id: q.id, p_aktion: 'entfernen' })); weg.title = 'Streichen';
+      if (q.vom_meister) k.append(hoch, runter, weg); z.append(k);
+    }
+    box.append(z);
+  });
+  const erster = d.liste[0], bereit = d.liste.slice(1).find((q) => !Object.keys(q.fehlt || {}).length);
+  if (d.meister && !d.bau && erster && Object.keys(erster.fehlt || {}).length && bereit) box.append(p(`Tipp: Für ${bereit.name} liegt das Material schon bereit. Schieb es nach vorn, dann geht es sofort los.`, 'small fh-warn'));
+  // Optionen
+  box.append(h3(d.meister ? 'Neuen Bauauftrag erteilen' : 'Im Dorfrat vorschlagen'));
+  if (!d.meister) box.append(p(d.vorschlag_ab ? `Dein nächster Vorschlag ist ${whenText(d.vorschlag_ab)} möglich.` : 'Einmal am Tag kannst du etwas vorschlagen – gehört wirst du, wenn man dich schätzt (Ansehen 70).', 'small muted'));
+  const liste = document.createElement('div'); liste.className = 'bau-optionen';
+  for (const o of d.optionen) {
+    const z = document.createElement('div'); z.className = 'bau-option' + (o.empfohlen ? ' empfohlen' : '');
+    z.innerHTML = `<div class="bau-info"><b>${esc(o.art === 'ausbau' ? o.name + ' ausbauen → Stufe ' + o.stufe : o.name)}</b>${o.empfohlen ? ' <span class="tag-empf">empfohlen</span>' : ''}<span class="small">${esc(o.wirkung || '')}</span><span class="small muted">${esc(o.grund || '')}</span><span class="small">Kosten: ${esc(kostenText(o.kosten, o.fehlt))}</span></div>`;
+    const b = d.meister ? btn('Auf die Bauliste', !!o.empfohlen, () => tu('dorf_bau_anordnen', { p_gebaeude: o.gebaeude, p_plot: o.plot }))
+      : btn('Vorschlagen', false, async () => { const { data: r, error: e } = await db.rpc('dorf_vorschlagen', { p_gebaeude: o.gebaeude }); if (e) return toast(esc(e.message)); toast(r.ok ? esc(r.text) : r.grund === 'schon_heute' ? 'Du hast heute schon etwas vorgeschlagen.' : 'Das geht gerade nicht.'); neu(); });
+    if (d.meister && d.liste.filter((q) => q.vom_meister).length >= 3) { b.disabled = true; b.title = 'Die Bauliste ist voll'; }
+    if (!d.meister && d.vorschlag_ab) b.disabled = true;
+    z.append(b); liste.append(z);
+  }
+  if (!d.optionen.length) liste.append(p('Gerade gibt es keinen freien Bauplatz für etwas Sinnvolles.', 'small muted'));
+  box.append(liste);
+  if (d.gesperrt.length) {
+    const g = document.createElement('details'); g.className = 'kat'; g.innerHTML = `<summary>Noch nicht möglich (${d.gesperrt.length})</summary>`;
+    for (const x of d.gesperrt) g.append(p(`${x.name}: ${x.grund}`, 'small'));
+    box.append(g);
+  }
+  // Material
+  box.append(h3('Material besorgen'));
+  const m = document.createElement('ul'); m.className = 'small bau-tipps';
+  m.innerHTML = `${d.meister ? `<li><b>Arbeitstag ausrufen</b> (Reiter Rat): das ganze Dorf schlägt einen Tag lang Holz oder bricht Steine${d.arbeitstag_ab ? ` – wieder ${esc(whenText(d.arbeitstag_ab))}` : ' – heute noch möglich'}.</li>` : ''}
+    <li><b>Selbst anpacken</b>: unter Üben → „Holz schlagen“ oder auf der Baustelle mitarbeiten.</li>
+    <li><b>Handelsabkommen</b>: Diplomatie → Handel. Ein Partner mit Holz- oder Steinüberschuss hilft aus, wenn euch etwas fehlt.</li>
+    <li><b>Freunde fragen</b>: Mitspieler können dir einen Karren schicken (Diplomatie → Freunde).</li>`;
+  box.append(m);
+  const kn = document.createElement('div'); kn.className = 'row';
+  if (d.meister) kn.append(btn('Zum Rat', false, () => dorfZeig('rat')));
+  kn.append(btn('Üben', false, () => openMenu('training')), btn('Handel', false, () => { diplReiter = 'handel'; openMenu('diplomatie'); }));
+  box.append(kn);
+}
+async function renderBewohner(box) {
+  box.append(p('…', 'small muted'));
+  const { data: g, error } = await db.rpc('dorf_gaeste');
+  box.innerHTML = ''; if (error || !g) { box.append(p(error?.message || 'Gerade nicht erreichbar.', 'error')); return; }
+  box.append(p(`Im Dorf leben ${g.bewohner} Leute, Wohnraum gibt es für ${g.wohnraum}. ${g.bewohner > g.wohnraum ? 'Es ist zu eng – das drückt auf die Stimmung. Ein Wohnhaus oder eine Hütte schafft Platz.' : g.bewohner === g.wohnraum ? 'Alle Betten sind belegt.' : 'Es ist noch Platz.'}`, 'small'));
+  box.append(h3('Heute bei euch zu Gast'));
+  box.append(p('Wanderer, die heute durchs Dorf ziehen. Wer dich mag, wer hier Arbeit findet und wem das Dorf gefällt, bleibt eher. Du kannst jeden alle drei Tage fragen.', 'small muted'));
+  if (!g.gaeste.length) box.append(p('Heute ist niemand auf der Durchreise.', 'small muted'));
+  for (const w of g.gaeste) {
+    const z = document.createElement('div'); z.className = 'g-mitglied gast';
+    z.append(portraitCanvas(planFromLook(w.look, w.name), 40));
+    const info = document.createElement('div'); info.className = 'g-minfo';
+    info.innerHTML = `<b>${esc(w.name)}</b><br><span class="small muted">${esc(w.job)} · ${esc(w.wesen || '')}</span><br><span class="small">${esc(groß(w.stimmung))}${w.arbeitsplatz ? ' · fände bei euch Arbeit' : ''}${w.gefragt_ab ? ' · wieder fragen ' + esc(whenText(w.gefragt_ab)) : ''}</span>`;
+    z.append(info);
+    const b = btn(w.gefragt_ab ? 'Gefragt' : 'Einladen', !w.gefragt_ab, async () => {
+      b.disabled = true; const { data: r, error: e } = await db.rpc('dorf_einladen', { p_npc: w.id });
+      if (e) { toast(esc(e.message), 7000); b.disabled = false; return; }
+      toast(esc(r.text), 9000);
+      if (r.ok) { const rr = await db.rpc('get_my_residents'); if (!rr.error && scene) scene.setResidents(imDorfFilter(rr.data)); loadVillageState(); }
+      box.innerHTML = ''; renderBewohner(box);
+    });
+    b.disabled = !!w.gefragt_ab || !g.darf; if (!g.darf) b.title = 'Nur der Dorfmeister oder wer sehr angesehen ist (Ansehen 70)';
+    z.append(b); box.append(z);
+  }
+  if (!g.darf) box.append(p('Fremde ins Dorf holen darf der Dorfmeister – oder wer im Dorf sehr angesehen ist (Ansehen 70).', 'small muted'));
+  if (!g.platz) box.append(p('Für neue Leute fehlt gerade der Platz. Erst Wohnraum bauen.', 'small fh-warn'));
+  box.append(h3('Wer bei euch lebt'));
+  box.append(p('Alle Bewohner mit Stimmung und Erinnerungen findest du unter Diplomatie → Dorfbewohner. Neue Familien, die von selbst kommen, bitten am Aushang um Aufnahme – dort entscheidest du als Dorfmeister.', 'small muted'));
+  box.append(row(btn('Dorfbewohner', false, () => { diplReiter = 'leute'; openMenu('diplomatie'); }), btn('Zum Aushang', false, () => openMenu('quests'))));
+}
+const ARBEITSTAG = [['holz', 'Holz schlagen', 'Das halbe Dorf zieht mit Äxten in den Wald. Viel Holz, kostet Vorräte, alle sind müde (Stimmung −2).'],
+  ['stein', 'Steine brechen', 'Mit Hacken und Keilen an den Hang. Stein, kostet Vorräte (Stimmung −3).'],
+  ['nahrung', 'Sammeltag', 'Beeren, Pilze, Fallen und Netze. Bringt Vorräte (Stimmung −1).'],
+  ['fest', 'Dorffest', 'Essen, Tanz und Musik. Kostet Vorräte und ein paar Waren, hebt die Stimmung deutlich (+8).']];
+function renderRat(box) {
+  renderFuehrung(box);
+  if (!amt?.amt?.ich) return;
+  box.append(h3('Arbeitstag ausrufen'));
+  box.append(p('Einmal am Tag kannst du das ganze Dorf für eine Sache einspannen – so kommt schnell zusammen, was für die Bauliste fehlt.', 'small muted'));
+  const z = document.createElement('div'); z.className = 'arbeitstag'; box.append(z);
+  db.rpc('dorf_bauliste').then(({ data: d }) => {
+    if (d?.arbeitstag_ab) { z.append(p(`Die Leute haben gerade erst einen Arbeitstag hinter sich. Wieder ${whenText(d.arbeitstag_ab)}.`, 'small')); return; }
+    for (const [id, name, text] of ARBEITSTAG) {
+      const r = document.createElement('div'); r.className = 'bau-option';
+      r.innerHTML = `<div class="bau-info"><b>${name}</b><span class="small">${text}</span></div>`;
+      r.append(btn('Ausrufen', false, async () => { const { data: x, error } = await db.rpc('dorf_arbeitstag', { p_art: id }); if (error) return toast(esc(error.message), 6000); toast(esc(x.text), 9000); loadVillageState(); box.innerHTML = ''; renderRat(box); }));
+      z.append(r);
+    }
+  });
+}
+function renderDorfUebersicht(body) {
+  const D = villageState?.dorf;
   if (!D) { body.append(p('Einen Moment – das Dorf wird gerade erfasst …', 'muted small')); return; }
   body.append(p(`${SEASON_DE[D.jahreszeit] || ''} · Die Stimmung ist ${D.stimmung}.`, 'small muted'));
   // Baustelle
@@ -324,9 +460,7 @@ function renderDorf(body) {
     body.append(p(pl.grund || '', 'small muted'));
     body.append(p(pl.fehlt?.length ? `Es fehlt noch an ${liste(pl.fehlt)}.` : 'Das Material liegt bereit – es geht los, sobald die Baustelle frei ist.', 'small'));
   }
-  const vbox = document.createElement('div');
-  const vb = btn(D.vorschlag_ab ? `Nächster ${amt?.amt?.ich ? 'Bauauftrag' : 'Vorschlag'} ${whenText(D.vorschlag_ab)}` : amt?.amt?.ich ? 'Bauauftrag erteilen' : 'Im Dorfrat etwas vorschlagen', false, () => showVorschlaege(vbox)); vb.disabled = !!D.vorschlag_ab;
-  body.append(row(vb), vbox);
+  body.append(row(btn(amt?.amt?.ich ? 'Bauliste und Bauaufträge' : 'Was gebaut werden könnte', false, () => dorfZeig('bauen'))));
   // Ampeln
   body.append(h3('Wie es dem Dorf geht'));
   const ul = document.createElement('ul'); ul.className = 'ampel-list'; body.append(ul);
@@ -637,6 +771,15 @@ function showSelCard(obj) {
     upd(); selTimer = setInterval(upd, 1000);
     const quest = btn('Auf Quest mitnehmen', false, () => {}); quest.disabled = true; quest.title = 'Quests werden nach dem Tutorial freigeschaltet';
     card.append(row(btn('Ansprechen', false, () => startTalk(p)), quest, btn('Kamera folgen', false, () => scene.select(obj))));
+    if (p.wanderer && Number.isFinite(+p.id)) {
+      const wb = btn('Einladen zu bleiben', true, async () => {
+        wb.disabled = true; const { data, error } = await db.rpc('dorf_einladen', { p_npc: +p.id });
+        if (error) { toast(esc(error.message), 7000); wb.disabled = false; return; }
+        toast(esc(data.text), 9000);
+        if (data.ok) { const r = await db.rpc('get_my_residents'); if (!r.error) scene.setResidents(imDorfFilter(r.data)); loadVillageState(); scene.select(null); }
+      });
+      card.append(row(wb));
+    }
     if (amt?.amt?.ich && !p.wanderer && Number.isFinite(+p.id) && +p.id !== +amt.amt.vorsteher_id) {
       const person = p, para = (t, c) => { const e = document.createElement('p'); e.textContent = t; e.className = c; return e; };
       const vb = btn('Aus dem Dorf weisen', false, () => {
@@ -2159,6 +2302,81 @@ const RUF_STUFEN = [0, 15, 40, 80, 140];
 function siegel(z, farbe, gross) { const d = document.createElement('span'); d.className = 'g-siegel' + (gross ? ' gross' : ''); d.style.background = farbe || '#1e1e28'; d.textContent = (ZEICHEN[z] || ZEICHEN.feder)[1]; d.title = (ZEICHEN[z] || ZEICHEN.feder)[0]; return d; }
 let gildeCache = null;
 async function gildeStatus() { const { data, error } = await db.rpc('gilde_status'); if (error) { console.warn('Gilde:', error.message); return null; } gildeCache = data; return data; }
+// Gildenbrett: Nebenaufträge, auf die man Mitglieder schickt
+const GK_ART = { furcht: 'bringt Furcht', ansehen: 'bringt Ansehen', neutral: '' };
+const GUT_KURZ = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Vorräte' };
+const sterne = (n) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n));
+const gkLohn = (l) => Object.entries(l || {}).map(([k, v]) => `${v} ${GUT_KURZ[k] || k}`).join(', ');
+async function renderGildenbrett(box, meister) {
+  box.innerHTML = '';
+  const { data: b, error } = await db.rpc('gilde_brett');
+  if (error || !b) { box.append(p(error ? error.message : '', 'small error')); return; }
+  const neu = () => renderGildenbrett(box, meister);
+  box.append(h3('Nebenaufträge'));
+  box.append(p(`Schick deine Leute los: Sie sind ein paar Stunden fort und kommen mit Erfahrung, Beute und ${b.geheim ? 'Furcht' : 'Ansehen'} für die Gilde zurück. Gleichzeitig unterwegs: ${b.belegt} von ${b.slots} Aufträgen${b.slots < 5 ? ' – mehr Ruf bringt mehr Plätze' : ''}.`, 'small muted'));
+  // unterwegs
+  for (const m of b.laufend) {
+    const z = document.createElement('div'); z.className = 'gk-lauf';
+    const anteil = Math.max(0, Math.min(1, (Date.now() - Date.parse(m.start)) / (Date.parse(m.ende) - Date.parse(m.start))));
+    z.innerHTML = `<b>${esc(m.titel)}</b> <span class="small muted">· ${esc(m.ort_name)} · ${sterne(m.stufe)}</span><div class="bar"><span style="width:${Math.round(anteil * 100)}%"></span></div><span class="small">${esc(m.namen)} · zurück gegen ${clock(m.ende)} Uhr · Chance ${m.chance} %</span>`;
+    box.append(z);
+  }
+  // Brett
+  const frei = b.leute.filter((x) => x.frei);
+  if (!b.kontrakte.length) box.append(p('Gerade hängt nichts am Brett. Bald kommen neue Aufträge.', 'small muted'));
+  for (const k of b.kontrakte) {
+    const z = document.createElement('div'); z.className = 'gk-karte';
+    const fert = Object.entries(k.w).sort((a, c) => c[1] - a[1]).map(([f]) => FERT[f] || f).join(', ');
+    z.innerHTML = `<div class="gk-kopf"><b>${esc(k.titel)}</b><span class="gk-sterne" title="Schwierigkeit ${k.stufe} von 5">${sterne(k.stufe)}</span></div>
+      <p class="small">${esc(k.text)}</p>
+      <p class="small muted">Braucht: ${esc(fert)} · Dauer ${esc(dauerText(k.dauer_min))} · Verletzungsrisiko ${k.risiko} %</p>
+      <p class="small">Lohn: ${esc(gkLohn(k.lohn))} · Ruf +${k.ruf}${GK_ART[k.art] ? ' · ' + GK_ART[k.art] : ''}</p>`;
+    if (meister) {
+      const wahl = document.createElement('div'); wahl.className = 'gk-wahl'; wahl.hidden = true;
+      const auf = btn('Leute auswählen', false, () => { wahl.hidden = !wahl.hidden; auf.textContent = wahl.hidden ? 'Leute auswählen' : 'Zuklappen'; });
+      auf.disabled = b.belegt >= b.slots || !frei.length;
+      if (b.belegt >= b.slots) auf.title = 'Alle Plätze sind belegt';
+      const chance = p('Wähle eine bis drei Personen.', 'small'); const los = btn('Losschicken', true, async () => {
+        los.disabled = true; const { data: r, error: e2 } = await db.rpc('gilde_mission_start', { p_kontrakt: k.id, p_mitglieder: gewaehlt() });
+        if (e2) { chance.textContent = e2.message; los.disabled = false; return; }
+        toast(esc(r.text), 8000); neu();
+      }); los.disabled = true;
+      const boxen = [];
+      for (const m of b.leute) {
+        const l = document.createElement('label'); l.className = 'gk-person' + (m.frei ? '' : ' weg');
+        const i = document.createElement('input'); i.type = 'checkbox'; i.disabled = !m.frei; boxen.push([m.id, i]);
+        const wert = Object.entries(k.w).reduce((s2, [f, w]) => s2 + (m.fert?.[f] || 0) * w, 0);
+        l.append(i, Object.assign(document.createElement('span'), { innerHTML: `<b>${esc(m.ich ? m.name + ' (du selbst)' : m.name)}</b> <span class="small muted">Stufe ${m.stufe?.stufe || 1} · Eignung ${'●'.repeat(Math.max(1, Math.min(5, Math.round(wert)))) + '○'.repeat(5 - Math.max(1, Math.min(5, Math.round(wert))))}${m.frei ? '' : ' · ' + esc(m.warum || 'nicht da')}</span>` }));
+        wahl.append(l);
+      }
+      const gewaehlt = () => boxen.filter(([, i]) => i.checked).map(([id]) => id);
+      const pruef = async () => {
+        const g2 = gewaehlt(); boxen.forEach(([id, i]) => { if (!i.checked) i.disabled = g2.length >= 3 || !b.leute.find((x) => x.id === id)?.frei; });
+        if (!g2.length) { chance.textContent = 'Wähle eine bis drei Personen.'; los.disabled = true; return; }
+        const { data: v } = await db.rpc('gilde_mission_vorschau', { p_kontrakt: k.id, p_mitglieder: g2 });
+        chance.textContent = v ? `Erfolgschance etwa ${v.chance} %${g2.some((id) => b.leute.find((x) => x.id === id)?.ich) ? ' – du bist dann ' + dauerText(v.dauer_min).replace(/\.$/, '') + ' lang unterwegs und kannst nichts anderes tun.' : '.'}` : '';
+        los.disabled = false;
+      };
+      boxen.forEach(([, i]) => { i.onchange = pruef; });
+      wahl.append(chance, row(los));
+      z.append(row(auf), wahl);
+    }
+    box.append(z);
+  }
+  if (!meister) box.append(p('Aufträge vergeben die Meister und der Gildenmeister.', 'small muted'));
+  // zurück
+  if (b.zurueck.length) {
+    const d = document.createElement('details'); d.className = 'gk-zurueck'; d.open = b.zurueck.some((x) => Date.now() - Date.parse(x.ende) < 6 * 3600000);
+    d.innerHTML = '<summary class="small">Zurückgekehrt</summary>';
+    for (const m of b.zurueck) {
+      const e = m.ergebnis || {}; const aus = { erfolg: 'Erfolg', teil: 'Halber Erfolg', fehl: 'Fehlschlag' }[e.ausgang] || '';
+      const z = document.createElement('div'); z.className = 'g-auftrag fertig';
+      z.innerHTML = `<b>${esc(m.titel)}</b> <span class="g-aus ${e.ausgang}">${aus}</span> <span class="small muted">· ${esc(m.ort_name)} · ${agoText(m.ende)}</span><p class="small">${esc(e.text || '')}</p>${e.lohn && Object.keys(e.lohn).length ? `<p class="small muted">Beute: ${esc(gkLohn(e.lohn))}${e.ruf ? ' · Ruf +' + e.ruf : ''}</p>` : e.ruf ? `<p class="small muted">Ruf +${e.ruf}</p>` : ''}`;
+      d.append(z);
+    }
+    box.append(d);
+  }
+}
 async function renderGilde(body) {
   body.append(p('…', 'muted small'));
   const g = await gildeStatus(); if (active !== 'gilde') return; body.innerHTML = '';
@@ -2198,7 +2416,8 @@ async function renderGilde(body) {
     else z.append(p('Darüber entscheidet der Gildenmeister.', 'small muted'));
     body.append(z);
   }
-  body.append(h3('Aufträge'));
+  const brett = document.createElement('div'); brett.className = 'g-brett'; body.append(brett); renderGildenbrett(brett, meister);
+  body.append(h3('Große Aufträge gegen einen Ort'));
   const offenerAuftrag = (g.auftraege || []).some((a) => a.status === 'werbung');
   if (meister && !offenerAuftrag) body.append(p('Neuen Auftrag planen: Rechtsklick (am Handy: lange drücken) auf einen Ort der Weltkarte → „Gildenauftrag planen“.', 'small muted'), row(btn('Zur Karte', false, () => openMenu('karte'))));
   if (!(g.auftraege || []).length) body.append(p('Noch keine Aufträge.', 'small muted'));
