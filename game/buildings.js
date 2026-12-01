@@ -50,6 +50,7 @@ export function summary(id) {
   if (c.verbraucht) parts.push('braucht ' + Object.entries(c.verbraucht).map(([r, n]) => `${n} ${r}/h`).join(', '));
   const fx = []; for (const [k, n] of [['stimmung', 'Stimmung'], ['loyalitaet', 'Loyalität'], ['ruf', 'Ruf'], ['schutz', 'Schutz'], ['zuzug', 'Zuzug']]) if (c[k]) fx.push(`${n} ${c[k] > 0 ? '+' : ''}${c[k]}`);
   if (fx.length) parts.push(fx.join(' · '));
+  if (c.bonus) parts.push(Object.entries(c.bonus).map(([k, n]) => ({ holz: `+${n} % Holz`, stein: `+${n} % Stein`, nahrung: `+${n} % Nahrung`, waren: `+${n} % Waren`, bau: `baut ${n} % schneller`, essen: `${n} % weniger Essen nötig`, heizen: `${n} % weniger Brennholz` }[k] || k)).join(' · '));
   if (c.nachbarn) parts.push('Nachbarn: ' + Object.entries(c.nachbarn).map(([k, n]) => `${{ laerm: 'Lärm', geruch: 'Gestank', rauch: 'Rauch', schoenheit: 'Schönheit' }[k]} ${n}`).join(', '));
   return parts;
 }
@@ -254,3 +255,5 @@ EXTRA_DRAW.lagerhaus = (L, x, y, o) => {
   for (const [dx, dy] of [[0, 0], [6, 0], [3, 5]]) { box(g, Math.round(cx + dx * s), Math.round(y - dy * s), Math.round(5 * s), Math.round(5 * s), '#a07a4a', '#c09a5a'); }
   for (let j = 0; j < 2; j++) dome(g, x + g.W2 + (22 + j * 6) * s, y + 1, Math.round(3 * s), Math.round(4 * s), () => '#c8b898');
 };
+// Werkzeuge für weitere Bausätze (game/gebaeude_neu.js)
+export { house, dome, box, pole, tower, MAT, side, gableOf };

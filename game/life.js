@@ -3,9 +3,9 @@ import { PLOTS, PLAZA, ROADS, TREES, STREAMS, BRIDGES, LAND, horizonY } from './
 import { distPoly } from './lands.js?v=1';
 import * as CORE from './core.js?v=1';
 import { sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=4';
-import { CATALOG, jobsAt } from './buildings.js?v=3';
+import { CATALOG, jobsAt } from './buildings.js?v=4';
 const FEM = new Set(['huette', 'muehle', 'baeckerei', 'brauerei', 'imkerei', 'jagdhuette', 'holzfaeller', 'steinmetz', 'koehlerei', 'schmiede', 'gerberei', 'weberei', 'toepferei', 'scheune', 'kaserne', 'schreibstube']);
-const ORT = (t) => t === 'feld' ? 'auf dem Feld' : t === 'markt' ? 'auf dem Marktplatz' : (FEM.has(t) ? 'in der ' : 'im ') + (CATALOG[t]?.name || t);
+const ORT = (t) => t === 'feld' ? 'auf dem Feld' : t === 'markt' ? 'auf dem Marktplatz' : ((CATALOG[t]?.genus ? CATALOG[t].genus === 'f' : FEM.has(t)) ? 'in der ' : 'im ') + (CATALOG[t]?.name || t);
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const meadowY = (x) => horizonY(x);

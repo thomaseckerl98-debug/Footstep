@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene, realMood } from './game/scene.js?v=17';
+import { Scene, realMood } from './game/scene.js?v=18';
 import { openCreator } from './game/creator.js?v=5';
 import { buildTalk } from './game/dialog.js?v=8';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, oddsWord } from './game/rules.js?v=1';
@@ -9,7 +9,7 @@ import { gearFromInventory } from './game/hero.js?v=1';
 import { landFor, LAND_IDS, LAND_NAMES } from './game/lands.js?v=1';
 import { POSES, POSE_NAMES } from './game/hero.js?v=1';
 import { setMood } from './game/core.js?v=1';
-import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=3';
+import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=4';
 import { drawIcon } from './game/icons.js?v=5';
 import { SW, SH } from './game/chars.js?v=4';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=21';
@@ -585,8 +585,9 @@ function showCreator(first, roleFocus = false) {
 }
 /* ───────────── Auswahl-Karte und Gespräche ───────────── */
 const NEUTR = new Set(['wohnhaus', 'langhaus', 'gasthaus', 'feld', 'saegewerk', 'heilerhaus', 'lagerhaus']), MASK = new Set(['stall', 'markt', 'schrein', 'alchemistenturm', 'wachturm']);
-const withArticle = (t) => (NEUTR.has(t) ? 'das ' : MASK.has(t) ? 'der ' : 'die ') + (CATALOG[t]?.name || t);
-const withArticleAkk = (t) => (NEUTR.has(t) ? 'das ' : MASK.has(t) ? 'den ' : 'die ') + (CATALOG[t]?.name || t);
+const genusVon = (t) => CATALOG[t]?.genus || (NEUTR.has(t) ? 'n' : MASK.has(t) ? 'm' : 'f');
+const withArticle = (t) => ({ n: 'das ', m: 'der ', f: 'die ' }[genusVon(t)]) + (CATALOG[t]?.name || t);
+const withArticleAkk = (t) => ({ n: 'das ', m: 'den ', f: 'die ' }[genusVon(t)]) + (CATALOG[t]?.name || t);
 let selTimer = 0;
 function portraitCanvas(plan, size = 96) { const cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; cv.style.width = cv.style.height = size + 'px'; cv.className = 'portrait'; cv.getContext('2d').putImageData(new ImageData(portraitSprite(plan).data, PW, PH), 0, 0); return cv; }
 // Nach einem Abbruch: wer draußen war, läuft jetzt heim
