@@ -39,8 +39,7 @@ begin
   end if;
   return new;
 end $$;
-drop trigger if exists npc_nebenberufe on public.npcs;
-create trigger npc_nebenberufe before insert or update of job, nebenberufe on public.npcs for each row execute function public.trg_npc_nebenberufe();
+create or replace trigger npc_nebenberufe before insert or update of job, nebenberufe on public.npcs for each row execute function public.trg_npc_nebenberufe();
 update public.npcs set nebenberufe = npc_nebenberufe(job, coalesce((look->>'w')::int, 0)) where nebenberufe is null;
 ''')
 patch('eco_rates(bigint,text)', [
