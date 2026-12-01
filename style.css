@@ -1057,3 +1057,50 @@ b.neg { color: #ff8a6a; }
 .anw-stationen li.niemand { opacity: .7; }
 .anw-stationen li.gefunden { color: #9fd17a; font-weight: bold; }
 .anw-stationen li.sucht { color: #e8c877; }
+/* ───── Hochzeit ───── */
+.hz-band { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px);
+  padding: 7px 16px; font: inherit; font-size: .88rem; color: #fff6e4; background: linear-gradient(90deg, #6a2a4a, #a24a6a, #6a2a4a); border: 2px solid #f0c870; border-radius: 20px;
+  box-shadow: 0 0 0 2px #3a1426, 0 4px 18px rgba(240, 160, 200, .35); cursor: pointer; text-align: left; }
+.hz-band.feier { animation: hz-puls 1.6s ease-in-out infinite; }
+@keyframes hz-puls { 50% { box-shadow: 0 0 0 2px #3a1426, 0 0 26px rgba(255, 200, 120, .8); } }
+.hz-ring { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 3px solid #f0c870; box-shadow: inset 0 0 0 1px #fff2c0, 0 0 6px #ffd27a; }
+.hz-ov { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; background: rgba(8, 6, 20, .72); animation: hz-ein .5s ease; }
+@keyframes hz-ein { from { opacity: 0; } }
+.hz-karte { position: relative; width: min(440px, 92vw); padding: 30px 26px 24px; text-align: center; color: #3a2416; font-family: Georgia, 'Times New Roman', serif;
+  background: radial-gradient(ellipse at 50% 40%, #fff8e6, #f2e0bc); border: 3px solid #c8a050; border-radius: 6px; box-shadow: 0 0 0 6px #fff4dc, 0 0 0 8px #b88a40, 0 18px 60px rgba(0,0,0,.6); }
+.hz-ranke { height: 14px; margin: -10px auto 10px; width: 70%; background: radial-gradient(circle at 10px 7px, #e8a0b8 4px, transparent 5px) 0 0/22px 14px, radial-gradient(circle at 21px 7px, #6a9a5a 3px, transparent 4px) 0 0/22px 14px; }
+.hz-ranke.unten { margin: 14px auto -8px; }
+.hz-klein { font-size: .78rem; letter-spacing: 3px; text-transform: uppercase; color: #a07040; }
+.hz-paar, .hz-namen { margin: 8px 0 6px; font-size: 1.9rem; font-style: italic; line-height: 1.15; }
+.hz-paar i, .hz-namen i { display: block; font-size: 1.2rem; color: #c8905a; }
+.hz-portraits { display: flex; justify-content: center; gap: 22px; margin: 10px 0; }
+.hz-rahmen { width: 76px; height: 76px; border-radius: 50%; overflow: hidden; background: #2a2440; border: 3px solid #e8c070; box-shadow: 0 0 0 3px #f6c8d8, 0 0 14px rgba(255, 210, 140, .6); }
+.hz-rahmen canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+.hz-wann { font-size: 1.02rem; margin: 6px 0; }
+.hz-count { font-size: .95rem; color: #8a3a5a; font-weight: bold; margin: 6px 0; }
+.hz-zu { font-size: .85rem; color: #7a5a40; margin: 8px 0 14px; }
+.hz-knoepfe { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.hz-btn { padding: 8px 14px; font: inherit; font-size: .92rem; color: #fff6e4; background: #5a3a4a; border: 2px solid #c8a060; border-radius: 4px; cursor: pointer; }
+.hz-btn.gold { color: #3a2010; background: linear-gradient(#ffe7a0, #e0b050); border-color: #8a6020; font-weight: bold; }
+.hz-btn:disabled { opacity: .7; cursor: default; }
+.hz-feier { display: block; background: #08061a; }
+.hz-cv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.hz-titel { position: absolute; top: 3%; left: 50%; transform: translateX(-50%); text-align: center; width: min(760px, 96vw); pointer-events: none; }
+.hz-titel .hz-klein { color: #f0d090; text-shadow: 0 2px 6px #000; }
+.hz-zeile { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.hz-namen { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(1.7rem, 4.6vw, 3.2rem); background: linear-gradient(#fff4c8, #f0c060 60%, #c8903a); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.8)) drop-shadow(0 0 14px rgba(255, 200, 120, .45)); }
+.hz-namen i { -webkit-text-fill-color: #f6c8d8; }
+.hz-feier .hz-rahmen { width: clamp(56px, 9vw, 92px); height: clamp(56px, 9vw, 92px); }
+.hz-wuensche { position: absolute; left: 50%; bottom: 112px; padding: 6px 14px; border-radius: 14px; background: rgba(12, 8, 24, .55); transform: translateX(-50%); width: min(640px, 92vw); text-align: center; color: #fff8ea; font-family: Georgia, serif; font-size: 1.1rem; text-shadow: 0 2px 6px #000, 0 0 2px #000; pointer-events: none; }
+.hz-wuensche.an { animation: hz-wunsch 6s ease; }
+@keyframes hz-wunsch { 0% { opacity: 0; transform: translate(-50%, 8px); } 10%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+.hz-von { display: block; font-size: .85rem; color: #f0d090; font-style: italic; margin-top: 2px; }
+.hz-leer { opacity: .8; font-size: .95rem; }
+.hz-unten { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(720px, 94vw); display: grid; gap: 10px; }
+.hz-leiste { display: flex; gap: 8px; align-items: center; padding: 8px; background: rgba(20, 12, 28, .78); border: 2px solid #a07a40; border-radius: 6px; }
+.hz-leiste input { flex: 1; margin: 0; padding: 8px; font-size: .95rem; }
+.hz-umzug { padding: 12px 14px; color: #3a2416; font-family: Georgia, serif; background: linear-gradient(#fff8e6, #f2e0bc); border: 2px solid #c8a050; border-radius: 6px; display: grid; gap: 6px; text-align: center; }
+.hz-umzug span { font-size: .92rem; }
+.hz-feier .hz-zu { position: absolute; top: 12px; right: 12px; margin: 0; width: 36px; height: 36px; font-size: 1rem; color: #fff; background: rgba(20, 12, 28, .7); border: 2px solid #a07a40; border-radius: 50%; cursor: pointer; }
+@media (max-width: 600px) { .hz-titel { width: calc(100vw - 96px); } .hz-titel .hz-klein { font-size: .66rem; letter-spacing: 1.5px; } .hz-leiste { flex-wrap: wrap; } .hz-leiste input { flex-basis: 100%; } .hz-wuensche { bottom: 150px; font-size: .98rem; } .hz-band { top: 58px; font-size: .78rem; } }

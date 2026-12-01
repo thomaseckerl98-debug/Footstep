@@ -12,6 +12,7 @@ import { setMood } from './game/core.js?v=1';
 import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=4';
 import { drawIcon } from './game/icons.js?v=5';
 import { SW, SH } from './game/chars.js?v=4';
+import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=3';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=21';
 import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=15';
 let weltkarte = null;
@@ -1565,8 +1566,28 @@ async function loadAmt(showChange = true) {
   amt = data;
   setUnterwegs(data.unterwegs);
   if (data.nachrichten?.length) showNachrichten(data.nachrichten);
+  pruefeHochzeit();
   if (showChange && before && data.ansehen.stufe > before.ansehen.stufe) toast(`<b>Im Dorf sagt man jetzt über dich:</b> „${esc(data.ansehen.wort)}“${data.ansehen.kandidat && !before.ansehen.kandidat ? '<br>Man nennt deinen Namen, wenn von der Versammlung die Rede ist.' : ''}`, 9000);
   return amt;
+}
+// Hochzeit: Band oben, Einladung vorher, Feier-Screen währenddessen
+let hzAt = 0, hzStand = null;
+async function pruefeHochzeit(sofort = false) {
+  if (!sofort && Date.now() - hzAt < 120000) return; hzAt = Date.now();
+  const { data: st, error } = await db.rpc('hochzeit_status');
+  let band = $('hz-band');
+  if (error || !st || (st.phase === 'vorbei' && !st.umzug)) { band?.remove(); hzStand = null; return; }
+  hzStand = st; st.ich = village?.character_name || me?.name;
+  if (!band) { band = document.createElement('button'); band.id = 'hz-band'; document.body.append(band); }
+  band.className = 'hz-band ' + st.phase;
+  const paar = `${esc(st.b.name)} &amp; ${esc(st.a.name)}`;
+  band.innerHTML = st.umzug && st.phase !== 'bald' ? `<span class="hz-ring"></span> Ihr seid verheiratet! <b>Zu ${esc(st.umzug.partner)} ziehen?</b>`
+    : st.phase === 'feier' ? `<span class="hz-ring"></span> Die Hochzeit von ${paar} läuft – <b>jetzt mitfeiern!</b>`
+    : `<span class="hz-ring"></span> Hochzeit: ${paar} · ${new Date(st.am).toLocaleDateString('de-DE', { weekday: 'short' })} ${clock(st.am)} Uhr · ${esc(st.ort_name)}${st.zugesagt ? ' ✓' : ''}`;
+  const deps = { rpc: (n, a) => db.rpc(n, a), toast, onChange: () => pruefeHochzeit(true), reload: () => location.reload(), restoreMood: () => scene?.restoreMood() };
+  band.onclick = () => (hzStand.phase === 'bald' ? hochzeitEinladung(hzStand, deps) : hochzeitFeier(hzStand, deps));
+  const key = 'hz-gesehen-' + st.id + '-' + st.phase;
+  if (st.phase === 'feier' && !sessionStorage.getItem(key) && !document.querySelector('.hz-ov')) { sessionStorage.setItem(key, '1'); hochzeitFeier(st, deps); }
 }
 async function checkAmtPopups() {
   await loadAmt();
