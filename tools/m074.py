@@ -27,8 +27,8 @@ begin
       select bb into hb from unnest(array['holzfaeller', 'feld', 'jagdhuette', 'steinmetz']) with ordinality u(bb, ord)
         where layout_plot(v.layout, bb) is not null and not bb = any(besetzt) and not bb = any(helfer_in) order by ord limit 1;
       if hb is not null then
-        select * into j2 from eco_jobs where gebaeude = hb and bau < 0.5 order by rate desc limit 1;
-        if j2.job is null then select * into j2 from eco_jobs where gebaeude = hb order by rate desc limit 1; end if;
+        select * into j2 from eco_jobs ej where ej.gebaeude = hb and ej.bau < 0.5 order by ej.rate desc limit 1;
+        if j2.job is null then select * into j2 from eco_jobs ej where ej.gebaeude = hb order by ej.rate desc limit 1; end if;
         helfer_in := helfer_in || hb; helfer := helfer || jsonb_build_object('name', n.name, 'beruf', n.job, 'hilft', (select name from eco_buildings where id = hb));
         amt := j2.rate * 0.75 * eco_sfak(j2.saison, p_season);
         if j2.res = 'holz' then ph := ph + amt; elsif j2.res = 'stein' then ps := ps + amt; elsif j2.res = 'nahrung' then pn := pn + amt; elsif j2.res = 'waren' then pw := pw + amt; end if;
