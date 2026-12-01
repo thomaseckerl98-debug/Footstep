@@ -319,7 +319,7 @@ export class Village {
     }
     c.globalAlpha = 1;
   }
-  info() { return this.people.map((p) => ({ id: p.id, name: p.name, job: p.job, stimmung: p.stimmung, wesen: p.wesen, activity: p.activity || '…', erinnerung: p.erinnerung, cv: p.cv, person: p })); }
+  info() { return this.people.map((p) => ({ id: p.id, name: p.name, job: p.job, nebenberufe: p.nebenberufe, stimmung: p.stimmung, wesen: p.wesen, activity: p.activity || '…', erinnerung: p.erinnerung, cv: p.cv, person: p })); }
 }
 
 /* ======================================================================

@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene, realMood } from './game/scene.js?v=18';
+import { Scene, realMood } from './game/scene.js?v=19';
 import { openCreator } from './game/creator.js?v=5';
 import { buildTalk } from './game/dialog.js?v=8';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, oddsWord } from './game/rules.js?v=1';
@@ -225,7 +225,7 @@ function renderPanel(id) {
       const li = document.createElement('li');
       const cv = document.createElement('canvas'); cv.width = SW; cv.height = SH; if (r.cv) cv.getContext('2d').drawImage(r.cv, 4 * SW, 0, SW, SH, 0, 0, SW, SH);
       const t = document.createElement('div');
-      t.innerHTML = `<b>${esc(r.name)}</b> <span class="muted">· ${esc(r.job)}</span><br><span class="small">wirkt ${esc(r.stimmung)} · ${esc(r.activity)}</span><br><span class="small muted">${r.erinnerung ? 'Erinnert sich: ' + esc(r.erinnerung) : 'Noch keine gemeinsamen Erlebnisse.'}</span>`;
+      t.innerHTML = `<b>${esc(r.name)}</b> <span class="muted">· ${esc(r.job)}</span>${r.nebenberufe?.length ? `<br><span class="small muted">kann auch: ${esc(r.nebenberufe.join(', '))}</span>` : ''}<br><span class="small">wirkt ${esc(r.stimmung)} · ${esc(r.activity)}</span><br><span class="small muted">${r.erinnerung ? 'Erinnert sich: ' + esc(r.erinnerung) : 'Noch keine gemeinsamen Erlebnisse.'}</span>`;
       li.append(cv, t); ul.append(li);
     }
   } else if (id === 'inventar') {
@@ -336,6 +336,8 @@ async function renderBauen(box) {
   if (ausN || ausH) vt += ` Reicht das nicht, packen alle mit an – Beeren, Fallen, Eisfischen, Reisig (${[ausN ? '+' + ausN + ' Vorräte' : '', ausH ? '+' + ausH + ' Holz' : ''].filter(Boolean).join(', ')} am Tag). Das deckt die Grundversorgung, bremst aber den Bau etwas.`;
   else vt += ' Das Dorf versorgt sich gerade selbst.';
   vs.append(p(vt, 'small muted'));
+  const nb = Object.entries(d.neben || {}).filter(([k, v]) => RES_NAME[k] && v * 24 >= 0.5).map(([k, v]) => '+' + String(Math.round(v * 24 * 10) / 10).replace('.', ',') + ' ' + RES_NAME[k]);
+  if (nb.length) vs.append(p(`Jeder Bewohner hat einen Hauptberuf und drei Nebenberufe. Was knapp ist, darin helfen die Leute nebenbei mehr mit – zusammen gerade ${nb.join(', ')} am Tag.`, 'small muted'));
   for (const h of d.helfer || []) vs.append(p(`${h.name} (${h.beruf}) hat keine eigene Werkstatt und hilft solange in der ${h.hilft} aus.`, 'small muted'));
   if (d.eigene?.ertrag && Object.keys(d.eigene.ertrag).length) vs.append(p(`Deine Arbeit „${d.eigene.name}“ bringt zum Feierabend gegen ${clock(d.eigene.bis)} Uhr ${Object.entries(d.eigene.ertrag).map(([k, v]) => '+' + v + ' ' + RES_NAME[k]).join(', ')} ins Lager – das steht noch nicht in „am Tag“.`, 'small ok'));
   box.append(vs);
@@ -840,11 +842,11 @@ function showSelCard(obj) {
     const p = obj.person, head = document.createElement('div'); head.className = 'sc-head';
     const info = document.createElement('div'); head.append(portraitCanvas(p.plan), info); card.append(head);
     if (p.namenlos) {
-      info.innerHTML = `<b>${esc(p.job)}</b><br><span class="small">Eine der vielen Leute im Dorf${p.zustand !== 'gesund' && p.zustand ? (p.zustand === 'krank' ? ' – liegt krank im Bett' : ' – ist verletzt') : ''}.</span><br><span class="small muted">${esc(p.activity || '')}</span>`;
+      info.innerHTML = `<b>${esc(p.job)}</b>${p.nebenberufe?.length ? `<br><span class="small muted">kann auch: ${esc(p.nebenberufe.join(', '))}</span>` : ''}<br><span class="small">Eine der vielen Leute im Dorf${p.zustand !== 'gesund' && p.zustand ? (p.zustand === 'krank' ? ' – liegt krank im Bett' : ' – ist verletzt') : ''}.</span><br><span class="small muted">${esc(p.activity || '')}</span>`;
       card.append(row(btn('Kamera folgen', false, () => scene.select(obj))), p_(`Ihren Namen kennst du nicht. Was du für das Dorf tust, spricht sich aber auch bei ihnen herum.`, 'small muted'));
       return;
     }
-    const upd = () => { info.innerHTML = `<b>${esc(p.name)}</b>${p.zustand === 'krank' ? ' <span class="small">· krank</span>' : p.zustand === 'verletzt' ? ' <span class="small">· verletzt</span>' : ''}<br>${esc(p.wanderer ? 'Wanderer · ' + p.job : p.job)}<br><span class="small">${p.stimmung ? 'wirkt ' + esc(p.stimmung) : ''}${p.wesen ? ' · ' + esc(p.wesen) : ''}</span><br><span class="small muted">${esc(p.activity || '')}</span>${p.erinnerung ? `<br><span class="small muted">Erinnert sich: ${esc(p.erinnerung)}</span>` : ''}`; };
+    const upd = () => { info.innerHTML = `<b>${esc(p.name)}</b>${p.zustand === 'krank' ? ' <span class="small">· krank</span>' : p.zustand === 'verletzt' ? ' <span class="small">· verletzt</span>' : ''}<br>${esc(p.wanderer ? 'Wanderer · ' + p.job : p.job)}${!p.wanderer && p.nebenberufe?.length ? `<br><span class="small muted">kann auch: ${esc(p.nebenberufe.join(', '))}</span>` : ''}<br><span class="small">${p.stimmung ? 'wirkt ' + esc(p.stimmung) : ''}${p.wesen ? ' · ' + esc(p.wesen) : ''}</span><br><span class="small muted">${esc(p.activity || '')}</span>${p.erinnerung ? `<br><span class="small muted">Erinnert sich: ${esc(p.erinnerung)}</span>` : ''}`; };
     upd(); selTimer = setInterval(upd, 1000);
     const quest = btn('Auf Quest mitnehmen', false, () => {}); quest.disabled = true; quest.title = 'Quests werden nach dem Tutorial freigeschaltet';
     card.append(row(btn('Ansprechen', false, () => startTalk(p)), quest, btn('Kamera folgen', false, () => scene.select(obj))));
