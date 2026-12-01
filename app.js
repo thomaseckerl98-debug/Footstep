@@ -328,6 +328,17 @@ async function renderBauen(box) {
   lager.innerHTML = ['holz', 'stein', 'waren', 'nahrung'].map((r) => { const v = Math.floor(d.res?.[r] || 0), c = d.cap?.[r] || 0, t = d.pro_tag?.[r] || 0;
     return `<div class="bau-res"><b>${RES_NAME[r]}</b><span>${v} / ${c}</span><span class="bar"><span style="width:${Math.round(Math.min(1, v / Math.max(1, c)) * 100)}%"></span></span><span class="small ${t < 0 ? 'neg' : 'muted'}">${t >= 0 ? '+' : ''}${String(t).replace('.', ',')} am Tag</span></div>`; }).join('');
   box.append(lager);
+  // Versorgung: warum etwas steigt oder sinkt
+  const vs = document.createElement('div'); vs.className = 'bau-versorgung small';
+  const jzName = { winter: 'Im Winter', fruehling: 'Im Frühling', sommer: 'Im Sommer', herbst: 'Im Herbst' }[d.jahreszeit] || 'Gerade';
+  const ausN = Math.round((d.aushilfe?.nahrung || 0) * 24), ausH = Math.round((d.aushilfe?.holz || 0) * 24);
+  let vt = `${jzName} essen ${d.bewohner} Leute etwa ${d.essen_tag} Vorräte am Tag${d.heizen_tag ? ` und verheizen ${String(d.heizen_tag).replace('.', ',')} Holz` : ''}.`;
+  if (ausN || ausH) vt += ` Reicht das nicht, packen alle mit an – Beeren, Fallen, Eisfischen, Reisig (${[ausN ? '+' + ausN + ' Vorräte' : '', ausH ? '+' + ausH + ' Holz' : ''].filter(Boolean).join(', ')} am Tag). Das deckt die Grundversorgung, bremst aber den Bau etwas.`;
+  else vt += ' Das Dorf versorgt sich gerade selbst.';
+  vs.append(p(vt, 'small muted'));
+  for (const h of d.helfer || []) vs.append(p(`${h.name} (${h.beruf}) hat keine eigene Werkstatt und hilft solange in der ${h.hilft} aus.`, 'small muted'));
+  if (d.eigene?.ertrag && Object.keys(d.eigene.ertrag).length) vs.append(p(`Deine Arbeit „${d.eigene.name}“ bringt zum Feierabend (${whenText(d.eigene.bis)}) ${Object.entries(d.eigene.ertrag).map(([k, v]) => '+' + v + ' ' + RES_NAME[k]).join(', ')} ins Lager – das steht noch nicht in „am Tag“.`, 'small ok'));
+  box.append(vs);
   // Im Bau
   box.append(h3('Gerade im Bau'));
   if (d.bau) {
@@ -340,9 +351,10 @@ async function renderBauen(box) {
   box.append(h3('Bauliste'));
   box.append(p(d.meister ? 'Was hier steht, wird der Reihe nach gebaut, sobald das Material da ist. Bis zu drei Aufträge – umsortieren und streichen jederzeit.' : 'Was der Dorfrat als Nächstes bauen will. Bestimmen kann das nur ein Dorfmeister – du kannst etwas vorschlagen.', 'small muted'));
   if (!d.liste.length) box.append(p(d.meister ? 'Die Bauliste ist leer. Wähle unten etwas aus – sonst entscheidet der Rat selbst.' : 'Gerade ist nichts geplant.', 'small'));
+  const mitEigener = (q, i) => { const f = q.fehlt || {}, e = d.eigene?.ertrag || {}; if (i !== 0 || !Object.keys(f).length) return false; return Object.entries(f).every(([k, v]) => (e[k] || 0) >= v); };
   d.liste.forEach((q, i) => {
     const z = document.createElement('div'); z.className = 'bau-auftrag' + (i === 0 ? ' erster' : '');
-    z.innerHTML = `<span class="bau-nr">${i + 1}</span><div class="bau-info"><b>${esc(q.art === 'ausbau' ? q.name + ' ausbauen (Stufe ' + q.stufe + ')' : q.name)}</b><span class="small">${esc(kostenText(q.kosten, q.fehlt))}</span><span class="small ${Object.keys(q.fehlt || {}).length ? 'warn' : 'ok'}">${esc(etaText(q.eta_h))}</span>${q.vom_meister ? '' : '<span class="small muted">vom Rat geplant</span>'}</div>`;
+    z.innerHTML = `<span class="bau-nr">${i + 1}</span><div class="bau-info"><b>${esc(q.art === 'ausbau' ? q.name + ' ausbauen (Stufe ' + q.stufe + ')' : q.name)}</b><span class="small">${esc(kostenText(q.kosten, q.fehlt))}</span><span class="small ${Object.keys(q.fehlt || {}).length ? 'warn' : 'ok'}">${esc(etaText(q.eta_h))}</span>${mitEigener(q, i) ? `<span class="small ok">Mit deiner Arbeit beisammen: ${esc(whenText(d.eigene.bis))}</span>` : ''}${q.vom_meister ? '' : '<span class="small muted">vom Rat geplant</span>'}</div>`;
     if (d.meister) {
       const k = document.createElement('div'); k.className = 'bau-knoepfe';
       const hoch = btn('▲', false, () => tu('dorf_bau_aendern', { p_id: q.id, p_aktion: 'hoch' })); hoch.title = 'Nach vorn'; hoch.disabled = i === 0;
