@@ -2,7 +2,7 @@
 
 -- Grundwert je Questart: Hauptgeschichte und Weltereignisse lehren am meisten
 create or replace function public.q_xp_basis(p_quest text) returns numeric language sql stable security definer set search_path = public as $$
-  select case t.art when 'haupt' then 3 when 'chronik' then 3 when 'welt' then 3 when 'brett' then 2 else 1.5 end from quest_templates t where t.id = p_quest;
+  select case t.art when 'haupt' then 2 when 'chronik' then 2 when 'welt' then 2 when 'brett' then 1.2 else 1 end from quest_templates t where t.id = p_quest;
 $$;
 
 -- Erfahrung für eine Probe: Erfolg ×1,5, Misserfolg ×0,5; Bonus für Glanzleistung und für Erfolg gegen schlechte Chancen
@@ -10,7 +10,7 @@ create or replace function public.q_probe_xp(p_run bigint, p_skill text, p_ok bo
 declare r quest_runs; b numeric; xp numeric; gruende text[] := '{}'; fl jsonb;
 begin
   select * into r from quest_runs where id = p_run;
-  b := coalesce(q_xp_basis(r.quest_id), 1.5);
+  b := coalesce(q_xp_basis(r.quest_id), 1);
   xp := b * case when p_ok then 1.5 else 0.5 end;
   if p_ok and (p_wurf = 20 or p_wurf + p_summe >= p_dc + 5) then xp := xp + b * 0.5; gruende := gruende || 'Glanzleistung'::text; end if;
   if p_ok and p_dc - p_summe >= 14 then xp := xp + b; gruende := gruende || 'gegen schlechte Chancen'::text; end if;
@@ -32,7 +32,7 @@ begin
   fl := coalesce(r.flags->'fert_log', '{}'::jsonb);
   update quest_runs set flags = flags || '{"fert_bonus":true}' where id = p_run;
   if fl = '{}'::jsonb then return ''; end if;
-  b := coalesce(q_xp_basis(r.quest_id), 1.5) * 2;
+  b := coalesce(q_xp_basis(r.quest_id), 1) * 2;
   makellos := coalesce((r.flags->>'fert_fehl')::int, 0) = 0;
   if makellos then b := b * 1.5; end if;
   select sum(value::numeric) into summe from jsonb_each_text(fl);
