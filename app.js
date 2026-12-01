@@ -1418,7 +1418,8 @@ function renderBeschaeftigung(wrap) {
     const g = document.createElement('div'); g.className = 'zettel-grid besch-grid'; box.append(g);
     b.arten.forEach((a, i) => {
       const z = zettel('besch-art', ROT[(i + 1) % ROT.length]);
-      z.innerHTML = `<b>${esc(a.name)}</b><p class="small">${esc(a.text)}</p><p class="small muted">Übt: ${a.fert.map((f) => `${esc(FERT_NAME(f))} (${esc(FERT_STUFE[b.fertigkeiten[f]?.stufe || 0])})`).join(', ')}</p>`;
+      const ert = Object.entries(a.ertrag || {}).map(([k, v]) => k === 'bau' ? `${String(v).replace('.', ',')} Bauarbeit` : `${String(v).replace('.', ',')} ${RES_NAME[k] || k}`).join(' und ');
+      z.innerHTML = `<b>${esc(a.name)}</b><p class="small">${esc(a.text)}</p>${ert ? `<p class="small besch-ertrag">Bringt dem Dorf etwa <b>${esc(ert)}</b> pro Stunde${a.bonus ? ` (inkl. +${a.bonus} % durch deine Übung)` : ''}.</p>` : ''}<p class="small muted">Übt: ${a.fert.map((f) => `${esc(FERT_NAME(f))} (${esc(FERT_STUFE[b.fertigkeiten[f]?.stufe || 0])})`).join(', ')}</p>`;
       if (!b.aktiv && b.frei) {
         const sel = document.createElement('select'); sel.className = 'besch-std';
         for (const h of [1, 2, 3, 4, 6, 8, 10, 12]) { const op = document.createElement('option'); op.value = h; op.textContent = h + (h === 1 ? ' Stunde' : ' Stunden'); if (h === 3) op.selected = true; sel.append(op); }
