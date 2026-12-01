@@ -148,7 +148,67 @@ const PAL = {
   feld: [C('#c9b45a'), C('#a9b852'), C('#b89a52'), C('#93a84c'), C('#d1c06a')],
 };
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-function grund(p, x, y) {
+// Jahreszeit wie im Spiel (Monat in Berlin): Dez–Feb Winter, Mär–Mai Frühling, Jun–Aug Sommer, Sep–Nov Herbst
+export function jahreszeit(datum = new Date()) {
+  const m = Number(new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', month: 'numeric' }).format(datum));
+  return m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'fruehling' : m <= 8 ? 'sommer' : 'herbst';
+}
+const SZ = {
+  schnee: C('#eef2f6'), schneeS: C('#cfdbe6'), eis: C('#c6dce6'), eisD: C('#9fbccb'), kahl: C('#6b5d52'), kahl2: C('#857464'),
+  herbst: [C('#c46e28'), C('#a8432c'), C('#d2a63c'), C('#8a5a30'), C('#b8862e')], gelb: C('#a39a4e'), braun: C('#8f7a48'),
+  frisch: C('#7fbf4e'), bluete: [C('#f2c6d6'), C('#f6f0ea'), C('#e9a8c4')], acker: C('#7a5c3c'), keim: C('#8fbf55'),
+};
+const SCHNEEGRENZE = { fruehling: 0.68, sommer: 0.74, herbst: 0.72, winter: 0.6 };
+// Grundfarbe an die Jahreszeit anpassen (Layout bleibt gleich, nur die Farben ändern sich)
+function saisonGrund(c, p, x, y, jz) {
+  if (jz === 'sommer') return c;
+  if (jz === 'winter') {
+    if (p.wasser === 1) return mix(c, [58, 78, 92], 0.25);
+    if (p.wasser === 3 || p.wasser === 4) { const n = fbm(x / 18, y / 18, 2), riss = Math.abs(fbm(x / 7 + 3, y / 7, 2)) < 0.03; let e = mix(SZ.eisD, SZ.eis, n * 0.5 + 0.5); if (p.tiefe < 5) e = mix(e, SZ.schnee, 0.6); return riss ? mix(e, [120, 150, 165], 0.5) : e; }
+    if (p.wasser === 2) return p.rsd > -2 ? mix(SZ.eis, SZ.schnee, 0.3) : mix(c, SZ.eis, 0.3);
+    const fels = p.h > 0.47 ? sstep(0.47, 0.62, p.h) : 0, steil = fels * (fbm(x / 14, y / 40, 2) > 0.25 ? 0.45 : 0.1);
+    const fleck = fbm(x / 60 + 9, y / 60, 3) > 0.42 && p.h < 0.4 ? 0.25 : 0;
+    let w = mix(SZ.schneeS, SZ.schnee, fbm(x / 30, y / 30, 2) * 0.5 + 0.6);
+    w = mix(w, c, steil); if (fleck) w = mix(w, [150, 146, 128], 0.18);
+    if (p.moor > 0.2) w = mix(w, [150, 160, 150], p.moor * 0.35);
+    return w;
+  }
+  if (p.wasser) return jz === 'fruehling' && p.wasser === 2 ? mix(c, [96, 160, 170], 0.2) : c;
+  const flach = p.h < 0.42 ? 1 - sstep(0.34, 0.42, p.h) : 0;
+  if (jz === 'herbst') {
+    let r = mix(c, SZ.gelb, 0.42 * flach);
+    if (fbm(x / 90 + 2, y / 90, 2) > 0.2) r = mix(r, SZ.braun, 0.25 * flach);
+    return r;
+  }
+  // Frühling: frisches Grün, Blüten auf den Wiesen
+  let r = mix(c, SZ.frisch, 0.22 * flach);
+  if (flach && p.wald < 0.2 && p.moor < 0.1 && p.heide < 0.2 && p.coast > 30) { const hs = hash2(Math.floor(x / 2) + 5, Math.floor(y / 2) - 3); if (hs < 0.004) r = mix(r, SZ.bluete[(hs * 1000 | 0) % 3], 0.75); else if (hs < 0.006) r = mix(r, [232, 206, 70], 0.7); }
+  return r;
+}
+// Farbe des Waldes aus der Ferne
+function waldFarbe(c, p, t, cn, x, y, jz) {
+  const laub = p.laub > 0.5;
+  if (jz === 'winter') {
+    let w = laub ? mix(SZ.kahl, SZ.kahl2, cn * 0.5 + 0.5) : (cn > 0.15 ? PAL.tanne2 : PAL.tanne);
+    w = mix(w, SZ.schnee, laub ? (cn > 0.1 ? 0.45 : 0.68) : (cn > 0.05 ? 0.38 : 0.18));
+    return mix(c, w, t);
+  }
+  let w = laub ? (cn > 0.15 ? PAL.baum2 : PAL.baum) : (cn > 0.15 ? PAL.tanne2 : PAL.tanne);
+  if (laub && jz === 'herbst') { const hn = Math.max(0, Math.min(1, fbm(x / 70, y / 70, 2) * 0.6 + 0.5)), hn2 = Math.max(0, Math.min(1, fbm(x / 23 + 4, y / 23, 2) * 0.5 + 0.5)); w = mix(mix(SZ.herbst[0], SZ.herbst[2], hn), SZ.herbst[3], hn2 * 0.35); w = mix(w, PAL.baum, 0.32); if (cn > 0.15) w = mix(w, [60, 40, 24], 0.18); }
+  if (laub && jz === 'fruehling') w = mix(w, SZ.frisch, 0.35);
+  let r = mix(c, w, t);
+  if (cn > 0.42) r = mix(r, jz === 'herbst' && laub ? [222, 176, 70] : jz === 'fruehling' && laub ? SZ.bluete[1] : PAL.baumhell, (jz === 'fruehling' && laub ? 0.25 : 0.35) * t);
+  if (cn < -0.45) r = mix(r, [24, 38, 22], 0.4 * t);
+  return r;
+}
+function feldFarbe(r, jz) {
+  if (jz === 'winter') return mix(SZ.schnee, SZ.schneeS, r);
+  if (jz === 'herbst') return [C('#8a6640'), C('#a5824e'), C('#c9a95a'), C('#7a5c3c'), C('#b39255')][(r * 37 | 0) % 5];
+  if (jz === 'fruehling') return [SZ.keim, SZ.acker, C('#9cc85e'), C('#86ad4c'), SZ.acker][(r * 37 | 0) % 5];
+  return PAL.feld[(r * 37 | 0) % 5];
+}
+function grund(p, x, y, jz = 'sommer') { return saisonGrund(grund0(p, x, y, jz), p, x, y, jz); }
+function grund0(p, x, y, jz) {
   if (p.wasser === 1) { const t = Math.min(1, p.tiefe / 260); let c = t < 0.15 ? mix(PAL.flach, PAL.meer, t / 0.15) : mix(PAL.meer, PAL.tief, (t - 0.15) / 0.85); if (p.tiefe < 7 && fbm(x / 8, y / 8, 1) > -0.2) c = mix(c, PAL.schaum, 0.6); return c; }
   if (p.wasser === 3) return p.tiefe < 6 ? mix(PAL.see, PAL.schaum, 0.35) : mix(PAL.see, PAL.tief, Math.min(0.5, p.tiefe / 200));
   if (p.wasser === 2) return p.rsd > -2 ? mix(PAL.fluss, PAL.schaum, 0.3) : PAL.fluss;
@@ -156,14 +216,14 @@ function grund(p, x, y) {
   const h = p.h, n = fbm(x / 45, y / 45, 2);
   let c;
   if (p.coast < 22 && h < 0.2) c = x < 900 && y < 2300 ? PAL.fels_k : PAL.sand;
-  else if (h > 0.74 + n * 0.06) c = mix(PAL.schnee2, PAL.schnee, sstep(0.74, 0.95, h));
+  else if (h > SCHNEEGRENZE[jz] + n * 0.06) c = mix(PAL.schnee2, PAL.schnee, sstep(SCHNEEGRENZE[jz], 0.95, h));
   else if (h > 0.47 + n * 0.04) { c = mix(PAL.fels, PAL.fels2, sstep(0.47, 0.74, h) + n * 0.3); if (fbm(x / 14, y / 40, 2) > 0.35) c = mix(c, PAL.fels_k, 0.4); }
   else if (h > 0.34) c = mix(PAL.huegel, PAL.fels, sstep(0.34, 0.47, h));
   else c = mix(mix(PAL.gras2, PAL.gras, n * 0.5 + 0.5), PAL.wiese, Math.max(0, fbm(x / 220, y / 220, 2)) * 0.8);
   if (h > 0.26 && h <= 0.48) c = mix(c, PAL.oliv, sstep(0.26, 0.4, h) * 0.4);
   const n2 = fbm(x / 13, y / 13, 2), hs = hash2(Math.floor(x / 2), Math.floor(y / 2));
   c = [c[0] * (1 + n2 * 0.07), c[1] * (1 + n2 * 0.08), c[2] * (1 + n2 * 0.05)];
-  if (h < 0.32 && p.wald < 0.2 && p.moor < 0.1 && p.heide < 0.1 && p.coast > 30) { if (hs < 0.003) c = [236, 232, 214]; else if (hs < 0.005) c = [226, 196, 72]; else if (hs < 0.0065) c = [168, 120, 176]; }
+  if (jz !== 'winter' && h < 0.32 && p.wald < 0.2 && p.moor < 0.1 && p.heide < 0.1 && p.coast > 30) { if (jz === 'herbst' && hs < 0.0065) c = hs < 0.003 ? [196, 110, 40] : [170, 70, 40]; else if (hs < 0.003) c = [236, 232, 214]; else if (hs < 0.005) c = [226, 196, 72]; else if (hs < 0.0065) c = [168, 120, 176]; }
   if (h > 0.3 && h < 0.55 && hs > 0.992) c = [150, 144, 132];
   if (p.frost > 0) { c = mix(c, PAL.tundra, Math.min(1, p.frost * 1.2)); if (p.frost > 0.6) c = mix(c, PAL.schnee, sstep(0.6, 1, p.frost) * 0.9); }
   if (p.heide > 0.1) { c = mix(c, PAL.heide, p.heide * 0.75); if (hash2(x | 0, y | 0) < 0.06 * p.heide) c = PAL.ginster; }
@@ -173,7 +233,7 @@ function grund(p, x, y) {
 
 /* ---------- Ausschnitt zeichnen ---------- */
 // x0,y0: Welt-Ecke · w,h: Pixel · u: Welteinheiten pro Pixel · orte: [{x,y,r}] für Lichtungen und Felder
-export function zeichneAusschnitt(x0, y0, w, h, u, orte = []) {
+export function zeichneAusschnitt(x0, y0, w, h, u, orte = [], jz = 'sommer') {
   const buf = new Uint8ClampedArray(w * h * 4), H = new Float32Array((w + 2) * (h + 2)), Pt = new Array(w * h);
   const near = orte.filter((o) => o.x + o.r * 2 > x0 && o.x - o.r * 2 < x0 + w * u && o.y + o.r * 2 > y0 && o.y - o.r * 2 < y0 + h * u);
   for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
@@ -184,14 +244,14 @@ export function zeichneAusschnitt(x0, y0, w, h, u, orte = []) {
   const k = 95 / u;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const p = Pt[j * w + i], x = x0 + (i + 0.5) * u, y = y0 + (j + 0.5) * u;
-    let c = grund(p, x, y);
+    let c = grund(p, x, y, jz);
     // Felder rund um Siedlungen
     if (!p.wasser && p.h < 0.42 && p.moor < 0.12) for (const o of near) {
       const d = Math.hypot(x - o.x, y - o.y);
       if (d < o.r * 1.75 && d > o.r * 0.55) {
         const a = (o.x * 0.013) % 1.5, cx = (x - o.x) * Math.cos(a) - (y - o.y) * Math.sin(a), cy = (x - o.x) * Math.sin(a) + (y - o.y) * Math.cos(a);
         const fx = Math.floor(cx / 16), fy = Math.floor(cy / 11), r = hash2(fx + o.x | 0, fy + o.y | 0);
-        if (r < 0.78 * (1 - sstep(o.r * 1.2, o.r * 1.75, d))) { c = mix(c, PAL.feld[(r * 37 | 0) % 5], 0.85); if (((cx % 16) + 16) % 16 < u || ((cy % 11) + 11) % 11 < u * 0.7) c = mix(c, [90, 80, 50], 0.35); }
+        if (r < 0.78 * (1 - sstep(o.r * 1.2, o.r * 1.75, d))) { c = mix(c, feldFarbe(r, jz), 0.85); if (((cx % 16) + 16) % 16 < u || ((cy % 11) + 11) % 11 < u * 0.7) c = mix(c, jz === 'winter' ? [150, 165, 180] : [90, 80, 50], jz === 'winter' ? 0.25 : 0.35); }
         break;
       }
     }
@@ -202,9 +262,7 @@ export function zeichneAusschnitt(x0, y0, w, h, u, orte = []) {
     if (sl < 0) c = mix(c, [44, 62, 88], -sl * 0.45); else c = mix(c, [246, 232, 170], sl * 0.25);
     if (!p.wasser && p.wald > 0.22 && u > 1.8) {
       const t = Math.min(1, (p.wald - 0.22) * 1.7), cn = fbm(x / 9, y / 9, 2);
-      c = mix(c, p.laub > 0.5 ? (cn > 0.15 ? PAL.baum2 : PAL.baum) : (cn > 0.15 ? PAL.tanne2 : PAL.tanne), t);
-      if (cn > 0.42) c = mix(c, PAL.baumhell, 0.35 * t);
-      if (cn < -0.45) c = mix(c, [24, 38, 22], 0.4 * t);
+      c = waldFarbe(c, p, t, cn, x, y, jz);
     }
     const o4 = (j * w + i) * 4; buf[o4] = c[0] * s; buf[o4 + 1] = c[1] * s; buf[o4 + 2] = c[2] * s; buf[o4 + 3] = 255;
   }
@@ -217,26 +275,50 @@ export function zeichneAusschnitt(x0, y0, w, h, u, orte = []) {
       const p = Pt[Math.max(0, Math.min(h - 1, pj)) * w + Math.max(0, Math.min(w - 1, pi))]; if (!p || p.wasser) continue;
       let dens = p.wald; for (const o of near) if (Math.hypot(tx - o.x, ty - o.y) < o.r * 1.9) dens *= 0.1;
       if (r > dens * 0.9) {
-        if (r < 0.06 + p.wald * 0.3 && p.h < 0.42 && !p.frost) { const b = Math.max(1, Math.round(1.6 / u)); for (let jj = -b; jj <= 0; jj++) for (let ii = -b; ii <= b; ii++) if (ii * ii + (jj + b / 2) * (jj + b / 2) * 2 <= b * b + 1) put(buf, w, h, pi + ii, pj + jj, r < 0.03 ? PAL.baumhell : PAL.baum2, 0.9); }
+        if (r < 0.06 + p.wald * 0.3 && p.h < 0.42 && !p.frost) { const b = Math.max(1, Math.round(1.6 / u)), bc = busch(r, jz); for (let jj = -b; jj <= 0; jj++) for (let ii = -b; ii <= b; ii++) if (ii * ii + (jj + b / 2) * (jj + b / 2) * 2 <= b * b + 1) put(buf, w, h, pi + ii, pj + jj, jj === -b && jz === 'winter' ? SZ.schnee : bc, 0.9); }
         continue;
       }
       const tanne = p.laub < hash2(cx + 5, cy - 3), sz = Math.max(1, Math.round((tanne ? 3.2 : 2.6) / u));
-      stampTree(buf, w, h, pi, pj, sz, tanne, r);
+      stampTree(buf, w, h, pi, pj, sz, tanne, r, jz);
     }
   }
   return buf;
 }
 function put(buf, w, h, x, y, c, a = 1) { if (x < 0 || y < 0 || x >= w || y >= h) return; const o = (y * w + x) * 4; buf[o] = buf[o] * (1 - a) + c[0] * a; buf[o + 1] = buf[o + 1] * (1 - a) + c[1] * a; buf[o + 2] = buf[o + 2] * (1 - a) + c[2] * a; }
-function stampTree(buf, w, h, x, y, s, tanne, r) {
+function busch(r, jz) {
+  if (jz === 'winter') return SZ.kahl2;
+  if (jz === 'herbst') return SZ.herbst[(r * 97 | 0) % 5];
+  if (jz === 'fruehling') return r < 0.02 ? SZ.bluete[0] : r < 0.035 ? SZ.frisch : PAL.baum2;
+  return r < 0.03 ? PAL.baumhell : PAL.baum2;
+}
+function stampTree(buf, w, h, x, y, s, tanne, r, jz = 'sommer') {
+  const winter = jz === 'winter';
   // Schatten nach Südost
-  for (let j = 0; j <= s; j++) for (let i = -s; i <= s; i++) if (i * i + j * j * 2 <= s * s) put(buf, w, h, x + i + 1, y + j + 1, [20, 30, 18], 0.35);
+  for (let j = 0; j <= s; j++) for (let i = -s; i <= s; i++) if (i * i + j * j * 2 <= s * s) put(buf, w, h, x + i + 1, y + j + 1, winter ? [90, 110, 140] : [20, 30, 18], winter ? 0.3 : 0.35);
   if (tanne) {
-    for (let j = -s * 2; j <= 0; j++) { const ww = Math.round((j + s * 2) / 2); for (let i = -ww; i <= ww; i++) put(buf, w, h, x + i, y + j, i < 0 ? PAL.tanne2 : PAL.tanne); }
-  } else {
-    const c = r < 0.3 ? PAL.baum2 : PAL.baum;
-    for (let j = -s * 2; j <= 0; j++) for (let i = -s; i <= s; i++) { const dy = j + s; if (i * i + dy * dy <= s * s + 1) put(buf, w, h, x + i, y + j, (i < 0 && dy < 0) ? PAL.baumhell : c); }
-    put(buf, w, h, x, y + 1, PAL.stamm);
+    for (let j = -s * 2; j <= 0; j++) {
+      const ww = Math.round((j + s * 2) / 2);
+      for (let i = -ww; i <= ww; i++) {
+        let c = i < 0 ? PAL.tanne2 : PAL.tanne;
+        // Schnee liegt auf den oberen Kanten der Äste
+        if (winter && (i === -ww || (j + s * 2) % 3 === 0) && i <= 0) c = i < 0 ? SZ.schnee : SZ.schneeS;
+        put(buf, w, h, x + i, y + j, c);
+      }
+    }
+    return;
   }
+  if (winter) {
+    // kahler Laubbaum: Stamm und ein paar Äste, Schnee obenauf
+    for (let j = -s * 2; j <= 1; j++) put(buf, w, h, x, y + j, PAL.stamm);
+    for (let k = 1; k <= s; k++) { put(buf, w, h, x - k, y - s - k, SZ.kahl); put(buf, w, h, x + k, y - s - k + 1, SZ.kahl); if (k === s) { put(buf, w, h, x - k, y - s - k - 1, SZ.schnee); put(buf, w, h, x + k, y - s - k, SZ.schnee); } }
+    put(buf, w, h, x, y - s * 2 - 1, SZ.schnee);
+    return;
+  }
+  let c = r < 0.3 ? PAL.baum2 : PAL.baum, hell = PAL.baumhell;
+  if (jz === 'herbst') { c = SZ.herbst[(r * 53 | 0) % 5]; hell = mix(c, [240, 210, 120], 0.35); }
+  if (jz === 'fruehling') { if (r < 0.14) { c = SZ.bluete[(r * 71 | 0) % 3]; hell = SZ.bluete[1]; } else { c = mix(c, SZ.frisch, 0.3); hell = SZ.frisch; } }
+  for (let j = -s * 2; j <= 0; j++) for (let i = -s; i <= s; i++) { const dy = j + s; if (i * i + dy * dy <= s * s + 1) put(buf, w, h, x + i, y + j, (i < 0 && dy < 0) ? hell : c); }
+  put(buf, w, h, x, y + 1, PAL.stamm);
 }
 
 /* ---------- Hilfen für Wege und Ziele ---------- */

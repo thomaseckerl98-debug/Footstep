@@ -2,7 +2,7 @@
 // Gelände aus welt_gelaende.js (im Worker gerechnet), Orte als Pixel-Bilder, die mit Häusern, Mauern und Türmen wachsen,
 // Straßen, Reiche, Beziehungen, Ereignisse (Feuer, Feste, Fehden, Handelszüge) und Spieler unterwegs.
 import { WELT, BESCHRIFTUNG, ORT_ZIEL, WAELDER, MOORE, HEIDEN, GEBIRGE } from './welt_daten.js?v=1';
-import { punkt, hash2, zeichneAusschnitt } from './welt_gelaende.js?v=1';
+import { punkt, hash2, zeichneAusschnitt, jahreszeit } from './welt_gelaende.js?v=3';
 
 export const ART_NAME = { dorf: 'Dorf', stadt: 'Stadt', grossstadt: 'Großstadt', burg: 'Burg', kloster: 'Kloster', sonder: 'Ort' };
 // Sonderorte: mit Aktion (einmal pro Woche) oder reine Quest-Orte (nur der Name)
@@ -28,18 +28,28 @@ let worker = null, wid = 0; const wait = new Map();
 function startWorker() {
   if (worker !== null) return;
   try {
-    worker = new Worker(new URL('./welt_worker.js?v=1', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./welt_worker.js?v=3', import.meta.url), { type: 'module' });
     worker.onmessage = (e) => { const r = wait.get(e.data.id); wait.delete(e.data.id); r?.(e.data); };
     worker.onerror = () => { worker = false; for (const [, r] of wait) r({ fehler: 'worker' }); wait.clear(); };
   } catch { worker = false; }
 }
 function job(msg) { return new Promise((res) => { if (!worker) return res({ fehler: 'worker' }); const id = ++wid; wait.set(id, res); worker.postMessage({ ...msg, id }); }); }
-async function raster(x0, y0, w, h, u, orte) {
+async function raster(x0, y0, w, h, u, orte, jz = 'sommer') {
   startWorker();
-  if (worker) { const r = await job({ typ: 'raster', x0, y0, w, h, u, orte }); if (r.buf) return r.buf; }
+  if (worker) { const r = await job({ typ: 'raster', x0, y0, w, h, u, orte, jz }); if (r.buf) return r.buf; }
   await new Promise((r) => setTimeout(r, 0));
-  return zeichneAusschnitt(x0, y0, w, h, u, orte);
+  return zeichneAusschnitt(x0, y0, w, h, u, orte, jz);
 }
+// Winter: Schnee auf allen oberen Kanten der Ortsbilder (Dächer, Türme, Mauern)
+function winterKante(cv) {
+  const c = cv.getContext('2d'), w = cv.width, h = cv.height, d = c.getImageData(0, 0, w, h), a = d.data;
+  for (let y = h - 1; y >= 1; y--) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, o = ((y - 1) * w + x) * 4;
+    if (a[i + 3] > 200 && a[o + 3] < 60) { a[i] = 238; a[i + 1] = 243; a[i + 2] = 248; const j = i + w * 4; if (y + 1 < h && a[j + 3] > 200) { a[j] = (a[j] + 230) / 2; a[j + 1] = (a[j + 1] + 236) / 2; a[j + 2] = (a[j + 2] + 244) / 2; } }
+  }
+  c.putImageData(d, 0, 0); return cv;
+}
+function ortBildJz(o, reiche, jz) { const b = ortBild(o, reiche); if (jz === 'winter') winterKante(b.cv); return b; }
 const toCanvas = (buf, w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(buf.buffer || buf), w, h), 0, 0); return cv; };
 
 /* ───────── Orts-Bilder (1 Pixel = 1 Welteinheit) ───────── */
@@ -395,9 +405,12 @@ export class Weltkarte {
     const { data, error } = await this.db.rpc('welt_karte');
     if (error || !data) { this.el.querySelector('.wk-laden').textContent = 'Die Karte konnte nicht geladen werden.'; return; }
     const alt = this.daten; this.daten = data; this.zeit = Date.parse(data.jetzt) - Date.now();
+    const jz = jahreszeit(new Date(Date.parse(data.jetzt) || Date.now()));
+    if (this.jz && this.jz !== jz) { this.kacheln.clear(); this.queue = []; this.base = null; }
+    this.jz = jz;
     this.db.rpc('welt_unterwegs').then(({ data: u }) => { if (u) this.unterwegs = u; });
     this.byId = new Map(data.orte.map((o) => [o.id, o]));
-    for (const o of data.orte) { const k = [o.haeuser, o.mauer, o.tuerme, o.art, (o.spezial || []).join()].join('|'); if (this.bilder.get(o.id)?.k !== k) this.bilder.set(o.id, { k, ...ortBild(o, data.reiche) }); }
+    for (const o of data.orte) { const k = [o.haeuser, o.mauer, o.tuerme, o.art, (o.spezial || []).join(), jz].join('|'); if (this.bilder.get(o.id)?.k !== k) this.bilder.set(o.id, { k, ...ortBildJz(o, data.reiche, jz) }); }
     this.posCache = new Map(data.spieler.map((p) => [p.name, spielerPos(p, data.orte)]));
     const rk = data.orte.map((o) => o.reich).join() + Object.keys(data.reiche || {}).join();
     if (!alt) { this.reicheBild(); this.berechneWege(); } else if (rk !== this.reichKey) this.reicheBild();
@@ -407,7 +420,7 @@ export class Weltkarte {
   }
   ortListe() { return this.daten.orte.map((o) => ({ x: o.x, y: o.y, r: ortRadius(o) })); }
   async grundbild() {
-    const W = 1000, H = 750, buf = await raster(0, 0, W, H, 4, this.ortListe());
+    const W = 1000, H = 750, jz = this.jz, buf = await raster(0, 0, W, H, 4, this.ortListe(), jz); if (jz !== this.jz) return;
     this.base = toCanvas(buf, W, H); this.el.querySelector('.wk-laden').hidden = true;
   }
   kachel(tx, ty) {
@@ -418,8 +431,9 @@ export class Weltkarte {
   pump() {
     while (this.busy < 2 && this.queue.length) {
       const k = this.queue.pop(), [tx, ty] = k.split(',').map(Number); this.busy++;
-      raster(tx * 256, ty * 256, 256, 256, 1, this.ortListe()).then((buf) => {
-        this.busy--; this.kacheln.set(k, { cv: toCanvas(buf, 256, 256), t: performance.now() });
+      const jz = this.jz;
+      raster(tx * 256, ty * 256, 256, 256, 1, this.ortListe(), jz).then((buf) => {
+        this.busy--; if (jz === this.jz) this.kacheln.set(k, { cv: toCanvas(buf, 256, 256), t: performance.now() });
         if (this.kacheln.size > 140) { const old = [...this.kacheln.entries()].sort((a, b) => a[1].t - b[1].t).slice(0, 30); for (const [kk] of old) this.kacheln.delete(kk); }
         this.pump();
       });
@@ -798,13 +812,14 @@ export function reiseZeichner(daten) {
   const me = daten?.spieler?.find((p) => p.ich); if (!me) return null;
   const zeit = daten.jetzt ? Date.parse(daten.jetzt) - Date.now() : 0;
   let pos = spielerPos(me, daten.orte); if (!pos || !pos.unterwegs) return null;
-  const bilder = new Map(daten.orte.map((o) => [o.id, ortBild(o, daten.reiche)])), U = 1.6;
+  const jz = jahreszeit(new Date(Date.parse(daten.jetzt) || Date.now()));
+  const bilder = new Map(daten.orte.map((o) => [o.id, ortBildJz(o, daten.reiche, jz)])), U = 1.6;
   let crop = null, cx = 0, cy = 0;
   return (c, W, H, t) => {
     pos = spielerPos(me, daten.orte, Date.now() + zeit) || pos;
     if (!crop || Math.hypot(pos.x - cx, pos.y - cy) > 30) {
       cx = pos.x; cy = pos.y;
-      const x0 = cx - (W / 2) * U, y0 = cy - (H / 2) * U, buf = zeichneAusschnitt(x0, y0, W, H, U, daten.orte.map((o) => ({ x: o.x, y: o.y, r: ortRadius(o) })));
+      const x0 = cx - (W / 2) * U, y0 = cy - (H / 2) * U, buf = zeichneAusschnitt(x0, y0, W, H, U, daten.orte.map((o) => ({ x: o.x, y: o.y, r: ortRadius(o) })), jz);
       crop = { cv: toCanvas(buf, W, H), x0, y0 };
     }
     c.imageSmoothingEnabled = false; c.drawImage(crop.cv, 0, 0);
