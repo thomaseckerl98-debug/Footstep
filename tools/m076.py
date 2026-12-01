@@ -49,6 +49,9 @@ $$;
 create or replace function public.anw_artikel(p_job text) returns text language sql stable security definer set search_path = public as $$
   select case when job_weiblich(p_job) then 'eine ' else 'einen ' end || p_job;
 $$;
+create or replace function public.anw_ein(p_job text) returns text language sql stable security definer set search_path = public as $$
+  select case when job_weiblich(p_job) then 'eine ' else 'ein ' end || p_job;
+$$;
 ''')
 
 # Wo ist der Spieler gerade? (Reise-Abschnitt oder Aufenthalt)
@@ -161,11 +164,11 @@ begin
                           when 'holz' then case when aus_h > 0 then 3 when coalesce((tr->>'holz')::numeric, 0) < 0 then 2 else 1.2 end
                           when 'stein' then 1.1 when 'waren' then 0.8 when 'stimmung' then case when e.stimmung < 50 then 0.6 else 0.25 end else 0.2 end
           + case when leer then 0.5 else 0 end - 0.12 * (select count(*) from npcs o where o.village_id = p_v and o.job = j.job and o.tot_at is null)) * case when bald then 0.6 else 1 end as score,
-        case when bald then 'Sobald die ' || bn || ' steht, hätte ' || anw_artikel(j.job) || ' dort Arbeit.'
-             when leer then 'Die ' || bn || ' steht leer – ' || anw_artikel(j.job) || ' würde dort sofort arbeiten (etwa ' || round(amt * 24) || ' ' || eco_res_name(j.res) || ' am Tag).'
-             when j.res = 'nahrung' and (aus_n > 0 or coalesce((tr->>'nahrung')::numeric, 0) < 0) then 'Es fehlen Vorräte – ' || anw_artikel(j.job) || ' bringt etwa ' || round(amt * 24) || ' am Tag.'
-             when j.res = 'holz' and (aus_h > 0 or coalesce((tr->>'holz')::numeric, 0) < 0) then 'Es fehlt Brennholz – ' || anw_artikel(j.job) || ' bringt etwa ' || round(amt * 24) || ' am Tag.'
-             when j.res in ('stimmung', 'schutz') then initcap(left(anw_artikel(j.job), 1)) || substr(anw_artikel(j.job), 2) || ' tut dem Dorf gut (' || case j.res when 'stimmung' then 'Stimmung' else 'Schutz' end || ').'
+        case when bald then 'Sobald die ' || bn || ' steht, hätte ' || anw_ein(j.job) || ' dort Arbeit.'
+             when leer then 'Die ' || bn || ' steht leer – ' || anw_ein(j.job) || ' würde dort sofort arbeiten (etwa ' || round(amt * 24) || ' ' || eco_res_name(j.res) || ' am Tag).'
+             when j.res = 'nahrung' and (aus_n > 0 or coalesce((tr->>'nahrung')::numeric, 0) < 0) then 'Es fehlen Vorräte – ' || anw_ein(j.job) || ' bringt etwa ' || round(amt * 24) || ' am Tag.'
+             when j.res = 'holz' and (aus_h > 0 or coalesce((tr->>'holz')::numeric, 0) < 0) then 'Es fehlt Brennholz – ' || anw_ein(j.job) || ' bringt etwa ' || round(amt * 24) || ' am Tag.'
+             when j.res in ('stimmung', 'schutz') then initcap(left(anw_ein(j.job), 1)) || substr(anw_ein(j.job), 2) || ' tut dem Dorf gut (' || case j.res when 'stimmung' then 'Stimmung' else 'Schutz' end || ').'
              else 'Bringt etwa ' || round(amt * 24) || ' ' || eco_res_name(j.res) || ' am Tag.' end as grund
       from (
         select j0.*, j0.rate * eco_sfak(j0.saison, season) * case when j0.res in ('stimmung', 'schutz') then 0.5 else 1 end as amt,
