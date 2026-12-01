@@ -197,7 +197,7 @@ begin
         on conflict (npc_id, player_id) do update set sympathy = greatest(npc_relations.sympathy, 10), updated_at = now();
       perform fert_xp(p_uid, 'ueberreden', 3);
       if a.heim_an > now() then
-        perform hinweis_neu(p_uid, 'anwerbung', 'Gefunden: ' || nm, 'In ' || ort_name(a.fund_ort) || ' hast du ' || nm || ' gefunden, ' || anw_artikel(a.job) || '. ' || case when job_weiblich(a.job) then 'Sie' else 'Er' end || ' kommt mit dir – ihr seid gegen ' || to_char(a.heim_an at time zone 'Europe/Berlin', 'HH24:MI') || ' Uhr daheim.', jsonb_build_object('anwerbung', a.id, 'k', 'fund'));
+        perform hinweis_neu(p_uid, 'info', 'Gefunden: ' || nm, 'In ' || ort_name(a.fund_ort) || ' hast du ' || nm || ' gefunden, ' || anw_artikel(a.job) || '. ' || case when job_weiblich(a.job) then 'Sie' else 'Er' end || ' kommt mit dir – ihr seid gegen ' || to_char(a.heim_an at time zone 'Europe/Berlin', 'HH24:MI') || ' Uhr daheim.', jsonb_build_object('anwerbung', a.id, 'k', 'fund'));
       end if;
     end if;
     if a.heim_an <= now() then
@@ -209,7 +209,7 @@ begin
         nm := (select name from npcs where id = a.npc_id);
         insert into npc_memories (npc_id, player_id, kind, text, sympathy_delta) values (a.npc_id, p_uid, 'gespraech', coalesce(prof.character_name, 'Jemand') || ' hat mich in ' || ort_name(a.fund_ort) || ' angeworben. Jetzt lebe ich hier.', 4);
         update anwerbungen set status = 'fertig', ergebnis = nm || ' (' || a.job || ') aus ' || ort_name(a.fund_ort) || ' lebt jetzt bei euch.' where id = a.id;
-        perform hinweis_neu(p_uid, 'anwerbung', nm || ' ist angekommen', nm || ' (' || a.job || ') aus ' || ort_name(a.fund_ort) || ' zieht bei euch ein.', jsonb_build_object('anwerbung', a.id, 'k', 'da'));
+        perform hinweis_neu(p_uid, 'info', nm || ' ist angekommen', nm || ' (' || a.job || ') aus ' || ort_name(a.fund_ort) || ' zieht bei euch ein.', jsonb_build_object('anwerbung', a.id, 'k', 'da'));
       else
         update anwerbungen set status = 'abgebrochen', ergebnis = coalesce(ergebnis, 'Die Suche wurde abgebrochen.') where id = a.id;
       end if;
