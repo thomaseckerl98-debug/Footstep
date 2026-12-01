@@ -1465,7 +1465,7 @@ function renderBeschaeftigung(wrap) {
     box.innerHTML = ''; if (error || !b) { box.append(p('Konnte nicht geladen werden.', 'error')); return; }
     if (b.fertig) showFeierabend(b.fertig);
     setBesch(b.aktiv);
-    box.append(p('Keine Lust auf Geschichten? Dann pack im Dorf mit an oder übe etwas – 1 bis 12 Stunden lang. Dein Charakter ist in der Zeit beschäftigt und im Dorf zu sehen. Du kannst jederzeit aufhören und bekommst, was du bis dahin geschafft hast. Wer etwas oft tut, wird darin besser.', 'brett-hinweis small'));
+    box.append(p('Keine Lust auf Geschichten? Dann pack im Dorf mit an oder übe etwas. Dein Charakter bleibt bis zu 15 Stunden dabei, ist so lange beschäftigt und im Dorf zu sehen. Du kannst jederzeit aufhören und bekommst Erfahrung und Ertrag für die Zeit bis dahin. Wer etwas oft tut, wird darin besser.', 'brett-hinweis small'));
     if (b.aktiv) {
       const z = zettel('besch-aktiv', -0.4), ab = new Date(b.aktiv.start).getTime(), bis = new Date(b.aktiv.bis).getTime();
       z.innerHTML = `<b>${esc(b.aktiv.name)}</b><p class="small">Du ${esc(b.aktiv.taetigkeit)} – bis gegen ${clock(b.aktiv.bis)} Uhr.</p><div class="besch-bar"><span></span></div><p class="small muted besch-rest"></p>`;
@@ -1487,14 +1487,12 @@ function renderBeschaeftigung(wrap) {
       const ert = Object.entries(a.ertrag || {}).map(([k, v]) => k === 'bau' ? `${String(v).replace('.', ',')} Bauarbeit` : `${String(v).replace('.', ',')} ${RES_NAME[k] || k}`).join(' und ');
       z.innerHTML = `<b>${esc(a.name)}</b><p class="small">${esc(a.text)}</p>${ert ? `<p class="small besch-ertrag">Bringt dem Dorf etwa <b>${esc(ert)}</b> pro Stunde${a.bonus ? ` (inkl. +${a.bonus} % durch deine Übung)` : ''}.</p>` : ''}<p class="small muted">Übt: ${a.fert.map((f) => `${esc(FERT_NAME(f))} (${esc(FERT_STUFE[b.fertigkeiten[f]?.stufe || 0])})`).join(', ')}</p>`;
       if (!b.aktiv && b.frei) {
-        const sel = document.createElement('select'); sel.className = 'besch-std';
-        for (const h of [1, 2, 3, 4, 6, 8, 10, 12]) { const op = document.createElement('option'); op.value = h; op.textContent = h + (h === 1 ? ' Stunde' : ' Stunden'); if (h === 3) op.selected = true; sel.append(op); }
         const msg = p('', 'small error');
-        z.append(row(sel, btn('Loslegen', true, async () => {
+        z.append(row(btn('Loslegen', true, async () => {
           if (!imDorf()) return;
-          const { error: e } = await db.rpc('beschaeftigung_start', { p_art: a.id, p_stunden: +sel.value });
+          const { error: e } = await db.rpc('beschaeftigung_start', { p_art: a.id });
           if (e) { msg.textContent = e.message; return; }
-          toast(`<b>${esc(a.name)}</b> – bis gegen ${clock(new Date(Date.now() + sel.value * 3600e3).toISOString())} Uhr.`); beschCheck(); renderPanel('training');
+          toast(`<b>${esc(a.name)}</b> – höchstens bis ${clock(new Date(Date.now() + 15 * 3600e3).toISOString())} Uhr. Aufhören kannst du jederzeit.`); beschCheck(); renderPanel('training');
         })), msg);
       }
       g.append(z);
