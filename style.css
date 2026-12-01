@@ -1049,3 +1049,11 @@ b.neg { color: #ff8a6a; }
 .dl-opt.gilde .tag { color: #c8a8f0; }
 .besch-ertrag { color: #5a7a2a; }
 .besch-ertrag b { color: #3f6b1c; }
+/* Anwerbung */
+.anw-gesucht { margin-bottom: 5px; }
+.anw-wahl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.anw-wahl .px-select { flex: 1; min-width: 200px; font: inherit; font-size: .9rem; padding: .3rem .4rem; background: #2a221a; color: #f1e6cc; border: 2px solid #5a4630; border-radius: 4px; }
+.anw-aktiv .anw-stationen { margin: 6px 0 8px 1.1em; padding: 0; }
+.anw-stationen li.niemand { opacity: .7; }
+.anw-stationen li.gefunden { color: #9fd17a; font-weight: bold; }
+.anw-stationen li.sucht { color: #e8c877; }

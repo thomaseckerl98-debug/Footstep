@@ -401,9 +401,10 @@ async function renderBauen(box) {
 }
 async function renderBewohner(box) {
   box.append(p('…', 'small muted'));
-  const { data: g, error } = await db.rpc('dorf_gaeste');
+  const [{ data: g, error }, { data: aw }] = await Promise.all([db.rpc('dorf_gaeste'), db.rpc('anwerbung_info')]);
   box.innerHTML = ''; if (error || !g) { box.append(p(error?.message || 'Gerade nicht erreichbar.', 'error')); return; }
   box.append(p(`Im Dorf leben ${g.bewohner} Leute, Wohnraum gibt es für ${g.wohnraum}. ${g.bewohner > g.wohnraum ? 'Es ist zu eng – das drückt auf die Stimmung. Ein Wohnhaus oder eine Hütte schafft Platz.' : g.bewohner === g.wohnraum ? 'Alle Betten sind belegt.' : 'Es ist noch Platz.'}`, 'small'));
+  if (aw) renderAnwerbung(box, aw);
   box.append(h3('Heute bei euch zu Gast'));
   box.append(p('Wanderer, die heute durchs Dorf ziehen. Wer dich mag, wer hier Arbeit findet und wem das Dorf gefällt, bleibt eher. Du kannst jeden alle drei Tage fragen.', 'small muted'));
   if (!g.gaeste.length) box.append(p('Heute ist niemand auf der Durchreise.', 'small muted'));
@@ -428,6 +429,55 @@ async function renderBewohner(box) {
   box.append(h3('Wer bei euch lebt'));
   box.append(p('Alle Bewohner mit Stimmung und Erinnerungen findest du unter Diplomatie → Dorfbewohner. Neue Familien, die von selbst kommen, bitten am Aushang um Aufnahme – dort entscheidest du als Dorfmeister.', 'small muted'));
   box.append(row(btn('Dorfbewohner', false, () => { diplReiter = 'leute'; openMenu('diplomatie'); }), btn('Zum Aushang', false, () => openMenu('quests'))));
+}
+const ANW_GRUPPE = { nahrung: 'Vorräte', holz: 'Holz', stein: 'Stein', waren: 'Werkzeug und Waren', stimmung: 'Stimmung', schutz: 'Schutz' };
+function renderAnwerbung(box, a) {
+  const neu = () => { box.innerHTML = ''; renderBewohner(box); };
+  const los = async (job) => {
+    const { data: r, error: e } = await db.rpc('anwerbung_start', { p_job: job });
+    if (e) return toast(esc(e.message), 7000);
+    toast(esc(r.text), 9000); await loadAmt(false); neu();
+  };
+  box.append(h3('Gesucht im Dorf'));
+  if (!a.gesucht?.length) box.append(p('Gerade fehlt niemand Bestimmtes.', 'small muted'));
+  else box.append(p('Diese Leute würden euch gerade am meisten helfen:', 'small muted'));
+  for (const x of a.gesucht || []) {
+    const z = document.createElement('div'); z.className = 'bau-option anw-gesucht';
+    z.innerHTML = `<div class="bau-info"><b>${esc(x.job)}</b><span class="small">${esc(x.grund)}</span></div>`;
+    const b = btn('Suchen gehen', false, () => los(x.job)); b.disabled = !!a.aktiv || !a.darf; if (!a.darf) b.title = 'Nur der Dorfmeister oder wer sehr angesehen ist (Ansehen 70)';
+    z.append(b); box.append(z);
+  }
+  box.append(h3('Anwerbereise'));
+  if (a.aktiv) {
+    const k = a.aktiv, c = document.createElement('div'); c.className = 'bau-box anw-aktiv';
+    const l = k.lage || {};
+    const wann = k.heim_an ? `Daheim gegen ${clock(k.heim_an)} Uhr.` : l.art === 'ort' ? `Zieht gegen ${clock(l.bis)} Uhr weiter.` : `Ankunft gegen ${clock(l.bis)} Uhr.`;
+    c.innerHTML = `<b>${esc(k.titel)}</b><span class="small">${esc(wann)} Unterwegs seit ${clock(k.start)} Uhr.</span>`;
+    const ul = document.createElement('ul'); ul.className = 'small anw-stationen';
+    ul.innerHTML = (k.stationen || []).map((s) => `<li class="${s.ergebnis}">${esc(s.ort)} – ${s.ergebnis === 'gefunden' ? 'gefunden!' : s.ergebnis === 'sucht' ? 'hört sich gerade um …' : 'niemand Passendes'}</li>`).join('') || '<li>Noch auf dem Weg zum ersten Ort.</li>';
+    c.append(ul);
+    const knoepfe = [btn('Auf der Karte', false, () => openMenu('karte'))];
+    if (k.abbrechbar) knoepfe.push(btn('Suche abbrechen', false, async () => { const { data: r, error: e } = await db.rpc('anwerbung_abbrechen'); if (e) return toast(esc(e.message), 6000); toast(esc(r.text), 7000); await loadAmt(false); neu(); }));
+    c.append(row(...knoepfe)); box.append(c);
+    return;
+  }
+  if (a.letzte?.ergebnis) box.append(p(a.letzte.ergebnis, 'small ' + (a.letzte.status === 'fertig' ? 'ok' : 'muted')));
+  box.append(p('Zieh selbst von Ort zu Ort und hör dich nach einem bestimmten Beruf um. In großen Städten findet man eher jemanden als in kleinen Weilern. Spätestens nach einem Tag hast du jemanden – meist schon nach ein paar Stunden. Solange bist du unterwegs und kannst im Dorf nichts tun.', 'small muted'));
+  const z = document.createElement('div'); z.className = 'anw-wahl';
+  const sel = document.createElement('select'); sel.className = 'px-select';
+  const gruppen = {};
+  for (const b of a.berufe || []) (gruppen[b.res] ||= []).push(b);
+  const empf = new Set((a.gesucht || []).map((x) => x.job));
+  for (const [res, liste] of Object.entries(gruppen)) {
+    const og = document.createElement('optgroup'); og.label = ANW_GRUPPE[res] || res;
+    for (const b of liste) { const o = document.createElement('option'); o.value = b.job; o.textContent = `${b.job}${empf.has(b.job) ? ' ★' : ''}${b.gebaeude ? (b.arbeit ? ` · ${b.gebaeude} vorhanden` : ` · bräuchte ${b.gebaeude}`) : ''}`; og.append(o); }
+    sel.append(og);
+  }
+  if (a.gesucht?.[0]) sel.value = a.gesucht[0].job;
+  const b = btn('Losziehen', true, () => los(sel.value)); b.disabled = !a.darf;
+  z.append(sel, b); box.append(z);
+  if (!a.darf) box.append(p('Leute anwerben darf der Dorfmeister – oder wer im Dorf sehr angesehen ist (Ansehen 70).', 'small muted'));
+  else if (a.bewohner > a.wohnraum) box.append(p('Es ist schon eng. Ein Neuer drückt die Stimmung, bis neuer Wohnraum steht.', 'small fh-warn'));
 }
 const ARBEITSTAG = [['holz', 'Holz schlagen', 'Das halbe Dorf zieht mit Äxten in den Wald. Viel Holz, kostet Vorräte, alle sind müde (Stimmung −2).'],
   ['stein', 'Steine brechen', 'Mit Hacken und Keilen an den Hang. Stein, kostet Vorräte (Stimmung −3).'],
@@ -1490,6 +1540,11 @@ function setUnterwegs(neu) {
   } else if (u.zustand === 'ort') {
     b.innerHTML = `<span class="ub-label">In der Fremde</span><b>${esc(u.ort_name)}</b><span class="small">Dein Platz im Dorf ist leer, bis du zurückkehrst.</span>`;
     b.append(btn('Ort ansehen', true, () => openOrt()));
+  } else if (u.zustand === 'suche') {
+    const wann = u.heimweg || u.gefunden ? `Daheim gegen ${clock(u.heim_an)} Uhr` : u.reist ? `Ankunft gegen ${clock(u.bis)} Uhr` : `Weiter gegen ${clock(u.bis)} Uhr`;
+    b.innerHTML = `<span class="ub-label">Anwerbereise</span><b>${esc(u.titel)}</b><span class="small">${wann}</span>`;
+    b.append(btn('Karte', false, () => openMenu('karte')), btn('Stand', true, () => { dorfReiter = 'bewohner'; openMenu('dorf'); }));
+    clearTimeout(window.__ubSuche); const ms = new Date(u.bis) - Date.now(); if (ms > 0 && ms < 864e5) window.__ubSuche = setTimeout(() => loadAmt(false), ms + 4000);
   } else if (u.zustand === 'wahl') {
     b.innerHTML = `<span class="ub-label">Reise zu Ende</span><b>${esc(u.titel)}</b><span class="small">Wohin jetzt? Heim, bleiben oder weiterziehen.</span>`;
     b.append(btn('Weg wählen', true, () => resumeQuest(u.run)));
