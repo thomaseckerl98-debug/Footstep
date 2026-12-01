@@ -337,7 +337,7 @@ async function renderBauen(box) {
   else vt += ' Das Dorf versorgt sich gerade selbst.';
   vs.append(p(vt, 'small muted'));
   for (const h of d.helfer || []) vs.append(p(`${h.name} (${h.beruf}) hat keine eigene Werkstatt und hilft solange in der ${h.hilft} aus.`, 'small muted'));
-  if (d.eigene?.ertrag && Object.keys(d.eigene.ertrag).length) vs.append(p(`Deine Arbeit „${d.eigene.name}“ bringt zum Feierabend (${whenText(d.eigene.bis)}) ${Object.entries(d.eigene.ertrag).map(([k, v]) => '+' + v + ' ' + RES_NAME[k]).join(', ')} ins Lager – das steht noch nicht in „am Tag“.`, 'small ok'));
+  if (d.eigene?.ertrag && Object.keys(d.eigene.ertrag).length) vs.append(p(`Deine Arbeit „${d.eigene.name}“ bringt zum Feierabend gegen ${clock(d.eigene.bis)} Uhr ${Object.entries(d.eigene.ertrag).map(([k, v]) => '+' + v + ' ' + RES_NAME[k]).join(', ')} ins Lager – das steht noch nicht in „am Tag“.`, 'small ok'));
   box.append(vs);
   // Im Bau
   box.append(h3('Gerade im Bau'));
@@ -354,7 +354,7 @@ async function renderBauen(box) {
   const mitEigener = (q, i) => { const f = q.fehlt || {}, e = d.eigene?.ertrag || {}; if (i !== 0 || !Object.keys(f).length) return false; return Object.entries(f).every(([k, v]) => (e[k] || 0) >= v); };
   d.liste.forEach((q, i) => {
     const z = document.createElement('div'); z.className = 'bau-auftrag' + (i === 0 ? ' erster' : '');
-    z.innerHTML = `<span class="bau-nr">${i + 1}</span><div class="bau-info"><b>${esc(q.art === 'ausbau' ? q.name + ' ausbauen (Stufe ' + q.stufe + ')' : q.name)}</b><span class="small">${esc(kostenText(q.kosten, q.fehlt))}</span><span class="small ${Object.keys(q.fehlt || {}).length ? 'warn' : 'ok'}">${esc(etaText(q.eta_h))}</span>${mitEigener(q, i) ? `<span class="small ok">Mit deiner Arbeit beisammen: ${esc(whenText(d.eigene.bis))}</span>` : ''}${q.vom_meister ? '' : '<span class="small muted">vom Rat geplant</span>'}</div>`;
+    z.innerHTML = `<span class="bau-nr">${i + 1}</span><div class="bau-info"><b>${esc(q.art === 'ausbau' ? q.name + ' ausbauen (Stufe ' + q.stufe + ')' : q.name)}</b><span class="small">${esc(kostenText(q.kosten, q.fehlt))}</span>${mitEigener(q, i) ? `<span class="small ok">Mit deiner Arbeit gegen ${clock(d.eigene.bis)} Uhr beisammen</span>` : `<span class="small ${Object.keys(q.fehlt || {}).length ? 'warn' : 'ok'}">${esc(etaText(q.eta_h))}</span>`}${q.vom_meister ? '' : '<span class="small muted">vom Rat geplant</span>'}</div>`;
     if (d.meister) {
       const k = document.createElement('div'); k.className = 'bau-knoepfe';
       const hoch = btn('▲', false, () => tu('dorf_bau_aendern', { p_id: q.id, p_aktion: 'hoch' })); hoch.title = 'Nach vorn'; hoch.disabled = i === 0;
