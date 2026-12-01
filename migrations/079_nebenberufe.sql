@@ -75,7 +75,7 @@ do $p$ declare d text; begin
       else namt := jn.rate * nfac * eco_sfak(jn.saison, p_season) * 0.15 * nw * (1 + coalesce((bon->>jn.res)::numeric, 0)); end if;
       if jn.res = 'holz' then ph := ph + namt; elsif jn.res = 'stein' then ps := ps + namt; elsif jn.res = 'nahrung' then pn := pn + namt; elsif jn.res = 'waren' then pw := pw + namt;
       elsif jn.res = 'stimmung' then stim := stim + namt; elsif jn.res = 'schutz' then schutz := schutz + namt; end if;
-      ph := ph - jn.holz_verbrauch * 0.15 * nw; bau := bau + jn.bau * 0.15;
+      ph := ph - jn.holz_verbrauch * 0.15 * nw; bau := bau + jn.bau * 0.05;
       neben := jsonb_set(neben, array[jn.res], to_jsonb(round(coalesce((neben->>jn.res)::numeric, 0) + namt, 4)));
     end loop;$n2$ in d) = 0 then
     if position($o2$for n in select id, job, name from npcs where village_id = p_v loop
@@ -92,7 +92,7 @@ do $p$ declare d text; begin
       else namt := jn.rate * nfac * eco_sfak(jn.saison, p_season) * 0.15 * nw * (1 + coalesce((bon->>jn.res)::numeric, 0)); end if;
       if jn.res = 'holz' then ph := ph + namt; elsif jn.res = 'stein' then ps := ps + namt; elsif jn.res = 'nahrung' then pn := pn + namt; elsif jn.res = 'waren' then pw := pw + namt;
       elsif jn.res = 'stimmung' then stim := stim + namt; elsif jn.res = 'schutz' then schutz := schutz + namt; end if;
-      ph := ph - jn.holz_verbrauch * 0.15 * nw; bau := bau + jn.bau * 0.15;
+      ph := ph - jn.holz_verbrauch * 0.15 * nw; bau := bau + jn.bau * 0.05;
       neben := jsonb_set(neben, array[jn.res], to_jsonb(round(coalesce((neben->>jn.res)::numeric, 0) + namt, 4)));
     end loop;$n2$);
   end if;
