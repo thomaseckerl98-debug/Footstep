@@ -1476,7 +1476,7 @@ function fertigkeitenListe(f, segen = []) {
   const bisTxt = (t) => new Date(t).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
   d.innerHTML = `<h4>Deine Fertigkeiten</h4><p class="small muted">Steigen beim Üben und vor allem in Quests, Gildenaufträgen und Schlachten. Ab „Anfänger“ +1 auf Proben, ab „Erfahren“ +2, ab „Meister“ +3. Waffenübung macht dich im Kampf stärker.</p>
     ${(segen || []).length ? `<div class="fert-segen"><b>Segen aktiv – doppelte Erfahrung</b>${segen.map((x) => `<div class="small"><span class="segen-x">×2</span> ${esc(x.titel)}: ${esc((x.skills || []).map(FERT_NAME).join(', '))} <span class="muted">bis ${esc(bisTxt(x.bis))} Uhr</span></div>`).join('')}<p class="small muted">Gilt für Quests, Gilde und Kämpfe, nicht fürs Üben.</p></div>` : ''}
-    <ul>${FERT_IDS.map((id) => { const x = f[id] || { xp: 0, stufe: 0 }; const prev = 3 * x.stufe * (x.stufe + 1), nxt = 3 * (x.stufe + 1) * (x.stufe + 2); const t = x.stufe >= 6 ? 1 : (x.xp - prev) / (nxt - prev);
+    <ul>${FERT_IDS.map((id) => { const x = f[id] || { xp: 0, stufe: 0 }; const ST = [0, 40, 120, 260, 480, 800, 1400], prev = ST[x.stufe] || 0, nxt = ST[x.stufe + 1] || 1400; const t = x.stufe >= 6 ? 1 : (x.xp - prev) / (nxt - prev);
       return `<li${sg[id] ? ' class="hat-segen"' : ''}><span>${esc(FERT_NAME(id))}${sg[id] ? ` <span class="segen-x" title="Doppelte Erfahrung bis ${esc(bisTxt(sg[id]))} Uhr">×2</span>` : ''}</span><span class="fert-stufe">${esc(FERT_STUFE[x.stufe] || '')}</span><span class="fert-bar"><i style="width:${Math.round(Math.max(0, Math.min(1, t)) * 100)}%"></i></span></li>`; }).join('')}</ul>`;
   return d;
 }
