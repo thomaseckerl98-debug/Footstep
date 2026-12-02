@@ -6,6 +6,18 @@ const PAL = {
   u: '#5a88b8', x: '#b04a32', X: '#7a2e20', k: '#b8bcc4', K: '#6a6e78', t: '#5a3e28',
 };
 export const ICONS = {
+  bauen: [
+    '................', '..oooooo........', '.okkkkKko.......', '.okKkkkKko......', '..oooooKKo......', '......oKKo......',
+    '.......ott......', '.......otbo.....', '........otbo....', '.........otbo...', '..........otbo..', '...........otbo.',
+    '............oto.', '.............o..', '..oooooooooooo..', '................'],
+  rat: [
+    '................', '.......oo.......', '......oggo......', '.....ogGGgo.....', '....oxxxxxxo....', '....oxXxxXxo....',
+    '....oxxxxxxo....', '....oxXxxXxo....', '....oxxxxxxo....', '.....oxxxxo.....', '......oxxo......', '.......oo.......',
+    '.......ot.......', '.......ot.......', '.....oooooo.....', '................'],
+  lager: [
+    '................', '................', '...oooooooooo...', '..obbbbbbbbbbo..', '..obBbbbbbbBbo..', '..oooooooooooo..',
+    '..obbbbbbbbbbo..', '..obBbbbbbbBbo..', '..oooooooooooo..', '..obbbbbbbbbbo..', '..obBbbbbbbBbo..', '..oooooooooooo..',
+    '...ot......to...', '...oo......oo...', '................', '................'],
   dorf: [
     '................', '.......oo.......', '......orro......', '.....orrRro.....', '....orrrrrro....', '...orRrrrrRro...',
     '..orrrrrrrrrro..', '.oooooooooooooo.', '..owwwwwwwwwwo..', '..owyywddwyywo..', '..owyywddwyywo..', '..owwwwddwwwwo..',

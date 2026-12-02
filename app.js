@@ -10,10 +10,10 @@ import { landFor, LAND_IDS, LAND_NAMES } from './game/lands.js?v=1';
 import { POSES, POSE_NAMES } from './game/hero.js?v=1';
 import { setMood } from './game/core.js?v=1';
 import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=4';
-import { drawIcon } from './game/icons.js?v=5';
+import { drawIcon } from './game/icons.js?v=6';
 import { SW, SH } from './game/chars.js?v=4';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=3';
-import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=21';
+import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=22';
 import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=15';
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
@@ -304,15 +304,26 @@ function renderFuehrung(body) {
 let dorfReiter = 'uebersicht', dorfZeig = () => {};
 function renderDorf(body) {
   const meister = !!amt?.amt?.ich;
-  body.append(p(village ? village.village_name : 'Dein Dorf'));
-  const tabs = document.createElement('div'); tabs.className = 'dipl-tabs dorf-tabs'; body.append(tabs);
+  const kopf = document.createElement('div'); kopf.className = 'dorf-kopf';
+  kopf.innerHTML = `<b>${esc(village ? village.village_name : 'Dein Dorf')}</b><span>${meister ? 'Du bist Dorfmeister' : amt?.amt?.vorsteher ? esc(amt.amt.vorsteher) + ' führt das Dorf' : ''}</span>`;
+  body.append(kopf);
+  const tabs = document.createElement('div'); tabs.className = 'dorf-tabs2'; body.append(tabs);
+  const unter = document.createElement('p'); unter.className = 'dorf-unter small muted'; body.append(unter);
   const inhalt = document.createElement('div'); body.append(inhalt);
-  const R = [['uebersicht', 'Übersicht'], ['bauen', 'Bauen'], ['bewohner', 'Bewohner'], ['rat', meister ? 'Rat' : 'Führung']];
+  const R = [['uebersicht', 'Übersicht', 'dorf', 'Wie es dem Dorf geht und was du gerade tun kannst.'],
+    ['bauen', 'Bauen', 'bauen', meister ? 'Lager, Bauliste und neue Bauaufträge – du bestimmst, was entsteht.' : 'Lager, was gebaut wird und was du vorschlagen kannst.'],
+    ['bewohner', 'Bewohner', 'bewohner', 'Wer hier lebt, wer gebraucht wird, Gäste einladen und Leute anwerben.'],
+    ['rat', meister ? 'Rat' : 'Führung', 'rat', meister ? 'Schwerpunkt, Arbeitstag und Aushänge – deine Werkzeuge als Dorfmeister.' : 'Wer das Dorf führt und wie du selbst Dorfmeister wirst.']];
   dorfZeig = (id) => {
     dorfReiter = id; tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.r === id)); inhalt.innerHTML = '';
+    unter.textContent = (R.find((x) => x[0] === id) || R[0])[3];
     if (id === 'bauen') renderBauen(inhalt); else if (id === 'bewohner') renderBewohner(inhalt); else if (id === 'rat') renderRat(inhalt); else renderDorfUebersicht(inhalt);
   };
-  for (const [id, name] of R) { const b = btn(name, false, () => dorfZeig(id)); b.dataset.r = id; tabs.append(b); }
+  for (const [id, name, ic] of R) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.r = id; b.className = 'dorf-tab';
+    const cv = document.createElement('canvas'); drawIcon(cv, ic, false, 2); b.append(cv, Object.assign(document.createElement('span'), { textContent: name }));
+    b.onclick = () => dorfZeig(id); tabs.append(b);
+  }
   dorfZeig(dorfReiter);
 }
 const RES_NAME = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Vorräte' };
@@ -506,6 +517,36 @@ function renderDorfUebersicht(body) {
   const D = villageState?.dorf;
   if (!D) { body.append(p('Einen Moment – das Dorf wird gerade erfasst …', 'muted small')); return; }
   body.append(p(`${SEASON_DE[D.jahreszeit] || ''} · Die Stimmung ist ${D.stimmung}.`, 'small muted'));
+  // Lager auf einen Blick
+  const lager = document.createElement('div'); lager.className = 'ue-lager'; body.append(lager);
+  // Was du tun kannst
+  body.append(h3('Was du hier tun kannst'));
+  const kacheln = document.createElement('div'); kacheln.className = 'ue-kacheln'; body.append(kacheln);
+  const kachel = (ic, titel, text, knopf, onclick, warn) => {
+    const k = document.createElement('button'); k.type = 'button'; k.className = 'ue-kachel' + (warn ? ' warn' : '');
+    const cv = document.createElement('canvas'); drawIcon(cv, ic, false, 2);
+    k.append(cv); const t = document.createElement('div'); t.innerHTML = `<b>${esc(titel)}</b><span>${esc(text)}</span><i>${esc(knopf)} ›</i>`; k.append(t);
+    k.onclick = onclick; kacheln.append(k); return k;
+  };
+  Promise.all([db.rpc('dorf_bauliste'), db.rpc('anwerbung_info'), db.rpc('beschaeftigung_status')]).then(([{ data: d }, { data: aw }, { data: be }]) => {
+    if (!lager.isConnected) return;
+    if (d) for (const k of ['holz', 'stein', 'waren', 'nahrung']) {
+      const v = d.res?.[k] || 0, cap = d.cap?.[k] || 1, t = d.pro_tag?.[k] || 0;
+      const c = document.createElement('div'); c.className = 'ue-res';
+      c.innerHTML = `<span>${RES_NAME[k]}</span><b>${Math.floor(v)}<small> / ${cap}</small></b><div class="bar"><span style="width:${Math.min(100, (v / cap) * 100)}%"></span></div><em class="${t < 0 ? 'bad' : 'ok'}">${t >= 0 ? '+' : ''}${String(t).replace('.', ',')} am Tag</em>`;
+      lager.append(c);
+    }
+    const meister = !!amt?.amt?.ich;
+    const liste_n = d?.liste?.length || 0;
+    kachel('bauen', meister ? 'Bauaufträge erteilen' : 'Bauen & vorschlagen',
+      d?.bau ? `Im Bau: ${d.bau.name} (${Math.round((d.bau.fortschritt || 0) * 100)} %)${liste_n ? ` · ${liste_n} auf der Bauliste` : ''}` : liste_n ? `${liste_n} Auftrag${liste_n > 1 ? 'e' : ''} warten auf Material` : 'Gerade wird nichts gebaut – such etwas aus.',
+      'Zum Bauen', () => dorfZeig('bauen'), !d?.bau && !liste_n && meister);
+    const ges = aw?.gesucht?.[0];
+    kachel('bewohner', 'Bewohner & Anwerben', `${aw?.bewohner ?? '?'} Leute, ${aw?.wohnraum ?? '?'} Betten${ges ? ` · gesucht: ${ges.job}` : ''}${aw?.aktiv ? ' · du bist auf Anwerbereise' : ''}`, 'Zu den Bewohnern', () => dorfZeig('bewohner'), (aw?.bewohner || 0) > (aw?.wohnraum || 0));
+    if (meister) kachel('rat', 'Arbeitstag ausrufen', d?.arbeitstag_ab ? `Wieder ${whenText(d.arbeitstag_ab)}.` : 'Heute möglich: Das ganze Dorf hilft einen Tag lang bei einer Sache.', 'Zum Rat', () => dorfZeig('rat'), !d?.arbeitstag_ab);
+    if (amt?.offen?.length) kachel('quests', 'Aushänge entscheiden', `${amt.offen.length} ${amt.offen.length === 1 ? 'Aushang wartet' : 'Aushänge warten'} am Brett auf dich.`, 'Zum Brett', () => openMenu('quests'), true);
+    kachel('training', be?.aktiv ? 'Du bist beschäftigt' : 'Selbst mit anpacken', be?.aktiv ? `${be.aktiv.name} – bis gegen ${clock(be.aktiv.bis)} Uhr.` : 'Holz schlagen, Steine brechen, auf den Feldern helfen – bringt dem Dorf Rohstoffe und dir Übung.', 'Zum Üben', () => openMenu('training'));
+  });
   // Baustelle
   body.append(h3('Gerade im Bau'));
   if (D.bau) {
@@ -525,11 +566,11 @@ function renderDorfUebersicht(body) {
     body.append(p(pl.grund || '', 'small muted'));
     body.append(p(pl.fehlt?.length ? `Es fehlt noch an ${liste(pl.fehlt)}.` : 'Das Material liegt bereit – es geht los, sobald die Baustelle frei ist.', 'small'));
   }
-  body.append(row(btn(amt?.amt?.ich ? 'Bauliste und Bauaufträge' : 'Was gebaut werden könnte', false, () => dorfZeig('bauen'))));
   // Ampeln
   body.append(h3('Wie es dem Dorf geht'));
   const ul = document.createElement('ul'); ul.className = 'ampel-list'; body.append(ul);
-  for (const a of D.ampeln || []) { const li = document.createElement('li'); li.innerHTML = `<div><b>${esc(a.name)}:</b> ${esc(a.menge || '')}<br><span class="small">${esc(a.text)}</span></div>`; ul.append(li); }
+  ul.classList.add('ampel-grid');
+  for (const a of D.ampeln || []) { const li = document.createElement('li'); li.className = 'a-' + (a.ampel || 'gruen'); li.innerHTML = `<i class="dot"></i><div><b>${esc(a.name)}</b><br><span class="small">${esc(a.text)}</span></div>`; ul.append(li); }
   // Güter
   body.append(h3('Was es bei uns gibt'));
   for (const [kat, name] of [['essen', 'Essen und Vorräte'], ['bau', 'Baumaterial'], ['handwerk', 'Handwerk']]) {
@@ -542,7 +583,8 @@ function renderDorfUebersicht(body) {
   // Chronik
   body.append(h3('Dorfchronik'));
   const cl = document.createElement('ul'); cl.className = 'journal'; body.append(cl);
-  for (const e of D.chronik || []) { const li = document.createElement('li'); li.innerHTML = `<span class="small muted">${esc(agoText(e.at))}</span><br><span class="small">${esc(e.text)}</span>`; cl.append(li); }
+  (D.chronik || []).forEach((e, i) => { const li = document.createElement('li'); li.innerHTML = `<span class="small muted">${esc(agoText(e.at))}</span><br><span class="small">${esc(e.text)}</span>`; if (i >= 5) li.hidden = true; cl.append(li); });
+  if ((D.chronik || []).length > 5) { const mb = btn('Ältere Einträge zeigen', false, () => { cl.querySelectorAll('li[hidden]').forEach((li) => { li.hidden = false; }); mb.remove(); }); body.append(row(mb)); }
   // Ansicht und Testwerkzeuge
   const det = document.createElement('details'); det.className = 'kat'; const sum = document.createElement('summary'); sum.textContent = 'Ansicht und Testwerkzeuge'; det.append(sum); body.append(det);
   det.append(h3('Ansicht'));
@@ -1574,7 +1616,7 @@ async function pruefeHochzeit(sofort = false) {
   if (!sofort && Date.now() - hzAt < 120000) return; hzAt = Date.now();
   const { data: st, error } = await db.rpc('hochzeit_status');
   let band = $('hz-band');
-  if (error || !st || (st.phase === 'vorbei' && !st.umzug)) { band?.remove(); hzStand = null; return; }
+  if (error || !st || typeof st !== 'object' || !st.a || (st.phase === 'vorbei' && !st.umzug)) { band?.remove(); hzStand = null; return; }
   hzStand = st; st.ich = village?.character_name || me?.name;
   if (!band) { band = document.createElement('button'); band.id = 'hz-band'; document.body.append(band); }
   band.className = 'hz-band ' + st.phase;
