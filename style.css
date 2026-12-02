@@ -1141,3 +1141,9 @@ b.neg { color: #ff8a6a; }
 .ampel-grid .dot { width: 10px; height: 10px; flex: none; margin-top: 4px; border-radius: 50%; background: #7ac05a; box-shadow: 0 0 6px currentColor; color: #7ac05a; }
 .ampel-grid .a-gelb .dot { background: #e0b040; color: #e0b040; } .ampel-grid .a-rot .dot { background: #e05a3a; color: #e05a3a; }
 @media (max-width: 520px) { .ue-kacheln, .ampel-grid { grid-template-columns: 1fr; } .ue-lager { grid-template-columns: 1fr 1fr; } }
+/* Handy: Hinweisbänder nicht über dem offenen Fenster – sie wandern als schmale Leiste über das Dock */
+@media (max-width: 700px) {
+  body:has(#panel:not([hidden])) #besch-banner { top: auto; bottom: calc(var(--dock-h, 150px) + 8px); padding: 4px 10px; font-size: .8rem; }
+  body:has(#panel:not([hidden])) #besch-banner .small { display: none; }
+  body:has(#panel:not([hidden])) .hz-band { display: none; }
+}
