@@ -9,7 +9,7 @@ import { gearFromInventory } from './game/hero.js?v=1';
 import { landFor, LAND_IDS, LAND_NAMES } from './game/lands.js?v=1';
 import { POSES, POSE_NAMES } from './game/hero.js?v=1';
 import { setMood } from './game/core.js?v=1';
-import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=4';
+import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=5';
 import { drawIcon } from './game/icons.js?v=6';
 import { SW, SH } from './game/chars.js?v=4';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=3';
@@ -103,7 +103,7 @@ const MENUS = [
   { id: 'bewohner', name: 'Bewohner', tip: 'Deine Dorfbewohner, ihre Berufe und Beziehungen.' },
   { id: 'charakter', name: 'Charakter', tip: 'Dein Held: Aussehen, Fähigkeiten, Erfahrungen.' },
   { id: 'inventar', name: 'Inventar', tip: 'Ausrüstung und Gegenstände.' },
-  { id: 'training', name: 'Üben', tip: 'Keine Lust auf Geschichten? Dein Charakter packt im Dorf mit an oder übt – 1 bis 12 Stunden. So steigen deine Fertigkeiten.' },
+  { id: 'training', name: 'Üben', tip: 'Keine Lust auf Geschichten? Dein Charakter packt im Dorf mit an oder übt – bis zu 15 Stunden. So steigen deine Fertigkeiten.' },
   { id: 'quests', name: 'Quests', tip: 'Abenteuer: täglich Leicht, Mittel, Schwer – und dein eigenes, von der KI erzähltes Abenteuer.' },
   { id: 'quest', name: 'Tagebuch', tip: 'Gerüchte, Hinweise und Aufträge aus deinen Gesprächen.' },
   { id: 'karte', name: 'Karte', tip: 'Die Weltkarte mit allen Dörfern.' },
@@ -187,7 +187,7 @@ function renderPanel(id) {
       wrap.append(cv, t); body.append(wrap);
       body.append(p('Eigenschaften entscheiden über Antwortmöglichkeiten und Würfe in Gesprächen. Ausrüstung, Wunden und Narben folgen.', 'muted small'));
       const fb = document.createElement('div'); body.append(fb);
-      db.rpc('beschaeftigung_status').then(({ data }) => { if (data) fb.append(fertigkeitenListe(data.fertigkeiten || {})); });
+      db.rpc('beschaeftigung_status').then(({ data }) => { if (data) fb.append(fertigkeitenListe(data.fertigkeiten || {}, data.segen)); });
     }
     body.append(row(btn('Aussehen ändern', false, () => showCreator(false))));
   } else if (id === 'gilde') {
@@ -1469,12 +1469,15 @@ function showAbschluss({ abschluss: a, weg }) {
   box.append(row(btn('Weiter', true, () => { close(); if (weg && !weg.daheim && !weg.minuten) openOrt(); })));
   loadAmt(false);
 }
-// Beschäftigung (1–12 Stunden) und Fertigkeiten
-function fertigkeitenListe(f) {
+// Beschäftigung (bis 15 Stunden) und Fertigkeiten
+function fertigkeitenListe(f, segen = []) {
   const d = document.createElement('div'); d.className = 'fert-liste';
-  d.innerHTML = `<h4>Deine Fertigkeiten</h4><p class="small muted">Steigen durch Übung und ein wenig durch Proben in Abenteuern. Ab „Anfänger“ +1 auf Proben, ab „Erfahren“ +2, ab „Meister“ +3. Waffenübung macht dich im Kampf stärker.</p>
+  const sg = {}; (segen || []).forEach((x) => (x.skills || []).forEach((k) => { if (!sg[k] || x.bis > sg[k]) sg[k] = x.bis; }));
+  const bisTxt = (t) => new Date(t).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+  d.innerHTML = `<h4>Deine Fertigkeiten</h4><p class="small muted">Steigen beim Üben und vor allem in Quests, Gildenaufträgen und Schlachten. Ab „Anfänger“ +1 auf Proben, ab „Erfahren“ +2, ab „Meister“ +3. Waffenübung macht dich im Kampf stärker.</p>
+    ${(segen || []).length ? `<div class="fert-segen"><b>Segen aktiv – doppelte Erfahrung</b>${segen.map((x) => `<div class="small"><span class="segen-x">×2</span> ${esc(x.titel)}: ${esc((x.skills || []).map(FERT_NAME).join(', '))} <span class="muted">bis ${esc(bisTxt(x.bis))} Uhr</span></div>`).join('')}<p class="small muted">Gilt für Quests, Gilde und Kämpfe, nicht fürs Üben.</p></div>` : ''}
     <ul>${FERT_IDS.map((id) => { const x = f[id] || { xp: 0, stufe: 0 }; const prev = 3 * x.stufe * (x.stufe + 1), nxt = 3 * (x.stufe + 1) * (x.stufe + 2); const t = x.stufe >= 6 ? 1 : (x.xp - prev) / (nxt - prev);
-      return `<li><span>${esc(FERT_NAME(id))}</span><span class="fert-stufe">${esc(FERT_STUFE[x.stufe] || '')}</span><span class="fert-bar"><i style="width:${Math.round(Math.max(0, Math.min(1, t)) * 100)}%"></i></span></li>`; }).join('')}</ul>`;
+      return `<li${sg[id] ? ' class="hat-segen"' : ''}><span>${esc(FERT_NAME(id))}${sg[id] ? ` <span class="segen-x" title="Doppelte Erfahrung bis ${esc(bisTxt(sg[id]))} Uhr">×2</span>` : ''}</span><span class="fert-stufe">${esc(FERT_STUFE[x.stufe] || '')}</span><span class="fert-bar"><i style="width:${Math.round(Math.max(0, Math.min(1, t)) * 100)}%"></i></span></li>`; }).join('')}</ul>`;
   return d;
 }
 function showFeierabend(r) {
@@ -1539,7 +1542,7 @@ function renderBeschaeftigung(wrap) {
       }
       g.append(z);
     });
-    box.append(fertigkeitenListe(b.fertigkeiten || {}));
+    box.append(fertigkeitenListe(b.fertigkeiten || {}, b.segen));
   });
 }
 // Neue Geschichten, wenn nur noch wenige ungespielt sind (die KI schreibt nach festem Bauplan)
