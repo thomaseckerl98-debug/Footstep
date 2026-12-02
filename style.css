@@ -1147,3 +1147,9 @@ b.neg { color: #ff8a6a; }
   body:has(#panel:not([hidden])) #besch-banner .small { display: none; }
   body:has(#panel:not([hidden])) .hz-band { display: none; }
 }
+.gk-rolle { margin: 2px 0 4px; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.gk-rolle > span:first-child { font-family: var(--font-pixel); font-size: .72rem; letter-spacing: .05em; padding: 1px 7px; color: #2a1f17; background: #9cc070; }
+.gk-rolle.geschenkt > span:first-child { background: #b9d9a0; }
+.gk-rolle.mittel > span:first-child { background: #e0c068; }
+.gk-rolle.riskant > span:first-child { background: #d98a5a; }
+.gk-rolle.meisterstueck > span:first-child { background: #b48ad8; }

@@ -2466,6 +2466,13 @@ async function gildeStatus() { const { data, error } = await db.rpc('gilde_statu
 // Gildenbrett: Nebenaufträge, auf die man Mitglieder schickt
 const GK_ART = { furcht: 'bringt Furcht', ansehen: 'bringt Ansehen', neutral: '' };
 const GUT_KURZ = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Vorräte' };
+const GK_ROLLE = {
+  geschenkt: ['Geschenkt', 'kaum zu verfehlen, wenig Lohn'],
+  leicht: ['Leicht', 'schon mit zwei passenden Leuten sicher'],
+  mittel: ['Mittel', 'mit einem guten Team machbar'],
+  riskant: ['Riskant', 'nur mit den Besten – und etwas Glück'],
+  meisterstueck: ['Meisterstück', 'nur mit den richtigen Spezialisten, dafür reicher Lohn'],
+};
 const sterne = (n) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n));
 const gkLohn = (l) => Object.entries(l || {}).map(([k, v]) => `${v} ${GUT_KURZ[k] || k}`).join(', ');
 async function renderGildenbrett(box, meister) {
@@ -2493,7 +2500,9 @@ async function renderGildenbrett(box, meister) {
   for (const k of b.kontrakte) {
     const z = document.createElement('div'); z.className = 'gk-karte';
     const fert = Object.entries(k.w).sort((a, c) => c[1] - a[1]).map(([f]) => FERT[f] || f).join(', ');
+    const rl = GK_ROLLE[k.rolle];
     z.innerHTML = `<div class="gk-kopf"><b>${esc(k.titel)}</b><span class="gk-sterne" title="Schwierigkeit ${k.stufe} von 5">${sterne(k.stufe)}</span></div>
+      ${rl ? `<p class="gk-rolle ${k.rolle}"><span>${esc(rl[0])}</span> <span class="small">${esc(rl[1])}${k.beste != null ? ` · mit deinen Besten bis zu <b>${k.beste} %</b>` : ''}</span></p>` : ''}
       <p class="small">${esc(k.text)}</p>
       <p class="small muted">Braucht: ${esc(fert)} · Dauer ${esc(dauerText(k.dauer_min))} · Verletzungsrisiko ${k.risiko} %</p>
       <p class="small">Lohn: ${esc(gkLohn(k.lohn))} · Ruf +${k.ruf}${GK_ART[k.art] ? ' · ' + GK_ART[k.art] : ''}</p>`;
