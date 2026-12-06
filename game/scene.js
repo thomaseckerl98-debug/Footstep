@@ -38,6 +38,9 @@ export class Scene {
     this.layout = this.loadLayout();
     this.sprites = []; this.hero = null; this.heroFrames = null; this.extras = []; this.baustelle = null;
     this.particles = []; this.birds = null; this.nextBirds = performance.now() + 15000;
+    // Grafik: 'auto' misst die ersten Sekunden und schaltet bei Ruckeln auf „flüssig“; 'schoen' = alle Effekte; 'fluessig' = sparsam
+    { let gm = 'auto', ga = ''; try { gm = localStorage.getItem('mossheart_grafik') || 'auto'; ga = localStorage.getItem('mossheart_grafik_auto') || ''; } catch { /* */ }
+      this.gfx = gm; this.spar = gm === 'fluessig' || (gm === 'auto' && ga === 'spar'); this.perf = { n: 0, sum: 0, done: gm !== 'auto' || ga === 'spar' }; }
     this.pal = null; this.ready = false;
     { let l0 = 'hochtal'; try { l0 = localStorage.getItem('mossheart_land') || l0; } catch { /* */ } this.land = LAND_IDS.includes(l0) ? l0 : 'hochtal'; setLand(this.land); }
     this.village = new Village(); this.nature = new Nature(); this.showNames = false; this.residentsSet = false; this.selection = null; this.camTarget = null;
@@ -82,7 +85,9 @@ export class Scene {
     this.cv.hero = mk('hero', this.heroWrap, HERO_W, HERO_H); this.cv.heroFx = mk('hero', this.heroWrap, HERO_W, HERO_H);
     this.cv.weather = mk('screen weather', this.root, 480, 270);
     this.fogEl = document.createElement('div'); this.fogEl.className = 'screen fog'; this.root.appendChild(this.fogEl);
+    this.dimEl = document.createElement('div'); this.dimEl.className = 'screen dimm'; this.root.appendChild(this.dimEl);
     this.cv.shade = mk('screen shade', this.root, 320, 180); this.cv.grain = mk('screen grain', this.root, 320, 180);
+    this.root.classList.toggle('gfx-spar', !!this.spar);
     this.loader = document.createElement('div'); this.loader.className = 'loader'; this.loader.textContent = 'Die Welt wird gezeichnet …'; this.root.appendChild(this.loader);
     this.applyCamera(true);
   }
@@ -207,8 +212,8 @@ export class Scene {
     // Held gehört zum Vordergrund unten links in der Welt: wandert beim Verschieben/Zoomen mit
     this.heroWrap.style.left = `${Math.round((120 - vx) * scale)}px`; this.heroWrap.style.top = `${Math.round((H - vy) * scale - HERO_H * hs)}px`;
     // Tiefenunschärfe: Berge weich, Vordergrund am Weltrand leicht weich
-    this.cv.back.style.filter = `blur(${(0.9 / scale) * (this.view.w > 900 ? 1.2 : 1.6)}px)`;
-    this.cv.front.style.filter = `blur(${0.8 / scale}px)`;
+    this.cv.back.style.filter = this.spar ? '' : `blur(${(0.9 / scale) * (this.view.w > 900 ? 1.2 : 1.6)}px)`;
+    this.cv.front.style.filter = this.spar ? '' : `blur(${0.8 / scale}px)`;
   }
   // Zoomen um einen Bildschirmpunkt (Mausrad, zwei Finger)
   zoomAt(clientX, clientY, newW) {
@@ -434,22 +439,41 @@ export class Scene {
   }
 
   /* ---------- Hauptschleife ---------- */
+  // Grafikmodus umschalten ('auto' | 'schoen' | 'fluessig')
+  setGrafik(m) {
+    this.gfx = m; try { localStorage.setItem('mossheart_grafik', m); if (m !== 'auto') localStorage.removeItem('mossheart_grafik_auto'); } catch { /* */ }
+    this.spar = m === 'fluessig'; this.perf = { n: 0, sum: 0, done: m !== 'auto' }; this.root.classList.toggle('gfx-spar', this.spar); this._off = null; this._wf = null; this.applyCamera(true);
+  }
   loop(t) {
     requestAnimationFrame((tt) => this.loop(tt));
     if (!this.ready) return;
-    const dt = Math.min(0.05, (t - (this.lastT || t)) / 1000); this.lastT = t;
-    // sanfte Parallaxe
+    // höchstens 60 Bilder pro Sekunde (bei 120/144-Hz-Bildschirmen sonst doppelte Arbeit), im Sparmodus 30
+    const minDt = this.spar ? 31 : 15.5;
+    if (this.lastT && t - this.lastT < minDt) return;
+    const raw = t - (this.lastT || t), dt = Math.min(0.05, raw / 1000); this.lastT = t;
+    // automatische Messung: ruckelt es in den ersten Sekunden, wird auf „flüssig“ geschaltet
+    if (!this.perf.done && raw > 0 && !document.hidden) {
+      if (this.perf.skip === undefined) this.perf.skip = t + 2500;
+      if (t > this.perf.skip) { this.perf.n++; this.perf.sum += raw;
+        if (this.perf.n >= 120) { this.perf.done = true; const avg = this.perf.sum / this.perf.n;
+          if (avg > 26) { this.spar = true; this.root.classList.add('gfx-spar'); try { localStorage.setItem('mossheart_grafik_auto', 'spar'); } catch { /* */ } this._off = null; this._wf = null; this.applyCamera(true); this.hooks.onGrafik?.('fluessig', avg); } } }
+    }
+    // sanfte Parallaxe (nur neu setzen, wenn sie sich wirklich bewegt)
     this.smooth[0] += (this.mouse[0] - this.smooth[0]) * 0.03; this.smooth[1] += (this.mouse[1] - this.smooth[1]) * 0.03;
     this.stepCamera(dt);
-    const [mx, my] = this.smooth;
-    const off = (k) => `translate(${(-mx * k).toFixed(2)}px, ${(-my * k * 0.5).toFixed(2)}px)`;
-    this.cv.back.style.transform = off(1.2); this.cv.mid.style.transform = this.cv.roads.style.transform = this.cv.village.style.transform = this.cv.anim.style.transform = this.cv.glow.style.transform = this.cv.marks.style.transform = this.cv.lbl.style.transform = off(2.6); this.cv.front.style.transform = off(4.5);
-    this.heroWrap.style.transform = `translate(${(-mx * 14).toFixed(1)}px, ${(-my * 6).toFixed(1)}px)`;
+    const [mx, my] = this.smooth, key = this.spar ? 'spar' : `${mx.toFixed(3)}|${my.toFixed(3)}`;
+    if (key !== this._off) {
+      this._off = key; const k0 = this.spar ? 0 : 1;
+      const off = (k) => `translate(${(-mx * k * k0).toFixed(2)}px, ${(-my * k * 0.5 * k0).toFixed(2)}px)`;
+      this.cv.back.style.transform = off(1.2); this.cv.mid.style.transform = this.cv.roads.style.transform = this.cv.village.style.transform = this.cv.anim.style.transform = this.cv.glow.style.transform = this.cv.marks.style.transform = this.cv.lbl.style.transform = off(2.6); this.cv.front.style.transform = off(4.5);
+      this.heroWrap.style.transform = `translate(${(-mx * 14 * k0).toFixed(1)}px, ${(-my * 6 * k0).toFixed(1)}px)`;
+    }
     this.updateWeather(t, dt);
     this.drawAnim(t, dt);
-    this.drawGlow(t);
+    // Lichtschein flackert langsam: 10× pro Sekunde reicht (im Sparmodus 4×)
+    if (t - (this.lastGlow || 0) > (this.spar ? 250 : 100)) { this.drawGlow(t); this.lastGlow = t; }
     this.drawHeroFx(t);
-    if (t - (this.lastGrain || 0) > 110) { this.drawGrain(); this.lastGrain = t; }
+    if (!this.spar && t - (this.lastGrain || 0) > 110) { this.drawGrain(); this.lastGrain = t; }
   }
   updateWeather(t, dt) {
     const w = this.weather;
@@ -460,13 +484,15 @@ export class Scene {
     if (w.kind !== w.target) { w.mix -= dt / 12; if (w.mix <= 0) { w.mix = 0; w.kind = w.target; } } else w.mix = Math.min(1, w.mix + dt / 12);
     const k = w.kind, m = w.mix;
     const dim = { klar: 0, wolkig: 0.1, regen: 0.2, nebel: 0.08, schnee: 0.12 }[k] * m;
-    this.world.style.filter = dim ? `brightness(${(1 - dim).toFixed(3)}) saturate(${(1 - dim * 0.8).toFixed(3)})` : '';
+    const wf = this.spar ? '' : dim ? `brightness(${(1 - dim).toFixed(2)}) saturate(${(1 - dim * 0.8).toFixed(2)})` : '';
+    if (wf !== this._wf) { this._wf = wf; this.world.style.filter = wf; }
+    const dop = this.spar ? (dim * 0.9).toFixed(2) : '0'; if (dop !== this._dop) { this._dop = dop; this.dimEl.style.opacity = dop; }
     this.fogEl.style.opacity = (k === 'nebel' ? 0.55 : k === 'regen' ? 0.18 : 0) * m;
     this.wind = 1 + (k === 'regen' ? 1.4 : k === 'wolkig' ? 0.5 : k === 'schnee' ? 0.3 : 0) * m;
     // Regen/Schnee auf dem Bildschirm
     const c = this.cv.weather.getContext('2d'); c.clearRect(0, 0, 480, 270);
     if ((k === 'regen' || k === 'schnee') && m > 0.02) {
-      const n = Math.round((k === 'regen' ? 260 : 160) * m);
+      const n = Math.round((k === 'regen' ? 260 : 160) * m * (this.spar ? 0.5 : 1));
       for (let i = 0; i < n; i++) {
         const sp = k === 'regen' ? 900 + (i % 7) * 60 : 9000 + (i % 11) * 900, ph = ((t / sp) + i * 0.6180339) % 1;
         const x = (i * 97.3 + ph * (k === 'regen' ? 90 : 30) + Math.sin(t / 1300 + i) * (k === 'schnee' ? 6 : 0)) % 480, y = ph * 290 - 10;
@@ -498,9 +524,10 @@ export class Scene {
     this.village.update(dt, hour, t, this.weather.kind);
     const vis = this.village.draw(c, t);
     for (const sp of this.sprites) if (sp.info.sails) this.drawSails(c, sp.info.sails, t);
-    const lc = this.cv.lbl.getContext('2d'); lc.clearRect(0, 0, W * 2, H * 2);
-    if (this.showNames) this.village.drawNames(lc, vis, 2);
-    else if (this.selection?.kind === 'villager' && vis.includes(this.selection.person)) this.village.drawNames(lc, [this.selection.person], 2);
+    const lc = this.cv.lbl.getContext('2d'), selName = this.selection?.kind === 'villager' && vis.includes(this.selection.person);
+    if (this.showNames || selName || this._lblDirty) { lc.clearRect(0, 0, W * 2, H * 2); this._lblDirty = false; }
+    if (this.showNames) { this.village.drawNames(lc, vis, 2); this._lblDirty = true; }
+    else if (selName) { this.village.drawNames(lc, [this.selection.person], 2); this._lblDirty = true; }
     // Rauch aus Schornsteinen und Esse
     const night = this.mood.time === 'nacht';
     for (const s of this.sprites) for (const ch of s.info.chimneys) for (let i = 0; i < 7; i++) {

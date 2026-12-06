@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene, realMood } from './game/scene.js?v=19';
+import { Scene, realMood } from './game/scene.js?v=20';
 import { openCreator } from './game/creator.js?v=5';
 import { buildTalk } from './game/dialog.js?v=8';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, oddsWord } from './game/rules.js?v=1';
@@ -13,11 +13,11 @@ import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=5';
 import { drawIcon } from './game/icons.js?v=6';
 import { SW, SH } from './game/chars.js?v=4';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=3';
-import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=22';
+import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=23';
 import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=15';
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
-import { playBattle } from './game/horde.js?v=11';
+import { playBattle } from './game/horde.js?v=12';
 import { iconURL } from './game/kampf_icons.js?v=4';
 const KAMPF = () => `<img class="q-kicon" src="${iconURL('kampf')}" alt="">`;
 
@@ -2726,6 +2726,8 @@ $('gear-btn').onclick = () => { $('gear-menu').hidden = !$('gear-menu').hidden; 
 $('mg-erk-btn').onclick = () => { erklaerungenZuruecksetzen(); $('gear-menu').hidden = true; toast('Vor jedem Minispiel kommt wieder die Erklärung.'); };
 $('logout-btn').onclick = () => db.auth.signOut();
 $('push-btn').onclick = () => { $('gear-menu').hidden = true; pushDialog(); };
+{ const gw = $('grafik-wahl'); try { gw.value = localStorage.getItem('mossheart_grafik') || 'auto'; } catch { /* */ }
+  gw.onchange = () => { scene?.setGrafik(gw.value); toast(gw.value === 'fluessig' ? 'Grafik auf „flüssig“: weniger Effekte, ruhiger auf schwächeren Geräten.' : gw.value === 'schoen' ? 'Grafik auf „schön“: alle Effekte an.' : 'Grafik automatisch: ruckelt es, wird auf „flüssig“ geschaltet.'); }; }
 
 // Benachrichtigungen aufs Handy (Web Push)
 const pushGeht = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -2782,6 +2784,7 @@ async function startGame() {
     scene = new Scene($('stage'), {
       onMood: () => setTimeout(updateChip),
       onWeather: (w) => { weatherNow = w; updateChip(); },
+      onGrafik: () => toast('Das Bild hat geruckelt – die Grafik läuft jetzt im Modus „flüssig“. Umstellen kannst du das im ⚙-Menü.', 7000),
       onHover: (h) => {
         if (!h) return hideTip();
         if (h.kind === 'villager') { const p = h.person; if (p.namenlos) return showTip(`<b>${esc(p.job)}</b><br><span class="small">${p.zustand === 'krank' ? 'liegt krank' : p.zustand === 'verletzt' ? 'ist verletzt' : 'wohnt im Dorf'}</span><div class="tt-actions">${esc(p.activity || '')}</div>`, { x: h.x, y: h.y }); return showTip(p.wanderer ? `<b>${esc(p.name)}</b><br>Wanderer · ${esc(p.job)}<div class="tt-actions">${esc(p.activity)}</div>` : `<b>${esc(p.name)}</b><br>${esc(p.job)} · wirkt ${esc(p.stimmung)}<div class="tt-actions">${esc(p.activity || '')}${p.erinnerung ? '<br>Erinnert sich: ' + esc(p.erinnerung) : ''}</div>`, { x: h.x, y: h.y }); }
