@@ -25,6 +25,9 @@ const KAMPF = () => `<img class="q-kicon" src="${iconURL('kampf')}" alt="">`;
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// supabase-js schickt einen rpc-Aufruf erst ab, wenn jemand auf das Ergebnis wartet. Reine Speicher-Aufrufe
+// („gelesen“, „schon gefragt“) gingen dadurch nie raus. So wird jeder Aufruf sofort und genau einmal gesendet.
+{ const rpc0 = db.rpc.bind(db); db.rpc = (...args) => rpc0(...args).then((r) => r); }
 
 /* ───────────── Anmeldung / Registrierung ───────────── */
 let mode = 'login';
@@ -1945,10 +1948,13 @@ function renderQuests(body) {
 /* ───────────── Einführung: Spielteile erklären und abhaken ───────────── */
 let einf = { gelernt: [], gefragt: true };
 async function einfuehrungLaden() { const { data } = await db.rpc('einfuehrung_status'); if (data) einf = { gelernt: data.gelernt || [], gefragt: !!data.gefragt }; return einf; }
+let einfGefragtLokal = false; try { einfGefragtLokal = localStorage.getItem('mh_einf_gefragt') === '1'; } catch { /* */ }
 async function einfuehrungAnbieten() {
-  await einfuehrungLaden(); if (einf.gefragt) return;
+  if (einfGefragtLokal) return;
+  await einfuehrungLaden(); if (einf.gefragt) { try { localStorage.setItem('mh_einf_gefragt', '1'); } catch { /* */ } return; }
   // nicht über andere Fenster legen: warten, bis alles zu ist
   if (document.querySelector('.amt-overlay') || questWin || !$('panel').hidden) { setTimeout(einfuehrungAnbieten, 8000); return; }
+  einfGefragtLokal = true; try { localStorage.setItem('mh_einf_gefragt', '1'); } catch { /* */ } db.rpc('einfuehrung_gefragt');
   const { box, close } = amtOverlay(); box.classList.add('frage', 'einf-box');
   box.innerHTML = '<span class="amt-label">Einführung</span><h2>Soll ich dir etwas zeigen?</h2><p>Mossheart hat viele Teile: Dorf, Bauen, Bewohner, Quests, Kämpfe, Gilde, Weltkarte und mehr. Such dir aus, was du lernen möchtest. Ich erkläre es dir kurz, und du hakst es danach ab.</p><p class="small muted">Du findest die Einführung jederzeit im ⚙-Menü.</p>';
   box.append(row(btn('Ja, zeig mir die Übersicht', true, () => { close(); db.rpc('einfuehrung_gefragt'); einf.gefragt = true; showEinfuehrung(); }), btn('Später', false, () => { close(); db.rpc('einfuehrung_gefragt'); einf.gefragt = true; toast('Die Einführung findest du jederzeit im ⚙-Menü.'); })));
