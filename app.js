@@ -18,6 +18,7 @@ import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQu
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
 import { playBattle } from './game/horde.js?v=12';
+import { TEILE } from './game/einfuehrung.js?v=1';
 import { iconURL } from './game/kampf_icons.js?v=4';
 const KAMPF = () => `<img class="q-kicon" src="${iconURL('kampf')}" alt="">`;
 
@@ -1205,6 +1206,7 @@ async function heuteHinweis() {
   const { data, error } = await db.rpc('heute'); if (error || !data) return;
   const offen = (data.tagwerk || []).filter((t) => t.status === 'offen');
   if (!offen.length) return;
+  { const sig = offen.map((t) => t.npc).sort().join('|'); let alt0 = ''; try { alt0 = localStorage.getItem('mh_heute_sig') || ''; localStorage.setItem('mh_heute_sig', sig); } catch { /* egal */ } if (sig === alt0) return; }
   const namen = offen.map((t) => esc(t.npc)); const liste = namen.length > 1 ? namen.slice(0, -1).join(', ') + ' und ' + namen.at(-1) : namen[0];
   toast(`<b>Heute im Dorf:</b> ${liste} ${offen.length > 1 ? 'könnten' : 'könnte'} deine Hilfe gebrauchen. Schau unter <b>Quests</b> vorbei.`, 9000);
   try { localStorage.setItem(key, '1'); } catch { /* egal */ }
@@ -1215,7 +1217,9 @@ async function showDorfLog(immer) {
   if (!immer && !data.some((e) => e.neu)) { db.rpc('dorf_gesehen'); return; }
   const { box, close } = amtOverlay(); box.classList.add('abschluss', 'dorflog');
   const zeit = (t) => new Date(t).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-  const alt = data.filter((e) => !e.neu).reverse(), neu = data.filter((e) => e.neu).reverse();
+  // automatisch nach dem Login nur das Neue; Bekanntes nur, wenn man die Chronik selbst öffnet
+  const alt = immer ? data.filter((e) => !e.neu).reverse() : [], neu = data.filter((e) => e.neu).reverse();
+  if (!immer) db.rpc('dorf_gesehen');
   box.innerHTML = `<span class="amt-label">Dorfchronik</span><h2>${neu.length ? 'Seit deinem letzten Besuch' : 'Was zuletzt im Dorf geschah'}</h2>
     <ul class="dorflog-liste">${alt.map((e) => `<li class="alt"><span class="zeit">${esc(zeit(e.at))}</span> ${esc(e.text)}</li>`).join('')}${neu.map((e) => `<li class="neu"><span class="zeit">${esc(zeit(e.at))}</span> ${esc(e.text)}</li>`).join('')}</ul>`;
   box.append(row(btn('Gelesen', true, () => { close(); db.rpc('dorf_gesehen'); })));
@@ -1231,7 +1235,7 @@ function brettWahl() {
 let newsOffen = false; const newsGezeigt = new Set();
 function showNachrichten(alle) {
   const liste = (alle || []).filter((n) => !newsGezeigt.has(n.id));
-  if (!liste.length || newsOffen || questWin) return; newsOffen = true; liste.forEach((n) => newsGezeigt.add(n.id));
+  if (!liste.length || newsOffen || questWin) return; newsOffen = true; liste.forEach((n) => newsGezeigt.add(n.id)); db.rpc('nachrichten_gesehen');
   const { box, close } = amtOverlay(); box.classList.add('abschluss', 'nachrichten');
   box.innerHTML = `<span class="amt-label">Neuigkeiten erreichen dich</span><h2>Was man sich erzählt</h2>
     <ul class="abs-ertrag">${liste.map((n) => `<li><b>${esc(n.titel)}</b>${n.von ? ` <span class="small muted">· aus ${esc(n.von)}</span>` : ''}<br>${esc(n.text)}${n.ich ? '<br><span class="small ok">Das warst du.</span>' : ''}</li>`).join('')}</ul>
@@ -1414,9 +1418,9 @@ async function openOrt() {
     box.append(h3('Was es hier zu tun gibt'));
     for (const q of o.quests) {
       const z = document.createElement('div'); z.className = 'ort-quest';
-      z.innerHTML = `<b>${esc(q.titel)}</b>${q.erledigt ? ' <span class="muted small">· schon erlebt</span>' : ''}<p class="small">${esc(q.kurz || q.beschreibung || '')}</p>${q.dauer?.kampf ? `<p class="small q-kampfhint">${KAMPF()}Mit Kampf (ca. ${q.dauer.kampf} Min.)</p>` : ''}`;
+      z.innerHTML = `<b>${esc(q.titel)}</b><p class="small">${esc(q.kurz || q.beschreibung || '')}</p>${q.dauer?.kampf ? `<p class="small q-kampfhint">${KAMPF()}Mit Kampf (ca. ${q.dauer.kampf} Min.)</p>` : ''}`;
       const msg = p('', 'small error');
-      z.append(row(btn(q.erledigt ? 'Nochmal erleben (Testphase)' : 'Darauf einlassen', true, async () => {
+      z.append(row(btn('Darauf einlassen', true, async () => {
         if (!(await aufbruchOk(q.id, q.titel))) return;
         const { data: r, error: e } = await db.rpc('quest_start', { p_quest: q.id, p_begleiter: [] });
         if (e) { msg.textContent = e.message; return; } if (!r.ok) { msg.textContent = r.grund; return; }
@@ -1918,7 +1922,7 @@ function renderQuests(body) {
       const g2 = document.createElement('div'); g2.className = 'zettel-grid brett-grid'; rechts.append(g2);
       list.quests.forEach((q, k) => {
         const z = zettel('geschichte' + (q.offen ? '' : ' gesperrt'), ROT[(k + 5) % ROT.length]);
-        z.innerHTML = `<div class="auf-kopf"><span class="q-slot">Geschichte</span></div><b class="auf-titel">${esc(q.titel)}</b>${q.erledigt ? ' <span class="muted small">· schon erlebt</span>' : ''}<p class="small auf-kurz">${esc(q.beschreibung)}</p>`;
+        z.innerHTML = `<div class="auf-kopf"><span class="q-slot">Geschichte</span></div><b class="auf-titel">${esc(q.titel)}</b><p class="small auf-kurz">${esc(q.beschreibung)}</p>`;
         if (!q.offen) { z.append(p(q.hinweis ? `Du weißt noch zu wenig darüber. Vielleicht erzählen dir ${q.hinweis} mehr.` : 'Du weißt noch zu wenig darüber.', 'muted small')); g2.append(z); return; }
         if (list.laufend) z.append(p('Erst die laufende Reise beenden.', 'muted small'));
         if (!list.laufend) {
@@ -1938,6 +1942,45 @@ function renderQuests(body) {
     }
   });
 }
+/* ───────────── Einführung: Spielteile erklären und abhaken ───────────── */
+let einf = { gelernt: [], gefragt: true };
+async function einfuehrungLaden() { const { data } = await db.rpc('einfuehrung_status'); if (data) einf = { gelernt: data.gelernt || [], gefragt: !!data.gefragt }; return einf; }
+async function einfuehrungAnbieten() {
+  await einfuehrungLaden(); if (einf.gefragt) return;
+  // nicht über andere Fenster legen: warten, bis alles zu ist
+  if (document.querySelector('.amt-overlay') || questWin || !$('panel').hidden) { setTimeout(einfuehrungAnbieten, 8000); return; }
+  const { box, close } = amtOverlay(); box.classList.add('frage', 'einf-box');
+  box.innerHTML = '<span class="amt-label">Einführung</span><h2>Soll ich dir etwas zeigen?</h2><p>Mossheart hat viele Teile: Dorf, Bauen, Bewohner, Quests, Kämpfe, Gilde, Weltkarte und mehr. Such dir aus, was du lernen möchtest. Ich erkläre es dir kurz, und du hakst es danach ab.</p><p class="small muted">Du findest die Einführung jederzeit im ⚙-Menü.</p>';
+  box.append(row(btn('Ja, zeig mir die Übersicht', true, () => { close(); db.rpc('einfuehrung_gefragt'); einf.gefragt = true; showEinfuehrung(); }), btn('Später', false, () => { close(); db.rpc('einfuehrung_gefragt'); einf.gefragt = true; toast('Die Einführung findest du jederzeit im ⚙-Menü.'); })));
+}
+async function showEinfuehrung(startId) {
+  await einfuehrungLaden();
+  const { box, close } = amtOverlay(); box.classList.add('einf-box');
+  const liste = () => {
+    const n = TEILE.filter((t) => einf.gelernt.includes(t.id)).length;
+    box.innerHTML = `<span class="amt-label">Einführung</span><h2>Was möchtest du lernen?</h2><p class="small">Wähle einen Teil des Spiels. Gelerntes wird abgehakt. Du kannst es trotzdem jederzeit wieder ansehen.</p>
+      <div class="einf-fortschritt"><i style="width:${Math.round((n / TEILE.length) * 100)}%"></i><span>${n} von ${TEILE.length} gelernt</span></div>`;
+    const grid = document.createElement('div'); grid.className = 'einf-grid';
+    for (const t of TEILE) {
+      const k = document.createElement('button'); k.type = 'button'; k.className = 'einf-kachel' + (einf.gelernt.includes(t.id) ? ' gelernt' : '');
+      const cv = document.createElement('canvas'); drawIcon(cv, t.icon, false, 2);
+      const tx = document.createElement('span'); tx.innerHTML = `<b>${esc(t.titel)}</b><br><span class="small">${esc(t.kurz)}</span>`;
+      k.append(cv, tx); if (einf.gelernt.includes(t.id)) k.append(Object.assign(document.createElement('span'), { className: 'einf-haken', textContent: '✓' }));
+      k.onclick = () => teil(t); grid.append(k);
+    }
+    box.append(grid, row(btn('Schließen', false, close)));
+  };
+  const teil = (t) => {
+    const ok = einf.gelernt.includes(t.id);
+    box.innerHTML = `<span class="amt-label">Einführung${ok ? ' · gelernt ✓' : ''}</span><h2>${esc(t.titel)}</h2><ol class="einf-schritte">${t.schritte.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`;
+    const knoepfe = [btn(ok ? 'Zurück zur Übersicht' : 'Verstanden ✓', true, async () => { if (!ok) { const { data } = await db.rpc('einfuehrung_gelernt', { p_id: t.id }); if (data) einf.gelernt = data.gelernt || []; toast(`„${t.titel}“ abgehakt.`); } liste(); })];
+    if (t.ziel) knoepfe.push(btn('Zeig es mir', false, () => { close(); openMenu(t.ziel); }));
+    if (!ok) knoepfe.push(btn('Zurück', false, liste));
+    box.append(row(...knoepfe));
+  };
+  const st = startId && TEILE.find((t) => t.id === startId); if (st) teil(st); else liste();
+}
+
 /* ───────────── Pop-ups: Bürgerversammlung, Entscheidungen ───────────── */
 function amtOverlay() { const ov = document.createElement('div'); ov.className = 'amt-overlay ui'; const box = document.createElement('div'); box.className = 'amt-rolle'; ov.append(box); document.body.append(ov); requestAnimationFrame(() => ov.classList.add('auf')); return { ov, box, close: () => { ov.classList.remove('auf'); setTimeout(() => ov.remove(), 250); } }; }
 function bohnen(ja, nein) {
@@ -2013,7 +2056,7 @@ function renderAdventures(body) {
     }
     for (const q of data.quests) {
       const card = document.createElement('div'); card.className = 'adv';
-      card.innerHTML = `<b>${esc(q.titel)}</b>${q.erledigt ? ' <span class="muted small">· schon erlebt</span>' : ''}<br><span class="small">${esc(q.beschreibung)}</span>`;
+      card.innerHTML = `<b>${esc(q.titel)}</b><br><span class="small">${esc(q.beschreibung)}</span>`;
       if (!q.offen) { card.append(p(q.hinweis ? `Du weißt noch zu wenig darüber. Vielleicht erzählen dir ${q.hinweis} mehr.` : 'Du weißt noch zu wenig darüber.', 'muted small')); wrap.append(card); continue; }
       const pick = document.createElement('div'); pick.className = 'pick';
       pick.append(p('Wer kommt mit? (höchstens zwei – passende Berufe helfen bei Proben)', 'muted small'));
@@ -2726,6 +2769,7 @@ $('gear-btn').onclick = () => { $('gear-menu').hidden = !$('gear-menu').hidden; 
 $('mg-erk-btn').onclick = () => { erklaerungenZuruecksetzen(); $('gear-menu').hidden = true; toast('Vor jedem Minispiel kommt wieder die Erklärung.'); };
 $('logout-btn').onclick = () => db.auth.signOut();
 $('push-btn').onclick = () => { $('gear-menu').hidden = true; pushDialog(); };
+$('einf-btn').onclick = () => { $('gear-menu').hidden = true; showEinfuehrung(); };
 { const gw = $('grafik-wahl'); try { gw.value = localStorage.getItem('mossheart_grafik') || 'auto'; } catch { /* */ }
   gw.onchange = () => { scene?.setGrafik(gw.value); toast(gw.value === 'fluessig' ? 'Grafik auf „flüssig“: weniger Effekte, ruhiger auf schwächeren Geräten.' : gw.value === 'schoen' ? 'Grafik auf „schön“: alle Effekte an.' : 'Grafik automatisch: ruckelt es, wird auf „flüssig“ geschaltet.'); }; }
 
@@ -2809,6 +2853,7 @@ async function startGame() {
     if (me.look) { refreshHero(true); if (!me.startpaket) setTimeout(() => showCreator(false, true), 800); } else showCreator(true);
   });
   loadVillageState(); clearInterval(window.__villageTimer); window.__villageTimer = setInterval(() => { loadVillageState(); loadAmt(); beschCheck(); gildeCheck(); schlachtCheck(); hinweiseCheck(); }, 120000); setTimeout(hinweiseCheck, 3500); beschCheck(); setTimeout(gildeCheck, 4000); setTimeout(schlachtCheck, 2500);
+  setTimeout(einfuehrungAnbieten, 9000);
   setTimeout(async () => { await checkAmtPopups(); if (amt?.offen?.length && !document.querySelector('.amt-overlay')) toast(`<b>Am Brett:</b> ${amt.offen.length === 1 ? 'Ein Aushang wartet' : amt.offen.length + ' Aushänge warten'} auf deine Entscheidung als Dorfmeister.`, 9000); }, 3000);
   const { data } = await db.rpc('get_my_village');
   village = Array.isArray(data) ? data[0] : data;
