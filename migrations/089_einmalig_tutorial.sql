@@ -9,9 +9,9 @@ do $p$ declare d text; begin
 end $p$;
 
 do $p$ declare d text; begin
-  d := pg_get_functiondef('public.ort_besuch(text)'::regprocedure);
+  d := pg_get_functiondef('public.ort_besuch()'::regprocedure);
   if position($n0$from quest_templates t where t.art = 'haupt' and q_welt_ok(t.voraussetzung) and not exists (select 1 from quest_runs q0 where q0.player_id = uid and q0.quest_id = t.id and q0.status = 'fertig') and (t.fundort = o.id$n0$ in d) = 0 then
-    if position($o0$from quest_templates t where t.art = 'haupt' and q_welt_ok(t.voraussetzung) and (t.fundort = o.id$o0$ in d) = 0 then raise exception 'Patch ort_besuch(text): Ziel 0 fehlt'; end if;
+    if position($o0$from quest_templates t where t.art = 'haupt' and q_welt_ok(t.voraussetzung) and (t.fundort = o.id$o0$ in d) = 0 then raise exception 'Patch ort_besuch(): Ziel 0 fehlt'; end if;
     d := replace(d, $o0$from quest_templates t where t.art = 'haupt' and q_welt_ok(t.voraussetzung) and (t.fundort = o.id$o0$, $n0$from quest_templates t where t.art = 'haupt' and q_welt_ok(t.voraussetzung) and not exists (select 1 from quest_runs q0 where q0.player_id = uid and q0.quest_id = t.id and q0.status = 'fertig') and (t.fundort = o.id$n0$);
   end if;
   execute d;

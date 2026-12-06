@@ -11,7 +11,7 @@ patch('quest_list()', [
   ("       where t.art = 'haupt' and t.fundort is null and",
    "       where t.art = 'haupt' and t.fundort is null and not exists (select 1 from quest_runs q0 where q0.player_id = uid and q0.quest_id = t.id and q0.status = 'fertig') and"),
 ])
-patch('ort_besuch(text)', [
+patch('ort_besuch()', [
   ("from quest_templates t where t.art = 'haupt' and q_welt_ok(t.voraussetzung) and (t.fundort = o.id",
    "from quest_templates t where t.art = 'haupt' and q_welt_ok(t.voraussetzung) and not exists (select 1 from quest_runs q0 where q0.player_id = uid and q0.quest_id = t.id and q0.status = 'fertig') and (t.fundort = o.id"),
 ])
