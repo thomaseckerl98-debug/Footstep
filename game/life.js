@@ -190,6 +190,8 @@ export class Village {
   placeFor(p) { const s = this.sprites.find((q) => jobsAt(q.type).includes(p.job)); if (s) return 'b:' + s.plotId; const pl = PLACE_OF[p.job] || 'platz'; if (pl === 'wald' || pl === 'platz' || pl === 'bach') return pl; return this.byType(pl).length ? pl : 'platz'; }
   spriteOf(place) { return place && place.startsWith('b:') ? this.sprites.find((q) => q.plotId === +place.slice(2)) : null; }
   desire(p, hour) {
+    // Mitspieler sind unterwegs im Dorf: am Platz oder bei den Leuten, nie im Haus versteckt
+    if (p.spieler) return hash(p.id + Math.floor(hour * 3)) < 0.5 ? { kind: 'social' } : { kind: 'platz', text: 'schaut sich im Dorf um' };
     const ph = phaseOf(hour - p.shift);
     if (this.weather === 'regen' && (ph === 'arbeit' || ph === 'feierabend' || ph === 'mittag')) {
       const pl = ph === 'arbeit' ? this.placeFor(p) : 'platz', ws = this.spriteOf(pl), outdoor = !ws || ['feld', 'markt'].includes(ws.type);
@@ -322,7 +324,7 @@ export class Village {
     c.font = '800 15px "Alegreya Sans", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.lineJoin = 'round';
     const placed = [];
     for (const p of list.slice().sort((a, b) => b.y - a.y)) {
-      if (p.namenlos) continue;
+      if (p.namenlos || p.crowd || !p.name) continue;
       const x = p.x * scale2, wdt = c.measureText(p.name).width + 4; let y = (p.y - 18) * scale2;
       for (let k = 0; k < 4; k++) { const hitR = placed.find((r) => Math.abs(r.x - x) < (r.w + wdt) / 2 && Math.abs(r.y - y) < 13); if (!hitR) break; y = hitR.y - 13; }
       placed.push({ x, y, w: wdt }); c.globalAlpha = p.alpha;

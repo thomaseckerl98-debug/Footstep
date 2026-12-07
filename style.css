@@ -1207,3 +1207,13 @@ b.neg { color: #ff8a6a; }
 .amt-rolle .sied-check li.ok { color: #3f6a2a; }
 .sied-projekt .bau-res { display: grid; grid-template-columns: 70px 90px 1fr; align-items: center; gap: 8px; padding: 2px 0; background: none; border: 0; }
 .sied-projekt .bau-res .bar { height: 6px; }
+/* Handelskasse */
+.handel-kasse { border: 1px solid rgba(200,170,110,.28); border-radius: 5px; padding: 8px 10px; margin: 6px 0 8px; background: rgba(0,0,0,.14); display: flex; flex-direction: column; gap: 4px; }
+.handel-kasse.gesperrt { border-color: rgba(224,120,90,.55); }
+.hk-kopf { display: flex; justify-content: space-between; align-items: baseline; }
+.hk-kopf span { font-weight: 700; color: #e8d29a; }
+.hk-bar { position: relative; height: 7px; background: rgba(0,0,0,.35); border-radius: 4px; overflow: hidden; }
+.hk-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #b8503a, #c8a040 50%, #7aa84a); }
+.hk-bar b { position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: rgba(255,255,255,.6); }
+.handel-esel { padding: 2px 0; }
+.g-karte.bote.geheim { border-color: rgba(150,120,200,.55); background: rgba(40,30,60,.35); }

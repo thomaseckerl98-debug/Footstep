@@ -512,6 +512,38 @@ function figur(c, x, y, t, farbe) {
   px(c, x + 3, y - 3 + b, 1, 7, '#7a5a36');
 }
 
+// Zelt eines Heerlagers (Spitze oben, Eingang vorn), Stoff in Lagerfarbe mit Streifen in Wappenfarbe
+function zelt(c, x, y, m, farbe, winter) {
+  const w = Math.round(7 * m), h = Math.round(6 * m);
+  c.fillStyle = 'rgba(20,16,10,.35)'; c.fillRect(Math.round(x - w / 2 + 1), Math.round(y), w, Math.max(1, Math.round(m)));
+  for (let i = 0; i < h; i++) { const ww = Math.max(1, Math.round(w * (i + 1) / h)); c.fillStyle = i < h * 0.35 ? farbe : i % 2 ? '#d6caa8' : '#c8bb98'; c.fillRect(Math.round(x - ww / 2), Math.round(y - h + i), ww, 1); }
+  c.fillStyle = '#3a2a1a'; c.fillRect(Math.round(x - Math.max(1, m * 0.6)), Math.round(y - h * 0.5), Math.max(1, Math.round(m * 1.2)), Math.round(h * 0.5));
+  if (winter) { c.fillStyle = '#eef3f8'; c.fillRect(Math.round(x - 1), Math.round(y - h), 2, 1); }
+}
+function banner(c, x, y, m, farbe, t = 0) {
+  const hh = Math.round(9 * m), wv = Math.sin(t / 300) * 0.6 * m;
+  c.fillStyle = '#4a3624'; c.fillRect(Math.round(x), Math.round(y - hh), Math.max(1, Math.round(m * 0.7)), hh);
+  c.fillStyle = farbe; c.beginPath(); c.moveTo(x + m, y - hh); c.lineTo(x + 5 * m + wv, y - hh + 1.5 * m); c.lineTo(x + m, y - hh + 3.4 * m); c.fill();
+}
+function feuer(c, x, y, m, t) {
+  const f = Math.sin(t / 90 + x) * 0.5 + 0.5;
+  c.fillStyle = '#5a3a22'; c.fillRect(Math.round(x - 2 * m), Math.round(y), Math.round(4 * m), Math.max(1, Math.round(m)));
+  c.fillStyle = '#e8601e'; c.fillRect(Math.round(x - m), Math.round(y - 2 * m - f * m), Math.round(2 * m), Math.round(2 * m + f * m));
+  c.fillStyle = '#ffc040'; c.fillRect(Math.round(x - m * 0.4), Math.round(y - m - f * m), Math.max(1, Math.round(m * 0.8)), Math.round(m + f * m * 0.6));
+}
+function rauchsaeule(c, x, y, m, t, dunkel = false, n = 5) {
+  for (let k = 0; k < n; k++) { const ph = (t / 1400 + k / n) % 1; c.fillStyle = dunkel ? `rgba(60,54,50,${0.5 * (1 - ph)})` : `rgba(190,186,178,${0.45 * (1 - ph)})`; c.beginPath(); c.arc(x + ph * 8 * m + Math.sin(k) * m, y - ph * 26 * m, (1.5 + ph * 4) * m, 0, 7); c.fill(); }
+}
+// Packesel mit Last je nach Gut, Blick nach rechts; ein Treiber geht nebenher
+const LAST = { holz: ['#7a5232', '#9a6a3e'], stein: ['#8a8c90', '#a6a8ac'], waren: ['#9a3a30', '#c8a040'], nahrung: ['#c8b078', '#a88c58'] };
+function esel(c, m, t, res, ich) {
+  const sch = Math.floor(t / 200) % 2, L = LAST[res] || LAST.waren;
+  px(c, -5 * m, 1 * m, 10 * m, m, 'rgba(0,0,0,.3)');
+  px(c, -4 * m, -4 * m, 7 * m, 3 * m, '#7e7064'); px(c, 3 * m, -6 * m, 2 * m, 3 * m, '#7e7064'); px(c, 4 * m, -7 * m, m, m, '#5e5248'); px(c, 5 * m, -5 * m, m, m, '#3a302a');
+  px(c, -4 * m + sch * m, -1 * m, m, 2 * m, '#4e443c'); px(c, -2 * m - sch * m, -1 * m, m, 2 * m, '#4e443c'); px(c, m + sch * m, -1 * m, m, 2 * m, '#4e443c'); px(c, 2 * m - sch * m, -1 * m, m, 2 * m, '#4e443c');
+  px(c, -4 * m, -7 * m, 3 * m, 3 * m, L[0]); px(c, -1 * m, -7 * m, 3 * m, 3 * m, L[1]); px(c, -4 * m, -7 * m, 6 * m, m, 'rgba(255,255,255,.18)');
+  if (ich) px(c, -m, -9 * m, 2 * m, m, '#ffd860');
+}
 /* ───────── Die Karte ───────── */
 export class Weltkarte {
   constructor({ db, onClose, aktion, kontext }) {
@@ -679,7 +711,10 @@ export class Weltkarte {
     this.zeichneBeziehungen(c, s, t);
     this.zeichneOrte(c, s, t, now);
     if (this.zeige.ereignisse) this.zeichneEreignisse(c, s, t, now);
-    if (this.zeige.spieler) { this.zeichneUnterwegs(c, s, t, jetzt); this.zeichneSpieler(c, s, t); }
+    this.uwTreffer = [];
+    if (this.zeige.spieler || this.zeige.ereignisse) this.zeichneUnterwegs(c, s, t, jetzt);
+    if (this.zeige.ereignisse || this.zeige.handel) this.zeichneZuege(c, s, t, jetzt);
+    if (this.zeige.spieler) this.zeichneSpieler(c, s, t);
     this.zeichneNamen(c, s);
     this.zeichneRose(c);
     this.ichPfeil = null; this.zeichneIch(c, t, jetzt);
@@ -788,10 +823,47 @@ export class Weltkarte {
   }
   // Karren an Freunde und Gildentrupps auf Nebenaufträgen – laufen wie die Spieler über die Straßen
   zeichneUnterwegs(c, s, t, jetzt) {
-    this.uwTreffer = []; const U = this.unterwegs; if (!U || !this.daten) return;
+    const U = this.unterwegs; if (!U || !this.daten) return;
     const weg = (von, nach, ab, bis, ort) => spielerPos({ ort, unterwegs: { von_pos: von, nach_pos: nach, ab: new Date(ab).toISOString(), bis: new Date(bis).toISOString() } }, this.daten.orte, jetzt);
     const linie = (pts, farbe, strich) => { if (!pts || pts.length < 2) return; c.beginPath(); pts.forEach(([px0, py0], i) => i ? c.lineTo(this.sx(px0), this.sy(py0)) : c.moveTo(this.sx(px0), this.sy(py0))); c.lineWidth = 2; c.strokeStyle = farbe; if (strich) c.setLineDash([3, 5]); c.stroke(); c.setLineDash([]); };
     const k = Math.max(3, Math.min(9, Math.round(s * 3.4)));
+    const winter = this.jz === 'winter';
+    // Heerlager, Belagerer und Spuren vergangener Kämpfe (nur Bild – kein Weg wird gesperrt)
+    for (const l of U.lager || []) {
+      const o = this.byId.get(l.ort); if (!o) continue;
+      const r0 = ortRadius(o), R = rng(hstr(l.ort + l.art)), g0 = l.gegen && this.byId.get(l.gegen), a0 = g0 ? Math.atan2(g0.y - o.y, g0.x - o.x) : R() * 6.28, m = Math.max(0.8, Math.min(3, s * 1.45)) * (l.art === 'heerlager' ? 1.3 : 1);
+      const wx = o.x + Math.cos(a0) * r0 * (l.art === 'heerlager' ? 1.9 : 1.6), wy = o.y + Math.sin(a0) * r0 * 1.0;
+      const x = this.sx(wx), y = this.sy(wy);
+      if (l.art === 'nachwirkung') {
+        c.fillStyle = 'rgba(40,32,26,.35)'; for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(x + (R() - 0.5) * 22 * m, y + (R() - 0.5) * 10 * m, (5 + R() * 6) * m, (2 + R() * 2) * m, 0, 0, 7); c.fill(); }
+        if (s > 0.35) { rauchsaeule(c, x - 4 * m, y, m * 0.8, t, true, 4); rauchsaeule(c, x + 6 * m, y + 2 * m, m * 0.6, t + 700, true, 3); }
+        this.uwTreffer.push({ wx, wy, html: `<b>Spuren eines Kampfes</b> <span class="small">· ${ESC(l.text)}</span>` });
+        continue;
+      }
+      if (s < 0.3) { c.fillStyle = l.farbe; c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x + 4, y + 2); c.lineTo(x - 4, y + 2); c.fill(); continue; }
+      const n = l.art === 'heerlager' ? 9 : Math.max(2, Math.min(6, Math.round((l.staerke || 6) / 4)));
+      if (l.status === 'kampf') { const pu = 0.5 + 0.5 * Math.sin(t / 220); c.fillStyle = `rgba(200,40,30,${0.12 + 0.12 * pu})`; c.beginPath(); c.ellipse(x, y, 22 * m, 10 * m, 0, 0, 7); c.fill(); }
+      const pos = []; for (let i = 0; i < n; i++) pos.push([x + ((i % 3) - 1) * 9 * m + (Math.floor(i / 3) % 2) * 4.5 * m, y + Math.floor(i / 3) * 6 * m - 3 * m]);
+      pos.sort((p1, p2) => p1[1] - p2[1]);
+      for (const [zx, zy] of pos) zelt(c, zx, zy, m, l.farbe, winter);
+      const fy = y + Math.ceil(n / 3) * 6 * m - 1 * m; feuer(c, x + 4.5 * m, fy, m * 0.7, t); if (s > 0.6) rauchsaeule(c, x + 4.5 * m, fy - 2 * m, m * 0.6, t, false, 4);
+      banner(c, x - 13 * m, y + 4 * m, m, l.farbe, t); if (l.art === 'heerlager') banner(c, x + 14 * m, y + 2 * m, m, l.farbe, t + 400);
+      if (l.status === 'kampf') this.schwerter(c, x + 12 * m, y - 8 * m, 1.1);
+      if (s >= 0.55) this.schild(c, l.art === 'heerlager' ? `⚑ Heerlager · ${l.name || ''}` : l.status === 'kampf' ? `⚔ Kampf um ${l.ort_name}` : `⚔ ${l.name}`, x, y - 12 * m, s < 0.8 ? 10 : 11, l.status === 'kampf' ? '#ffb0a0' : '#f4dcc8', false);
+      this.uwTreffer.push({ wx, wy, html: `<b>${l.art === 'heerlager' ? 'Heerlager' : l.status === 'kampf' ? 'Schlacht' : 'Lager der Angreifer'}</b> <span class="small">· ${ESC(l.text)}${l.bis && l.status !== 'krieg' ? ' · bis etwa ' + new Date(l.bis).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</span>` });
+    }
+    // Spuren aus Quests und Taten
+    for (const mk of U.marken || []) {
+      const R = rng(hstr('mk' + mk.id)), wx = mk.x + (R() - 0.5) * 30, wy = mk.y + 18 + R() * 10, x = this.sx(wx), y = this.sy(wy), m = Math.max(0.7, Math.min(2.2, s * 1.05));
+      if (s < 0.3) continue;
+      if (mk.art === 'rauch') rauchsaeule(c, x, y, m, t, false, 5);
+      else if (mk.art === 'lager') { zelt(c, x - 5 * m, y, m, '#7a5a3a', winter); zelt(c, x + 5 * m, y + 2 * m, m, '#7a5a3a', winter); feuer(c, x, y + 5 * m, m * 0.6, t); }
+      else if (mk.art === 'fahnen') { banner(c, x - 4 * m, y, m, '#c89a30', t); banner(c, x + 5 * m, y + 1 * m, m, '#a83a2a', t + 300); }
+      else if (mk.art === 'wache') { c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(m, m); figur(c, -3, 0, 0, '#5a5a6a'); figur(c, 4, 1, 0, '#5a5a6a'); c.restore(); }
+      else if (mk.art === 'spuren') { c.fillStyle = 'rgba(60,44,30,.6)'; for (let i = 0; i < 7; i++) c.fillRect(Math.round(x - 12 * m + i * 4 * m), Math.round(y + Math.sin(i) * 2 * m + (i % 2) * m), Math.max(1, Math.round(m)), Math.max(1, Math.round(m))); }
+      else if (mk.art === 'fest') { for (let i = 0; i < 8; i++) { const a = i * 0.8 + t / 1500; c.fillStyle = ['#ffd860', '#ff7a5a', '#7ad0ff', '#c890ff'][i % 4]; c.globalAlpha = 0.5 + 0.5 * Math.sin(t / 250 + i); c.fillRect(x + Math.cos(a) * 9 * m, y + Math.sin(a) * 5 * m - 4, 2, 2); } c.globalAlpha = 1; }
+      if (mk.text) this.uwTreffer.push({ wx, wy, html: `<span class="small">${ESC(mk.text)}</span>` });
+    }
     for (const w of U.karren || []) {
       const ab = Date.parse(w.ab), bis = Date.parse(w.bis); if (jetzt > bis + 30000) continue;
       const pos = weg(w.von_pos, w.nach_pos, ab, bis, w.von); if (!pos) continue;
@@ -824,6 +896,39 @@ export class Weltkarte {
       if (m.farbe) { c.fillStyle = m.farbe; c.beginPath(); c.arc(x, y - 7 * k / 2 - 3, Math.max(2, k * 0.55), 0, 7); c.fill(); c.strokeStyle = 'rgba(20,14,8,.8)'; c.lineWidth = 1; c.stroke(); }
       if (s >= 0.45 || m.eigene) this.schild(c, (m.geheim ? '✦ ' : '') + m.gilde, x, y - 9 * k / 2 - 10, s < 0.8 ? 10 : 11, m.geheim ? '#d8cce8' : '#ece4ff', false);
       this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>${ESC(m.titel)}</b> <span class="small">· ${ESC(m.gilde)}${m.geheim ? ' (nur für euch sichtbar)' : ''}<br>${ESC(m.namen)} – ${ESC(phase)} · zurück gegen ${new Date(en).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr</span>` });
+    }
+  }
+  // Heere auf dem Marsch und Packesel der Handelsabkommen (nach den Karren/Trupps gezeichnet)
+  zeichneZuege(c, s, t, jetzt) {
+    const U = this.unterwegs; if (!U || !this.daten) return;
+    const weg = (von, nach, ab, bis, ort) => spielerPos({ ort, unterwegs: { von_pos: von, nach_pos: nach, ab: new Date(ab).toISOString(), bis: new Date(bis).toISOString() } }, this.daten.orte, jetzt);
+    const linie = (pts, farbe) => { if (!pts || pts.length < 2) return; c.beginPath(); pts.forEach(([px0, py0], i) => i ? c.lineTo(this.sx(px0), this.sy(py0)) : c.moveTo(this.sx(px0), this.sy(py0))); c.lineWidth = 2; c.strokeStyle = farbe; c.setLineDash([3, 5]); c.stroke(); c.setLineDash([]); };
+    const k = Math.max(3, Math.min(9, Math.round(s * 3.4))), rest = (bis) => { const r = Math.max(1, Math.round((bis - jetzt) / 60000)); return r >= 90 ? Math.round(r / 60) + ' Std.' : r + ' Min.'; };
+    for (const h of U.heere || []) {
+      const ab = Date.parse(h.ab), bis = Date.parse(h.bis); if (jetzt > bis + 30000) continue;
+      const pos = weg(h.von_pos, h.nach_pos, ab, bis, h.von); if (!pos) continue;
+      if (pos.live) linie(pos.rest, h.seite === 'A' ? 'rgba(200,60,40,.6)' : 'rgba(230,200,150,.7)');
+      const x = this.sx(pos.x), y = this.sy(pos.y), n = Math.max(2, Math.min(5, 1 + Math.round((h.anzahl || 3) / 4))), dir = pos.richtung || 1;
+      c.fillStyle = h.seite === 'A' ? 'rgba(200,60,40,.22)' : 'rgba(250,230,190,.22)'; c.beginPath(); c.arc(x, y - k / 2, 8 * k / 2 + 3, 0, 7); c.fill();
+      if (s > 0.3) {
+        // Marschkolonne: zu zweit hintereinander, Fahnenträger vorn
+        for (let i = n - 1; i >= 0; i--) { const reihe = Math.floor(i / 2), seite = i % 2; c.save(); c.translate(Math.round(x - reihe * 6 * k / 2 * dir - seite * 2 * k / 2 * dir), Math.round(y + (seite ? 2.2 : -1) * k / 2)); c.scale((k / 2) * dir, k / 2); figur(c, 0, -2, pos.live ? t + i * 110 : 0, h.seite === 'A' ? '#6a3a2e' : '#4a5a3a'); px(c, 3, -9, 1, 3, '#d8d8e0'); c.restore(); }
+        c.save(); c.translate(Math.round(x + 4 * k / 2 * dir), Math.round(y + 2)); banner(c, 0, 0, k / 3, h.farbe, t); c.restore();
+      } else { c.fillStyle = h.farbe; c.beginPath(); c.arc(x, y, 2.5, 0, 7); c.fill(); }
+      if (s >= 0.45 || h.ich) this.schild(c, `⚔ ${h.anzahl} ${h.anzahl === 1 ? 'Bewaffneter' : 'Bewaffnete'} → ${h.ziel_name}`, x, y - 9 * k / 2 - 8, s < 0.8 ? 10 : 11, h.ich ? '#ffe9a8' : h.seite === 'A' ? '#ffc8b8' : '#f4e4c8', false);
+      this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>${ESC(h.name)}</b> <span class="small">· ${h.anzahl} Bewaffnete von ${ESC(h.von_name)} nach ${ESC(h.ziel_name)}${h.seite === 'A' ? ' (Angreifer)' : ''} · ${ESC(pos.gegend || '')} · Ankunft in ${rest(bis)}</span>` });
+    }
+    const RES_N = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Vorräte' };
+    for (const e of U.esel || []) {
+      const ab = Date.parse(e.ab), bis = Date.parse(e.bis); if (jetzt > bis + 30000) continue;
+      if (!e.ich && !this.zeige.handel && s < 0.5) continue;
+      const pos = weg(e.von_pos, e.nach_pos, ab, bis, e.von); if (!pos) continue;
+      if (e.ich && pos.live) linie(pos.rest, 'rgba(240,210,140,.55)');
+      const x = this.sx(pos.x), y = this.sy(pos.y), m = Math.max(0.8, Math.min(2.4, s * 1.4)), dir = pos.richtung || 1;
+      if (s > 0.3) { c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(dir, 1); esel(c, m * 0.75, pos.live ? t : 0, e.res, e.ich); c.save(); c.translate(Math.round(-7 * m * 0.75), 0); c.scale(m * 0.75, m * 0.75); figur(c, 0, -2, pos.live ? t + 60 : 0, '#6a5a3a'); c.restore(); c.restore(); }
+      else { c.fillStyle = '#c8a060'; c.fillRect(Math.round(x - 1), Math.round(y - 1), 2, 2); }
+      if ((s >= 1.3 && e.ich) || s >= 1.8) this.schild(c, `${e.menge} ${RES_N[e.res] || e.res} → ${e.an_name}`, x, y - 9 * m - 4, 10, e.ich ? '#ffe9a8' : '#efe4cc', false);
+      this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>Packesel</b> <span class="small">· ${e.menge} ${RES_N[e.res] || e.res} von ${ESC(e.von_name)} nach ${ESC(e.an_name)} · ${ESC(pos.gegend || '')} · noch ${rest(bis)}</span>` });
     }
   }
   zeichneSpieler(c, s, t) {

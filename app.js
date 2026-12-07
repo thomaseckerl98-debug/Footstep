@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene, realMood } from './game/scene.js?v=24';
+import { Scene, realMood } from './game/scene.js?v=25';
 import { openCreator } from './game/creator.js?v=5';
 import { buildTalk } from './game/dialog.js?v=8';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, oddsWord } from './game/rules.js?v=1';
@@ -14,7 +14,7 @@ import { drawIcon } from './game/icons.js?v=6';
 import { SW, SH } from './game/chars.js?v=4';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=3';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=23';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=17';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=18';
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
 import { playBattle } from './game/horde.js?v=12';
@@ -989,6 +989,13 @@ function showSelCard(obj) {
   if (!obj) { card.hidden = true; return; }
   hideTip(); card.hidden = false; card.innerHTML = '';
   const close = document.createElement('button'); close.className = 'px-btn icon sc-close'; close.textContent = '✕'; close.onclick = () => scene.select(null); card.append(close);
+  if (obj.kind === 'villager' && obj.person?.spieler) {
+    const p = obj.person, head = document.createElement('div'); head.className = 'sc-head';
+    const info = document.createElement('div'); head.append(portraitCanvas(p.plan), info); card.append(head);
+    info.innerHTML = `<b>${esc(p.name)}</b> <span class="tag-spieler">Spieler</span><br><span class="small">${esc(p.job)}</span>`;
+    card.append(row(btn('Kamera folgen', false, () => scene.select(obj))));
+    return;
+  }
   if (obj.kind === 'villager') {
     const p = obj.person, head = document.createElement('div'); head.className = 'sc-head';
     const info = document.createElement('div'); head.append(portraitCanvas(p.plan), info); card.append(head);
@@ -1722,7 +1729,12 @@ function setUnterwegs(neu) {
     b.append(btn(u.reist ? 'Zur Reise' : 'Weiterspielen', true, () => resumeQuest(u.run)));
   }
 }
-const imDorfFilter = (d) => d && Array.isArray(d.residents) ? { ...d, residents: d.residents.filter((r) => !r.unterwegs) } : d;
+const imDorfFilter = (d) => {
+  if (!d || !Array.isArray(d.residents)) return d;
+  // Mitspieler, die gerade im Dorf sind, laufen als Figur mit herum
+  const sp = (d.spieler || []).filter((x) => x.look).map((x, i) => ({ id: 900000 + i, name: x.name, job: x.zuhause ? 'Mitspieler · wohnt hier' : 'Mitspieler · zu Besuch', look: planFromLook(x.look, x.name), spieler: true, stimmung: 'freundlich' }));
+  return { ...d, residents: [...d.residents.filter((r) => !r.unterwegs), ...sp] };
+};
 const ART_NAME = { rechtsfall: 'Rechtsfall', krise: 'Krise', koenig: 'Brief des Königs', bittsteller: 'Bittsteller', handel: 'Handel', nachbarn: 'Nachbarn', dorfleben: 'Dorfleben', bau: 'Bauen & Schützen' };
 async function loadAmt(showChange = true) {
   const { data, error } = await db.rpc('amt_status');
@@ -2298,34 +2310,50 @@ function renderRangliste(body) {
 // ───────── Handel ─────────
 const RES_ICON = { nahrung: '🍞', holz: '🪵', stein: '🪨', waren: '⚒' };
 async function handelAnbieten(o) {
-  if (!(await bestaetige({ titel: `Handelsabkommen mit ${o.name}?`, text: `Wer von euch Mangel hat, bekommt vom anderen aus dessen Überschuss – und zahlt später mit eigenem Überschuss zurück. Wer lange in der Schuld steht, schadet der Beziehung; wer sich hilft, wächst zusammen. ${o.spieler && !o.spieler.ich ? 'Dort muss erst jemand zustimmen.' : 'Der Ort entscheidet nach eurer Beziehung und ob ihr euch etwas zu bieten habt.'}`, ja: 'Anbieten' }))) return;
+  if (!(await bestaetige({ titel: `Handelsabkommen mit ${o.name}?`, text: `Eure Händler kaufen und verkaufen dann automatisch miteinander: was bei euch knapp wird, kommt per Packesel von dort – was bei euch überläuft, geht dorthin. Abkommen verbessern die Beziehung, auch zu verfeindeten Orten. ${o.spieler && !o.spieler.ich ? 'Dort muss erst jemand zustimmen.' : 'Der Ort entscheidet nach Nutzen und Beziehung.'}`, ja: 'Anfragen' }))) return;
   const { data, error } = await db.rpc('handel_anfragen', { p_ziel: o.id });
   if (error) { toast(esc(error.message)); return; }
   toast(esc(data.text), 8000); diplOrteCache = null;
 }
 function renderHandel(body) {
-  body.append(p('Handelsabkommen: Wer Mangel hat, bekommt vom Partner aus dessen Überschuss. Zurückgezahlt wird automatisch, sobald ihr selbst etwas übrig habt, das der andere braucht. Höchstens drei Abkommen, höchstens 4 Std. Weg. Neue Abkommen: Rechtsklick (oder lange drücken) auf einen Ort der Karte.', 'muted small'));
+  body.append(p('Eure Händler kaufen und verkaufen automatisch: Fällt etwas unter 10 % (oder fehlt es für den nächsten Bau), wird eingekauft. Steigt etwas über 90 %, wird verkauft, bevor eure Leute umsonst arbeiten. Packesel bringen die Waren in 10–20 Stunden. Neue Abkommen: Rechtsklick (oder lange drücken) auf einen Ort der Karte – auch mit verfeindeten Orten, nur nicht im Krieg.', 'muted small'));
   const box = document.createElement('div'); body.append(box); box.append(p('…', 'muted small'));
   db.rpc('handel_status').then(({ data: d }) => {
     box.innerHTML = '';
     if (!d) return;
-    if (d.profil) box.append(p(`Dein Dorf hat übrig: ${(d.profil.bietet_name || []).join(', ') || 'nichts'} · braucht: ${(d.profil.braucht_name || []).join(', ') || 'nichts'}`, 'small'));
+    // Handelskasse
+    if (d.kasse) {
+      const K = d.kasse, k = document.createElement('div'); k.className = 'handel-kasse' + (K.gesperrt ? ' gesperrt' : '');
+      const anteil = Math.max(0, Math.min(1, (K.guthaben + K.kredit) / (K.kredit * 2)));
+      k.innerHTML = `<div class="hk-kopf"><b>Handelskasse</b><span>${K.guthaben >= 0 ? '+' : ''}${K.guthaben} Warenwert</span></div>
+        <div class="hk-bar" title="links: Kreditrahmen ausgeschöpft · Mitte: 0 · rechts: Guthaben"><i style="width:${Math.round(anteil * 100)}%"></i><b></b></div>
+        <span class="small muted">${K.gesperrt ? '<span class="fh-warn">Keine Handelsschulden mehr möglich</span> – erst wenn ihr wieder etwas verkauft, wird wieder eingekauft.' : `Kreditrahmen: bis ${K.kredit} Warenwert ins Minus. Verkäufe füllen die Kasse, Einkäufe leeren sie.`}</span>
+        <span class="small muted">Abkommen: <b>${d.anzahl} von ${d.max}</b> (${esc(d.stufe)}${d.kontor ? ' + Handelskontor' : ''}). Mehr Abkommen gibt es mit höherer Siedlungsstufe (Dorf 3, Marktflecken 4, Stadt 5, Großstadt 7)${d.kontor ? '' : ' und +2 mit einem Handelskontor'}.</span>`;
+      box.append(k);
+    }
+    if (d.profil) box.append(p(`Euer Lager hat übrig: ${(d.profil.bietet_name || []).join(', ') || 'nichts'} · wird knapp: ${(d.profil.braucht_name || []).join(', ') || 'nichts'}`, 'small'));
+    // Packesel unterwegs
+    if (d.unterwegs?.length) {
+      const u = document.createElement('details'); u.className = 'kat'; u.open = d.unterwegs.length <= 4;
+      u.innerHTML = `<summary>Packesel unterwegs (${d.unterwegs.length})</summary>` + d.unterwegs.map((t) => `<div class="small handel-esel">${RES_ICON[t.res] || ''} <b>${t.menge} ${esc(RES_NAME[t.res] || t.res)}</b> ${t.an === d.heim ? `aus ${esc(t.von_name)} zu euch` : `nach ${esc(t.an_name)}`} · ${t.art === 'kauf' && t.an === d.heim ? '−' : '+'}${t.wert} Warenwert · Ankunft ${esc(whenText(t.ankunft))}</div>`).join('');
+      box.append(u);
+    }
     if (!d.abkommen?.length) { box.append(p('Noch keine Abkommen.', 'muted small')); return; }
+    const BZ = (b) => b >= 3 ? 'sehr gut' : b >= 1 ? 'gut' : b <= -3 ? 'feindselig' : b <= -1 ? 'angespannt' : 'neutral';
     for (const a of d.abkommen) {
       const r = document.createElement('div'); r.className = 'handel-row' + (a.status !== 'aktiv' ? ' ' + a.status : '');
-      const lage = a.status !== 'aktiv' ? (a.status === 'angefragt' ? (a.eingehend ? 'bietet euch ein Abkommen an' : 'Anfrage läuft – Antwort bis ' + clock(a.frist) + ' Uhr') : a.status === 'abgelehnt' ? 'abgelehnt' : 'beendet')
-        : Math.abs(a.schuld) < 1 ? 'ausgeglichen' : a.schuld > 0 ? `ihr schuldet etwa ${Math.round(a.schuld)} Warenwert` : `man schuldet euch etwa ${Math.round(-a.schuld)} Warenwert`;
+      const lage = a.status !== 'aktiv' ? (a.status === 'angefragt' ? (a.eingehend ? (a.angebot ? 'Ein Händler bietet euch ein Abkommen an – Antwort bis ' + clock(a.frist) + ' Uhr' : 'bietet euch ein Abkommen an') : 'Anfrage läuft – Antwort bis ' + clock(a.frist) + ' Uhr') : a.status === 'abgelehnt' ? 'abgelehnt' : 'beendet')
+        : `${a.esel ? a.esel + (a.esel === 1 ? ' Packesel' : ' Packesel') + ' unterwegs · ' : ''}Beziehung ${BZ(a.beziehung)}`;
       r.innerHTML = `<div><b>${esc(a.partner_name)}</b> <span class="small muted">· ${esc(ART_ORT[a.partner_art] || '')}${a.ki ? '' : ' · Spieler'}</span><br>
-        <span class="small">${esc(lage)}</span><br><span class="small muted">Bietet ${esc((a.profil?.bietet_name || []).join(', ') || '–')} · braucht ${esc((a.profil?.braucht_name || []).join(', ') || '–')}</span>
-        ${a.status === 'aktiv' ? `<div class="handel-konto" title="links: man schuldet euch · rechts: ihr schuldet"><i class="${a.schuld > 0 ? 'neg' : 'pos'}" style="${a.schuld > 0 ? 'left:50%' : `left:${50 - Math.min(50, -a.schuld / 3)}%`};width:${Math.min(50, Math.abs(a.schuld) / 3)}%"></i></div>
-        <span class="small muted">Bekommen ${a.bekommen} · gegeben ${a.gegeben}${(a.letzte || []).length ? ' · zuletzt: ' + a.letzte.slice(0, 3).map((l) => `${RES_ICON[l.res] || ''}${l.menge} ${l.an === d.heim ? '→ euch' : '→ ' + esc(a.partner_name)}`).join(', ') : ''}</span>` : ''}</div>`;
+        <span class="small">${esc(lage)}</span><br><span class="small muted">Hat übrig: ${esc((a.profil?.bietet_name || []).join(', ') || '–')} · sucht: ${esc((a.profil?.braucht_name || []).join(', ') || '–')}</span>
+        ${a.status === 'aktiv' ? `<br><span class="small muted">Gekauft für ${a.bekommen} · verkauft für ${a.gegeben} Warenwert${(a.letzte || []).length ? ' · zuletzt: ' + a.letzte.slice(0, 3).map((l) => `${RES_ICON[l.res] || ''}${l.menge} ${l.an === d.heim ? '→ euch' : '→ ' + esc(a.partner_name)}`).join(', ') : ''}</span>` : ''}</div>`;
       const act = document.createElement('div'); act.className = 'handel-act';
       if (a.darf_antworten) {
         act.append(btn('Annehmen', true, async () => { const { data: x, error } = await db.rpc('handel_antwort', { p_id: a.id, p_ja: true }); toast(esc(error ? error.message : x.text)); renderHandel(clearIn(body)); hinweiseCheck(); }));
         act.append(btn('Ablehnen', false, async () => { const { data: x, error } = await db.rpc('handel_antwort', { p_id: a.id, p_ja: false }); toast(esc(error ? error.message : x.text)); renderHandel(clearIn(body)); hinweiseCheck(); }));
       } else if (d.darf && ['aktiv', 'angefragt'].includes(a.status)) {
         act.append(btn(a.status === 'aktiv' ? 'Kündigen' : 'Zurückziehen', false, async () => {
-          if (a.status === 'aktiv' && !(await bestaetige({ titel: 'Abkommen kündigen?', text: a.schuld > 5 ? 'Ihr steht noch in der Schuld. Wer mit Schulden kündigt, verliert Ansehen und die Beziehung leidet stark.' : 'Der Handelsweg wird geschlossen.', ja: 'Kündigen' }))) return;
+          if (a.status === 'aktiv' && !(await bestaetige({ titel: 'Abkommen kündigen?', text: 'Der Handelsweg wird geschlossen. Packesel, die schon unterwegs sind, kommen noch an.', ja: 'Kündigen' }))) return;
           const { data: x, error } = await db.rpc('handel_beenden', { p_id: a.id }); toast(esc(error ? error.message : x.text)); renderHandel(clearIn(body));
         }));
       }
@@ -2440,11 +2468,12 @@ function renderFreunde(body) {
     box.innerHTML = ''; if (!d) return;
     if (!d.freunde.length) { box.append(p('Noch spielt niemand sonst.', 'muted small')); return; }
     box.append(p(`Heute ${d.heute >= d.pro_tag ? 'sind schon beide Karren unterwegs' : `noch ${d.pro_tag - d.heute} von ${d.pro_tag} Karren frei`}.`, 'small'));
+    const gezeigt = new Set();
     for (const f of d.freunde) {
       const r = document.createElement('div'); r.className = 'herr-row freund-row';
       r.innerHTML = `<b>${esc(f.name)}</b> <span class="small muted">· ${esc(f.dorf)}${f.minuten != null ? ' · ein Karren braucht ' + esc(dauerText(f.minuten)) : ''}</span>`;
       const k = btn('Etwas schicken', false, () => hilfeDialog(f, d)); k.disabled = d.heute >= d.pro_tag; r.append(row(k));
-      for (const s of f.kaempfe) r.append(hilfeKampfZeile(f, s, d, () => renderFreunde(clearIn(body))));
+      for (const s of f.kaempfe) { if (gezeigt.has(s.id)) continue; gezeigt.add(s.id); r.append(hilfeKampfZeile(f, s, d, () => renderFreunde(clearIn(body)))); }
       box.append(r);
     }
   });
@@ -2637,7 +2666,9 @@ function zeigeHinweise() {
     const act = document.createElement('div'); act.className = 'hw-act';
     const fertig = async () => { await db.rpc('hinweis_erledigt', { p_id: h.id }); await hinweiseCheck(); r.remove(); };
     if (h.ref?.schlacht) act.append(btn('Zur Schlacht', true, () => { zu(); showSchlacht(h.ref.schlacht); }));
-    if (h.ref?.handel || h.ref?.schuld) act.append(btn('Zum Handel', true, () => { zu(); diplReiter = 'handel'; openMenu('diplomatie'); }));
+    if (h.ref?.handel && h.typ === 'entscheide') for (const ja of [true, false]) act.append(btn(ja ? 'Abkommen annehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('handel_antwort', { p_id: h.ref.handel, p_ja: ja }); toast(esc(error ? error.message : x.text), 7000); fertig(); }));
+    else if (h.ref?.handel || h.ref?.schuld) act.append(btn('Zum Handel', true, () => { zu(); diplReiter = 'handel'; openMenu('diplomatie'); }));
+    if (h.ref?.gilde_angebot || h.ref?.gilde_geheim) act.append(btn('Zur Gilde', true, () => { zu(); openMenu('gilde'); }));
     if (h.ref?.nebendorf || h.ref?.unruhe) act.append(btn('Zur Herrschaft', true, () => { zu(); diplReiter = 'herrschaft'; openMenu('diplomatie'); }));
     if (h.ref?.umzug) for (const ja of [true, false]) act.append(btn(ja ? 'Aufnehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('umzug_entscheiden', { p_id: h.ref.umzug, p_ja: ja }); toast(esc(error ? error.message : x.text), 6000); fertig(); }));
     act.append(btn(h.typ === 'info' ? 'Verstanden' : 'Später', false, fertig));
@@ -2795,8 +2826,9 @@ async function renderGilde(body) {
   kopf.append(t); body.append(kopf, fehler);
   for (const an of g.angebote || []) {
     const z = document.createElement('div'); z.className = 'g-karte bote'; z.innerHTML = `<b>Ein Bote</b><p class="small">${esc(an.text)}</p>`;
-    const ja = { schutz: 'Unter Schutz stellen', anwaerter: 'Aufnehmen' }[an.art] || 'Bündnis annehmen';
-    if (an.art === 'anwaerter') z.querySelector('b').textContent = 'Jemand will dazugehören'; else if (an.art === 'schutz') z.querySelector('b').textContent = 'Eine Bitte um Schutz';
+    const ja = { schutz: 'Unter Schutz stellen', anwaerter: 'Aufnehmen', geheimauftrag: 'Auftrag annehmen' }[an.art] || 'Bündnis annehmen';
+    if (an.art === 'geheimauftrag') { z.classList.add('geheim'); z.querySelector('b').textContent = 'Ein Geheimauftrag'; z.append(p('Alle Gildenmitglieder, die gerade frei sind, und du selbst (falls du da bist) wären 20 Stunden fort. Dafür gibt es viel Erfahrung in Flinkheit, Menschenkenntnis und Spurenlesen, Waren und Ruf. Das Angebot gilt einen Tag.', 'small muted')); }
+    else if (an.art === 'anwaerter') z.querySelector('b').textContent = 'Jemand will dazugehören'; else if (an.art === 'schutz') z.querySelector('b').textContent = 'Eine Bitte um Schutz';
     if (gm) z.append(row(btn(ja, true, () => rpc('gilde_angebot_antwort', { p_id: an.id, p_ja: true })), btn('Ablehnen', false, () => rpc('gilde_angebot_antwort', { p_id: an.id, p_ja: false }))));
     else z.append(p('Darüber entscheidet der Gildenmeister.', 'small muted'));
     body.append(z);
@@ -3001,7 +3033,7 @@ async function startGame() {
       onGrafik: () => toast('Das Bild hat geruckelt – die Grafik läuft jetzt im Modus „flüssig“. Umstellen kannst du das im ⚙-Menü.', 7000),
       onHover: (h) => {
         if (!h) return hideTip();
-        if (h.kind === 'villager') { const p = h.person; if (p.namenlos) return showTip(`<b>${esc(p.job)}</b><br><span class="small">${p.zustand === 'krank' ? 'liegt krank' : p.zustand === 'verletzt' ? 'ist verletzt' : 'wohnt im Dorf'}</span><div class="tt-actions">${esc(p.activity || '')}</div>`, { x: h.x, y: h.y }); return showTip(p.wanderer ? `<b>${esc(p.name)}</b><br>Wanderer · ${esc(p.job)}<div class="tt-actions">${esc(p.activity)}</div>` : `<b>${esc(p.name)}</b><br>${esc(p.job)} · wirkt ${esc(p.stimmung)}<div class="tt-actions">${esc(p.activity || '')}${p.erinnerung ? '<br>Erinnert sich: ' + esc(p.erinnerung) : ''}</div>`, { x: h.x, y: h.y }); }
+        if (h.kind === 'villager') { const p = h.person; if (p.spieler) return showTip(`<b>${esc(p.name)}</b> <span class="tag-spieler">Spieler</span><br><span class="small">${esc(p.job)}</span>`, { x: h.x, y: h.y }); if (p.namenlos) return showTip(`<b>${esc(p.job)}</b><br><span class="small">${p.zustand === 'krank' ? 'liegt krank' : p.zustand === 'verletzt' ? 'ist verletzt' : 'wohnt im Dorf'}</span><div class="tt-actions">${esc(p.activity || '')}</div>`, { x: h.x, y: h.y }); return showTip(p.wanderer ? `<b>${esc(p.name)}</b><br>Wanderer · ${esc(p.job)}<div class="tt-actions">${esc(p.activity)}</div>` : `<b>${esc(p.name)}</b><br>${esc(p.job)} · wirkt ${esc(p.stimmung)}<div class="tt-actions">${esc(p.activity || '')}${p.erinnerung ? '<br>Erinnert sich: ' + esc(p.erinnerung) : ''}</div>`, { x: h.x, y: h.y }); }
         if (h.kind === 'building') { const bi = buildingInfo(h.sprite); return showTip(`<b>${esc(bi.name)}</b> <span class="muted">· ${esc(bi.stufe)}</span><br>${bi.workers.length ? 'Hier arbeiten: ' + esc(bi.workers.join(', ')) + '<br>' : ''}<span class="small">${esc(bi.folge)}</span>${bi.bau ? '<div class="tt-actions">Wird gerade ausgebaut</div>' : ''}`, { x: h.x, y: h.y }); }
         if (h.kind === 'baustelle') return showTip(`<b>Baustelle</b><br>Hier entsteht ${esc(CATALOG[h.baustelle.gebaeude]?.name || '')}.<div class="tt-actions">${esc(villageState?.dorf?.bau?.baumeister || 'Die Bewohner')} bauen daran.</div>`, { x: h.x, y: h.y });
         else showTip(`<b>Bauplatz ${h.plot.id}</b><br>Platz bis Größe ${h.plot.size}${h.plot.shadow ? ' · im Bergschatten' : ''}<div class="tt-actions">frei</div>`, { x: h.x, y: h.y });
