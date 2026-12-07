@@ -127,7 +127,7 @@ end $$;
 
 -- ───────── Kriegsübersicht für die Diplomatie ─────────
 create or replace function krieg_uebersicht() returns json language plpgsql stable security definer set search_path = public as $$
-declare uid uuid := auth.uid();
+declare ich uuid := auth.uid();
 begin
   return (select coalesce(json_agg(json_build_object(
       'id', k.id, 'status', k.status, 'grund', k.grund, 'beginn', k.beginn, 'ende', k.ende, 'ergebnis', k.ergebnis, 'siege_a', k.siege_a, 'siege_b', k.siege_b,
@@ -137,7 +137,7 @@ begin
       'schlacht', (select json_build_object('id', s.id, 'ort_name', ort_name(s.ort), 'status', s.status, 'prep_bis', s.prep_bis, 'a_name', s.a_name, 'v_name', s.v_name)
                      from schlachten s where s.krieg_id = k.id and s.status <> 'vorbei' order by s.id desc limit 1),
       'eingenommen', (select coalesce(json_agg(ort_name(t.ort)), '[]'::json) from welt_taten t where t.daten->>'eingenommen' is not null and (t.daten->>'schlacht')::bigint in (select id from schlachten where krieg_id = k.id)),
-      'unterstuetzer', (select coalesce(json_agg(json_build_object('name', p.character_name, 'look', p.look, 'seite', u.reich, 'schlachten', u.n, 'ich', p.id = uid) order by u.n desc), '[]'::json)
+      'unterstuetzer', (select coalesce(json_agg(json_build_object('name', p.character_name, 'look', p.look, 'seite', u.reich, 'schlachten', u.n, 'ich', p.id = ich) order by u.n desc), '[]'::json)
         from (select z.uid, z.reich, count(distinct z.sid) n from (
                 select t.player_id uid, s.id sid, (select reich from welt_orte where id = case when t.seite = 'V' then s.v_ort else s.a_ort end) reich
                   from schlachten s join schlacht_teilnehmer t on t.schlacht_id = s.id where s.krieg_id = k.id and t.player_id is not null and t.seite in ('A', 'V')) z
