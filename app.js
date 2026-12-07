@@ -14,7 +14,7 @@ import { drawIcon } from './game/icons.js?v=6';
 import { SW, SH } from './game/chars.js?v=4';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=3';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=23';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=18';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=19';
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
 import { playBattle } from './game/horde.js?v=12';
@@ -752,6 +752,8 @@ function abbruchFolge(d) {
 window.__abbruchFolge = abbruchFolge;
 // ───────── Schlachten ─────────
 const SCH_ART = { belagerung: 'Belagerung', feldschlacht: 'Offene Schlacht', zweikampf: 'Zweikampf' };
+// Belagerung nur im Krieg oder bei geplanten Angriffen – sonst ist es ein Überfall
+const schArt = (x) => (x?.art === 'belagerung' && x.echt === false ? 'Überfall' : SCH_ART[x?.art] || 'Schlacht');
 let schlachtCache = [], schlachtGezeigt = new Set();
 async function schlachtLaden() { const { data, error } = await db.rpc('schlacht_status'); if (error) { console.warn('Schlacht:', error.message); return schlachtCache; } schlachtCache = Array.isArray(data) ? data : []; return schlachtCache; }
 const restText = (iso) => { const m = Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)} Std. ${m % 60} Min.` : `${m} Min.`; };
@@ -763,7 +765,7 @@ async function schlachtCheck() {
   document.body.classList.toggle('sch-banner', !!meine);
   if (!meine) { b?.remove(); } else {
     if (!b) { b = document.createElement('div'); b.id = 'schlacht-banner'; b.className = 'ui'; document.body.append(b); }
-    const txt = meine.status === 'angekuendigt' ? `${SCH_ART[meine.art]}: ${meine.a_name} gegen ${meine.v_name}` : meine.status === 'vorbereitung' ? `${SCH_ART[meine.art]}! Noch ${restText(meine.prep_bis)} Vorbereitung` : meine.mein_kampf == null ? 'Der Kampf beginnt – du wirst gebraucht!' : 'Der Kampf läuft – warte auf die anderen';
+    const txt = meine.status === 'angekuendigt' ? `${schArt(meine)}: ${meine.a_name} gegen ${meine.v_name}` : meine.status === 'vorbereitung' ? `${schArt(meine)}! Noch ${restText(meine.prep_bis)} Vorbereitung` : meine.mein_kampf == null ? 'Der Kampf beginnt – du wirst gebraucht!' : 'Der Kampf läuft – warte auf die anderen';
     b.innerHTML = `<span>⚔ ${esc(txt)}</span>`; b.onclick = () => showSchlacht(meine.id);
   }
   for (const x of list) {
@@ -779,7 +781,7 @@ async function showSchlacht(id) {
   const { ov, box, close } = amtOverlay(); ov.classList.add('sch-overlay'); box.classList.add('sch-box');
   const neu = () => { close(); setTimeout(() => showSchlacht(id), 150); schlachtCheck(); };
   const meineSeite = s.seite, wir = meineSeite === 'A' ? s.a_name : s.v_name, die = meineSeite === 'A' ? s.v_name : s.a_name;
-  box.insertAdjacentHTML('beforeend', `<span class="amt-label">${esc(SCH_ART[s.art])} · ${esc(s.ort_name)}</span><h2>${esc(s.a_name)} gegen ${esc(s.v_name)}</h2>${s.grund ? `<p class="small">${esc(s.grund)}</p>` : ''}`);
+  box.insertAdjacentHTML('beforeend', `<span class="amt-label">${esc(schArt(s))} · ${esc(s.ort_name)}</span><h2>${esc(s.a_name)} gegen ${esc(s.v_name)}</h2>${s.grund ? `<p class="small">${esc(s.grund)}</p>` : ''}`);
   const msg = p('', 'small error');
   const rpc = async (n, a) => { msg.textContent = ''; const { data, error } = await db.rpc(n, a); if (error) { msg.textContent = error.message; return null; } if (data?.text) toast(esc(data.text), 7000); return data || true; };
   // Ergebnis
@@ -853,7 +855,7 @@ async function showSchlacht(id) {
     else box.append(p('Je länger du durchhältst, desto besser stehen die Aussichten: Überlebst du die ganze Zeit, hilft das stark – fällst du früh, schadet es. Entschieden wird am Ende trotzdem mit einem Würfel.', 'small'),
       row(btn(`In den Kampf (${s.art === 'zweikampf' ? 10 : 15} Min.)`, true, async () => {
         close(); const dauer = s.art === 'zweikampf' ? 600 : 900; const { data: kw } = await db.rpc('kampf_werte');
-        const res = await playBattle({ titel: `${SCH_ART[s.art]} bei ${s.ort_name}`, text: s.grund || '', dauer, schwer: anteil >= 60 ? 1 : anteil >= 40 ? 2 : 3, gegner: s.gegner || 'banditen', ort: 'wald', heroPlan: heroPlan(), meta: kw || {} });
+        const res = await playBattle({ titel: `${schArt(s)} bei ${s.ort_name}`, text: s.grund || '', dauer, schwer: anteil >= 60 ? 1 : anteil >= 40 ? 2 : 3, gegner: s.gegner || 'banditen', ort: 'wald', heroPlan: heroPlan(), meta: kw || {} });
         const { data, error } = await db.rpc('schlacht_kampf_ende', { p_id: s.id, p_zeit: Math.round(res?.zeit || 0), p_dauer: dauer, p_sieg: !!res?.sieg });
         if (error) toast(esc(error.message)); else toast(`<b>${data.mod >= 0 ? 'Gut gekämpft!' : 'Hart getroffen.'}</b> ${data.mod >= 0 ? '+' : ''}${Math.round(data.mod)} auf die Aussichten.`, 8000);
         refreshHero(true); setTimeout(() => showSchlacht(s.id), 400);
@@ -967,7 +969,7 @@ async function karteKontext(o, x, y) {
     const gs = gildeCache || (await gildeStatus());
     if (gs?.gilde && ['meister', 'gildenmeister'].includes(gs.ich?.rang) && !ziel?.hier && !(gs.auftraege || []).some((a) => a.status === 'werbung'))
       out.push({ text: `${(ZEICHEN[gs.gilde.zeichen] || ZEICHEN.feder)[1]} Gildenauftrag planen`, sub: gs.gilde.name, onclick: () => { weltkarte?.schliessen?.(); gildeAuftragDialog(o); } });
-    for (const sc of (await schlachtLaden()).filter((x) => x.ort === o.id && x.status !== 'vorbei')) out.push({ text: `⚔ ${SCH_ART[sc.art]}: ${sc.a_name} gegen ${sc.v_name}`, sub: sc.meine ? 'du bist dabei' : 'ansehen / beitreten', onclick: () => { weltkarte?.schliessen?.(); showSchlacht(sc.id); } });
+    for (const sc of (await schlachtLaden()).filter((x) => x.ort === o.id && x.status !== 'vorbei')) out.push({ text: `⚔ ${schArt(sc)}: ${sc.a_name} gegen ${sc.v_name}`, sub: sc.meine ? 'du bist dabei' : 'ansehen / beitreten', onclick: () => { weltkarte?.schliessen?.(); showSchlacht(sc.id); } });
     if (!ziel?.hier && ['dorf', 'burg', 'stadt', 'grossstadt', 'kloster'].includes(o.art) && o.id !== z?.heim && !o.herr_ich) out.push({ text: '⚔ Angriff planen', sub: 'Belagerung', onclick: () => { weltkarte?.schliessen?.(); angriffPlanen(o); } });
     if (!ziel?.hier && o.spieler && !o.spieler.ich) out.push({ text: '⚔ Zum Zweikampf fordern', onclick: () => { weltkarte?.schliessen?.(); zweikampfFordern(o); } });
     if (o.spieler && !o.spieler.ich) out.push({ text: `🎁 ${o.spieler.name} helfen`, sub: 'Vorräte, Gegenstände, Bewaffnete', onclick: () => { weltkarte?.schliessen?.(); hilfeOeffnen(o.id); } });
@@ -1980,7 +1982,7 @@ function auftragZettel(o, i, list) {
 }
 function taubeZettel(sc, i) {
   const z = zettel('taube', ROT[(i + 4) % ROT.length]);
-  z.innerHTML = `<div class="auf-kopf"><span class="q-slot">Brieftaube</span><span class="q-kampfbadge">${KAMPF()}${esc(SCH_ART[sc.art] || 'Schlacht')}</span></div>
+  z.innerHTML = `<div class="auf-kopf"><span class="q-slot">Brieftaube</span><span class="q-kampfbadge">${KAMPF()}${esc(schArt(sc))}</span></div>
     <b class="auf-titel">${esc(sc.a_name)} gegen ${esc(sc.v_name)}</b><p class="small auf-kurz">${esc(sc.grund || '')}</p>
     <p class="muted small auf-fuss">bei ${esc(sc.ort_name || '')}${sc.meine ? ' · du bist dabei' : sc.betroffen ? ' · es geht um dein Dorf' : ' · jeder kann sich anschließen'}</p>`;
   z.append(row(btn(sc.meine ? 'Zur Schlacht' : 'Ansehen', !!sc.betroffen, () => showSchlacht(sc.id))));

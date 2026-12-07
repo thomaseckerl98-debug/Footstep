@@ -832,12 +832,23 @@ export class Weltkarte {
     for (const l of U.lager || []) {
       const o = this.byId.get(l.ort); if (!o) continue;
       const r0 = ortRadius(o), R = rng(hstr(l.ort + l.art)), g0 = l.gegen && this.byId.get(l.gegen), a0 = g0 ? Math.atan2(g0.y - o.y, g0.x - o.x) : R() * 6.28, m = Math.max(0.8, Math.min(3, s * 1.45)) * (l.art === 'heerlager' ? 1.3 : 1);
-      const wx = o.x + Math.cos(a0) * r0 * (l.art === 'heerlager' ? 1.9 : 1.6), wy = o.y + Math.sin(a0) * r0 * 1.0;
+      const wx = o.x + Math.cos(a0) * r0 * (l.art === 'heerlager' ? 1.9 : l.art === 'ueberfall' ? 1.25 : 1.6), wy = o.y + Math.sin(a0) * r0 * 1.0;
       const x = this.sx(wx), y = this.sy(wy);
       if (l.art === 'nachwirkung') {
         c.fillStyle = 'rgba(40,32,26,.35)'; for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(x + (R() - 0.5) * 22 * m, y + (R() - 0.5) * 10 * m, (5 + R() * 6) * m, (2 + R() * 2) * m, 0, 0, 7); c.fill(); }
         if (s > 0.35) { rauchsaeule(c, x - 4 * m, y, m * 0.8, t, true, 4); rauchsaeule(c, x + 6 * m, y + 2 * m, m * 0.6, t + 700, true, 3); }
         this.uwTreffer.push({ wx, wy, html: `<b>Spuren eines Kampfes</b> <span class="small">· ${ESC(l.text)}</span>` });
+        continue;
+      }
+      // Überfall: kein Belagerungslager, nur eine kleine Bande am Ortsrand
+      if (l.art === 'ueberfall') {
+        if (s < 0.45) continue;
+        const mm = Math.max(0.8, Math.min(2.2, s * 1.1));
+        if (l.status === 'kampf') { const pu = 0.5 + 0.5 * Math.sin(t / 220); c.fillStyle = `rgba(200,40,30,${0.1 + 0.1 * pu})`; c.beginPath(); c.ellipse(x, y, 12 * mm, 6 * mm, 0, 0, 7); c.fill(); this.schwerter(c, x + 8 * mm, y - 8 * mm, 0.8); }
+        feuer(c, x, y + 3 * mm, mm * 0.5, t);
+        for (let i = 0; i < 3; i++) { c.save(); c.translate(Math.round(x + (i - 1) * 4.5 * mm), Math.round(y + (i % 2) * 1.5 * mm)); c.scale(mm * 0.9, mm * 0.9); figur(c, 0, -2, 0, '#2e2a26'); c.restore(); }
+        if (s >= 0.9) this.schild(c, l.status === 'kampf' ? `⚔ Überfall auf ${l.ort_name}` : `${l.name}`, x, y - 9 * mm, 10, '#e8d8c8', false);
+        this.uwTreffer.push({ wx, wy, html: `<b>Überfall</b> <span class="small">· ${ESC(l.text)}</span>` });
         continue;
       }
       if (s < 0.3) { c.fillStyle = l.farbe; c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x + 4, y + 2); c.lineTo(x - 4, y + 2); c.fill(); continue; }
