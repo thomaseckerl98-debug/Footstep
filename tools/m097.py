@@ -30,6 +30,8 @@ do $mig$ declare h record; va bigint; vb bigint; begin
     if vb is not null then insert into handel_kasse (village_id, guthaben) values (vb, h.konto) on conflict (village_id) do update set guthaben = handel_kasse.guthaben + h.konto; end if;
     update handelsabkommen set konto = 0, schuld_seit = null where id = h.id;
   end loop;
+  -- Neustart: alte Schulden aus dem früheren System werden erlassen, Guthaben bleibt
+  update handel_kasse set guthaben = greatest(guthaben, 0);
 end $mig$;
 
 create or replace function handel_max(p_v bigint) returns int language sql stable security definer set search_path = public as $$
