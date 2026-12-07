@@ -109,7 +109,7 @@ begin
   nm := wendung_name();
   w := random();
   wart := case
-    when tage > 5 and abs(k.siege_a - k.siege_b) <= 1 and w < 0.12 and not exists (select 1 from jsonb_array_elements(k.chronik) e where e->>'art' = 'hochzeit') then 'hochzeit'
+    when tage > 5 and not offen and abs(k.siege_a - k.siege_b) <= 1 and w < 0.12 and not exists (select 1 from jsonb_array_elements(k.chronik) e where e->>'art' = 'hochzeit') then 'hochzeit'
     when offen and w < 0.30 then 'ueberlaeufer'
     when offen and w < 0.45 then 'gift'
     when offen and w < 0.58 then 'dritte_macht'
