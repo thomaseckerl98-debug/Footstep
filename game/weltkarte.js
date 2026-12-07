@@ -19,6 +19,7 @@ const hstr = (s) => { let h = 2166136261; for (const ch of String(s)) h = Math.i
 const inPoly = (x, y, pts) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
 
 export function ortRadius(o) {
+  if (o.spieler?.ausbau) return dorfRadius(o);
   const h = Math.max(0, o.haeuser || 0);
   return o.art === 'sonder' ? 10 : o.art === 'grossstadt' ? 40 + h * 0.55 : o.art === 'stadt' ? 26 + h * 0.72 : o.art === 'burg' ? 24 + h * 0.6 : o.art === 'kloster' ? 24 : 17 + Math.min(h, 30) * 1.1;
 }
@@ -128,6 +129,7 @@ function sonderBild(c, cx, cy, typ, R) {
   }
 }
 function ortBild(o, reiche) {
+  if (o.spieler?.ausbau) return spielerDorfBild(o, reiche);
   if (o.art === 'sonder') {
     const S = 32, c0 = document.createElement('canvas'); c0.width = S; c0.height = S;
     const c = c0.getContext('2d'); c.fillStyle = 'rgba(150,130,90,.22)'; c.beginPath(); c.ellipse(S / 2, S / 2 + 3, 11, 5, 0, 0, 7); c.fill();
@@ -193,6 +195,109 @@ function ortBild(o, reiche) {
   // Türme
   const tz = Math.min(12, o.tuerme || 0);
   for (let k = 0; k < tz; k++) { const a = (k / Math.max(1, tz)) * 6.28 + 0.8, mr = r * (o.mauer ? 0.98 : 0.85); turm(c, cx + Math.cos(a) * mr - 2, cy + 2 + Math.sin(a) * mr * 0.8 - 10, o.mauer >= 2 ? 'schiefer' : stil, farbe); }
+  return { cv: c0, S, r };
+}
+
+/* ───────── Spielerdörfer: Bild aus den echten Gebäuden, 16 Ausbaustufen ───────── */
+export const AUSBAU_NAME = ['', 'Siedlerlager', 'Gehöft', 'Weiler', 'Großer Weiler', 'Dörfchen', 'Dorf', 'Stattliches Dorf', 'Großes Dorf', 'Blühendes Dorf',
+  'Handelsdorf', 'Marktdorf', 'Flecken', 'Großer Flecken', 'Landstädtchen', 'Städtchen', 'Landstadt'];
+const AUSBAU_PKT = [0, 0, 3, 5, 7, 9, 11, 13, 16, 19, 22, 26, 30, 35, 41, 48, 56];
+const NICHT_HAUS = new Set(['feld', 'palisade', 'steinmauer', 'gemuesegarten', 'obstgarten', 'bewaesserung', 'fischteich', 'festwiese', 'turnierplatz', 'schiessplatz', 'kraeutergarten', 'markt', 'dorfbrunnen', 'gerichtslinde', 'lehmgrube', 'wassergraben']);
+export function ausbauInfo(o) {
+  const ab = o.spieler?.ausbau || []; let p = 0;
+  for (const [t, l] of ab) {
+    const lv = Math.max(1, l || 1);
+    if (t === 'palisade') p += 2; else if (t === 'steinmauer') p += 4; else if (t === 'feld' || NICHT_HAUS.has(t)) p += 0.6 + 0.3 * (lv - 1); else p += 1 + 0.5 * (lv - 1);
+  }
+  p += (o.spieler?.bewohner || o.einwohner || 0) / 6;
+  let st = 1; while (st < 16 && p >= AUSBAU_PKT[st + 1]) st++;
+  const naechste = st < 16 ? AUSBAU_PKT[st + 1] : null;
+  return { stufe: st, name: AUSBAU_NAME[st], punkte: Math.round(p * 10) / 10, naechste, anteil: naechste ? Math.max(0, Math.min(1, (p - AUSBAU_PKT[st]) / (naechste - AUSBAU_PKT[st]))) : 1 };
+}
+export const dorfRadius = (o) => 13 + ausbauInfo(o).stufe * 1.5;
+
+export function spielerDorfBild(o, reiche) {
+  const info = ausbauInfo(o), st = info.stufe, r = dorfRadius(o), S = Math.ceil(r * 2.7);
+  const c0 = document.createElement('canvas'); c0.width = S; c0.height = S;
+  const c = c0.getContext('2d'), R = rng(hstr(o.id)), cx = Math.round(S / 2), cy = Math.round(S / 2);
+  const farbe = reiche?.[o.reich]?.farbe || '#c04030', stil0 = o.stil || 'stroh', SHD = 'rgba(20,24,16,.35)';
+  const ab = (o.spieler?.ausbau || []).map(([t, l]) => ({ t, l: Math.max(1, l || 1) }));
+  const hat = (t) => ab.some((b) => b.t === t), mauer = hat('steinmauer') ? 2 : hat('palisade') ? 1 : 0;
+  const laub = (x, y, rr = 2) => { px(c, x, y + rr, 1, 2, '#4a3424'); c.fillStyle = '#2f5a2c'; c.beginPath(); c.arc(x + 0.5, y + 0.5, rr, 0, 7); c.fill(); px(c, x - rr + 1, y - 1, 2, 1, '#4f7c3a'); };
+  const rauch = (x, y) => { px(c, x, y, 1, 1, 'rgba(225,225,220,.75)'); px(c, x + 1, y - 2, 2, 1, 'rgba(225,225,220,.5)'); px(c, x, y - 4, 2, 1, 'rgba(225,225,220,.3)'); };
+  const fahne = (x, y, h = 6) => { px(c, x, y, 1, h, '#4a3a2a'); px(c, x + 1, y, 3, 2, farbe); px(c, x + 1, y + 2, 2, 1, farbe); };
+  // 1) Grund: Dorfplatz und Wege wachsen mit der Stufe
+  const platz = 0.16 + st * 0.012;
+  c.fillStyle = st >= 10 ? 'rgba(200,190,165,.7)' : 'rgba(160,140,100,.4)'; c.beginPath(); c.ellipse(cx, cy, r * platz * 1.4, r * platz, 0, 0, 7); c.fill();
+  if (st >= 10) for (let k = 0; k < 14; k++) { const a = R() * 6.28, d = R() * r * platz; px(c, cx + Math.cos(a) * d * 1.3, cy + Math.sin(a) * d, 1, 1, 'rgba(120,110,95,.6)'); }
+  const wege = st >= 12 ? 4 : st >= 8 ? 3 : st >= 3 ? 2 : 1, wegA = [];
+  c.strokeStyle = st >= 8 ? 'rgba(185,175,150,.85)' : 'rgba(150,125,85,.6)'; c.lineWidth = st >= 8 ? 2 : 1;
+  for (let k = 0; k < wege; k++) { const a = (k / wege) * 6.28 + R() * 0.6 + 0.3; wegA.push(a); c.beginPath(); c.moveTo(cx, cy); c.quadraticCurveTo(cx + Math.cos(a + 0.35) * r * 0.5, cy + Math.sin(a + 0.35) * r * 0.4, cx + Math.cos(a) * r * 1.25, cy + Math.sin(a) * r * 1.0); c.stroke(); }
+  // 2) Felder, Gärten, Weiden außen herum
+  const felder = ab.filter((b) => ['feld', 'bauernhof', 'gemuesegarten', 'obstgarten', 'bewaesserung', 'kraeutergarten'].includes(b.t));
+  felder.forEach((b, i) => {
+    const a = 2.2 + i * 1.3 + R() * 0.4, d = r * (mauer ? 1.12 : 0.95), fx = Math.round(cx + Math.cos(a) * d - 7), fy = Math.round(cy + Math.sin(a) * d * 0.75 - 3), w = 12 + b.l * 2, h = 6 + b.l;
+    if (b.t === 'obstgarten') { for (let k = 0; k < 3 + b.l; k++) laub(fx + 2 + (k % 3) * 4, fy + Math.floor(k / 3) * 4, 1.6); return; }
+    const cols = b.t === 'kraeutergarten' ? ['#6a9a4a', '#c8a0d0'] : b.t === 'gemuesegarten' ? ['#5a8a3a', '#a8703a'] : ['#c8b060', '#a89048'];
+    for (let row = 0; row < h; row++) px(c, fx, fy + row, w, 1, cols[row % 2]);
+    if (st >= 2) { c.strokeStyle = '#7a5a36'; c.lineWidth = 1; c.strokeRect(fx - 0.5, fy - 0.5, w + 1, h + 1); }
+  });
+  if (o.spezial?.includes('weide') || o.spezial?.includes('schafe') || hat('stall')) for (let k = 0; k < 5; k++) { const a = R() * 6.28, d = r * (1.05 + R() * 0.2); px(c, cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.75, 2, 2, '#ece8dc'); }
+  // 3) Gebäude auf einer Spirale um den Platz (Langhaus in die Mitte nach oben)
+  const haeuser = ab.filter((b) => !NICHT_HAUS.has(b.t) && b.t !== 'langhaus'), list = [];
+  const n = Math.max(1, haeuser.length), inner = r * (platz + 0.12);
+  haeuser.forEach((b, k) => {
+    const a = k * 2.39996 + 0.9 + R() * 0.3, d = inner + (r * 0.86 - inner) * Math.sqrt((k + 0.5) / n);
+    const x = cx + Math.cos(a) * d * 1.15, y = cy + Math.sin(a) * d * 0.72;
+    list.push({ b, x, y });
+  });
+  if (hat('langhaus')) list.push({ b: ab.find((x) => x.t === 'langhaus'), x: cx, y: cy - r * platz - 2, mitte: true });
+  // Vorstadt außerhalb der Mauer ab Stufe 13
+  if (st >= 13) for (let k = 0; k < (st - 12) * 2; k++) { const a = R() * 6.28, d = r * (1.08 + R() * 0.12); list.push({ b: { t: 'huette', l: 1 }, x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d * 0.75 }); }
+  list.sort((p, q) => p.y - q.y);
+  const STEIN = new Set(['steinhaus', 'herrenhaus', 'steinmetz', 'steinturm', 'kaserne', 'ruestkammer', 'badehaus', 'bibliothek', 'kontor', 'gildenhaus', 'schreibstube', 'dorfschule', 'heilerhaus', 'torhaus', 'alchemistenturm']);
+  const RAUCH = new Set(['schmiede', 'koehlerei', 'baeckerei', 'brauerei', 'toepferei', 'glashuette', 'ziegelei', 'pechsiederei', 'raeucherkammer', 'salzsiede', 'gerberei', 'gasthaus']);
+  for (const { b, x, y, mitte } of list) {
+    const t = b.t, lv = b.l;
+    if (t === 'wachturm' || t === 'steinturm') { turm(c, x - 2, y - 10 - (t === 'steinturm' ? 2 : 0), t === 'steinturm' || st >= 9 ? 'schiefer' : stil0, farbe); if (lv >= 3) px(c, x, y - 13, 1, 1, '#ffe080'); continue; }
+    if (t === 'muehle') { px(c, x - 2, y - 5, 4, 7, '#e0d8c6'); px(c, x - 2, y - 5, 4, 1, '#8a6a4a'); px(c, x - 1, y - 9, 2, 4, '#5a4a36'); px(c, x - 4, y - 8, 8, 1, '#5a4a36'); px(c, x - 0.5, y - 12, 1, 8, '#5a4a36'); continue; }
+    if (t === 'imkerei') { for (let k = 0; k < 3; k++) { px(c, x - 4 + k * 3, y - 1, 2, 2, '#d8b050'); px(c, x - 4 + k * 3, y - 2, 2, 1, '#8a6a3a'); } continue; }
+    if (t === 'holzplatz' || t === 'holzfaeller' || t === 'saegewerk') { for (let j = 0; j < 3; j++) px(c, x - 3, y - j * 2, 6 - j, 2, j % 2 ? '#8a6238' : '#a07448'); if (t === 'holzplatz') continue; }
+    // Hausgröße wächst mit der Ausbaustufe, ab Stufe 4 zweistöckig
+    let w = 5 + Math.min(3, lv - 1) + (mitte ? 5 + Math.min(4, lv) : 0) + (['scheune', 'lagerhaus', 'kaserne', 'herrenhaus', 'gasthaus', 'bauernhof'].includes(t) ? 2 : 0);
+    const hh = (lv >= 4 || mitte) ? 4 : 3;
+    let stil = stil0; if (STEIN.has(t) || (st >= 10 && lv >= 3)) stil = st >= 12 ? 'ziegel' : 'schiefer'; if (t === 'scheune' || t === 'stall' || t === 'pferdestall') stil = 'holz';
+    const hx = Math.round(x - w / 2), hy = Math.round(y - 4);
+    if (t === 'scheune') { haus(c, hx, hy, w, hh, 'holz', 0.5); px(c, hx + 1, hy + Math.round(w / 2) + 1, w - 2, hh - 1, '#9a3a2a'); px(c, hx + Math.floor(w / 2) - 1, hy + Math.round(w / 2) + hh - 2, 2, 2, '#3a2a1c'); }
+    else haus(c, hx, hy, w, hh, stil, 0.5, st >= 9 || mitte);
+    if (STEIN.has(t)) px(c, hx, hy + Math.round(w / 2) + hh - 1, w, 1, '#8a857a');
+    if (RAUCH.has(t)) rauch(hx + w - 2, hy - 2);
+    if (t === 'gasthaus') { px(c, hx + w, hy + Math.round(w / 2), 1, 2, '#4a3a2a'); px(c, hx + w + 1, hy + Math.round(w / 2) + 1, 2, 2, '#e8c25a'); }
+    if (t === 'kaserne' || t === 'ruestkammer') fahne(hx + w - 1, hy - 6, 6);
+    if (t === 'lagerhaus' || t === 'kornspeicher') px(c, hx + 1, hy + Math.round(w / 2) + 1, 2, 2, '#c8a050');
+    if (mitte) { if (st >= 6) fahne(hx + w - 2, hy - 7, 7); if (st >= 12) fahne(hx + 1, hy - 7, 7); if (st >= 14) { px(c, hx + Math.floor(w / 2) - 1, hy - 8, 3, 9, '#c8c0ae'); px(c, hx + Math.floor(w / 2) - 1, hy - 10, 3, 2, '#5a6676'); px(c, hx + Math.floor(w / 2), hy - 6, 1, 1, '#2a2420'); } }
+    if (st >= 9 && R() < 0.35) px(c, hx + 1, hy + Math.round(w / 2) + 1, 1, 1, '#ffe8a0');
+  }
+  // 4) Platz-Schmuck: Brunnen, Marktstände, Festwiese, Linde
+  if (hat('dorfbrunnen') || st >= 5) { px(c, cx - 2, cy + 1, 5, 3, '#8a857a'); px(c, cx - 1, cy + 2, 3, 1, '#4a7f9e'); px(c, cx - 2, cy - 2, 1, 3, '#5a4a36'); px(c, cx + 2, cy - 2, 1, 3, '#5a4a36'); px(c, cx - 2, cy - 3, 5, 1, '#6e4a2e'); }
+  if (hat('markt') || st >= 11) for (let k = 0; k < 3 + Math.min(4, st - 9); k++) { const a = k * 1.1 + 0.4, d = r * platz * 1.05, x = cx + Math.cos(a) * d * 1.3, y = cy + Math.sin(a) * d; px(c, x, y + 1, 4, 2, '#8a6238'); px(c, x, y, 4, 1, ['#c84a3a', '#e8c25a', '#4a7ac8', '#f0ece0'][k % 4]); }
+  if (hat('festwiese') || hat('turnierplatz')) { const fx = cx + r * 0.55, fy = cy + r * 0.55; for (let k = 0; k < 4; k++) fahne(fx + k * 4, fy - 5, 5); }
+  if (hat('gerichtslinde') || st >= 7) laub(cx - r * platz * 1.3, cy - 2, 3);
+  if (st >= 7) for (let k = 0; k < Math.min(6, st - 5); k++) { const a = R() * 6.28, d = r * (0.5 + R() * 0.35); laub(cx + Math.cos(a) * d * 1.15, cy + Math.sin(a) * d * 0.72, 1.6); }
+  if (st >= 11) for (let k = 0; k < 10; k++) { const a = R() * 6.28, d = r * (0.3 + R() * 0.5); px(c, cx + Math.cos(a) * d * 1.2, cy + Math.sin(a) * d * 0.7, 1, 1, ['#e85a7a', '#f0d040', '#9a6ad8'][k % 3]); }
+  if (st >= 15) { px(c, cx - 1, cy + 6, 3, 1, '#8a857a'); px(c, cx, cy + 3, 1, 3, '#c8c0ae'); px(c, cx - 1, cy + 2, 3, 1, '#d8d0be'); }
+  if (st >= 9) for (const a of wegA) for (let k = 2; k <= 4; k++) { const d = r * 0.25 * k; px(c, cx + Math.cos(a) * d - 1, cy + Math.sin(a) * d * 0.8 - 1, 1, 1, '#ffe08a'); }
+  // 5) Mauern: Palisade oder Steinmauer mit Toren (Torhaus = Tortürme)
+  if (mauer) {
+    const mr = r * 0.98; c.save(); c.translate(cx, cy + 2); c.scale(1.15, 0.8);
+    if (mauer === 1) { for (let a = 0; a < 6.28; a += 2 / mr) { const x = Math.cos(a) * mr, y = Math.sin(a) * mr; if (wegA.some((w) => Math.abs(((a - w + 9.42) % 6.28) - 3.14) < 0.12)) continue; c.fillStyle = '#6e4e2e'; c.fillRect(Math.round(x), Math.round(y) - 2, 1, 3); c.fillStyle = '#9a7448'; c.fillRect(Math.round(x), Math.round(y) - 3, 1, 1); } }
+    else { c.strokeStyle = 'rgba(30,26,20,.45)'; c.lineWidth = 4; c.beginPath(); c.arc(1, 2, mr, 0, 7); c.stroke(); c.strokeStyle = '#a39d90'; c.lineWidth = 2.4; c.beginPath(); c.arc(0, 0, mr, 0, 7); c.stroke(); c.fillStyle = '#d0cabe'; for (let a = 0; a < 6.28; a += 3 / mr) c.fillRect(Math.round(Math.cos(a) * mr), Math.round(Math.sin(a) * mr) - 2, 1, 1); }
+    c.restore();
+    const tor = hat('torhaus') || mauer === 2;
+    for (const a of wegA.slice(0, tor ? 4 : 2)) { const gx = cx + Math.cos(a) * mr * 1.15, gy = cy + 2 + Math.sin(a) * mr * 0.8; if (mauer === 2) { px(c, gx - 3, gy - 6, 7, 7, '#a39d90'); px(c, gx - 1, gy - 3, 3, 4, '#2a2420'); if (hat('torhaus')) { turm(c, gx - 6, gy - 12, 'schiefer', farbe); turm(c, gx + 3, gy - 12, 'schiefer', farbe); } } else { px(c, gx - 2, gy - 4, 1, 5, '#5a3e24'); px(c, gx + 2, gy - 4, 1, 5, '#5a3e24'); px(c, gx - 2, gy - 5, 5, 1, '#8a6238'); } }
+  }
+  // Siedlerlager: Zelte und Lagerfeuer, solange kaum gebaut ist
+  if (st <= 2) { for (let k = 0; k < 2; k++) { const x = cx - 8 + k * 12, y = cy + 4; for (let i = 0; i < 4; i++) px(c, x + 2 - i, y + i, 1 + i * 2, 1, i ? '#c8b89a' : '#e0d4b8'); } px(c, cx, cy + 6, 2, 1, '#c84a2a'); px(c, cx, cy + 5, 1, 1, '#ffd060'); rauch(cx, cy + 3); }
   return { cv: c0, S, r };
 }
 
@@ -410,7 +515,7 @@ export class Weltkarte {
     this.jz = jz;
     this.db.rpc('welt_unterwegs').then(({ data: u }) => { if (u) this.unterwegs = u; });
     this.byId = new Map(data.orte.map((o) => [o.id, o]));
-    for (const o of data.orte) { const k = [o.haeuser, o.mauer, o.tuerme, o.art, (o.spezial || []).join(), jz].join('|'); if (this.bilder.get(o.id)?.k !== k) this.bilder.set(o.id, { k, ...ortBildJz(o, data.reiche, jz) }); }
+    for (const o of data.orte) { const k = [o.haeuser, o.mauer, o.tuerme, o.art, (o.spezial || []).join(), jz, JSON.stringify(o.spieler?.ausbau || ''), o.spieler?.bewohner || ''].join('|'); if (this.bilder.get(o.id)?.k !== k) this.bilder.set(o.id, { k, ...ortBildJz(o, data.reiche, jz) }); }
     this.posCache = new Map(data.spieler.map((p) => [p.name, spielerPos(p, data.orte)]));
     const rk = data.orte.map((o) => o.reich).join() + Object.keys(data.reiche || {}).join();
     if (!alt) { this.reicheBild(); this.berechneWege(); } else if (rk !== this.reichKey) this.reicheBild();
@@ -762,11 +867,13 @@ export class Weltkarte {
       return `<li class="bz-${b.art}" data-ort="${ESC(anderer.id)}">${txt}</li>`;
     }).join('');
     const ev = this.daten.ereignisse.filter((e) => e.ort === o.id || e.ziel === o.id).map((e) => `<li>${ESC(e.text)} <span class="muted">· ${zeitText(now - Date.parse(e.von))}</span></li>`).join('');
-    const gr = o.spieler ? `${o.haeuser} Gebäude, ${o.einwohner} Bewohner` : `rund ${o.haeuser} Häuser, etwa ${Math.round(o.einwohner / 10) * 10} Einwohner`;
+    const ai = o.spieler?.ausbau ? ausbauInfo(o) : null;
+    const gr = o.spieler ? `${(o.spieler.ausbau || []).length} Gebäude, ${o.spieler.bewohner ?? o.einwohner} Bewohner` : `rund ${o.haeuser} Häuser, etwa ${Math.round(o.einwohner / 10) * 10} Einwohner`;
     box.innerHTML = `<button class="px-btn icon wk-x" title="Schließen">✕</button>
       <span class="wk-art">${ART_NAME[o.art]}${o.spieler ? ' · Spielerdorf' : ''}</span><h3>${ESC(o.name)}</h3>
       <p class="small"><span class="wk-dot" style="background:${R.farbe || '#999'}"></span>${ESC(R.name || '')}${R.herrscher ? ' · ' + ESC(R.herrscher) : ''}</p>
       ${o.herr ? `<p class="small">♛ Unter der Herrschaft von <b>${ESC(o.herr)}</b>${o.herr_ich ? ' (dir)' : ''}</p>` : ''}
+      ${ai ? `<p class="small wk-ausbau">Ausbaustufe <b>${ai.stufe} von 16</b> · ${ESC(ai.name)}${ai.naechste ? ` <span class="wk-ausbau-bar"><i style="width:${Math.round(ai.anteil * 100)}%"></i></span>` : ''}</p>` : ''}
       ${o.spieler ? `<p class="small"><b>${ESC(o.spieler.name)}</b>${o.spieler.ich ? ' (du)' : ''} · geführt von ${ESC(o.spieler.fuehrung || '')}</p>` : ''}
       <p class="small">${gr} · ${MAUER_NAME[o.mauer] || ''}${o.tuerme ? ` · ${o.tuerme} ${o.tuerme === 1 ? 'Turm' : 'Türme'}` : ''} · ${ESC(o.wohlstand)}</p>
       <p>${ESC(o.text || '')}</p>${o.existenz ? `<p class="small wk-ex"><b>Warum es besteht:</b> ${ESC(o.existenz)}</p>` : ''}

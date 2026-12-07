@@ -1172,3 +1172,6 @@ b.neg { color: #ff8a6a; }
 .einf-kachel.gelernt { opacity: .62; border-color: #6a9a3a; }
 .einf-haken { position: absolute; right: 6px; top: 4px; color: #9cc070; font-weight: bold; font-size: 1.1rem; }
 .einf-schritte { padding-left: 1.3em; display: grid; gap: 6px; margin: 8px 0 12px; }
+.wk-ausbau { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.wk-ausbau-bar { display: inline-block; width: 70px; height: 6px; background: rgba(0,0,0,.35); border: 1px solid #5a4630; vertical-align: middle; }
+.wk-ausbau-bar i { display: block; height: 100%; background: linear-gradient(90deg, #6a9a3a, #b8d070); }
