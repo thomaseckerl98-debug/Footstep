@@ -88,9 +88,9 @@ returns table(nr int, gebaeude text, stufe int, anzahl int, phase int, grund tex
 language sql stable security definer set search_path = public as $$
   -- Stand eines Dorfes: jedes Gebäude mit seiner Stufe; was schon auf der Bauliste steht, zählt mit
   with lv as (
-    select x->>0 as typ, greatest(eco_lvl(e.stufen, (x->>1)::int),
-           coalesce((select max(q.stufe) from village_projects q where q.village_id = p_v and q.status in ('geplant','im_bau') and q.art = 'ausbau' and q.plot = (x->>1)::int), 0)) as lv
-      from villages v join village_eco e on e.village_id = v.id, jsonb_array_elements(coalesce(v.layout, '[]'::jsonb)) x where v.id = p_v
+    select el->>0 as typ, greatest(eco_lvl(e.stufen, (el->>1)::int),
+           coalesce((select max(q.stufe) from village_projects q where q.village_id = p_v and q.status in ('geplant','im_bau') and q.art = 'ausbau' and q.plot = (el->>1)::int), 0)) as lv
+      from villages v join village_eco e on e.village_id = v.id, jsonb_array_elements(coalesce(v.layout, '[]'::jsonb)) el where v.id = p_v
     union all
     select q.gebaeude, 1 from village_projects q where q.village_id = p_v and q.status in ('geplant','im_bau') and q.art = 'neu')
   select bp.nr, bp.gebaeude, bp.stufe, bp.anzahl, bp.phase, bp.grund, (row_number() over (order by bp.nr) - 1)::int
