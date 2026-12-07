@@ -90,9 +90,9 @@ declare k welt_kriege; x text; y text; xn text; yn text; xh text; yh text; xs te
 begin
   select * into k from welt_kriege where id = p_krieg and status = 'aktiv' for update; if k.id is null then return null; end if;
   -- Begünstigt wird meist, wer zurückliegt: so bleibt der Krieg spannend
-  if k.siege_a = k.siege_b then x := case when random() < 0.5 then k.a_reich else k.b_reich end
-  elsif random() < 0.65 then x := case when k.siege_a < k.siege_b then k.a_reich else k.b_reich end
-  else x := case when k.siege_a > k.siege_b then k.a_reich else k.b_reich end end if;
+  if k.siege_a = k.siege_b then x := case when random() < 0.5 then k.a_reich else k.b_reich end;
+  elsif random() < 0.65 then x := case when k.siege_a < k.siege_b then k.a_reich else k.b_reich end;
+  else x := case when k.siege_a > k.siege_b then k.a_reich else k.b_reich end; end if;
   y := case when x = k.a_reich then k.b_reich else k.a_reich end;
   select name, herrscher, sitz into xn, xh, xs from welt_reiche where id = x;
   select name, herrscher, sitz into yn, yh, ys from welt_reiche where id = y;
