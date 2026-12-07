@@ -1,4 +1,12 @@
 -- 100: Politik, Wendungen, Dank, weniger Konflikte (erzeugt von tools/m100.py)
+create or replace function welt_marke_setzen(p_art text, p_ort text, p_stunden numeric, p_text text, p_quelle text default null) returns bigint language plpgsql security definer set search_path = public as $$
+declare mid bigint;
+begin
+  if p_art is null or p_art not in ('lager', 'rauch', 'fahnen', 'wache', 'spuren', 'fest') or p_ort is null then return null; end if;
+  delete from welt_marken where bis < now() - interval '1 day';
+  insert into welt_marken (art, ort, text, bis, quelle) values (p_art, p_ort, left(p_text, 300), now() + make_interval(mins => round(greatest(1, p_stunden) * 60)::int), p_quelle) returning id into mid;
+  return mid;
+end $$;
 alter table welt_kriege add column if not exists wendung_at timestamptz;
 alter table welt_kriege add column if not exists wendungen int not null default 0;
 alter table welt_kriege add column if not exists chronik jsonb not null default '[]';
@@ -72,17 +80,17 @@ begin
 end $$;
 
 create or replace function krieg_wendung(p_krieg bigint) returns text language plpgsql security definer set search_path = public as $$
-declare k welt_kriege; x text; y text; xn text; yn text; xh text; yh text; xs text; ys text; z record; nm text; wart text; titel text; txt text; ger text;
+declare k welt_kriege; rx text; ry text; xn text; yn text; xh text; yh text; xs text; ys text; z record; nm text; wart text; titel text; txt text; ger text;
         held uuid; heldn text; wort text; dorf record; offen boolean; w numeric; tage numeric; ende boolean := false; uid uuid;
 begin
   select * into k from welt_kriege where id = p_krieg and status = 'aktiv' for update; if k.id is null then return null; end if;
   -- Begünstigt wird meist, wer zurückliegt: so bleibt der Krieg spannend
-  if k.siege_a = k.siege_b then x := case when random() < 0.5 then k.a_reich else k.b_reich end;
-  elsif random() < 0.65 then x := case when k.siege_a < k.siege_b then k.a_reich else k.b_reich end;
-  else x := case when k.siege_a > k.siege_b then k.a_reich else k.b_reich end; end if;
-  y := case when x = k.a_reich then k.b_reich else k.a_reich end;
-  select name, herrscher, sitz into xn, xh, xs from welt_reiche where id = x;
-  select name, herrscher, sitz into yn, yh, ys from welt_reiche where id = y;
+  if k.siege_a = k.siege_b then rx := case when random() < 0.5 then k.a_reich else k.b_reich end;
+  elsif random() < 0.65 then rx := case when k.siege_a < k.siege_b then k.a_reich else k.b_reich end;
+  else rx := case when k.siege_a > k.siege_b then k.a_reich else k.b_reich end; end if;
+  ry := case when rx = k.a_reich then k.b_reich else k.a_reich end;
+  select name, herrscher, sitz into xn, xh, xs from welt_reiche where id = rx;
+  select name, herrscher, sitz into yn, yh, ys from welt_reiche where id = ry;
   offen := exists (select 1 from schlachten where krieg_id = k.id and status <> 'vorbei');
   tage := extract(epoch from now() - k.beginn) / 86400;
   nm := wendung_name();
@@ -98,20 +106,20 @@ begin
     else 'erbe' end;
   wort := xs;
   if wart = 'ueberlaeufer' then
-    perform krieg_staerke_mal(k.id, x, 1.2);
+    perform krieg_staerke_mal(k.id, rx, 1.2);
     titel := 'Der Überläufer';
     txt := 'In der Nacht ritt ' || nm || ' aus dem Lager von ' || yn || ' – die Schlachtpläne unter dem Mantel. Am Morgen kniete ' || nm || ' vor ' || xh || '. ' || yn || ' muss seine Aufstellung ändern, und niemand dort traut mehr dem Nebenmann.';
     ger := 'Man sagt, ' || nm || ' habe für einen Beutel Silber und ein Stück Land die Seiten gewechselt.';
   elsif wart = 'gift' then
-    perform krieg_staerke_mal(k.id, y, 0.85);
+    perform krieg_staerke_mal(k.id, ry, 0.85);
     titel := 'Der vergiftete Becher';
     txt := 'Beim Abendmahl im Heerlager von ' || yn || ' brach ' || nm || ' über dem Tisch zusammen. ' || nm || ' lebt, doch das Heer ist führungslos und verängstigt. Am Hof von ' || yh || ' zeigen alle Finger auf ' || xh || ' – aber manche flüstern, der Giftmischer trage die eigenen Farben.';
     ger := 'Wer hat den Wein gemischt? In ' || ort_name(ys) || ' wird hinter vorgehaltener Hand ein Name aus dem eigenen Rat genannt.';
     wort := ys;
   elsif wart = 'dritte_macht' then
-    select r.id, r.name, r.sitz into z from welt_reiche r where r.id not in (x, y, 'frei') and r.aufgeloest is null and r.sitz is not null order by random() limit 1;
+    select r.id, r.name, r.sitz into z from welt_reiche r where r.id not in (rx, ry, 'frei') and r.aufgeloest is null and r.sitz is not null order by random() limit 1;
     if z.id is null then return null; end if;
-    perform krieg_staerke_mal(k.id, x, 1.15);
+    perform krieg_staerke_mal(k.id, rx, 1.15);
     if not exists (select 1 from welt_beziehungen where art = 'rivalitaet' and ((a = z.sitz and b = ys) or (a = ys and b = z.sitz))) then
       insert into welt_beziehungen (a, b, art, grund) values (z.sitz, ys, 'rivalitaet', 'heimlich ' || xn || ' im Krieg bezahlt');
     end if;
@@ -119,16 +127,16 @@ begin
     txt := 'Offiziell bleibt ' || z.name || ' neutral. Doch in den Lagern von ' || xn || ' tauchen plötzlich neue Schwerter, Pferde und Säcke voller Münzen auf. Als ' || yh || ' davon erfährt, wird aus kühler Höflichkeit offene Feindschaft mit ' || z.name || '.';
     ger := 'Ein Händler schwört, die Münzen in den Lagern von ' || xn || ' trügen das Zeichen von ' || z.name || '.';
   elsif wart = 'speicher' then
-    select o.id, o.name into dorf from welt_orte o where o.reich = y and o.village_id is null and o.art in ('dorf', 'burg', 'stadt') and o.id <> ys order by random() limit 1;
+    select o.id, o.name into dorf from welt_orte o where o.reich = ry and o.village_id is null and o.art in ('dorf', 'burg', 'stadt') and o.id <> ys order by random() limit 1;
     if dorf.id is null then return null; end if;
-    perform krieg_staerke_mal(k.id, y, 0.9);
+    perform krieg_staerke_mal(k.id, ry, 0.9);
     insert into welt_ereignisse (ort, art, text, von, bis) values (dorf.id, 'brand', 'Die Kornspeicher von ' || dorf.name || ' brennen.', now(), now() + interval '30 hours');
     titel := 'Feuer in ' || dorf.name;
     txt := 'Kurz vor Mitternacht standen die Kornspeicher von ' || dorf.name || ' in Flammen. Die Wachen schwören, keinen Fremden gesehen zu haben. Ohne das Korn wird das Heer von ' || yn || ' bald hungern – und jeder Bauer dort fragt sich, wer im eigenen Ort für ' || xn || ' arbeitet.';
     ger := 'In ' || dorf.name || ' wurde ein Brandpfeil mit den Federn von ' || xn || ' gefunden. Oder hat ihn jemand dort hingelegt?';
     wort := dorf.id;
   elsif wart = 'abtruennig' then
-    select o.id, o.name into dorf from welt_orte o where o.reich = y and o.village_id is null and o.herr is null and o.art = 'dorf' and o.id <> ys
+    select o.id, o.name into dorf from welt_orte o where o.reich = ry and o.village_id is null and o.herr is null and o.art = 'dorf' and o.id <> ys
       and not exists (select 1 from schlachten s where s.ort = o.id and s.status <> 'vorbei') order by random() limit 1;
     if dorf.id is null then return null; end if;
     perform welt_ort_wechsel(dorf.id, 'frei');
@@ -137,12 +145,12 @@ begin
     ger := 'War der Brief echt? In ' || ort_name(ys) || ' schwört man, die Handschrift sei gefälscht.';
     wort := dorf.id;
   elsif wart = 'soeldner' then
-    perform krieg_staerke_mal(k.id, x, 1.2);
+    perform krieg_staerke_mal(k.id, rx, 1.2);
     titel := 'Gekaufte Klingen';
     txt := 'Die Söldner ohne Herrn, die neulich noch durch die Dörfer streiften, haben einen Herrn gefunden: ' || xh || ' zahlt besser als ' || yh || '. Über Nacht stehen fünfzig Klingen mehr im Lager von ' || xn || '.';
     ger := 'Man sagt, der Anführer der Söldner habe einen alten Groll gegen ' || yh || ' – das Gold sei nur ein Vorwand.';
   elsif wart = 'erbe' then
-    update welt_kriege set siege_a = siege_a + case when x = a_reich then 1 else 0 end, siege_b = siege_b + case when x = b_reich then 1 else 0 end where id = k.id;
+    update welt_kriege set siege_a = siege_a + case when rx = a_reich then 1 else 0 end, siege_b = siege_b + case when rx = b_reich then 1 else 0 end where id = k.id;
     titel := 'Ein Faustpfand';
     txt := 'Der Erbe von ' || yh || ' ritt mit kleiner Eskorte zur Jagd – und kam nicht zurück. Nun sitzt er als „Gast“ in ' || ort_name(xs) || '. ' || xh || ' lässt ausrichten, dem jungen Herrn fehle es an nichts. ' || yn || ' muss vorsichtiger kämpfen. Der Kriegsstand verschiebt sich um einen Punkt zugunsten von ' || xn || '.';
     ger := 'Manche sagen, der Erbe sei freiwillig mitgegangen. Er habe seinen Vater nie geliebt.';
@@ -153,7 +161,7 @@ begin
       ger := 'Ob der Frieden hält? Die Braut soll beim Ja-Wort geweint haben, und nicht vor Glück.';
       ende := true;
     else
-      update welt_kriege set siege_a = siege_a + case when x = a_reich then 1 else 0 end, siege_b = siege_b + case when x = b_reich then 1 else 0 end where id = k.id;
+      update welt_kriege set siege_a = siege_a + case when rx = a_reich then 1 else 0 end, siege_b = siege_b + case when rx = b_reich then 1 else 0 end where id = k.id;
       txt := 'Eine Hochzeit sollte den Krieg beenden. ' || yh || ' kam mit kleinem Gefolge zum Fest in ' || ort_name(xs) || '. Als die Musik verstummte, fielen die Türen zu. Viele von ' || yn || ' sahen den Morgen nicht. ' || xh || ' nennt es Gerechtigkeit, alle anderen nennen es Verrat. Der Kriegsstand verschiebt sich zugunsten von ' || xn || ' – doch kein Herrscher wird ' || xh || ' je wieder zu einem Fest einladen.';
       ger := 'Man sagt, nicht ' || xh || ', sondern ein Berater habe den Verrat geplant. Und dass dieser Berater früher in ' || ort_name(ys) || ' diente.';
       -- Verrat verbrennt Ruf bei allen anderen Höfen
@@ -161,7 +169,7 @@ begin
     end if;
   end if;
   -- Taten leben weiter: wer für die begünstigte Seite gekämpft hat, wird im Gerücht genannt
-  held := krieg_held(k.id, x);
+  held := krieg_held(k.id, rx);
   if held is not null and wart not in ('gift', 'hochzeit') then
     heldn := (select character_name from profiles where id = held);
     ger := ger || ' Und mehr als einer schwört, ' || heldn || ' habe dabei die Hand im Spiel gehabt.';
@@ -169,10 +177,10 @@ begin
     if heim_ort(held) is not null and xs is not null then perform dipl_aendern(heim_ort(held), xs, 2); end if;
     perform hinweis_neu(held, 'info', 'Man spricht von dir: ' || titel, 'Im Krieg zwischen ' || xn || ' und ' || yn || ' hat sich etwas gewendet – und man erzählt sich, du hättest dabei die Hand im Spiel gehabt. ' || xh || ' hört so etwas gern.', jsonb_build_object('wendung', k.id));
   end if;
-  update welt_kriege set wendung_at = now(), wendungen = wendungen + 1, chronik = chronik || jsonb_build_array(jsonb_build_object('art', wart, 'titel', titel, 'at', now(), 'fuer', x)) where id = k.id;
+  update welt_kriege set wendung_at = now(), wendungen = wendungen + 1, chronik = chronik || jsonb_build_array(jsonb_build_object('art', wart, 'titel', titel, 'at', now(), 'fuer', rx)) where id = k.id;
   perform welt_tat_neu('intrige', coalesce(wort, xs), titel, txt, ger, 2, null, jsonb_build_object('krieg', k.id, 'wendung', wart));
   -- Spieler in den beiden Reichen und alle, die in diesem Krieg gekämpft haben, hören davon
-  for uid in select distinct p.id from profiles p where (select reich from welt_orte where id = heim_ort(p.id)) in (x, y)
+  for uid in select distinct p.id from profiles p where (select reich from welt_orte where id = heim_ort(p.id)) in (rx, ry)
              union select distinct t.player_id from schlacht_teilnehmer t join schlachten s on s.id = t.schlacht_id where s.krieg_id = k.id and t.player_id is not null loop
     continue when uid = held;
     perform hinweis_neu(uid, 'info', 'Kriegsnachricht: ' || titel, txt, jsonb_build_object('wendung', k.id, 'nr', k.wendungen + 1));
@@ -186,8 +194,8 @@ create or replace function politik_wendung() returns text language plpgsql secur
 declare ra welt_reiche; rb welt_reiche; w numeric := random(); titel text; txt text; ger text; wart text;
 begin
   select * into ra from welt_reiche where id <> 'frei' and aufgeloest is null and sitz is not null order by random() limit 1;
-  select * into rb from welt_reiche where id not in ('frei', ra.id) and aufgeloest is null and sitz is not null
-    and not exists (select 1 from welt_kriege k where k.status = 'aktiv' and id in (k.a_reich, k.b_reich)) order by random() limit 1;
+  select r.* into rb from welt_reiche r where r.id not in ('frei', ra.id) and r.aufgeloest is null and r.sitz is not null
+    and not exists (select 1 from welt_kriege k where k.status = 'aktiv' and r.id in (k.a_reich, k.b_reich)) order by random() limit 1;
   if ra.id is null or rb.id is null then return null; end if;
   if w < 0.22 then
     wart := 'grenze'; titel := 'Der versetzte Grenzstein';
