@@ -4,7 +4,7 @@ import { Nature } from './nature.js?v=3';
 import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=4';
 import { heroSprite, HERO_W, HERO_H, poseOfDay } from './hero.js?v=1';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=13';
+import { Village, fieldSprite } from './life.js?v=14';
 import './buildings.js?v=5'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=2'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=1';
@@ -226,6 +226,7 @@ export class Scene {
       if (B && B.art === 'ausbau' && B.plot === s.plotId && plot) drawScaffold(c, s, plot, 'ausbau', 1);
     }
     mauern('vorne');
+    this.village.bauPlot = this.baustelle?.plot || null;
     this.village.setSprites(this.bauSprite ? [...this.sprites, this.bauSprite] : this.sprites);
     this.filterGrass();
     this.drawMarks();

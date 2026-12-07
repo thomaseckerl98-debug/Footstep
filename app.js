@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene, realMood } from './game/scene.js?v=25';
+import { Scene, realMood } from './game/scene.js?v=26';
 import { openCreator } from './game/creator.js?v=5';
 import { buildTalk } from './game/dialog.js?v=8';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, oddsWord } from './game/rules.js?v=1';
@@ -14,7 +14,7 @@ import { drawIcon } from './game/icons.js?v=6';
 import { SW, SH } from './game/chars.js?v=4';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=3';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=23';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=20';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=21';
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
 import { playBattle } from './game/horde.js?v=12';
@@ -996,8 +996,9 @@ function showSelCard(obj) {
   if (obj.kind === 'villager' && obj.person?.spieler) {
     const p = obj.person, head = document.createElement('div'); head.className = 'sc-head';
     const info = document.createElement('div'); head.append(portraitCanvas(p.plan), info); card.append(head);
-    info.innerHTML = `<b>${esc(p.name)}</b> <span class="tag-spieler">Spieler</span><br><span class="small">${esc(p.job)}</span>`;
-    card.append(row(btn('Kamera folgen', false, () => scene.select(obj))));
+    info.innerHTML = `<b>${esc(p.name)}</b> <span class="tag-spieler">Spieler</span><br><span class="small">${esc(p.rolle || '')}</span><br><span class="small muted">${esc(p.activity || '')}</span>`;
+    card.append(row(btn('Kamera folgen', false, () => scene.select(obj)), btn('Zur Quest einladen', true, () => questEinladen(p.uid, p.name))));
+    card.append(p_('Als Gefährte begleitet dich ' + p.name + ' auf deiner laufenden Quest: +2 auf jede Probe, und ihr bekommt beide etwas davon.', 'small muted'));
     return;
   }
   if (obj.kind === 'villager') {
@@ -1736,7 +1737,9 @@ function setUnterwegs(neu) {
 const imDorfFilter = (d) => {
   if (!d || !Array.isArray(d.residents)) return d;
   // Mitspieler, die gerade im Dorf sind, laufen als Figur mit herum
-  const sp = (d.spieler || []).filter((x) => x.look).map((x, i) => ({ id: 900000 + i, name: x.name, job: x.zuhause ? 'Mitspieler · wohnt hier' : 'Mitspieler · zu Besuch', look: planFromLook(x.look, x.name), spieler: true, stimmung: 'freundlich' }));
+  const sp = (d.spieler || []).filter((x) => x.look).map((x, i) => ({ id: 900000 + i, uid: x.id, name: x.name, job: x.jobs?.[0] || 'Mitspieler', look: planFromLook(x.look, x.name), spieler: true, stimmung: 'freundlich',
+    taetig: x.taetig || null, taetigkeit: x.taetigkeit || null,
+    rolle: x.taetigkeit ? `${x.taetigkeit}${x.bis ? ' – bis gegen ' + clock(x.bis) + ' Uhr' : ''}` : (x.zuhause ? 'wohnt hier' : 'zu Besuch') }));
   return { ...d, residents: [...d.residents.filter((r) => !r.unterwegs), ...sp] };
 };
 const ART_NAME = { rechtsfall: 'Rechtsfall', krise: 'Krise', koenig: 'Brief des Königs', bittsteller: 'Bittsteller', handel: 'Handel', nachbarn: 'Nachbarn', dorfleben: 'Dorfleben', bau: 'Bauen & Schützen' };
@@ -2509,6 +2512,11 @@ async function hilfeOeffnen(ort) {
   const f = (d.freunde || []).find((x) => x.ort === ort || x.id === ort); if (!f) { toast('Dort wohnt gerade niemand, dem du etwas schicken kannst.'); return; }
   hilfeDialog(f, d);
 }
+async function questEinladen(uid, name) {
+  if (!uid) return;
+  const { data, error } = await db.rpc('quest_einladen', { p_an: uid });
+  toast(esc(error ? error.message : data.text), 8000);
+}
 function renderFreunde(body) {
   body.append(p('Deine Mitspieler. Schick ihnen einen Karren mit Vorräten oder Ausrüstung, oder Bewaffnete, wenn ihr Dorf angegriffen wird. Pro Tag rollen höchstens zwei Karren aus deinem Dorf.', 'small muted'));
   const box = document.createElement('div'); body.append(box); box.append(p('…', 'muted small'));
@@ -2520,7 +2528,7 @@ function renderFreunde(body) {
     for (const f of d.freunde) {
       const r = document.createElement('div'); r.className = 'herr-row freund-row';
       r.innerHTML = `<b>${esc(f.name)}</b> <span class="small muted">· ${esc(f.dorf)}${f.minuten != null ? ' · ein Karren braucht ' + esc(dauerText(f.minuten)) : ''}</span>`;
-      const k = btn('Etwas schicken', false, () => hilfeDialog(f, d)); k.disabled = d.heute >= d.pro_tag; r.append(row(k));
+      const k = btn('Etwas schicken', false, () => hilfeDialog(f, d)); k.disabled = d.heute >= d.pro_tag; r.append(row(k, btn('Zur Quest einladen', false, () => questEinladen(f.id, f.name))));
       for (const s of f.kaempfe) { if (gezeigt.has(s.id)) continue; gezeigt.add(s.id); r.append(hilfeKampfZeile(f, s, d, () => renderFreunde(clearIn(body)))); }
       box.append(r);
     }
@@ -2717,6 +2725,7 @@ function zeigeHinweise() {
     if (h.ref?.handel && h.typ === 'entscheide') for (const ja of [true, false]) act.append(btn(ja ? 'Abkommen annehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('handel_antwort', { p_id: h.ref.handel, p_ja: ja }); toast(esc(error ? error.message : x.text), 7000); fertig(); }));
     else if (h.ref?.handel || h.ref?.schuld) act.append(btn('Zum Handel', true, () => { zu(); diplReiter = 'handel'; openMenu('diplomatie'); }));
     if (h.ref?.gilde_angebot || h.ref?.gilde_geheim) act.append(btn('Zur Gilde', true, () => { zu(); openMenu('gilde'); }));
+    if (h.ref?.quest_gefaehrte) for (const ja of [true, false]) act.append(btn(ja ? 'Mitkommen' : 'Diesmal nicht', ja, async () => { const { data: x, error } = await db.rpc('quest_gefaehrte_antwort', { p_id: h.ref.quest_gefaehrte, p_ja: ja }); toast(esc(error ? error.message : x.text), 7000); fertig(); }));
     if (h.ref?.nebendorf || h.ref?.unruhe) act.append(btn('Zur Herrschaft', true, () => { zu(); diplReiter = 'herrschaft'; openMenu('diplomatie'); }));
     if (h.ref?.umzug) for (const ja of [true, false]) act.append(btn(ja ? 'Aufnehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('umzug_entscheiden', { p_id: h.ref.umzug, p_ja: ja }); toast(esc(error ? error.message : x.text), 6000); fertig(); }));
     act.append(btn(h.typ === 'info' ? 'Verstanden' : 'Später', false, fertig));
@@ -3081,7 +3090,7 @@ async function startGame() {
       onGrafik: () => toast('Das Bild hat geruckelt – die Grafik läuft jetzt im Modus „flüssig“. Umstellen kannst du das im ⚙-Menü.', 7000),
       onHover: (h) => {
         if (!h) return hideTip();
-        if (h.kind === 'villager') { const p = h.person; if (p.spieler) return showTip(`<b>${esc(p.name)}</b> <span class="tag-spieler">Spieler</span><br><span class="small">${esc(p.job)}</span>`, { x: h.x, y: h.y }); if (p.namenlos) return showTip(`<b>${esc(p.job)}</b><br><span class="small">${p.zustand === 'krank' ? 'liegt krank' : p.zustand === 'verletzt' ? 'ist verletzt' : 'wohnt im Dorf'}</span><div class="tt-actions">${esc(p.activity || '')}</div>`, { x: h.x, y: h.y }); return showTip(p.wanderer ? `<b>${esc(p.name)}</b><br>Wanderer · ${esc(p.job)}<div class="tt-actions">${esc(p.activity)}</div>` : `<b>${esc(p.name)}</b><br>${esc(p.job)} · wirkt ${esc(p.stimmung)}<div class="tt-actions">${esc(p.activity || '')}${p.erinnerung ? '<br>Erinnert sich: ' + esc(p.erinnerung) : ''}</div>`, { x: h.x, y: h.y }); }
+        if (h.kind === 'villager') { const p = h.person; if (p.spieler) return showTip(`<b>${esc(p.name)}</b> <span class="tag-spieler">Spieler</span><br><span class="small">${esc(p.rolle || '')}</span><div class="tt-actions">${esc(p.activity || '')}</div>`, { x: h.x, y: h.y }); if (p.namenlos) return showTip(`<b>${esc(p.job)}</b><br><span class="small">${p.zustand === 'krank' ? 'liegt krank' : p.zustand === 'verletzt' ? 'ist verletzt' : 'wohnt im Dorf'}</span><div class="tt-actions">${esc(p.activity || '')}</div>`, { x: h.x, y: h.y }); return showTip(p.wanderer ? `<b>${esc(p.name)}</b><br>Wanderer · ${esc(p.job)}<div class="tt-actions">${esc(p.activity)}</div>` : `<b>${esc(p.name)}</b><br>${esc(p.job)} · wirkt ${esc(p.stimmung)}<div class="tt-actions">${esc(p.activity || '')}${p.erinnerung ? '<br>Erinnert sich: ' + esc(p.erinnerung) : ''}</div>`, { x: h.x, y: h.y }); }
         if (h.kind === 'building') { const bi = buildingInfo(h.sprite); return showTip(`<b>${esc(bi.name)}</b> <span class="muted">· ${esc(bi.stufe)}</span><br>${bi.workers.length ? 'Hier arbeiten: ' + esc(bi.workers.join(', ')) + '<br>' : ''}<span class="small">${esc(bi.folge)}</span>${bi.bau ? '<div class="tt-actions">Wird gerade ausgebaut</div>' : ''}`, { x: h.x, y: h.y }); }
         if (h.kind === 'baustelle') return showTip(`<b>Baustelle</b><br>Hier entsteht ${esc(CATALOG[h.baustelle.gebaeude]?.name || '')}.<div class="tt-actions">${esc(villageState?.dorf?.bau?.baumeister || 'Die Bewohner')} bauen daran.</div>`, { x: h.x, y: h.y });
         else showTip(`<b>Bauplatz ${h.plot.id}</b><br>Platz bis Größe ${h.plot.size}${h.plot.shadow ? ' · im Bergschatten' : ''}<div class="tt-actions">frei</div>`, { x: h.x, y: h.y });

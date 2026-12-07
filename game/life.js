@@ -190,8 +190,8 @@ export class Village {
   placeFor(p) { const s = this.sprites.find((q) => jobsAt(q.type).includes(p.job)); if (s) return 'b:' + s.plotId; const pl = PLACE_OF[p.job] || 'platz'; if (pl === 'wald' || pl === 'platz' || pl === 'bach') return pl; return this.byType(pl).length ? pl : 'platz'; }
   spriteOf(place) { return place && place.startsWith('b:') ? this.sprites.find((q) => q.plotId === +place.slice(2)) : null; }
   desire(p, hour) {
-    // Mitspieler sind unterwegs im Dorf: am Platz oder bei den Leuten, nie im Haus versteckt
-    if (p.spieler) return hash(p.id + Math.floor(hour * 3)) < 0.5 ? { kind: 'social' } : { kind: 'platz', text: 'schaut sich im Dorf um' };
+    // Mitspieler: Was sie gerade wirklich tun, sieht man dort, wo es passiert – sonst leben sie wie alle anderen (auch schlafen)
+    if (p.spieler && p.taetig) return { kind: 'work', place: p.taetig === 'bau' && this.bauPlot && this.sprites.some((q) => q.plotId === this.bauPlot) ? 'b:' + this.bauPlot : this.placeFor(p), task: p.taetigkeit };
     const ph = phaseOf(hour - p.shift);
     if (this.weather === 'regen' && (ph === 'arbeit' || ph === 'feierabend' || ph === 'mittag')) {
       const pl = ph === 'arbeit' ? this.placeFor(p) : 'platz', ws = this.spriteOf(pl), outdoor = !ws || ['feld', 'markt'].includes(ws.type);

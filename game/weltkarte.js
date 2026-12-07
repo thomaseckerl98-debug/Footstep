@@ -941,6 +941,31 @@ export class Weltkarte {
       if (s >= 0.45 || h.ich) this.schild(c, `⚔ ${h.anzahl} ${h.anzahl === 1 ? 'Bewaffneter' : 'Bewaffnete'} → ${h.ziel_name}`, x, y - 9 * k / 2 - 8, s < 0.8 ? 10 : 11, h.ich ? '#ffe9a8' : h.seite === 'A' ? '#ffc8b8' : '#f4e4c8', false);
       this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>${ESC(h.name)}</b> <span class="small">· ${h.anzahl} Bewaffnete von ${ESC(h.von_name)} nach ${ESC(h.ziel_name)}${h.seite === 'A' ? ' (Angreifer)' : ''} · ${ESC(pos.gegend || '')} · Ankunft in ${rest(bis)}</span>` });
     }
+    // Reisende: Händler, Pilger, Jäger, Gaukler, Boten, Ritter, NPCs, Banden und Verstärkung im Krieg
+    const STIL = { haendler: ['#7a5a3a', '#8a6a4a'], pilger: ['#8a8070', '#6e665a'], jaeger: ['#3f5a2c', '#4a6a34'], gaukler: ['#b8402a', '#d8a020', '#3a6ab0'], bote: ['#5a4a3a'], ritter: ['#9aa0aa', '#b8bcc4'], npc: ['#6a5a8a'], bande: ['#2a2420', '#3a302a'], heer: ['#5a4a3a', '#6a5a4a'] };
+    const NAME_AB = { bande: 0.6, heer: 0.5, ritter: 0.8, haendler: 1.0, npc: 0.9 };
+    for (const r of U.reisende || []) {
+      const ab = Date.parse(r.ab), bis = Date.parse(r.bis); if (jetzt > bis + 30000) continue;
+      const pos = weg(r.von_pos, r.nach_pos, ab, bis, r.von); if (!pos) continue;
+      const x = this.sx(pos.x), y = this.sy(pos.y), dir = pos.richtung || 1, st = STIL[r.art] || STIL.npc;
+      if (s < 0.3) { c.fillStyle = r.art === 'bande' ? '#3a2a24' : r.art === 'heer' ? (r.farbe || '#8a3a2a') : '#d8c8a0'; c.fillRect(Math.round(x - 1), Math.round(y - 1), 2, 2); continue; }
+      if (r.art === 'heer' && pos.live) linie(pos.rest, 'rgba(200,80,60,.45)');
+      if (r.art === 'haendler') { const m = Math.max(0.9, Math.min(2.2, s * 1.2)); c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(dir, 1); wagen(c, m * 0.75, jetzt); c.restore(); }
+      const n = r.art === 'haendler' ? 1 : Math.max(1, Math.min(r.art === 'heer' ? 6 : 4, r.anzahl || 1));
+      const kk = r.art === 'bote' ? k * 0.9 : k;
+      for (let i = n - 1; i >= 0; i--) {
+        const reihe = Math.floor(i / 2), seite = i % 2, off = r.art === 'haendler' ? -8 : 0;
+        c.save(); c.translate(Math.round(x + (off - reihe * 5 - seite * 1.5) * kk / 2 * dir), Math.round(y + (seite ? 1.8 : -0.6) * kk / 2)); c.scale((kk / 2) * dir, kk / 2);
+        figur(c, 0, -2, pos.live ? t + i * 130 + r.id * 37 : 0, r.art === 'npc' || r.art === 'bote' ? (r.farbe || st[0]) : st[i % st.length]);
+        if (r.art === 'pilger') px(c, 3, -6, 1, 9, '#8a6a42');
+        if (r.art === 'ritter' || r.art === 'heer') px(c, 3, -9, 1, 3, '#d8d8e0');
+        c.restore();
+      }
+      if ((r.art === 'ritter' || r.art === 'heer' || r.art === 'bote') && r.farbe) { c.save(); c.translate(Math.round(x + 3 * k / 2 * dir), Math.round(y + 1)); banner(c, 0, 0, k / 3.5, r.farbe, t); c.restore(); }
+      const ab2 = NAME_AB[r.art];
+      if (ab2 != null && s >= ab2) this.schild(c, r.art === 'bande' ? '⚔ ' + r.name : r.art === 'heer' ? '⚑ ' + r.name : r.name, x, y - 9 * k / 2 - 6, 10, r.art === 'bande' ? '#e8c8b8' : r.art === 'heer' ? '#ffc8b8' : '#efe4cc', false);
+      this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>${ESC(r.name)}</b> <span class="small">· ${ESC(r.text || '')} · ${ESC(pos.gegend || '')} · Ankunft in ${rest(bis)}</span>` });
+    }
     const RES_N = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Vorräte' };
     for (const e of U.esel || []) {
       const ab = Date.parse(e.ab), bis = Date.parse(e.bis); if (jetzt > bis + 30000) continue;
