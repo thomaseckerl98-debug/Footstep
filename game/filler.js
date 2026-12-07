@@ -1,6 +1,9 @@
 // Landschaft über und unter der eigentlichen Dorfwelt: Himmel oben, Boden mit Wegen, Steinen und Büschen unten.
 // Beides schließt farblich nahtlos an die Weltbilder an (Farben werden aus der obersten bzw. untersten Zeile gelesen).
+import { TIMES, K } from './core.js?v=1';
 export const OBEN_H = 360, UNTEN_H = 300;
+// So viele Zeilen reicht der Himmel unter den Rand der Welt; dort blendet das Weltbild weich ein (CSS-Maske)
+export const OBEN_UEBER = 28;
 
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const hstr = (s) => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
@@ -13,19 +16,88 @@ function pixel(layers, W, x, y) {
   return null;
 }
 
+// Der Sonnenhof im Weltbild besteht wegen der Pixel-Palette aus harten Ringen. Hier werden nur die
+// kontrastarmen Stufen rund um die Sonne weich gezeichnet; Wolken- und Bergkanten bleiben scharf.
+export function sonneWeich(data, W, H, time) { return hofWeich(himmelWeich(data, W, H), W, H, time); }
+// Der Himmelsverlauf hat harte Stufen (Bänder). Waagerecht einfarbige Stellen werden senkrecht weich ineinander geblendet;
+// Wolken, Berge und Bäume (waagerecht nicht einfarbig) bleiben unverändert.
+function himmelWeich(data, W, H) {
+  const yEnd = Math.min(H, 360), r = 18, out = new Uint8ClampedArray(data);
+  const flach = new Uint8Array(W * yEnd);
+  for (let y = 0; y < yEnd; y++) for (let x = 4; x < W - 4; x++) {
+    const i = (y * W + x) * 4; let ok = 1;
+    for (let k = -4; k <= 4 && ok; k++) { const j = i + k * 4; if (Math.abs(data[j] - data[i]) + Math.abs(data[j + 1] - data[i + 1]) + Math.abs(data[j + 2] - data[i + 2]) > 6) ok = 0; }
+    flach[y * W + x] = ok;
+  }
+  for (let x = 0; x < W; x++) for (let y = 0; y < yEnd; y++) {
+    if (!flach[y * W + x]) continue;
+    const i = (y * W + x) * 4; let s0 = 0, s1 = 0, s2 = 0, n = 0;
+    for (let k = -r; k <= r; k++) { const yy = y + k; if (yy < 0 || yy >= yEnd || !flach[yy * W + x]) continue; const j = (yy * W + x) * 4;
+      if (Math.abs(data[j] - data[i]) + Math.abs(data[j + 1] - data[i + 1]) + Math.abs(data[j + 2] - data[i + 2]) > 60) continue; const w = r + 1 - Math.abs(k); s0 += data[j] * w; s1 += data[j + 1] * w; s2 += data[j + 2] * w; n += w; }
+    if (n) { out[i] = s0 / n; out[i + 1] = s1 / n; out[i + 2] = s2 / n; }
+  }
+  return out;
+}
+function hofWeich(data, W, H, time) {
+  const TT = TIMES[time] || TIMES.mittag; if (TT.body !== 'sun') return data;
+  const sx = TT.sun[0] * K, sy = TT.sun[1] * K, RR = 210, r = 7;
+  const x0 = Math.max(0, Math.floor(sx - RR)), x1 = Math.min(W - 1, Math.ceil(sx + RR)), y0 = 0, y1 = Math.min(H - 1, Math.ceil(sy + RR));
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, A = new Float32Array(bw * bh * 3), B = new Float32Array(bw * bh * 3);
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const i = ((y + y0) * W + x + x0) * 4, j = (y * bw + x) * 3; A[j] = data[i]; A[j + 1] = data[i + 1]; A[j + 2] = data[i + 2]; }
+  const box = (src, dst, horiz) => { for (let a = 0; a < (horiz ? bh : bw); a++) for (let b = 0; b < (horiz ? bw : bh); b++) { let s0 = 0, s1 = 0, s2 = 0, n = 0;
+    for (let k = -r; k <= r; k++) { const bb = b + k; if (bb < 0 || bb >= (horiz ? bw : bh)) continue; const j = (horiz ? a * bw + bb : bb * bw + a) * 3; s0 += src[j]; s1 += src[j + 1]; s2 += src[j + 2]; n++; }
+    const j = (horiz ? a * bw + b : b * bw + a) * 3; dst[j] = s0 / n; dst[j + 1] = s1 / n; dst[j + 2] = s2 / n; } };
+  box(A, B, true); const C = new Float32Array(B.length); box(B, C, false); box(C, B, true); box(B, C, false);
+  const out = new Uint8ClampedArray(data);
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+    const X = x + x0, Y = y + y0, dist = Math.hypot(X - sx, (Y - sy) * 1.2); if (dist >= RR) continue;
+    const j = (y * bw + x) * 3, i = (Y * W + X) * 4;
+    const diff = Math.max(Math.abs(C[j] - A[j]), Math.abs(C[j + 1] - A[j + 1]), Math.abs(C[j + 2] - A[j + 2]));
+    const w = Math.max(0, Math.min(1, (42 - diff) / 22)) * Math.min(1, (RR - dist) / 50);
+    if (w <= 0) continue;
+    out[i] = A[j] + (C[j] - A[j]) * w; out[i + 1] = A[j + 1] + (C[j + 1] - A[j + 1]) * w; out[i + 2] = A[j + 2] + (C[j + 2] - A[j + 2]) * w;
+  }
+  return out;
+}
+
 export function zeichneOben(cv, back, W, { time = 'mittag', weather = 'klar', land = '' } = {}) {
-  const c = cv.getContext('2d'), R = rng(hstr('oben' + land + time)), H = OBEN_H;
-  const img = c.createImageData(W, H), d = img.data, nacht = time === 'nacht', abend = time === 'abend' || time === 'morgen';
-  // Grundfarbe je Spalte aus der obersten Weltzeile, geglättet
-  const basis = []; for (let x = 0; x < W; x++) basis.push(pixel([back], W, x, 0) || [120, 150, 190]);
-  const glatt = basis.map((_, x) => { let s = [0, 0, 0], n = 0; for (let k = -12; k <= 12; k++) { const b = basis[Math.max(0, Math.min(W - 1, x + k))]; s[0] += b[0]; s[1] += b[1]; s[2] += b[2]; n++; } return s.map((v) => v / n); });
+  const c = cv.getContext('2d'), R = rng(hstr('oben' + land + time)), H = OBEN_H, OV = OBEN_UEBER, HT = H + OV;
+  const img = c.createImageData(W, HT), d = img.data, nacht = time === 'nacht', abend = time === 'abend' || time === 'morgen';
+  // Sonnenhof wie im Weltbild (drawSky), damit er oben weiterläuft statt am Rand abzubrechen
+  const TT = TIMES[time] || TIMES.mittag, sx = TT.sun[0] * K, sy = TT.sun[1] * K, L = TT.light;
+  const hof = (x, y) => { if (TT.body !== 'sun') return 0; const dd = Math.hypot(x - sx, (y - sy) * 1.2); return Math.max(0, 1 - dd / (110 * K)) ** 2 * 0.28 * 255; };
+  // Weltzeilen geglättet; einzelne Ausreißer (Sterne, Lichtpunkte) zählen nicht mit
+  const zeile = (y) => { const roh = []; for (let x = 0; x < W; x++) roh.push(pixel([back], W, x, y) || [120, 150, 190]);
+    const r = 8;
+    // Median als robuste Mitte (Sterne verschieben ihn nicht), dann Mittelwert ohne Ausreißer
+    const med = []; for (let x = 0; x < W; x++) { const m = [[], [], []]; for (let k = -r; k <= r; k++) { const q = roh[Math.min(W - 1, Math.max(0, x + k))]; m[0].push(q[0]); m[1].push(q[1]); m[2].push(q[2]); }
+      med.push(m.map((a) => a.sort((u, v) => u - v)[r])); }
+    // danach weich mitteln (keine harten Kanten an Lichtstrahlen)
+    return med.map((_, x) => { let s0 = 0, s1 = 0, s2 = 0, n = 0; for (let k = -22; k <= 22; k++) { const q = med[Math.min(W - 1, Math.max(0, x + k))]; s0 += q[0]; s1 += q[1]; s2 += q[2]; n++; } return [s0 / n, s1 / n, s2 / n]; }); };
+  const z0 = zeile(0);
+  // weit geglättet: ohne Lichtstrahlen und Wolkenreste (die würden sonst senkrecht nach oben „weiterlaufen“)
+  const z0w = z0.map((_, x) => { let s0 = 0, s1 = 0, s2 = 0, n = 0; for (let k = -80; k <= 80; k += 2) { const q = z0[Math.min(W - 1, Math.max(0, x + k))]; s0 += q[0]; s1 += q[1]; s2 += q[2]; n++; } return [s0 / n, s1 / n, s2 / n]; });
+  // Grundfarbe ohne Sonnenhof: im Bereich des Hofs zwischen den Farben links und rechts davon verbinden
+  const basis = z0w.map((b) => b.slice()), hofX = Math.sqrt(Math.max(0, (110 * K) ** 2 - (sy * 1.2) ** 2)) + 40;
+  if (TT.body === 'sun' && hofX > 40) {
+    const xa = Math.max(0, Math.floor(sx - hofX)), xb = Math.min(W - 1, Math.ceil(sx + hofX));
+    const ca = z0w[xa], cb = z0w[xb];
+    for (let x = xa; x <= xb; x++) { const t = xb > xa ? (x - xa) / (xb - xa) : 0; basis[x] = xa === 0 ? cb.slice() : xb === W - 1 ? ca.slice() : mix(ca, cb, t); }
+  }
+  const NAH = 60;
   for (let x = 0; x < W; x++) {
-    const b = glatt[x], zen = nacht ? [b[0] * 0.45, b[1] * 0.5, b[2] * 0.75] : abend ? [b[0] * 0.7, b[1] * 0.68, b[2] * 0.95] : [b[0] * 0.72, b[1] * 0.82, Math.min(255, b[2] * 1.02)];
+    const b = basis[x], zen = nacht ? [b[0] * 0.45, b[1] * 0.5, b[2] * 0.75] : abend ? [b[0] * 0.7, b[1] * 0.68, b[2] * 0.95] : [b[0] * 0.72, b[1] * 0.82, Math.min(255, b[2] * 1.02)];
+    // Helligkeit des Hofs am Rand, nach oben so schwächer werdend wie im Weltbild
+    const h0 = hof(x, 0), ex = [z0w[x][0] - b[0], z0w[x][1] - b[1], z0w[x][2] - b[2]];
     for (let y = 0; y < H; y++) {
-      const t = Math.pow(1 - y / (H - 1), 1.3), col = mix(b, zen, t), n = ((x * 7 + y * 13) % 5) - 2, i = (y * W + x) * 4;
-      d[i] = col[0] + n; d[i + 1] = col[1] + n; d[i + 2] = col[2] + n; d[i + 3] = 255;
+      const t = Math.pow(1 - y / (H - 1), 1.3), f = h0 > 0.5 ? Math.min(1, hof(x, y - H) / h0) : 0;
+      const fern = mix(b, zen, t), wN = Math.max(0, 1 - (H - 1 - y) / NAH), n = ((x * 7 + y * 13) % 5) - 2, i = (y * W + x) * 4;
+      for (let c3 = 0; c3 < 3; c3++) { const far = fern[c3] + ex[c3] * f, near = z0[x][c3] - ex[c3] * (1 - f); d[i + c3] = far + (near - far) * wN + n; }
+      d[i + 3] = 255;
     }
   }
+  // Übergangszone: geglättete Weltzeilen, darüber blendet das Weltbild ein
+  for (let y = 0; y < OV; y++) { const z = y === 0 ? z0 : zeile(y); for (let x = 0; x < W; x++) { const i = ((H + y) * W + x) * 4; d[i] = z[x][0]; d[i + 1] = z[x][1]; d[i + 2] = z[x][2]; d[i + 3] = 255; } }
   c.putImageData(img, 0, 0);
   // Sterne in der Nacht
   if (nacht && weather === 'klar') for (let k = 0; k < 160; k++) { const x = R() * W, y = R() * H * 0.85, a = 0.35 + R() * 0.6; c.fillStyle = `rgba(255,250,235,${a})`; c.fillRect(x | 0, y | 0, R() < 0.12 ? 2 : 1, 1); }

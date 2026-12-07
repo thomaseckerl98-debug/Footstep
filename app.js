@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene, realMood } from './game/scene.js?v=22';
+import { Scene, realMood } from './game/scene.js?v=23';
 import { openCreator } from './game/creator.js?v=5';
 import { buildTalk } from './game/dialog.js?v=8';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, oddsWord } from './game/rules.js?v=1';
@@ -14,7 +14,7 @@ import { drawIcon } from './game/icons.js?v=6';
 import { SW, SH } from './game/chars.js?v=4';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=3';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=23';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=16';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=17';
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
 import { playBattle } from './game/horde.js?v=12';
@@ -1139,7 +1139,7 @@ async function startTalk(p) {
   else if (frisch && Math.random() < 0.7) setTimeout(() => say('npc', `Hast du schon gehört? ${frisch.text}`), 300);
   cur = null; busy = true; setTimeout(() => { busy = false; offer(); }, heard ? 900 : 400);
 }
-if (location.hostname === 'localhost') window.__dev = { startTalk: (i = 0) => startTalk(scene.village.people.filter((q) => q.id)[i]), scene: () => scene };
+if (location.hostname === 'localhost') window.__dev = { startTalk: (i = 0) => startTalk(scene.village.people.filter((q) => q.id)[i]), scene: () => scene, karte: () => weltkarte };
 let aiState = { verfuegbar: true };
 let villageState = null, layoutSynced = false, newsShown = false;
 // „Morgen früh“, „heute gegen 18 Uhr“ … aus einem Zeitpunkt

@@ -10,7 +10,7 @@ import './gebaeude_neu.js?v=2'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=1';
 import { drawExtra, drawScaffold } from './extras.js?v=2';
 import { zeichneUmfassung } from './umfassung.js?v=1';
-import { zeichneOben, zeichneUnten, OBEN_H, UNTEN_H } from './filler.js?v=1';
+import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=2';
 
 const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 } };
 const LAYOUT_KEY = 'mossheart_test_layout_v2';
@@ -77,12 +77,14 @@ export class Scene {
     this.root.innerHTML = '';
     this.world = document.createElement('div'); this.world.className = 'world'; this.root.appendChild(this.world);
     // Landschaft über und unter der Welt (Himmel bzw. Boden), damit hohe Bildschirme und der Platz hinter dem Menü gefüllt sind
-    const oben = mk('lyr oben', this.world, W, OBEN_H); oben.style.top = `${-OBEN_H}px`; oben.style.height = `${OBEN_H}px`;
+    const oben = mk('lyr oben', this.world, W, OBEN_H + OBEN_UEBER); oben.style.top = `${-OBEN_H}px`; oben.style.height = `${OBEN_H + OBEN_UEBER}px`;
     this.cv = {
       oben, back: mk('lyr back', this.world, W, H), mid: mk('lyr mid', this.world, W, H), roads: mk('lyr roads', this.world, W, H),
       village: mk('lyr village', this.world, W, H), anim: mk('lyr anim', this.world, W, H), front: mk('lyr front', this.world, W, H),
-      glow: mk('lyr glow', this.world, W * 2, H * 2), marks: mk('lyr marks', this.world, W * 2, H * 2), lbl: mk('lyr marks', this.world, W * 2, H * 2),
+      glow: mk('lyr glow', this.world, W * 2, (H + OBEN_H) * 2), marks: mk('lyr marks', this.world, W * 2, H * 2), lbl: mk('lyr marks', this.world, W * 2, H * 2),
     };
+    // Licht (Sonnenschein) reicht auch über den oberen Rand in den Himmel, sonst bricht es dort hart ab
+    this.cv.glow.style.top = `${-OBEN_H}px`; this.cv.glow.style.height = `${H + OBEN_H}px`;
     this.cv.unten = mk('lyr unten', this.world, W, UNTEN_H); this.cv.unten.style.top = `${H}px`; this.cv.unten.style.height = `${UNTEN_H}px`;
     this.cv.roads.style.opacity = 0;
     this.heroWrap = document.createElement('div'); this.heroWrap.className = 'herowrap'; this.root.appendChild(this.heroWrap);
@@ -128,9 +130,10 @@ export class Scene {
     this.pal = v.pal;
     const put = (cv, data) => cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), W, H), 0, 0);
     { const d = v.back; this.root.style.background = `rgb(${d[0]},${d[1]},${d[2]})`; }
-    put(this.cv.back, v.back); put(this.cv.mid, v.mid); put(this.cv.roads, v.roads); put(this.cv.front, v.front);
+    let back = v.back; try { back = sonneWeich(new Uint8ClampedArray(v.back), W, H, time); } catch (e) { console.warn('Sonnenhof', e); }
+    put(this.cv.back, back); put(this.cv.mid, v.mid); put(this.cv.roads, v.roads); put(this.cv.front, v.front);
     try {
-      zeichneOben(this.cv.oben, new Uint8ClampedArray(v.back), W, { time, weather: this.weather?.kind, land: this.land });
+      zeichneOben(this.cv.oben, new Uint8ClampedArray(back), W, { time, weather: this.weather?.kind, land: this.land });
       zeichneUnten(this.cv.unten, [new Uint8ClampedArray(v.front), new Uint8ClampedArray(v.mid), new Uint8ClampedArray(v.back)], W, H, { season, land: this.land, roads: ROADS });
     } catch (e) { console.warn('Rand-Landschaft', e); }
     this.rebuildSprites();
@@ -581,7 +584,7 @@ export class Scene {
     }
   }
   drawGlow(t) {
-    const c = this.cv.glow.getContext('2d'), S2 = 2; c.clearRect(0, 0, W * 2, H * 2);
+    const c = this.cv.glow.getContext('2d'), S2 = 2; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W * 2, (H + OBEN_H) * 2); c.setTransform(1, 0, 0, 1, 0, OBEN_H * S2);
     const glow = (x, y, r, col, a) => { const g = c.createRadialGradient(x * S2, y * S2, 0, x * S2, y * S2, r * S2); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect((x - r) * S2, (y - r) * S2, r * 2 * S2, r * 2 * S2); };
     const T = CORE.TIMES[this.mood.time], [sx, sy] = T.sun.map((v) => v * CORE.K);
     const wf = 1 - ({ klar: 0, wolkig: 0.5, regen: 0.85, nebel: 0.6, schnee: 0.6 }[this.weather.kind] || 0) * this.weather.mix;

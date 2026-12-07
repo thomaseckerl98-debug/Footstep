@@ -18,6 +18,9 @@ function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0
 const hstr = (s) => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 const inPoly = (x, y, pts) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
 
+// nur zum Testen auf dem eigenen Rechner: Jahreszeit erzwingen
+const jzTest = () => { try { return location.hostname === 'localhost' ? localStorage.getItem('mossheart_jz') : null; } catch { return null; } };
+
 export function ortRadius(o) {
   if (o.spieler?.ausbau) return dorfRadius(o);
   const h = Math.max(0, o.haeuser || 0);
@@ -50,7 +53,7 @@ function winterKante(cv) {
   }
   c.putImageData(d, 0, 0); return cv;
 }
-function ortBildJz(o, reiche, jz) { const b = ortBild(o, reiche); if (jz === 'winter') winterKante(b.cv); return b; }
+function ortBildJz(o, reiche, jz) { const b = ortBild(o, reiche, jz); if (jz === 'winter') winterKante(b.cv); return b; }
 const toCanvas = (buf, w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(buf.buffer || buf), w, h), 0, 0); return cv; };
 
 /* ───────── Orts-Bilder (1 Pixel = 1 Welteinheit) ───────── */
@@ -128,8 +131,87 @@ function sonderBild(c, cx, cy, typ, R) {
     default: stein(cx - 2, cy - 2, 4, 4);
   }
 }
-function ortBild(o, reiche) {
-  if (o.spieler?.ausbau) return spielerDorfBild(o, reiche);
+
+/* ───────── Äcker, Weiden, Steinbrüche, Wagen (Ansicht von oben, Farben wie das Gelände) ───────── */
+const FELD_JZ = {
+  sommer: ['#c9b45a', '#a9b852', '#b89a52', '#93a84c', '#d1c06a'], fruehling: ['#8fbf55', '#7a5c3c', '#9cc85e', '#86ad4c', '#8a6a46'],
+  herbst: ['#8a6640', '#a5824e', '#c9a95a', '#7a5c3c', '#b39255'], winter: ['#dfe6ee', '#d6dee8', '#e3e9f0', '#d2dbe6', '#e6ecf2'],
+};
+// Ein Acker: Fläche mit Furchen und Rain; „reihen“ = Pflanzreihen wie bei großen Gütern
+function acker(c, x, y, w, h, jz, R, reihen = false) {
+  const pal = FELD_JZ[jz] || FELD_JZ.sommer, col = pal[Math.floor(R() * pal.length)], win = jz === 'winter';
+  x = Math.round(x); y = Math.round(y);
+  px(c, x, y, w, h, col);
+  for (let k = 1; k < h; k += 2) px(c, x, y + k, w, 1, win ? 'rgba(118,136,162,.38)' : 'rgba(70,55,30,.22)');
+  if (reihen && !win) for (let row = 0; row < h; row += 2) for (let k = (row / 2) % 2; k < w; k += 2) px(c, x + k, y + row, 1, 1, jz === 'herbst' ? '#8a6a2a' : row % 4 ? '#4a6a2a' : '#3a5a22');
+  c.fillStyle = win ? 'rgba(96,110,130,.55)' : 'rgba(90,70,40,.45)';
+  c.fillRect(x, y + h, w, 1); c.fillRect(x + w, y, 1, h + 1); if (win) { c.fillRect(x - 1, y, 1, h + 1); }
+}
+// Gemüse- und Kräuterbeete: schmale Streifen
+function beet(c, x, y, w, h, jz, kraut) {
+  x = Math.round(x); y = Math.round(y); const win = jz === 'winter';
+  for (let k = 0; k < w; k++) px(c, x + k, y, 1, h, win ? (k % 2 ? '#e6ecf2' : '#d6dee8') : k % 2 ? '#7a5c3c' : kraut ? '#6a9a4a' : '#5a8a3a');
+  if (kraut && !win) for (let k = 0; k < w; k += 2) px(c, x + k, y + (k % 3), 1, 1, '#c8a0d0');
+  c.fillStyle = win ? 'rgba(130,145,165,.55)' : 'rgba(90,70,40,.45)'; c.fillRect(x, y + h, w, 1);
+}
+// Eingezäunte Weide mit Tieren (Schafe: hell mit dunklem Kopf)
+function weide(c, x, y, w, h, jz, R, tiere = 4, kuehe = false) {
+  x = Math.round(x); y = Math.round(y); const win = jz === 'winter';
+  px(c, x, y, w, h, win ? 'rgba(232,238,245,.9)' : jz === 'herbst' ? 'rgba(150,150,80,.55)' : 'rgba(120,170,70,.55)');
+  c.strokeStyle = '#6a4a2a'; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  for (let k = 0; k < w; k += 3) { px(c, x + k, y - 1, 1, 2, '#5a3e24'); px(c, x + k, y + h - 1, 1, 2, '#5a3e24'); }
+  for (let k = 0; k < tiere; k++) {
+    const tx = x + 2 + Math.floor(R() * (w - 6)), ty = y + 2 + Math.floor(R() * (h - 5)), rechts = R() < 0.5;
+    px(c, tx, ty + 2, 3, 1, 'rgba(20,24,16,.3)');
+    px(c, tx, ty, 3, 2, kuehe ? '#f0ede4' : win ? '#d8d2c4' : '#f2eee4'); px(c, rechts ? tx + 3 : tx - 1, ty, 1, 1, '#2a2620');
+    if (kuehe) px(c, tx + 1, ty, 1, 1, '#3a2a1e');
+  }
+}
+// Steinbruch / Kalkgrube: getreppte Grube von oben
+function grube(c, x, y, w, h, R, hell = false) {
+  // unregelmäßige, getreppte Grube: oben liegt die Wand im Schatten, unten fällt Licht auf die Stufen
+  x = Math.round(x); y = Math.round(y);
+  const t = hell ? ['#8c7f62', '#d8d3c4', '#bdb7a6', '#9a9483', '#77715f'] : ['#7a6e54', '#b4ae9e', '#9d9787', '#857f70', '#625d50'];
+  const rand = Array.from({ length: w + 4 }, () => R());
+  x -= 2; y -= 1; w += 4; h += 2;
+  for (let k = 0; k < 5; k++) {
+    const ix = x + k * 2, iw = w - k * 4, cy0 = y + k, ih = h - k * 2; if (iw < 3 || ih < 2) break;
+    for (let i = 0; i < iw; i++) {
+      const e = Math.sin(((i + 0.5) / iw) * Math.PI), o1 = Math.round((1 - e) * ih * 0.35 + rand[(i + k * 3) % w] * 1.2), o2 = Math.round((1 - e) * ih * 0.3 + rand[(i * 7 + k) % w]);
+      const top = cy0 + o1, bot = cy0 + ih - o2; if (bot <= top) continue;
+      px(c, ix + i, top, 1, bot - top, t[k]);
+      px(c, ix + i, top, 1, 1, k > 1 ? 'rgba(40,36,30,.4)' : k === 1 ? '#ece7da' : '#6a5e46');
+    }
+  }
+  px(c, x + Math.round(w * 0.35), y + h - 1, Math.round(w * 0.3), 1, 'rgba(20,24,16,.3)');
+  // Abraumhalde und Steine daneben
+  for (let k = 0; k < 5; k++) { const sx = x + w + 1 + Math.floor(R() * 4), sy = y + Math.floor(h * 0.4) + Math.floor(R() * 4); px(c, sx, sy, 2, 1, k % 2 ? '#9a958a' : '#b8b2a4'); }
+  px(c, x + w + 2, y + Math.floor(h * 0.4) - 1, 2, 1, '#c8c2b4');
+  // kleiner Kran
+  px(c, x + 1, y - 3, 1, 4, '#6a4a2a'); px(c, x + 1, y - 3, 4, 1, '#6a4a2a'); px(c, x + 4, y - 2, 1, 2, '#3a3434');
+}
+// Planwagen mit Ochse (Handelszüge und Karren) – am Ursprung, Blick nach rechts
+function wagen(c, m, jetzt, gold = false) {
+  const rad = Math.floor(jetzt / 220) % 2, bein = Math.floor(jetzt / 260) % 2;
+  c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(0.5 * m, 3.2 * m, 8.5 * m, 1.6 * m, 0, 0, 7); c.fill();
+  c.fillStyle = '#7a5434'; c.fillRect(4.5 * m, -2.2 * m, 4.5 * m, 2.6 * m);
+  c.fillStyle = '#5e3e24'; c.fillRect(8.4 * m, -3 * m, 1.8 * m, 2 * m);
+  c.fillStyle = '#e8dcc0'; c.fillRect(8.6 * m, -3.6 * m, 0.6 * m, 0.7 * m); c.fillRect(9.8 * m, -3.6 * m, 0.6 * m, 0.7 * m);
+  c.fillStyle = '#3a2618'; for (const [bx, o] of [[4.9, bein], [6, 1 - bein], [7.4, bein], [8.4, 1 - bein]]) c.fillRect(bx * m, (0.4 + o * 0.3) * m, 0.7 * m, (1.6 - o * 0.3) * m);
+  c.fillStyle = '#5a3e24'; c.fillRect(3 * m, -1.2 * m, 2 * m, 0.6 * m);
+  c.fillStyle = '#6e4628'; c.fillRect(-5.5 * m, -1.8 * m, 8.6 * m, 2.6 * m);
+  c.fillStyle = '#8a5a34'; c.fillRect(-5.5 * m, -1.8 * m, 8.6 * m, 0.7 * m);
+  c.fillStyle = gold ? '#f2e2b4' : '#e8dcc0'; c.beginPath(); c.moveTo(-5.2 * m, -1.8 * m); c.lineTo(-5.2 * m, -4.4 * m); c.quadraticCurveTo(-0.9 * m, -7.6 * m, 2.8 * m, -4.4 * m); c.lineTo(2.8 * m, -1.8 * m); c.closePath(); c.fill();
+  c.fillStyle = '#c8b890'; c.fillRect(-5.2 * m, -2.4 * m, 8 * m, 0.6 * m);
+  c.fillStyle = 'rgba(120,96,60,.55)'; for (const sx of [-3.4, -1, 1.3]) c.fillRect(sx * m, -5.8 * m + Math.abs(sx + 1) * 0.35 * m, 0.5 * m, 3.4 * m);
+  for (const wx of [-3.6, 1.4]) {
+    c.fillStyle = '#3a2618'; c.beginPath(); c.arc(wx * m, 1.2 * m, 1.6 * m, 0, 7); c.fill();
+    c.fillStyle = '#8a6238'; c.beginPath(); c.arc(wx * m, 1.2 * m, 0.55 * m, 0, 7); c.fill();
+    if (rad) c.fillRect((wx - 1.3) * m, 1.05 * m, 2.6 * m, 0.3 * m); else c.fillRect((wx - 0.15) * m, -0.1 * m, 0.3 * m, 2.6 * m);
+  }
+}
+function ortBild(o, reiche, jz = 'sommer') {
+  if (o.spieler?.ausbau) return spielerDorfBild(o, reiche, jz);
   if (o.art === 'sonder') {
     const S = 32, c0 = document.createElement('canvas'); c0.width = S; c0.height = S;
     const c = c0.getContext('2d'); c.fillStyle = 'rgba(150,130,90,.22)'; c.beginPath(); c.ellipse(S / 2, S / 2 + 3, 11, 5, 0, 0, 7); c.fill();
@@ -146,13 +228,10 @@ function ortBild(o, reiche) {
   for (let k = 0; k < (gross ? 4 : 2); k++) { const a = R() * 6.28; c.beginPath(); c.moveTo(cx, cy); c.quadraticCurveTo(cx + Math.cos(a + 0.4) * r * 0.5, cy + Math.sin(a + 0.4) * r * 0.4, cx + Math.cos(a) * r * 1.05, cy + Math.sin(a) * r * 0.9); c.stroke(); }
   // Sonderflächen hinter den Häusern
   const seite = R() < 0.5 ? 1 : -1;
-  if (sp.has('kuehe') || sp.has('weide')) {
-    const fx = cx + seite * r * 0.95 - 11, fy = cy + r * 0.2; px(c, fx, fy, 22, 13, 'rgba(120,170,70,.6)'); c.strokeStyle = '#7a5a36'; c.lineWidth = 1; c.strokeRect(fx + 0.5, fy + 0.5, 21, 12);
-    for (let k = 0; k < (sp.has('kuehe') ? 6 : 3); k++) { const kx = fx + 3 + R() * 15, ky = fy + 3 + R() * 7; px(c, kx, ky, 3, 2, '#f0ede4'); px(c, kx + (R() < 0.5 ? 0 : 2), ky, 1, 1, '#2a2620'); px(c, kx + 3, ky, 1, 1, '#2a2620'); }
-  }
-  if (sp.has('schafe')) for (let k = 0; k < 9; k++) { const a = R() * 6.28, d = r * (0.8 + R() * 0.5); px(c, cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, 2, 2, '#ece8dc'); }
+  if (sp.has('kuehe') || sp.has('weide')) weide(c, cx + seite * r * 0.95 - 11, cy + r * 0.2, 22, 13, jz, R, sp.has('kuehe') ? 6 : 3, sp.has('kuehe'));
+  if (sp.has('schafe')) weide(c, cx - seite * r * 0.95 - 10, cy + r * 0.35, 20, 11, jz, R, 6);
   if (sp.has('wein')) { const fx = cx - seite * r * 1.0 - 10, fy = cy - r * 0.5; for (let row = 0; row < 6; row++) for (let k = 0; k < 18; k += 2) px(c, fx + k + (row % 2), fy + row * 3, 1, 2, row % 2 ? '#4a6a2a' : '#3a5a22'); }
-  if (sp.has('steinbruch')) { c.fillStyle = '#c8c2b4'; c.beginPath(); c.ellipse(cx + seite * r * 0.9, cy - r * 0.6, 12, 7, 0, 0, 7); c.fill(); px(c, cx + seite * r * 0.9 - 8, cy - r * 0.6 - 1, 16, 1, '#8f897c'); px(c, cx + seite * r * 0.9 - 5, cy - r * 0.6 + 3, 10, 1, '#8f897c'); }
+  if (sp.has('steinbruch')) grube(c, cx + seite * r * 0.9 - 9, cy - r * 0.6 - 4, 18, 9, R, (o.name || '').includes('Kalk'));
   if (sp.has('mine') || sp.has('silber')) { const mx = cx - seite * r * 0.9, my = cy - r * 0.55; c.fillStyle = '#7f786c'; c.beginPath(); c.ellipse(mx, my + 3, 10, 6, 0, 0, 7); c.fill(); px(c, mx - 3, my - 1, 6, 5, '#2a2420'); px(c, mx - 4, my - 2, 8, 1, '#5a4a36'); px(c, mx + 6, my + 4, 3, 2, '#5a4a36'); }
   if (sp.has('kohle')) for (let k = 0; k < 4; k++) { const mx = cx + (R() - 0.5) * r * 1.6, my = cy + r * 0.6 + R() * 6; c.fillStyle = '#3e342a'; c.beginPath(); c.ellipse(mx, my, 4, 2.5, 0, 0, 7); c.fill(); }
   if (sp.has('holz') || sp.has('harz')) for (let k = 0; k < 3; k++) { const mx = cx + (R() - 0.5) * r * 1.4, my = cy + r * 0.55; for (let j = 0; j < 3; j++) px(c, mx, my - j * 2, 6 - j, 2, j % 2 ? '#8a6238' : '#a07448'); }
@@ -216,7 +295,7 @@ export function ausbauInfo(o) {
 }
 export const dorfRadius = (o) => 13 + ausbauInfo(o).stufe * 1.5;
 
-export function spielerDorfBild(o, reiche) {
+export function spielerDorfBild(o, reiche, jz = 'sommer') {
   const info = ausbauInfo(o), st = info.stufe, r = dorfRadius(o), S = Math.ceil(r * 2.7);
   const c0 = document.createElement('canvas'); c0.width = S; c0.height = S;
   const c = c0.getContext('2d'), R = rng(hstr(o.id)), cx = Math.round(S / 2), cy = Math.round(S / 2);
@@ -236,13 +315,14 @@ export function spielerDorfBild(o, reiche) {
   // 2) Felder, Gärten, Weiden außen herum
   const felder = ab.filter((b) => ['feld', 'bauernhof', 'gemuesegarten', 'obstgarten', 'bewaesserung', 'kraeutergarten'].includes(b.t));
   felder.forEach((b, i) => {
-    const a = 2.2 + i * 1.3 + R() * 0.4, d = r * (mauer ? 1.12 : 0.95), fx = Math.round(cx + Math.cos(a) * d - 7), fy = Math.round(cy + Math.sin(a) * d * 0.75 - 3), w = 12 + b.l * 2, h = 6 + b.l;
-    if (b.t === 'obstgarten') { for (let k = 0; k < 3 + b.l; k++) laub(fx + 2 + (k % 3) * 4, fy + Math.floor(k / 3) * 4, 1.6); return; }
-    const cols = b.t === 'kraeutergarten' ? ['#6a9a4a', '#c8a0d0'] : b.t === 'gemuesegarten' ? ['#5a8a3a', '#a8703a'] : ['#c8b060', '#a89048'];
-    for (let row = 0; row < h; row++) px(c, fx, fy + row, w, 1, cols[row % 2]);
-    if (st >= 2) { c.strokeStyle = '#7a5a36'; c.lineWidth = 1; c.strokeRect(fx - 0.5, fy - 0.5, w + 1, h + 1); }
+    const a = 2.2 + i * 1.3 + R() * 0.4, d = r * (mauer ? 1.14 : 0.98), ox = Math.round(cx + Math.cos(a) * d * 1.1), oy = Math.round(cy + Math.sin(a) * d * 0.75);
+    if (b.t === 'obstgarten') { for (let k = 0; k < 3 + b.l; k++) laub(ox - 5 + (k % 3) * 4, oy - 3 + Math.floor(k / 3) * 4, 1.6); return; }
+    if (b.t === 'gemuesegarten' || b.t === 'kraeutergarten') { beet(c, ox - 4, oy - 3, 7 + Math.min(4, b.l), 4 + Math.min(2, b.l - 1), jz, b.t === 'kraeutergarten'); return; }
+    // Feld, Bauernhof, Bewässerung: kleine Äcker, mit der Stufe mehr und größer; ab Stufe 3 mit Pflanzreihen
+    const n = b.t === 'bauernhof' ? 2 + Math.min(2, b.l - 1) : Math.min(6, 1 + b.l), pw = 7 + Math.min(4, b.l), ph = 4 + Math.min(2, Math.floor(b.l / 2));
+    for (let k = 0; k < n; k++) { const col = k % 2, row = Math.floor(k / 2); acker(c, ox - pw - 1 + col * (pw + 1) + (row % 2) * 2, oy - ph + row * (ph + 1), pw, ph, jz, R, b.l >= 3); }
   });
-  if (o.spezial?.includes('weide') || o.spezial?.includes('schafe') || hat('stall')) for (let k = 0; k < 5; k++) { const a = R() * 6.28, d = r * (1.05 + R() * 0.2); px(c, cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.75, 2, 2, '#ece8dc'); }
+  if (o.spezial?.includes('weide') || o.spezial?.includes('schafe') || hat('stall')) { const a = 0.5 + R() * 0.6, d = r * (mauer ? 1.2 : 1.05); weide(c, cx + Math.cos(a) * d * 1.1 - 9, cy + Math.sin(a) * d * 0.75 - 4, 18, 10, jz, R, hat('stall') ? 5 : 4); }
   // 3) Gebäude auf einer Spirale um den Platz (Langhaus in die Mitte nach oben)
   const haeuser = ab.filter((b) => !NICHT_HAUS.has(b.t) && b.t !== 'langhaus'), list = [];
   const n = Math.max(1, haeuser.length), inner = r * (platz + 0.12);
@@ -510,7 +590,7 @@ export class Weltkarte {
     const { data, error } = await this.db.rpc('welt_karte');
     if (error || !data) { this.el.querySelector('.wk-laden').textContent = 'Die Karte konnte nicht geladen werden.'; return; }
     const alt = this.daten; this.daten = data; this.zeit = Date.parse(data.jetzt) - Date.now();
-    const jz = jahreszeit(new Date(Date.parse(data.jetzt) || Date.now()));
+    const jz = jzTest() || jahreszeit(new Date(Date.parse(data.jetzt) || Date.now()));
     if (this.jz && this.jz !== jz) { this.kacheln.clear(); this.queue = []; this.base = null; }
     this.jz = jz;
     this.db.rpc('welt_unterwegs').then(({ data: u }) => { if (u) this.unterwegs = u; });
@@ -678,7 +758,7 @@ export class Weltkarte {
       }
       c.drawImage(b.cv, Math.round(x - sz / 2), Math.round(y - sz / 2), Math.round(sz), Math.round(sz));
       // Rauch aus Schornsteinen
-      if (s > 0.9 && (o.art !== 'sonder' || ['klause', 'alm', 'hexe', 'faehre', 'muehle'].includes((o.spezial || [])[0]))) { const n = o.art === 'sonder' ? 1 : Math.min(6, 1 + Math.floor((o.haeuser || 0) / 10)), R = rng(hstr(o.id) + 3); for (let k = 0; k < n; k++) { const ox = (R() - 0.5) * b.r * 1.2, oy = (R() - 0.5) * b.r; for (let j = 0; j < 4; j++) { const ph = ((t / 2600 + j / 4 + R()) % 1); c.fillStyle = `rgba(230,230,225,${0.35 * (1 - ph)})`; c.beginPath(); c.arc(x + (ox + ph * 6 + Math.sin(ph * 6 + k) * 2) * s, y + (oy - 6 - ph * 16) * s, (1 + ph * 2.5) * s, 0, 7); c.fill(); } } }
+      if (s > 0.9 && (o.art !== 'sonder' || ['klause', 'alm', 'hexe', 'faehre', 'muehle'].includes((o.spezial || [])[0]))) { const n = o.art === 'sonder' ? 1 : Math.min(5, 1 + Math.floor((o.haeuser || 0) / 12)), R = rng(hstr(o.id) + 3), rc = this.jz === 'winter' ? '120,118,116' : '200,198,192'; for (let k = 0; k < n; k++) { const ox = (R() - 0.5) * b.r * 0.9, oy = (R() - 0.6) * b.r * 0.6; for (let j = 0; j < 3; j++) { const ph = ((t / 3200 + j / 3 + k * 0.37) % 1); c.fillStyle = `rgba(${rc},${(0.45 * (1 - ph)).toFixed(2)})`; c.beginPath(); c.arc(x + (ox + ph * 4 + Math.sin(ph * 5 + k) * 1.2) * s, y + (oy - 7 - ph * 11) * s, (0.8 + ph * 1.6) * s, 0, 7); c.fill(); } } }
       if ((o.spezial || []).includes('leuchtturm') && s > 0.5) { const a = (Math.sin(t / 500) + 1) / 2; c.fillStyle = `rgba(255,230,140,${0.2 + 0.4 * a})`; c.beginPath(); c.arc(x - b.r * 0.9 * s + 1.5 * s, y - b.r * 0.2 * s - 3 * s, 8 * s, 0, 7); c.fill(); }
     }
   }
@@ -701,7 +781,7 @@ export class Weltkarte {
         const pfad = this.wegIndex?.get(e.ort + '>' + e.ziel), z = this.byId.get(e.ziel); if (!z) continue;
         const k = Math.max(0, Math.min(1, (now - Date.parse(e.von)) / (Date.parse(e.bis) - Date.parse(e.von))));
         let px0, py0; if (pfad && pfad.length > 1) { const f = k * (pfad.length - 1), i = Math.min(pfad.length - 2, Math.floor(f)), u = f - i; px0 = lerp(pfad[i][0], pfad[i + 1][0], u); py0 = lerp(pfad[i][1], pfad[i + 1][1], u); } else { px0 = lerp(o.x, z.x, k); py0 = lerp(o.y, z.y, k); }
-        if (s > 0.45) { const qx = this.sx(px0), qy = this.sy(py0), m = Math.max(1, s * 1.2); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(qx - 5 * m, qy + 2 * m, 12 * m, 2 * m); c.fillStyle = '#8a5a30'; c.fillRect(qx - 4 * m, qy - 3 * m, 7 * m, 4 * m); c.fillStyle = '#e8dcc0'; c.fillRect(qx - 4 * m, qy - 5 * m, 7 * m, 2 * m); c.fillStyle = '#3a2a1c'; c.fillRect(qx - 3 * m, qy + 1 * m, 2 * m, 2 * m); c.fillRect(qx + 1 * m, qy + 1 * m, 2 * m, 2 * m); c.fillStyle = '#6a4a2a'; c.fillRect(qx + 4 * m, qy - 2 * m, 4 * m, 3 * m); }
+        if (s > 0.45) { const qx = this.sx(px0), qy = this.sy(py0), m = Math.max(0.9, Math.min(2.4, s * 0.9)), nx = z.x - o.x; c.save(); c.translate(Math.round(qx), Math.round(qy)); c.scale(nx < 0 ? -1 : 1, 1); wagen(c, m, now); c.restore(); }
         else { c.fillStyle = '#f0d890'; c.beginPath(); c.arc(this.sx(px0), this.sy(py0), 2, 0, 7); c.fill(); }
       }
     }
@@ -720,10 +800,7 @@ export class Weltkarte {
       c.fillStyle = w.ich ? 'rgba(255,220,130,.28)' : 'rgba(250,240,220,.2)'; c.beginPath(); c.arc(x, y - m, 9 * m, 0, 7); c.fill();
       if (s > 0.3) {
         c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(dir, 1);
-        c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-6 * m, 2 * m, 13 * m, 2 * m);
-        c.fillStyle = '#7a4e2a'; c.fillRect(-5 * m, -3 * m, 8 * m, 4 * m); c.fillStyle = '#e8dcc0'; c.fillRect(-5 * m, -6 * m, 8 * m, 3 * m); c.fillStyle = '#c8b890'; c.fillRect(-5 * m, -6 * m, 8 * m, 1 * m);
-        const rad = Math.floor(jetzt / 220) % 2; c.fillStyle = '#3a2a1c'; c.fillRect(-4 * m, (1 + rad * 0.3) * m, 2 * m, 2 * m); c.fillRect(1 * m, (1 + (1 - rad) * 0.3) * m, 2 * m, 2 * m);
-        c.fillStyle = '#6a4a2a'; c.fillRect(4 * m, -2 * m, 4 * m, 3 * m); c.fillStyle = '#3a2a1c'; c.fillRect(7 * m, -3 * m, 1 * m, 1 * m);
+        wagen(c, m * 0.8, jetzt, w.ich);
         c.restore();
       } else { c.fillStyle = '#f0d890'; c.beginPath(); c.arc(x, y, 2.5, 0, 7); c.fill(); }
       if (s >= 0.45 || w.ich) this.schild(c, `Karren → ${w.an_name}`, x, y - 10 * m - 4, s < 0.8 ? 10 : 11, w.ich ? '#ffe9a8' : '#f0e4c8', false);
@@ -919,7 +996,7 @@ export function reiseZeichner(daten) {
   const me = daten?.spieler?.find((p) => p.ich); if (!me) return null;
   const zeit = daten.jetzt ? Date.parse(daten.jetzt) - Date.now() : 0;
   let pos = spielerPos(me, daten.orte); if (!pos || !pos.unterwegs) return null;
-  const jz = jahreszeit(new Date(Date.parse(daten.jetzt) || Date.now()));
+  const jz = jzTest() || jahreszeit(new Date(Date.parse(daten.jetzt) || Date.now()));
   const bilder = new Map(daten.orte.map((o) => [o.id, ortBildJz(o, daten.reiche, jz)])), U = 1.6;
   let crop = null, cx = 0, cy = 0;
   return (c, W, H, t) => {
