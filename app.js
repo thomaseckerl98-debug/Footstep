@@ -529,6 +529,18 @@ const ARBEITSTAG = [['holz', 'Holz schlagen', 'Das halbe Dorf zieht mit Äxten i
 function renderRat(box) {
   renderFuehrung(box);
   if (!amt?.amt?.ich) return;
+  // Bitten um Einzug (Mitspieler, die hier wohnen möchten)
+  const bitten = document.createElement('div'); box.append(bitten);
+  db.rpc('umzug_offen').then(({ data: l }) => {
+    if (!Array.isArray(l) || !l.length || !bitten.isConnected) return;
+    bitten.append(h3('Bitten um Einzug'), p('Als Dorfmeister entscheidest du, wer hier wohnen darf. Eine Zusage gilt 7 Tage.', 'small muted'));
+    for (const a of l) {
+      const r = document.createElement('div'); r.className = 'bau-option';
+      r.innerHTML = `<div class="bau-info"><b>${esc(a.name)}</b><span class="small">${a.von ? 'wohnt bisher in ' + esc(a.von) + ' · ' : ''}fragt ${esc(agoText(a.seit))}</span></div>`;
+      for (const ja of [true, false]) r.append(btn(ja ? 'Aufnehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('umzug_entscheiden', { p_id: a.id, p_ja: ja }); toast(esc(error ? error.message : x.text), 6000); box.innerHTML = ''; renderRat(box); }));
+      bitten.append(r);
+    }
+  });
   box.append(h3('Arbeitstag ausrufen'));
   box.append(p('Einmal am Tag kannst du das ganze Dorf für eine Sache einspannen – so kommt schnell zusammen, was für die Bauliste fehlt.', 'small muted'));
   const z = document.createElement('div'); z.className = 'arbeitstag'; box.append(z);
@@ -654,6 +666,7 @@ function showCreator(first, roleFocus = false) {
       me = data && typeof data === 'object' && data.look ? data : { ...(me || {}), look };
       refreshHero(true);
       if (!$('panel').hidden && active === 'charakter') renderPanel('charakter');
+      if (first) setTimeout(startregionAnbieten, 700);
     },
   });
 }
@@ -1139,7 +1152,7 @@ async function startTalk(p) {
   else if (frisch && Math.random() < 0.7) setTimeout(() => say('npc', `Hast du schon gehört? ${frisch.text}`), 300);
   cur = null; busy = true; setTimeout(() => { busy = false; offer(); }, heard ? 900 : 400);
 }
-if (location.hostname === 'localhost') window.__dev = { startTalk: (i = 0) => startTalk(scene.village.people.filter((q) => q.id)[i]), scene: () => scene, karte: () => weltkarte };
+if (location.hostname === 'localhost') window.__dev = { startTalk: (i = 0) => startTalk(scene.village.people.filter((q) => q.id)[i]), scene: () => scene, karte: () => weltkarte, ort: () => openOrt() };
 let aiState = { verfuegbar: true };
 let villageState = null, layoutSynced = false, newsShown = false;
 // „Morgen früh“, „heute gegen 18 Uhr“ … aus einem Zeitpunkt
@@ -1468,13 +1481,21 @@ async function openOrt() {
       'Die sieben Tage bis zur Wahl beginnen von vorn. Gewählt wird jeden Montag um 18 Uhr.',
       e.spieler?.length ? `Hier wohnt schon ${liste(e.spieler)}. Ihr wärt Nachbarn – und Konkurrenten um das Amt des Dorfmeisters.` : '',
       e.jarl ? 'Du bist Dorfmeister in deinem Dorf. Wenn du gehst, legst du das Amt nieder.' : '',
-      'Dein bisheriges Dorf lebt ohne dich weiter.'].filter(Boolean);
+      'Dein bisheriges Dorf lebt ohne dich weiter. Nach einem Umzug kannst du 14 Tage lang nicht erneut umziehen.'].filter(Boolean);
     ein.append(p(folgen.join(' '), 'small'));
     const msg = p('', 'small error');
-    ein.append(row(btn(`In ${e.name} einziehen`, false, async () => {
-      if (!(await bestaetige({ titel: `Nach ${e.name} ziehen?`, text: folgen.join(' '), ja: 'Ja, hier wohne ich jetzt' }))) return;
+    const zust = e.zustimmung || 'vorsteher', mei = esc(e.meister || 'der Dorfmeister');
+    if (e.sperre_bis) { ein.append(p(`Du bist erst vor kurzem umgezogen. Wieder umziehen kannst du ab dem ${new Date(e.sperre_bis).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })} um ${clock(e.sperre_bis)} Uhr.`, 'small fh-warn')); return; }
+    if (zust === 'noetig') ein.append(p(`Hier bestimmt Dorfmeister ${mei}, wer einziehen darf. Du kannst darum bitten.`, 'small muted'));
+    if (zust === 'offen') { ein.append(p(`Deine Bitte liegt bei ${mei}. Sobald die Antwort da ist, bekommst du einen Hinweis.`, 'small')); return; }
+    if (zust === 'abgelehnt') { ein.append(p(`${mei} möchte dich gerade nicht aufnehmen. In ein paar Tagen kannst du noch einmal fragen.`, 'small fh-warn')); return; }
+    if (zust === 'angenommen') ein.append(p(`${mei} hat zugestimmt – du darfst einziehen.`, 'small ok'));
+    const bitte = zust === 'noetig';
+    ein.append(row(btn(bitte ? 'Um Einzug bitten' : `In ${e.name} einziehen`, !bitte, async () => {
+      if (!bitte && !(await bestaetige({ titel: `Nach ${e.name} ziehen?`, text: folgen.join(' '), ja: 'Ja, hier wohne ich jetzt' }))) return;
       const { data: r, error: er } = await db.rpc('dorf_einziehen');
       if (er) { msg.textContent = er.message; return; }
+      if (r?.wartet) { close(); toast(esc(r.text), 9000); return; }
       close(); toast(`<b>Willkommen in ${esc(r.dorf)}.</b> Ab heute ist das dein Zuhause.`, 6000); setTimeout(() => location.reload(), 1800);
     })), msg);
   });
@@ -2498,6 +2519,34 @@ async function eroberungPlanen(o) {
   toast(esc(data.text), 8000); await schlachtCheck(); showSchlacht(data.id);
 }
 
+// ───────── Startregion (neue Spieler gründen ihr Dorf in einer von fünf Gegenden) ─────────
+async function startregionAnbieten() {
+  const { data: s } = await db.rpc('startregion_info');
+  if (!s?.darf || document.querySelector('.sr-overlay')) return;
+  const ov = document.createElement('div'); ov.className = 'amt-overlay ui sr-overlay';
+  const box = document.createElement('div'); box.className = 'amt-rolle sr-box'; ov.append(box);
+  box.append(h3('Wo soll euer Dorf entstehen?'));
+  box.append(p('Eure Karren sind gepackt. Wähle die Gegend, in der ihr siedelt – jede hat ihre eigenen Herren, Nachbarn und eine kleine Geschichte zum Auftakt. Umziehen kannst du später trotzdem.', 'small muted'));
+  const msg = p('', 'small error'), alle = () => ov.querySelectorAll('button');
+  for (const r of s.regionen || []) {
+    const k = document.createElement('div'); k.className = 'sr-karte'; k.style.setProperty('--sr', r.farbe || '#c8a050');
+    k.innerHTML = `<b>${esc(r.name)}</b><span class="small muted">${esc(r.herrscher || '')}${r.wappen ? ' · ' + esc(r.wappen) : ''}</span><p class="small">${esc(r.text || '')}</p><span class="small ${r.frei ? 'muted' : 'fh-warn'}">${r.frei ? `Noch ${r.frei} ${r.frei === 1 ? 'Platz' : 'Plätze'} frei` : 'Gerade kein Platz frei'}</span>`;
+    const b = btn('Hier siedeln', true, async () => {
+      alle().forEach((x) => { x.disabled = true; });
+      const { data: w, error } = await db.rpc('startregion_waehlen', { p_reich: r.reich });
+      if (error) { msg.textContent = error.message; alle().forEach((x) => { x.disabled = false; }); return; }
+      ov.remove(); toast(`<b>${esc(w.text)}</b>`, 8000);
+      const { data: v } = await db.rpc('get_my_village'); village = Array.isArray(v) ? v[0] : v; if (village && scene) scene.setLand(landFor(village));
+      loadVillageState();
+      const { data: q, error: qe } = await db.rpc('quest_start', { p_quest: w.quest, p_begleiter: [] });
+      if (!qe && q?.ok) setTimeout(() => launchQuest(q.view), 1800);
+    });
+    b.disabled = !r.frei; k.append(b); box.append(k);
+  }
+  box.append(msg);
+  document.body.append(ov); requestAnimationFrame(() => ov.classList.add('auf'));
+}
+
 // ───────── Hinweise ─────────
 let hinweise = [];
 const HW_TYP = { entscheide: ['Entscheide mit', '⚑'], loese: ['Löse', '⚠'], info: ['Zur Info', 'ℹ'] };
@@ -2521,6 +2570,7 @@ function zeigeHinweise() {
     if (h.ref?.schlacht) act.append(btn('Zur Schlacht', true, () => { zu(); showSchlacht(h.ref.schlacht); }));
     if (h.ref?.handel || h.ref?.schuld) act.append(btn('Zum Handel', true, () => { zu(); diplReiter = 'handel'; openMenu('diplomatie'); }));
     if (h.ref?.nebendorf || h.ref?.unruhe) act.append(btn('Zur Herrschaft', true, () => { zu(); diplReiter = 'herrschaft'; openMenu('diplomatie'); }));
+    if (h.ref?.umzug) for (const ja of [true, false]) act.append(btn(ja ? 'Aufnehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('umzug_entscheiden', { p_id: h.ref.umzug, p_ja: ja }); toast(esc(error ? error.message : x.text), 6000); fertig(); }));
     act.append(btn(h.typ === 'info' ? 'Verstanden' : 'Später', false, fertig));
     r.append(act); box.append(r);
   }
@@ -2901,7 +2951,7 @@ async function startGame() {
   db.rpc('get_my_character').then(({ data, error }) => {
     if (error) console.warn('Charakter:', error.message);
     me = data && typeof data === 'object' ? data : { name: 'Du', look: null };
-    if (me.look) { refreshHero(true); if (!me.startpaket) setTimeout(() => showCreator(false, true), 800); } else showCreator(true);
+    if (me.look) { refreshHero(true); if (!me.startpaket) setTimeout(() => showCreator(false, true), 800); else setTimeout(startregionAnbieten, 1500); } else showCreator(true);
   });
   loadVillageState(); clearInterval(window.__villageTimer); window.__villageTimer = setInterval(() => { loadVillageState(); loadAmt(); beschCheck(); gildeCheck(); schlachtCheck(); hinweiseCheck(); }, 120000); setTimeout(hinweiseCheck, 3500); beschCheck(); setTimeout(gildeCheck, 4000); setTimeout(schlachtCheck, 2500);
   setTimeout(einfuehrungAnbieten, 9000);
