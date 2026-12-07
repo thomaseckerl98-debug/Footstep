@@ -785,6 +785,7 @@ async function showSchlacht(id) {
   const msg = p('', 'small error');
   const rpc = async (n, a) => { msg.textContent = ''; const { data, error } = await db.rpc(n, a); if (error) { msg.textContent = error.message; return null; } if (data?.text) toast(esc(data.text), 7000); return data || true; };
   // Ergebnis
+  if (s.status === 'vorbei' && s.ergebnis?.ausgang === 'abgezogen') { box.append(h3('Abgezogen'), p(s.ergebnis.text || '', ''), row(btn('Schließen', true, close))); return; }
   if (s.status === 'vorbei' && s.ergebnis) {
     const e = s.ergebnis, gewonnen = meineSeite ? (meineSeite === 'V') === e.v_sieg : null;
     box.append(h3(gewonnen === null ? `${e.sieger} gewinnt` : gewonnen ? 'Sieg!' : 'Niederlage'), p(e.text, ''), p(`Aussichten vor dem Würfeln: ${e.p} % – gewürfelt: ${e.wurf}`, 'small muted'));
