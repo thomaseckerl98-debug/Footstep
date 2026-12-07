@@ -181,12 +181,12 @@ begin
     dauer := greatest(90, coalesce(reise_minuten(v.id, z.id), 150));
     rfarbe := (select wr2.farbe from welt_reiche wr2 where wr2.id = v.reich);
     anz := 1; npcid := null;
-    if rart = 'haendler' then nm := 'Händlerzug'; txt := 'Händler mit ' || (array['Tuch und Salz', 'Eisen und Werkzeug', 'Wein aus dem Süden', 'Pelzen und Bernstein', 'Gewürzen'])[1 + floor(random() * 5)::int] || ' auf dem Weg nach ' || z.name || '.'; anz := 2; dauer := dauer * 2.0;
-    elsif rart = 'pilger' then nm := 'Pilger'; txt := 'Pilger auf dem Weg nach ' || z.name || '. Sie singen leise, wenn sie durch Wälder gehen.'; anz := 3 + floor(random() * 3)::int; dauer := dauer * 2.5;
-    elsif rart = 'jaeger' then nm := 'Jagdgesellschaft'; txt := 'Eine Jagdgesellschaft aus ' || v.name || ' folgt einer Fährte Richtung ' || z.name || '.'; anz := 3; dauer := dauer * 1.6;
-    elsif rart = 'gaukler' then nm := 'Gaukler'; txt := 'Gaukler und Spielleute ziehen nach ' || z.name || ' – dort wird es bald ein Fest geben.'; anz := 3; dauer := dauer * 2.0;
-    elsif rart = 'bote' then nm := 'Bote von ' || coalesce(krieg_reich_name(v.reich), v.name); txt := 'Ein Bote in den Farben von ' || coalesce(krieg_reich_name(v.reich), v.name) || ' reitet nach ' || z.name || '. Was er bei sich trägt, verrät er nicht.'; dauer := dauer * 0.7;
-    elsif rart = 'ritter' then nm := 'Ritter von ' || coalesce(krieg_reich_name(v.reich), v.name); txt := 'Eine Rotte Ritter aus ' || v.name || ' reitet nach ' || z.name || '.'; anz := 3; dauer := dauer * 1.1;
+    if rart = 'haendler' then nm := 'Händlerzug'; txt := 'Händler mit ' || (array['Tuch und Salz', 'Eisen und Werkzeug', 'Wein aus dem Süden', 'Pelzen und Bernstein', 'Gewürzen'])[1 + floor(random() * 5)::int] || ' auf dem Weg nach ' || z.name || '.'; anz := 2; dauer := dauer * 3.5;
+    elsif rart = 'pilger' then nm := 'Pilger'; txt := 'Pilger auf dem Weg nach ' || z.name || '. Sie singen leise, wenn sie durch Wälder gehen.'; anz := 3 + floor(random() * 3)::int; dauer := dauer * 4.0;
+    elsif rart = 'jaeger' then nm := 'Jagdgesellschaft'; txt := 'Eine Jagdgesellschaft aus ' || v.name || ' folgt einer Fährte Richtung ' || z.name || '.'; anz := 3; dauer := dauer * 2.5;
+    elsif rart = 'gaukler' then nm := 'Gaukler'; txt := 'Gaukler und Spielleute ziehen nach ' || z.name || ' – dort wird es bald ein Fest geben.'; anz := 3; dauer := dauer * 3.0;
+    elsif rart = 'bote' then nm := 'Bote von ' || coalesce(krieg_reich_name(v.reich), v.name); txt := 'Ein Bote in den Farben von ' || coalesce(krieg_reich_name(v.reich), v.name) || ' reitet nach ' || z.name || '. Was er bei sich trägt, verrät er nicht.'; dauer := dauer * 1.0;
+    elsif rart = 'ritter' then nm := 'Ritter von ' || coalesce(krieg_reich_name(v.reich), v.name); txt := 'Eine Rotte Ritter aus ' || v.name || ' reitet nach ' || z.name || '.'; anz := 3; dauer := dauer * 1.8;
     else
       select n2.id, n2.name, n2.job into npc from npcs n2 where n2.village_id is null and n2.tot_at is null and not n2.namenlos and not n2.reserviert
         and not exists (select 1 from welt_reisende wr where wr.npc_id = n2.id and not wr.fertig)
@@ -194,7 +194,7 @@ begin
       if npc.id is null then continue; end if;
       npcid := npc.id;
       if (select welt_ort from npcs where id = npc.id) is not null then select o.* into v from welt_orte o where o.id = (select welt_ort from npcs where id = npc.id); end if;
-      nm := npc.name; txt := npc.name || ' (' || coalesce(npc.job, 'Wanderer') || ') ist unterwegs nach ' || z.name || '.'; dauer := greatest(90, coalesce(reise_minuten(v.id, z.id), 150)) * 1.5;
+      nm := npc.name; txt := npc.name || ' (' || coalesce(npc.job, 'Wanderer') || ') ist unterwegs nach ' || z.name || '.'; dauer := greatest(90, coalesce(reise_minuten(v.id, z.id), 150)) * 2.5;
     end if;
     insert into welt_reisende (art, name, text, von, nach, ab, bis, anzahl, farbe, npc_id, reich)
       values (rart, nm, txt, v.id, z.id, now(), now() + make_interval(mins => round(dauer)::int), anz, rfarbe, npcid, v.reich);
