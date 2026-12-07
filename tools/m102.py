@@ -145,7 +145,7 @@ begin
 end $$;
 
 create or replace function welt_reisende_tick() returns int language plpgsql security definer set search_path = public as $$
-declare r welt_reisende; n int; neu int := 0; rart text; w numeric; v welt_orte; z welt_orte; npc record; rk record; dauer numeric; nm text; txt text; anz int; rfarbe text; k welt_kriege;
+declare r welt_reisende; n int; neu int := 0; rart text; w numeric; v welt_orte; z welt_orte; npc record; rk record; dauer numeric; nm text; txt text; anz int; rfarbe text; k welt_kriege; npcid bigint;
 begin
   -- Ankunft
   for r in select * from welt_reisende where not fertig and bis <= now() order by bis for update skip locked loop
@@ -180,7 +180,7 @@ begin
     continue when z.id is null;
     dauer := greatest(90, coalesce(reise_minuten(v.id, z.id), 150));
     rfarbe := (select wr2.farbe from welt_reiche wr2 where wr2.id = v.reich);
-    anz := 1; npc := null;
+    anz := 1; npcid := null;
     if rart = 'haendler' then nm := 'Händlerzug'; txt := 'Händler mit ' || (array['Tuch und Salz', 'Eisen und Werkzeug', 'Wein aus dem Süden', 'Pelzen und Bernstein', 'Gewürzen'])[1 + floor(random() * 5)::int] || ' auf dem Weg nach ' || z.name || '.'; anz := 2; dauer := dauer * 2.0;
     elsif rart = 'pilger' then nm := 'Pilger'; txt := 'Pilger auf dem Weg nach ' || z.name || '. Sie singen leise, wenn sie durch Wälder gehen.'; anz := 3 + floor(random() * 3)::int; dauer := dauer * 2.5;
     elsif rart = 'jaeger' then nm := 'Jagdgesellschaft'; txt := 'Eine Jagdgesellschaft aus ' || v.name || ' folgt einer Fährte Richtung ' || z.name || '.'; anz := 3; dauer := dauer * 1.6;
@@ -192,11 +192,12 @@ begin
         and not exists (select 1 from welt_reisende wr where wr.npc_id = n2.id and not wr.fertig)
         and not exists (select 1 from quest_runs q where q.status = 'laeuft' and n2.id = any(q.begleiter)) order by random() limit 1;
       if npc.id is null then continue; end if;
+      npcid := npc.id;
       if (select welt_ort from npcs where id = npc.id) is not null then select o.* into v from welt_orte o where o.id = (select welt_ort from npcs where id = npc.id); end if;
       nm := npc.name; txt := npc.name || ' (' || coalesce(npc.job, 'Wanderer') || ') ist unterwegs nach ' || z.name || '.'; dauer := greatest(90, coalesce(reise_minuten(v.id, z.id), 150)) * 1.5;
     end if;
     insert into welt_reisende (art, name, text, von, nach, ab, bis, anzahl, farbe, npc_id, reich)
-      values (rart, nm, txt, v.id, z.id, now(), now() + make_interval(mins => round(dauer)::int), anz, rfarbe, case when rart = 'npc' then npc.id end, v.reich);
+      values (rart, nm, txt, v.id, z.id, now(), now() + make_interval(mins => round(dauer)::int), anz, rfarbe, npcid, v.reich);
   end loop;
   return neu;
 end $$;''')
