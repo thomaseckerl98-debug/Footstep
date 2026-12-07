@@ -10,7 +10,7 @@ export const TEILE = [
   { id: 'bauen', titel: 'Bauen und Ausbauen', icon: 'bauen', ziel: 'dorf', kurz: 'Neue Gebäude, Ausbauten und die Bauliste.',
     schritte: [
       'Im Dorf-Fenster unter „Bauen“ stehen alle Gebäude, die gerade möglich sind, mit Kosten und Wirkung. „Empfohlen“ markiert, was dem Dorf am meisten hilft.',
-      'Als Dorfmeister setzt du bis zu 3 Aufträge auf die Bauliste. Gebaut wird der Reihe nach, sobald das Material da ist. Die Reihenfolge kannst du jederzeit ändern.',
+      'Als Dorfmeister setzt du bis zu 7 Aufträge auf die Bauliste. Gebaut wird der Reihe nach, sobald das Material da ist. Die Reihenfolge kannst du jederzeit ändern.',
       'Ein Klick auf ein Gebäude im Dorf zeigt, was es tut, und bietet einen Ausbau an. Ausgebaute Wohnhäuser schaffen viel mehr Platz.',
       'Mit „Mit anpacken“ (oder unter Üben: „Auf der Baustelle mitarbeiten“) geht der Bau schneller.',
     ] },

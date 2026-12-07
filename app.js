@@ -18,7 +18,7 @@ import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQu
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
 import { playBattle } from './game/horde.js?v=12';
-import { TEILE } from './game/einfuehrung.js?v=1';
+import { TEILE } from './game/einfuehrung.js?v=2';
 import { iconURL } from './game/kampf_icons.js?v=4';
 const KAMPF = () => `<img class="q-kicon" src="${iconURL('kampf')}" alt="">`;
 
@@ -367,7 +367,7 @@ async function renderBauen(box) {
   } else box.append(p('Gerade wird nichts gebaut.', 'small muted'));
   // Bauliste
   box.append(h3('Bauliste'));
-  box.append(p(d.meister ? 'Was hier steht, wird der Reihe nach gebaut, sobald das Material da ist. Bis zu drei Aufträge – umsortieren und streichen jederzeit.' : 'Was der Dorfrat als Nächstes bauen will. Bestimmen kann das nur ein Dorfmeister – du kannst etwas vorschlagen.', 'small muted'));
+  box.append(p(d.meister ? 'Was hier steht, wird der Reihe nach gebaut, sobald das Material da ist. Bis zu sieben Aufträge – umsortieren und streichen jederzeit.' : 'Was der Dorfrat als Nächstes bauen will. Bestimmen kann das nur ein Dorfmeister – du kannst etwas vorschlagen.', 'small muted'));
   if (!d.liste.length) box.append(p(d.meister ? 'Die Bauliste ist leer. Wähle unten etwas aus – sonst entscheidet der Rat selbst.' : 'Gerade ist nichts geplant.', 'small'));
   const mitEigener = (q, i) => { const f = q.fehlt || {}, e = d.eigene?.ertrag || {}; if (i !== 0 || !Object.keys(f).length) return false; return Object.entries(f).every(([k, v]) => (e[k] || 0) >= v); };
   d.liste.forEach((q, i) => {
@@ -393,15 +393,17 @@ async function renderBauen(box) {
     z.innerHTML = `<div class="bau-info"><b>${esc(o.art === 'ausbau' ? o.name + ' ausbauen → Stufe ' + o.stufe : o.name)}</b>${o.empfohlen ? ' <span class="tag-empf">empfohlen</span>' : ''}<span class="small">${esc(o.wirkung || '')}</span><span class="small muted">${esc(o.grund || '')}</span><span class="small">Kosten: ${esc(kostenText(o.kosten, o.fehlt))}</span></div>`;
     const b = d.meister ? btn('Auf die Bauliste', !!o.empfohlen, () => tu('dorf_bau_anordnen', { p_gebaeude: o.gebaeude, p_plot: o.plot }))
       : btn('Vorschlagen', false, async () => { const { data: r, error: e } = await db.rpc('dorf_vorschlagen', { p_gebaeude: o.gebaeude }); if (e) return toast(esc(e.message)); toast(r.ok ? esc(r.text) : r.grund === 'schon_heute' ? 'Du hast heute schon etwas vorgeschlagen.' : 'Das geht gerade nicht.'); neu(); });
-    if (d.meister && d.liste.filter((q) => q.vom_meister).length >= 3) { b.disabled = true; b.title = 'Die Bauliste ist voll'; }
+    if (d.meister && d.liste.filter((q) => q.vom_meister).length >= 7) { b.disabled = true; b.title = 'Die Bauliste ist voll'; }
     if (!d.meister && d.vorschlag_ab) b.disabled = true;
     z.append(b); liste.append(z);
   }
   if (!d.optionen.length) liste.append(p('Gerade gibt es keinen freien Bauplatz für etwas Sinnvolles.', 'small muted'));
   box.append(liste);
-  if (d.gesperrt.length) {
-    const g = document.createElement('details'); g.className = 'kat'; g.innerHTML = `<summary>Noch nicht möglich (${d.gesperrt.length})</summary>`;
-    for (const x of d.gesperrt) g.append(p(`${x.name}: ${x.grund}`, 'small'));
+  const gesp = [...(d.ausbau_gesperrt || []), ...d.gesperrt];
+  if (gesp.length) {
+    const g = document.createElement('details'); g.className = 'kat'; g.innerHTML = `<summary>Noch nicht möglich (${gesp.length})</summary>`;
+    if (d.ausbau_gesperrt?.length) g.append(p('Für höhere Ausbaustufen muss das Material ins Lager passen. Ein Holzplatz oder Lagerhaus schafft Platz.', 'small muted'));
+    for (const x of gesp) g.append(p(`${x.name}: ${x.grund}`, 'small'));
     box.append(g);
   }
   // Material
