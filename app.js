@@ -357,15 +357,16 @@ async function renderBauen(box) {
   // Lager
   const lager = document.createElement('div'); lager.className = 'bau-lager';
   lager.innerHTML = ['holz', 'stein', 'waren', 'nahrung'].map((r) => { const v = Math.floor(d.res?.[r] || 0), c = d.cap?.[r] || 0, t = d.pro_tag?.[r] || 0;
-    return `<div class="bau-res"><b>${RES_NAME[r]}</b><span>${v} / ${c}</span><span class="bar"><span style="width:${Math.round(Math.min(1, v / Math.max(1, c)) * 100)}%"></span></span><span class="small ${t < 0 ? 'neg' : 'muted'}">${t >= 0 ? '+' : ''}${String(t).replace('.', ',')} am Tag</span></div>`; }).join('');
+    return `<div class="bau-res"><b>${RES_NAME[r]}</b><span>${v} / ${c}</span><span class="bar"><span style="width:${Math.round(Math.min(1, v / Math.max(1, c)) * 100)}%"></span></span><span class="small ${t < 0 ? 'neg' : 'muted'}" title="Was nach Essen, Heizen und Bauen übrig bleibt">${t > 0 ? '+' : t < 0 ? '−' : '±'}${String(Math.abs(t)).replace('.', ',')} am Tag${r === 'nahrung' || r === 'holz' ? ' (unterm Strich)' : ''}</span></div>`; }).join('');
   box.append(lager);
   // Versorgung: warum etwas steigt oder sinkt
   const vs = document.createElement('div'); vs.className = 'bau-versorgung small';
   const jzName = { winter: 'Im Winter', fruehling: 'Im Frühling', sommer: 'Im Sommer', herbst: 'Im Herbst' }[d.jahreszeit] || 'Gerade';
   const ausN = Math.round((d.aushilfe?.nahrung || 0) * 24), ausH = Math.round((d.aushilfe?.holz || 0) * 24);
-  let vt = `${jzName} essen ${d.bewohner} Leute etwa ${d.essen_tag} Vorräte am Tag${d.heizen_tag ? ` und verheizen ${String(d.heizen_tag).replace('.', ',')} Holz` : ''}.`;
+  const netN = d.pro_tag?.nahrung || 0, erzeugtN = Math.max(0, Math.round(netN + (d.essen_tag || 0))), vorrat = Math.floor(d.res?.nahrung || 0);
+  let vt = `${jzName} essen ${d.bewohner} Leute etwa ${d.essen_tag} Vorräte am Tag${d.heizen_tag ? ` und verheizen ${String(d.heizen_tag).replace('.', ',')} Holz` : ''}. Erzeugt werden gerade etwa ${erzeugtN} Vorräte am Tag – `
+    + (netN > 0 ? `unterm Strich bleiben ${String(netN).replace('.', ',')} übrig, die Vorräte wachsen.` : netN < 0 ? `unterm Strich fehlen ${String(-netN).replace('.', ',')} am Tag${vorrat > 0 ? `, in etwa ${Math.max(1, Math.round(vorrat / -netN))} ${Math.round(vorrat / -netN) === 1 ? 'Tag' : 'Tagen'} sind die Vorräte aufgebraucht` : ''}.` : 'es reicht gerade so.');
   if (ausN || ausH) vt += ` Reicht das nicht, packen alle mit an – Beeren, Fallen, Eisfischen, Reisig (${[ausN ? '+' + ausN + ' Vorräte' : '', ausH ? '+' + ausH + ' Holz' : ''].filter(Boolean).join(', ')} am Tag). Das deckt die Grundversorgung, bremst aber den Bau etwas.`;
-  else vt += ' Das Dorf versorgt sich gerade selbst.';
   vs.append(p(vt, 'small muted'));
   const nb = Object.entries(d.neben || {}).filter(([k, v]) => RES_NAME[k] && v * 24 >= 0.5).map(([k, v]) => '+' + String(Math.round(v * 24 * 10) / 10).replace('.', ',') + ' ' + RES_NAME[k]);
   if (nb.length) vs.append(p(`Jeder Bewohner hat einen Hauptberuf und drei Nebenberufe. Was knapp ist, darin helfen die Leute nebenbei mehr mit – zusammen gerade ${nb.join(', ')} am Tag.`, 'small muted'));
