@@ -1040,6 +1040,19 @@ b.neg { color: #ff8a6a; }
 .bau-option { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 1px solid rgba(200,170,110,.2); border-radius: 5px; background: rgba(0,0,0,.12); }
 .bau-option.empfohlen { border-color: rgba(143,191,90,.5); }
 .bau-option .px-btn { flex-shrink: 0; }
+.bau-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.tag-plan { font-size: .7rem; background: rgba(200,170,110,.25); color: #f0e2c0; padding: 1px 5px; border-radius: 3px; }
+.tag-dringend { font-size: .7rem; background: #9a3b2c; color: #fff; padding: 1px 5px; border-radius: 3px; }
+.bau-option.dringend { border-color: rgba(214,96,74,.6); }
+.bau-mehr { margin-top: 4px; }
+.bau-mehr .bau-option { margin-top: 6px; }
+.bauplan { margin: 6px 0 10px; }
+.bp-phase { margin: 6px 0; }
+.bp-liste { margin: 3px 0 0; padding-left: 2.2em; font-size: .85rem; }
+.bp-liste li { opacity: .85; }
+.bp-liste li.ok { opacity: .5; }
+.bp-liste li.jetzt { opacity: 1; color: #cfe59a; font-weight: bold; }
+.g-fertig { margin-top: 10px; }
 .tag-empf { align-self: flex-start; font-size: .7rem; background: #4f7a34; color: #fff; padding: 1px 5px; border-radius: 3px; vertical-align: middle; }
 .bau-tipps { padding-left: 18px; margin: 4px 0 8px; }
 .bau-tipps li { margin: 3px 0; }

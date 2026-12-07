@@ -333,6 +333,21 @@ function renderDorf(body) {
 const RES_NAME = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Vorräte' };
 const kostenText = (k, fehlt) => Object.entries(k || {}).map(([r, v]) => `${v} ${RES_NAME[r] || r}${fehlt?.[r] ? ` (fehlt ${fehlt[r]})` : ''}`).join(', ');
 const etaText = (h) => (h == null ? 'kommt so kaum zusammen – Material besorgen' : h <= 0 ? 'Material liegt bereit' : h < 24 ? `Material in etwa ${Math.max(1, Math.round(h))} Std. zusammen` : `Material in etwa ${Math.round(h / 24)} Tagen zusammen`);
+const PLAN_PHASE = { 1: 'Grundversorgung', 2: 'Handwerk und Baustoffe', 3: 'Wachstum', 4: 'Festigung', 5: 'Blüte' };
+// Der ganze Bauplan zum Aufklappen: was erledigt ist, was als Nächstes kommt
+function bauplanUebersicht(plan) {
+  const fertig = plan.filter((s) => s.erledigt).length, naechster = plan.find((s) => !s.erledigt);
+  const d = document.createElement('details'); d.className = 'kat bauplan';
+  d.innerHTML = `<summary>Der Bauplan <span class="small muted">– ${fertig} von ${plan.length} Schritten erledigt${naechster ? ' · Phase ' + naechster.phase + ': ' + esc(PLAN_PHASE[naechster.phase]) : ''}</span></summary>`;
+  d.append(p('Eine bewährte Reihenfolge für ein starkes Dorf. Dörfer ohne Dorfmeister bauen ganz langsam in genau dieser Reihenfolge. Ist ein Schritt gerade nicht möglich (Lager zu klein, kein Bauplatz), kommt der nächste an die Reihe.', 'small muted'));
+  for (const ph of [1, 2, 3, 4, 5]) {
+    const st = plan.filter((s) => s.phase === ph); if (!st.length) continue;
+    const g = document.createElement('div'); g.className = 'bp-phase';
+    g.innerHTML = `<b class="small">Phase ${ph}: ${esc(PLAN_PHASE[ph])}</b><ol class="bp-liste">${st.map((s) => `<li class="${s.erledigt ? 'ok' : s === naechster ? 'jetzt' : ''}" value="${s.nr}" title="${esc(s.grund)}">${s.erledigt ? '✓ ' : s === naechster ? '➜ ' : ''}${esc(s.name)}${s.anzahl > 1 ? ' Nr. ' + s.anzahl : ''}${s.stufe > 1 ? ' auf Stufe ' + s.stufe : ''}</li>`).join('')}</ol>`;
+    d.append(g);
+  }
+  return d;
+}
 async function renderBauen(box) {
   box.append(p('…', 'small muted'));
   const { data: d, error } = await db.rpc('dorf_bauliste');
@@ -387,17 +402,25 @@ async function renderBauen(box) {
   // Optionen
   box.append(h3(d.meister ? 'Neuen Bauauftrag erteilen' : 'Im Dorfrat vorschlagen'));
   if (!d.meister) box.append(p(d.vorschlag_ab ? `Dein nächster Vorschlag ist ${whenText(d.vorschlag_ab)} möglich.` : 'Einmal am Tag kannst du etwas vorschlagen – gehört wirst du, wenn man dich schätzt (Ansehen 70).', 'small muted'));
+  box.append(p('Ganz oben steht, was als Nächstes am meisten bringt: erst Dringendes, dann der nächste Schritt im Bauplan. Wer einfach immer das Oberste nimmt, bekommt langsam, aber sicher ein solides Dorf. Wer mitdenkt – Handel, eigene Arbeit, passende Werkstätten für eure Leute –, kommt schneller voran.', 'small muted'));
+  if (d.bauplan?.length) box.append(bauplanUebersicht(d.bauplan));
   const liste = document.createElement('div'); liste.className = 'bau-optionen';
-  for (const o of d.optionen) {
-    const z = document.createElement('div'); z.className = 'bau-option' + (o.empfohlen ? ' empfohlen' : '');
-    z.innerHTML = `<div class="bau-info"><b>${esc(o.art === 'ausbau' ? o.name + ' ausbauen → Stufe ' + o.stufe : o.name)}</b>${o.empfohlen ? ' <span class="tag-empf">empfohlen</span>' : ''}<span class="small">${esc(o.wirkung || '')}</span><span class="small muted">${esc(o.grund || '')}</span><span class="small">Kosten: ${esc(kostenText(o.kosten, o.fehlt))}</span></div>`;
+  // gleiche Vorschläge (z. B. zwei Wohnhäuser auf Stufe 2) nur einmal
+  const gesehen = new Set(), optionen = d.optionen.filter((o) => { const k = o.art + o.gebaeude + o.stufe; if (gesehen.has(k)) return false; gesehen.add(k); return true; });
+  let mehr = null;
+  optionen.forEach((o, i) => {
+    if (i === 6) { mehr = document.createElement('details'); mehr.className = 'kat bau-mehr'; mehr.innerHTML = `<summary>Weitere Möglichkeiten (${optionen.length - 6})</summary>`; }
+    const z = document.createElement('div'); z.className = 'bau-option' + (o.empfohlen ? ' empfohlen' : '') + (o.dringend ? ' dringend' : '');
+    const marke = o.dringend ? '<span class="tag-dringend">dringend</span>' : o.plan ? `<span class="tag-plan" title="Schritt ${o.plan} im Bauplan">Bauplan ${o.plan}</span>` : '';
+    z.innerHTML = `<div class="bau-info"><b>${esc(o.art === 'ausbau' ? o.name + ' ausbauen → Stufe ' + o.stufe : o.name)}</b>${o.empfohlen || marke ? `<span class="bau-tags">${o.empfohlen ? '<span class="tag-empf">empfohlen</span>' : ''}${marke}</span>` : ''}<span class="small">${esc(o.wirkung || '')}</span><span class="small muted">${esc(o.grund || '')}</span><span class="small">Kosten: ${esc(kostenText(o.kosten, o.fehlt))}</span></div>`;
     const b = d.meister ? btn('Auf die Bauliste', !!o.empfohlen, () => tu('dorf_bau_anordnen', { p_gebaeude: o.gebaeude, p_plot: o.plot }))
       : btn('Vorschlagen', false, async () => { const { data: r, error: e } = await db.rpc('dorf_vorschlagen', { p_gebaeude: o.gebaeude }); if (e) return toast(esc(e.message)); toast(r.ok ? esc(r.text) : r.grund === 'schon_heute' ? 'Du hast heute schon etwas vorgeschlagen.' : 'Das geht gerade nicht.'); neu(); });
     if (d.meister && d.liste.filter((q) => q.vom_meister).length >= 7) { b.disabled = true; b.title = 'Die Bauliste ist voll'; }
     if (!d.meister && d.vorschlag_ab) b.disabled = true;
-    z.append(b); liste.append(z);
-  }
-  if (!d.optionen.length) liste.append(p('Gerade gibt es keinen freien Bauplatz für etwas Sinnvolles.', 'small muted'));
+    z.append(b); (mehr || liste).append(z);
+  });
+  if (mehr) liste.append(mehr);
+  if (!optionen.length) liste.append(p('Gerade gibt es keinen freien Bauplatz für etwas Sinnvolles.', 'small muted'));
   box.append(liste);
   const gesp = [...(d.ausbau_gesperrt || []), ...d.gesperrt];
   if (gesp.length) {
@@ -2526,11 +2549,11 @@ const GK_ROLLE = {
 };
 const sterne = (n) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n));
 const gkLohn = (l) => Object.entries(l || {}).map(([k, v]) => `${v} ${GUT_KURZ[k] || k}`).join(', ');
-async function renderGildenbrett(box, meister) {
+async function renderGildenbrett(box, meister, fertig) {
   box.innerHTML = '';
   const { data: b, error } = await db.rpc('gilde_brett');
   if (error || !b) { box.append(p(error ? error.message : '', 'small error')); return; }
-  const neu = () => renderGildenbrett(box, meister);
+  const neu = () => renderGildenbrett(box, meister, fertig);
   if (b.schatten) {
     const sc = b.schatten, z = document.createElement('div'); z.className = 'g-schatten stufe' + sc.stufe;
     z.innerHTML = `<b>Schatten der Gilde: ${esc(groß(sc.wort))}</b>${sc.kann.length ? `<ul class="small">${sc.kann.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p class="small">Noch kennt niemand ${sc.geheim ? 'euer Zeichen' : 'euren Namen'}. Erfüllte Aufträge bringen Ruf – dann öffnet die Gilde dir Türen, in Gesprächen, am Aushang und in Kämpfen.</p>`}${sc.naechste ? `<p class="small muted">${esc(sc.naechste)}</p>` : ''}`;
@@ -2590,18 +2613,33 @@ async function renderGildenbrett(box, meister) {
     box.append(z);
   }
   if (!meister) box.append(p('Aufträge vergeben die Meister und der Gildenmeister.', 'small muted'));
-  // zurück
-  if (b.zurueck.length) {
-    const d = document.createElement('details'); d.className = 'gk-zurueck'; d.open = b.zurueck.some((x) => Date.now() - Date.parse(x.ende) < 6 * 3600000);
-    d.innerHTML = '<summary class="small">Zurückgekehrt</summary>';
-    for (const m of b.zurueck) {
-      const e = m.ergebnis || {}; const aus = { erfolg: 'Erfolg', teil: 'Halber Erfolg', fehl: 'Fehlschlag' }[e.ausgang] || '';
-      const z = document.createElement('div'); z.className = 'g-auftrag fertig';
-      z.innerHTML = `<b>${esc(m.titel)}</b> <span class="g-aus ${e.ausgang}">${aus}</span> <span class="small muted">· ${esc(m.ort_name)} · ${agoText(m.ende)}</span><p class="small">${esc(e.text || '')}</p>${e.lohn && Object.keys(e.lohn).length ? `<p class="small muted">Beute: ${esc(gkLohn(e.lohn))}${e.ruf ? ' · Ruf +' + e.ruf : ''}</p>` : e.ruf ? `<p class="small muted">Ruf +${e.ruf}</p>` : ''}`;
-      d.append(z);
+  if (fertig) gildeFertigZeigen(fertig, b.zurueck || []);
+}
+// Abgeschlossene Missionen: Nebenaufträge und große Aufträge zusammen, nur die letzten fünf, eingeklappt
+function gildeFertigZeigen(f, zurueck) {
+  const AUS = { erfolg: 'Erfolg', teil: 'Halber Erfolg', fehl: 'Fehlschlag' };
+  const alle = [
+    ...zurueck.map((m) => ({ t: Date.parse(m.ende), m, gross: false })),
+    ...(f.gross || []).map((a) => ({ t: Date.parse(a.frist) || 0, m: a, gross: true })),
+  ].sort((a, c) => c.t - a.t).slice(0, 5);
+  f.el.innerHTML = '';
+  if (!alle.length) { f.el.hidden = true; return; }
+  f.el.hidden = false;
+  const d = document.createElement('details'); d.className = 'gk-zurueck';
+  d.innerHTML = `<summary>Abgeschlossene Missionen <span class="small muted">(die letzten ${alle.length})</span></summary>`;
+  for (const { m, gross } of alle) {
+    const e = m.ergebnis || {}, z = document.createElement('div'); z.className = 'g-auftrag fertig';
+    if (gross) {
+      z.innerHTML = `<b>${esc(m.art_name)} in ${esc(m.ziel)}</b> <span class="g-aus ${e.ausgang || 'abgesagt'}">${AUS[e.ausgang] || 'Abgesagt'}</span><p class="small">${esc(e.text || '')}</p>`;
+      const info = e.info || {};
+      if (info.staerke) z.append(p(`Erkundet: Rang ${info.rang} · ${info.staerke} · etwa ${info.kaempfer} Kämpfer · ${['keine Mauer', 'Palisade', 'Steinmauer', 'starke Mauern'][info.mauer || 0] || ''}`, 'small'));
+      if (e.ruf) z.append(p(`Ruf der Gilde +${e.ruf}`, 'small muted'));
+    } else {
+      z.innerHTML = `<b>${esc(m.titel)}</b> <span class="g-aus ${e.ausgang}">${AUS[e.ausgang] || ''}</span> <span class="small muted">· ${esc(m.ort_name)} · ${agoText(m.ende)}</span><p class="small">${esc(e.text || '')}</p>${e.lohn && Object.keys(e.lohn).length ? `<p class="small muted">Beute: ${esc(gkLohn(e.lohn))}${e.ruf ? ' · Ruf +' + e.ruf : ''}</p>` : e.ruf ? `<p class="small muted">Ruf +${e.ruf}</p>` : ''}`;
     }
-    box.append(d);
+    d.append(z);
   }
+  f.el.append(d);
 }
 async function renderGilde(body) {
   body.append(p('…', 'muted small'));
@@ -2644,28 +2682,7 @@ async function renderGilde(body) {
     else z.append(p('Darüber entscheidet der Gildenmeister.', 'small muted'));
     body.append(z);
   }
-  const brett = document.createElement('div'); brett.className = 'g-brett'; body.append(brett); renderGildenbrett(brett, meister);
-  body.append(h3('Große Aufträge gegen einen Ort'));
-  const offenerAuftrag = (g.auftraege || []).some((a) => a.status === 'werbung');
-  if (meister && !offenerAuftrag) body.append(p('Neuen Auftrag planen: Rechtsklick (am Handy: lange drücken) auf einen Ort der Weltkarte → „Gildenauftrag planen“.', 'small muted'), row(btn('Zur Karte', false, () => openMenu('karte'))));
-  if (!(g.auftraege || []).length) body.append(p('Noch keine Aufträge.', 'small muted'));
-  for (const a of g.auftraege || []) {
-    const z = document.createElement('div'); z.className = 'g-auftrag ' + a.status;
-    const e = a.ergebnis || {};
-    if (a.status === 'werbung') {
-      z.innerHTML = `<b>${esc(a.art_name)} in ${esc(a.ziel)}</b> <span class="small muted">· Zusagen bis ${clock(a.frist)} Uhr</span><p class="small">${a.zusagen} dabei · ${a.absagen} abgesagt · ${a.offen} noch ohne Antwort · Verletzungsrisiko ca. ${a.risiko} %</p>`;
-      if (a.eingeladen && a.meine == null) z.append(row(btn('Ich bin dabei', true, () => rpc('gilde_auftrag_antwort', { p_auftrag: a.id, p_ja: true })), btn('Diesmal nicht', false, () => rpc('gilde_auftrag_antwort', { p_auftrag: a.id, p_ja: false }))));
-      else if (a.meine != null) z.append(p(a.meine ? 'Du hast zugesagt.' : 'Du hast abgesagt.', 'small muted'));
-    } else {
-      const aus = { erfolg: 'Erfolg', teil: 'Halber Erfolg', fehl: 'Fehlschlag' }[e.ausgang] || 'Abgesagt';
-      z.innerHTML = `<b>${esc(a.art_name)} in ${esc(a.ziel)}</b> <span class="g-aus ${e.ausgang || 'abgesagt'}">${aus}</span><p class="small">${esc(e.text || '')}</p>`;
-      const info = e.info || {};
-      if (info.staerke) z.append(p(`Erkundet: Rang ${info.rang} · ${info.staerke} · etwa ${info.kaempfer} Kämpfer · ${['keine Mauer', 'Palisade', 'Steinmauer', 'starke Mauern'][info.mauer || 0] || ''}`, 'small'));
-      if (e.ruf) z.append(p(`Ruf der Gilde +${e.ruf}`, 'small muted'));
-    }
-    body.append(z);
-  }
-  body.append(h3('Mitglieder'));
+  body.append(h3('Mitglieder und ihre Stufen'));
   const ml = document.createElement('div'); ml.className = 'g-mitglieder'; body.append(ml);
   for (const m of g.mitglieder) {
     const r = document.createElement('div'); r.className = 'g-mitglied' + (m.verletzt_bis ? ' verletzt' : '');
@@ -2682,6 +2699,32 @@ async function renderGilde(body) {
     }
     ml.append(r);
   }
+  const brett = document.createElement('div'); brett.className = 'g-brett'; body.append(brett);
+  const grossFertig = (g.auftraege || []).filter((a) => a.status !== 'werbung');
+  const fertigEl = document.createElement('div'); fertigEl.className = 'g-fertig'; fertigEl.hidden = true;
+  renderGildenbrett(brett, meister, { el: fertigEl, gross: grossFertig });
+  body.append(h3('Große Aufträge gegen einen Ort'));
+  const offenerAuftrag = (g.auftraege || []).some((a) => a.status === 'werbung');
+  if (meister && !offenerAuftrag) body.append(p('Neuen Auftrag planen: Rechtsklick (am Handy: lange drücken) auf einen Ort der Weltkarte → „Gildenauftrag planen“.', 'small muted'), row(btn('Zur Karte', false, () => openMenu('karte'))));
+  const grossOffen = (g.auftraege || []).filter((a) => a.status === 'werbung');
+  if (!grossOffen.length) body.append(p(grossFertig.length ? 'Gerade läuft kein großer Auftrag.' : 'Noch keine Aufträge.', 'small muted'));
+  for (const a of grossOffen) {
+    const z = document.createElement('div'); z.className = 'g-auftrag ' + a.status;
+    const e = a.ergebnis || {};
+    if (a.status === 'werbung') {
+      z.innerHTML = `<b>${esc(a.art_name)} in ${esc(a.ziel)}</b> <span class="small muted">· Zusagen bis ${clock(a.frist)} Uhr</span><p class="small">${a.zusagen} dabei · ${a.absagen} abgesagt · ${a.offen} noch ohne Antwort · Verletzungsrisiko ca. ${a.risiko} %</p>`;
+      if (a.eingeladen && a.meine == null) z.append(row(btn('Ich bin dabei', true, () => rpc('gilde_auftrag_antwort', { p_auftrag: a.id, p_ja: true })), btn('Diesmal nicht', false, () => rpc('gilde_auftrag_antwort', { p_auftrag: a.id, p_ja: false }))));
+      else if (a.meine != null) z.append(p(a.meine ? 'Du hast zugesagt.' : 'Du hast abgesagt.', 'small muted'));
+    } else {
+      const aus = { erfolg: 'Erfolg', teil: 'Halber Erfolg', fehl: 'Fehlschlag' }[e.ausgang] || 'Abgesagt';
+      z.innerHTML = `<b>${esc(a.art_name)} in ${esc(a.ziel)}</b> <span class="g-aus ${e.ausgang || 'abgesagt'}">${aus}</span><p class="small">${esc(e.text || '')}</p>`;
+      const info = e.info || {};
+      if (info.staerke) z.append(p(`Erkundet: Rang ${info.rang} · ${info.staerke} · etwa ${info.kaempfer} Kämpfer · ${['keine Mauer', 'Palisade', 'Steinmauer', 'starke Mauern'][info.mauer || 0] || ''}`, 'small'));
+      if (e.ruf) z.append(p(`Ruf der Gilde +${e.ruf}`, 'small muted'));
+    }
+    body.append(z);
+  }
+  body.append(fertigEl);
   if (meister) {
     body.append(h3('Einladen'));
     if ((g.kandidaten || []).length) {
