@@ -10,6 +10,7 @@ import './gebaeude_neu.js?v=2'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=1';
 import { drawExtra, drawScaffold } from './extras.js?v=2';
 import { zeichneUmfassung } from './umfassung.js?v=1';
+import { zeichneOben, zeichneUnten, OBEN_H, UNTEN_H } from './filler.js?v=1';
 
 const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 } };
 const LAYOUT_KEY = 'mossheart_test_layout_v2';
@@ -75,11 +76,14 @@ export class Scene {
     const mk = (cls, parent, w, h) => { const c = document.createElement('canvas'); c.className = cls; if (w) { c.width = w; c.height = h; } parent.appendChild(c); return c; };
     this.root.innerHTML = '';
     this.world = document.createElement('div'); this.world.className = 'world'; this.root.appendChild(this.world);
+    // Landschaft über und unter der Welt (Himmel bzw. Boden), damit hohe Bildschirme und der Platz hinter dem Menü gefüllt sind
+    const oben = mk('lyr oben', this.world, W, OBEN_H); oben.style.top = `${-OBEN_H}px`; oben.style.height = `${OBEN_H}px`;
     this.cv = {
-      back: mk('lyr back', this.world, W, H), mid: mk('lyr mid', this.world, W, H), roads: mk('lyr roads', this.world, W, H),
+      oben, back: mk('lyr back', this.world, W, H), mid: mk('lyr mid', this.world, W, H), roads: mk('lyr roads', this.world, W, H),
       village: mk('lyr village', this.world, W, H), anim: mk('lyr anim', this.world, W, H), front: mk('lyr front', this.world, W, H),
       glow: mk('lyr glow', this.world, W * 2, H * 2), marks: mk('lyr marks', this.world, W * 2, H * 2), lbl: mk('lyr marks', this.world, W * 2, H * 2),
     };
+    this.cv.unten = mk('lyr unten', this.world, W, UNTEN_H); this.cv.unten.style.top = `${H}px`; this.cv.unten.style.height = `${UNTEN_H}px`;
     this.cv.roads.style.opacity = 0;
     this.heroWrap = document.createElement('div'); this.heroWrap.className = 'herowrap'; this.root.appendChild(this.heroWrap);
     this.cv.hero = mk('hero', this.heroWrap, HERO_W, HERO_H); this.cv.heroFx = mk('hero', this.heroWrap, HERO_W, HERO_H);
@@ -125,6 +129,10 @@ export class Scene {
     const put = (cv, data) => cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), W, H), 0, 0);
     { const d = v.back; this.root.style.background = `rgb(${d[0]},${d[1]},${d[2]})`; }
     put(this.cv.back, v.back); put(this.cv.mid, v.mid); put(this.cv.roads, v.roads); put(this.cv.front, v.front);
+    try {
+      zeichneOben(this.cv.oben, new Uint8ClampedArray(v.back), W, { time, weather: this.weather?.kind, land: this.land });
+      zeichneUnten(this.cv.unten, [new Uint8ClampedArray(v.front), new Uint8ClampedArray(v.mid), new Uint8ClampedArray(v.back)], W, H, { season, land: this.land, roads: ROADS });
+    } catch (e) { console.warn('Rand-Landschaft', e); }
     this.rebuildSprites();
     this.makeHeroFrames();
     if (!this.residentsSet) this.setResidents(null); else this.village.refreshSheets();
@@ -183,21 +191,24 @@ export class Scene {
   setZoom(z) { const p = ZOOMS[z]; this.zoom = z; this.view = { w: p.w, cx: p.cx, cy: p.cy }; this.applyCamera(); }
   computeCam() {
     const rw = this.root.clientWidth || window.innerWidth, rh = this.root.clientHeight || window.innerHeight, portrait = rw < rh * 0.9;
+    // Was unten vom Menü (Dock) verdeckt wird: so weit darf man die Welt nach oben schieben, damit nichts darunter verschwindet
+    let inset = 0; try { const dk = document.getElementById('dock'), rr = this.root.getBoundingClientRect(); if (dk && !dk.hidden) { const dr = dk.getBoundingClientRect(); if (dr.height > 0) inset = Math.max(0, Math.min(rh * 0.45, rr.bottom - dr.top)); } } catch { /* */ }
     if (!this.view) { const p = ZOOMS[this.zoom || 'dorf']; this.view = { w: p.w, cx: p.cx, cy: p.cy }; }
     const v = this.view; let scale, vx, vy;
     if (portrait) {
-      // Hochformat (Handy): mehr Breite zeigen, Welt unten ausrichten, darüber geht der Himmel weiter
+      // Hochformat (Handy): mehr Breite zeigen; unten bis über das Menü schiebbar, oben geht der Himmel weiter
       const pw = v.w * 0.46; scale = rw / pw;
       vx = Math.max(0, Math.min(W - pw, v.cx - pw / 2));
-      vy = Math.min(H - rh / scale + 40 / scale, Math.max(0, v.cy - rh / scale / 2));
+      const sichtH = (rh - inset) / scale, vyMax = H - sichtH, vyMin = Math.min(0, vyMax);
+      vy = Math.min(vyMax, Math.max(vyMin, v.cy - sichtH / 2));
       v.cx = vx + pw / 2;
     } else {
       scale = Math.max(rw / v.w, rh / (v.w * 9 / 16));
-      const vw = rw / scale, vh = rh / scale;
-      vx = Math.max(0, Math.min(W - vw, v.cx - vw / 2)); vy = Math.max(0, Math.min(H - vh, v.cy - vh / 2));
-      v.cx = vx + vw / 2; v.cy = vy + vh / 2;
+      const vw = rw / scale, vh = rh / scale, sichtH = vh - inset / scale;
+      vx = Math.max(0, Math.min(W - vw, v.cx - vw / 2)); vy = Math.max(0, Math.min(H - sichtH, v.cy - sichtH / 2));
+      v.cx = vx + vw / 2; v.cy = vy + sichtH / 2;
     }
-    return { scale, vx, vy, rw, rh, portrait };
+    return { scale, vx, vy, rw, rh, portrait, inset };
   }
   applyCamera(instant = false) {
     const { scale, vx, vy, rw, rh } = this.computeCam();
@@ -212,7 +223,7 @@ export class Scene {
     // Held gehört zum Vordergrund unten links in der Welt: wandert beim Verschieben/Zoomen mit
     this.heroWrap.style.left = `${Math.round((120 - vx) * scale)}px`; this.heroWrap.style.top = `${Math.round((H - vy) * scale - HERO_H * hs)}px`;
     // Tiefenunschärfe: Berge weich, Vordergrund am Weltrand leicht weich
-    this.cv.back.style.filter = this.spar ? '' : `blur(${(0.9 / scale) * (this.view.w > 900 ? 1.2 : 1.6)}px)`;
+    this.cv.back.style.filter = this.cv.oben.style.filter = this.spar ? '' : `blur(${(0.9 / scale) * (this.view.w > 900 ? 1.2 : 1.6)}px)`;
     this.cv.front.style.filter = this.spar ? '' : `blur(${0.8 / scale}px)`;
   }
   // Zoomen um einen Bildschirmpunkt (Mausrad, zwei Finger)
@@ -221,7 +232,7 @@ export class Scene {
     const wx = c.vx + sx / c.scale, wy = c.vy + sy / c.scale;
     this.view.w = Math.max(360, Math.min(960, newW));
     const n = this.computeCam();
-    this.view.cx = wx - (sx - n.rw / 2) / n.scale + (n.portrait ? 0 : 0); this.view.cy = wy - (sy - n.rh / 2) / n.scale;
+    this.view.cx = wx - (sx - n.rw / 2) / n.scale; this.view.cy = wy - (sy - (n.rh - n.inset) / 2) / n.scale;
     this.zoom = null; this.applyCamera(true); this.hooks.onZoom?.();
   }
   panBy(dx, dy) { if (this.camTarget?.person) this.camTarget = null; this.view.cx -= dx / this.cam.scale; this.view.cy -= dy / this.cam.scale; this.zoom = null; this.applyCamera(true); }
@@ -465,7 +476,7 @@ export class Scene {
     if (key !== this._off) {
       this._off = key; const k0 = this.spar ? 0 : 1;
       const off = (k) => `translate(${(-mx * k * k0).toFixed(2)}px, ${(-my * k * 0.5 * k0).toFixed(2)}px)`;
-      this.cv.back.style.transform = off(1.2); this.cv.mid.style.transform = this.cv.roads.style.transform = this.cv.village.style.transform = this.cv.anim.style.transform = this.cv.glow.style.transform = this.cv.marks.style.transform = this.cv.lbl.style.transform = off(2.6); this.cv.front.style.transform = off(4.5);
+      this.cv.back.style.transform = this.cv.oben.style.transform = off(1.2); this.cv.unten.style.transform = off(2.6); this.cv.mid.style.transform = this.cv.roads.style.transform = this.cv.village.style.transform = this.cv.anim.style.transform = this.cv.glow.style.transform = this.cv.marks.style.transform = this.cv.lbl.style.transform = off(2.6); this.cv.front.style.transform = off(4.5);
       this.heroWrap.style.transform = `translate(${(-mx * 14 * k0).toFixed(1)}px, ${(-my * 6 * k0).toFixed(1)}px)`;
     }
     this.updateWeather(t, dt);
