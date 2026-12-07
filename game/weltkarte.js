@@ -872,6 +872,18 @@ export class Weltkarte {
       else if (mk.art === 'fahnen') { banner(c, x - 4 * m, y, m, '#c89a30', t); banner(c, x + 5 * m, y + 1 * m, m, '#a83a2a', t + 300); }
       else if (mk.art === 'wache') { c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(m, m); figur(c, -3, 0, 0, '#5a5a6a'); figur(c, 4, 1, 0, '#5a5a6a'); c.restore(); }
       else if (mk.art === 'spuren') { c.fillStyle = 'rgba(60,44,30,.6)'; for (let i = 0; i < 7; i++) c.fillRect(Math.round(x - 12 * m + i * 4 * m), Math.round(y + Math.sin(i) * 2 * m + (i % 2) * m), Math.max(1, Math.round(m)), Math.max(1, Math.round(m))); }
+      else if (mk.art === 'schlachtfeld') {
+        // zertrampelter Boden, Grabhügel, zerbrochene Lanzen und Banner, Krähen
+        c.fillStyle = 'rgba(70,52,36,.35)'; c.beginPath(); c.ellipse(x, y, 18 * m, 7 * m, 0, 0, 7); c.fill();
+        for (let i = 0; i < 4; i++) { const gx = x + (R() - 0.5) * 26 * m, gy = y + (R() - 0.5) * 9 * m; c.fillStyle = winter ? '#d8dee6' : '#5a4632'; c.fillRect(Math.round(gx - 2 * m), Math.round(gy), Math.round(4 * m), Math.max(1, Math.round(m * 1.5))); c.fillStyle = '#6a5a4a'; c.fillRect(Math.round(gx), Math.round(gy - 3 * m), Math.max(1, Math.round(m * 0.6)), Math.round(3 * m)); c.fillRect(Math.round(gx - m), Math.round(gy - 2.2 * m), Math.round(2 * m), Math.max(1, Math.round(m * 0.5))); }
+        for (let i = 0; i < 3; i++) { const lx = x + (R() - 0.5) * 30 * m, ly = y + (R() - 0.5) * 8 * m; c.strokeStyle = '#7a5a36'; c.lineWidth = Math.max(1, m * 0.6); c.beginPath(); c.moveTo(lx, ly); c.lineTo(lx + (R() - 0.5) * 8 * m, ly - 6 * m); c.stroke(); }
+        banner(c, x + 9 * m, y + 1 * m, m * 0.8, '#5a3a2a', 0);
+        if (s > 0.6) for (let i = 0; i < 2; i++) { const a = t / 1800 + i * 3.1; c.fillStyle = '#1a1614'; const kx = x + Math.cos(a) * 10 * m, ky = y - 10 * m + Math.sin(a * 1.3) * 3 * m; c.fillRect(Math.round(kx - m), Math.round(ky), Math.round(2 * m), Math.max(1, Math.round(m * 0.6))); }
+      } else if (mk.art === 'ruinen') {
+        // verkohlte Hausgerippe, Rauch
+        for (let i = 0; i < 3; i++) { const hx = x + (i - 1) * 9 * m, hy = y + (i % 2) * 3 * m; c.fillStyle = '#2a2420'; c.fillRect(Math.round(hx - 3 * m), Math.round(hy - 4 * m), Math.max(1, Math.round(m)), Math.round(4 * m)); c.fillRect(Math.round(hx + 2 * m), Math.round(hy - 3 * m), Math.max(1, Math.round(m)), Math.round(3 * m)); c.fillRect(Math.round(hx - 3 * m), Math.round(hy - 4 * m), Math.round(6 * m), Math.max(1, Math.round(m * 0.7))); c.fillStyle = 'rgba(40,34,30,.4)'; c.fillRect(Math.round(hx - 4 * m), Math.round(hy), Math.round(8 * m), Math.max(1, Math.round(m))); }
+        if (s > 0.35) { rauchsaeule(c, x - 4 * m, y - 3 * m, m * 0.7, t, true, 4); rauchsaeule(c, x + 6 * m, y - 2 * m, m * 0.5, t + 900, true, 3); }
+      }
       else if (mk.art === 'fest') { for (let i = 0; i < 8; i++) { const a = i * 0.8 + t / 1500; c.fillStyle = ['#ffd860', '#ff7a5a', '#7ad0ff', '#c890ff'][i % 4]; c.globalAlpha = 0.5 + 0.5 * Math.sin(t / 250 + i); c.fillRect(x + Math.cos(a) * 9 * m, y + Math.sin(a) * 5 * m - 4, 2, 2); } c.globalAlpha = 1; }
       if (mk.text) this.uwTreffer.push({ wx, wy, html: `<span class="small">${ESC(mk.text)}</span>` });
     }

@@ -14,7 +14,7 @@ import { drawIcon } from './game/icons.js?v=6';
 import { SW, SH } from './game/chars.js?v=4';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=3';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=23';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=19';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=20';
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
 import { playBattle } from './game/horde.js?v=12';
@@ -2265,11 +2265,55 @@ let diplReiter = 'leute';
 function renderDiplomatie(body) {
   const tabs = document.createElement('div'); tabs.className = 'dipl-tabs'; body.append(tabs);
   const inhalt = document.createElement('div'); body.append(inhalt);
-  const R = [['leute', 'Dorfbewohner'], ['orte', 'Dörfer & Städte'], ['handel', 'Handel'], ['herrschaft', 'Herrschaft'], ['reiche', 'Reiche'], ['freunde', 'Freunde'], ['rang', 'Rangliste']];
+  const R = [['leute', 'Dorfbewohner'], ['orte', 'Dörfer & Städte'], ['handel', 'Handel'], ['herrschaft', 'Herrschaft'], ['reiche', 'Reiche'], ['kriege', 'Kriege'], ['freunde', 'Freunde'], ['rang', 'Rangliste']];
   const zeig = (id) => { diplReiter = id; tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.r === id)); inhalt.innerHTML = '';
-    if (id === 'leute') renderPeople(inhalt); else if (id === 'orte') renderOrteDipl(inhalt); else if (id === 'handel') renderHandel(inhalt); else if (id === 'herrschaft') renderHerrschaft(inhalt); else if (id === 'reiche') renderReiche(inhalt); else if (id === 'freunde') renderFreunde(inhalt); else renderRangliste(inhalt); };
+    if (id === 'leute') renderPeople(inhalt); else if (id === 'orte') renderOrteDipl(inhalt); else if (id === 'handel') renderHandel(inhalt); else if (id === 'herrschaft') renderHerrschaft(inhalt); else if (id === 'reiche') renderReiche(inhalt); else if (id === 'kriege') renderKriege(inhalt); else if (id === 'freunde') renderFreunde(inhalt); else renderRangliste(inhalt); };
   for (const [id, name] of R) { const b = btn(name, false, () => zeig(id)); b.dataset.r = id; tabs.append(b); }
   zeig(diplReiter);
+}
+// Kriege: Herrscher gegen Herrscher, Kriegsstand, Wendungen – und wer an wessen Seite steht
+function renderKriege(body) {
+  body.append(p('Wer gegen wen kämpft – und wer an wessen Seite steht. Wer einen Krieg unterstützt, taucht hier mit seiner Figur auf. Am Ende gibt es Lohn, auch wenn der Krieg verloren geht: Erfahrung, Ruhm, Ruf beim Reich, ein Erinnerungsstück und die eigene Geschichte im Tagebuch.', 'muted small'));
+  const box = document.createElement('div'); body.append(box); box.append(p('…', 'muted small'));
+  db.rpc('krieg_uebersicht').then(({ data, error }) => {
+    box.innerHTML = '';
+    if (error) { box.append(p(error.message, 'error small')); return; }
+    if (!data?.length) { box.append(p('Gerade herrscht Frieden zwischen den Reichen. Doch an den Höfen wird getuschelt – das Weltgeschehen auf der Karte verrät, wo es brodelt.', 'small')); return; }
+    for (const k of data) {
+      const aktiv = k.status === 'aktiv', karte = document.createElement('div'); karte.className = 'krieg-karte' + (aktiv ? '' : ' vorbei');
+      const seite = (r, siege) => `<div class="kk-seite"><span class="kk-wappen" style="background:${esc(r.farbe || '#888')}" title="${esc(r.wappen || '')}"></span><b>${esc(r.herrscher)}</b><span class="small muted">${esc(r.name)} · ${esc(r.sitz || '')}</span><span class="kk-siege">${siege}</span></div>`;
+      karte.innerHTML = `<div class="kk-kopf">${seite(k.a, k.siege_a)}<div class="kk-mitte">⚔<span class="small muted">${aktiv ? 'Krieg' : 'vorbei'}</span></div>${seite(k.b, k.siege_b)}</div>`;
+      karte.append(p(aktiv ? `Seit ${agoText(k.beginn).replace(/^am /, '')} im Krieg · ${k.grund || 'alter Groll'}. Wer zuerst drei Schlachten gewinnt, gewinnt den Krieg – spätestens nach zwei Wochen ist Schluss.` : (k.ergebnis || 'Der Krieg ist vorbei.'), 'small'));
+      if (k.schlacht) {
+        const sc = k.schlacht, z = document.createElement('div'); z.className = 'kk-schlacht';
+        z.innerHTML = `<span class="small"><b>${sc.status === 'kampf' ? 'Jetzt wird gekämpft' : 'Nächste Schlacht'}:</b> ${esc(sc.a_name)} gegen ${esc(sc.v_name)} bei ${esc(sc.ort_name)}${sc.prep_bis && sc.status !== 'kampf' ? ' · gekämpft wird ' + esc(whenText(sc.prep_bis)) : ''}</span>`;
+        z.append(btn('Zur Schlacht', true, () => showSchlacht(sc.id))); karte.append(z);
+      }
+      // Unterstützer als Figuren hinter ihrem Herrscher
+      const reihen = document.createElement('div'); reihen.className = 'kk-reihen';
+      for (const r of [k.a, k.b]) {
+        const col = document.createElement('div'); col.className = 'kk-unterst';
+        const leute = (k.unterstuetzer || []).filter((u) => u.seite === r.id);
+        col.append(p(`An der Seite von ${r.herrscher}:`, 'small muted'));
+        const fig = document.createElement('div'); fig.className = 'kk-figuren';
+        if (!leute.length) fig.append(p('noch niemand', 'small muted'));
+        for (const u of leute) {
+          const f = document.createElement('div'); f.className = 'kk-figur' + (u.ich ? ' ich' : ''); f.title = `${u.name}: ${u.schlachten} ${u.schlachten === 1 ? 'Schlacht' : 'Schlachten'}`;
+          try { f.append(portraitCanvas(planFromLook(u.look || {}, u.name), 40)); } catch { /* */ }
+          const n = document.createElement('span'); n.className = 'small'; n.textContent = (u.ich ? 'Du' : u.name) + ' ×' + u.schlachten; f.append(n); fig.append(f);
+        }
+        col.append(fig); reihen.append(col);
+      }
+      karte.append(reihen);
+      if (k.eingenommen?.length) karte.append(p(`Eingenommen: ${liste(k.eingenommen)}.`, 'small fh-warn'));
+      if (k.chronik?.length) {
+        const ch = document.createElement('details'); ch.className = 'kat'; ch.open = aktiv;
+        ch.innerHTML = `<summary>Wendungen (${k.chronik.length})</summary>` + k.chronik.map((e) => `<div class="small kk-wendung"><b>${esc(e.titel)}</b> <span class="muted">· ${esc(agoText(e.at))} · zugunsten von ${esc(e.fuer === k.a.id ? k.a.name : k.b.name)}</span></div>`).join('');
+        karte.append(ch);
+      }
+      box.append(karte);
+    }
+  });
 }
 // Balken −10 … +10
 function diplBalken(stufe, name) {
