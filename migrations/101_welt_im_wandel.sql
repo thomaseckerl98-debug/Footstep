@@ -66,6 +66,16 @@ begin
   return o.id;
 end $$;
 
+-- Für welches Reich kämpfte eine Seite? Im Krieg zählt das Reich des Angreifers bzw. sein Gegner – nicht, wem der Ort heute gehört
+create or replace function sch_seite_reich(p_s bigint, p_seite text) returns text language sql stable security definer set search_path = public as $$
+  select case when s.krieg_id is null then (select reich from welt_orte where id = case when p_seite = 'V' then s.v_ort else s.a_ort end)
+              when p_seite = 'A' then (select reich from welt_orte where id = s.a_ort)
+              else (select case when k.a_reich = (select reich from welt_orte where id = s.a_ort) then k.b_reich else k.a_reich end from welt_kriege k where k.id = s.krieg_id) end
+    from schlachten s where s.id = p_s $$;
+create or replace function krieg_held(p_krieg bigint, p_reich text) returns uuid language sql stable security definer set search_path = public as $$
+  select t.player_id from schlacht_teilnehmer t join schlachten s on s.id = t.schlacht_id
+   where s.krieg_id = p_krieg and t.player_id is not null and sch_seite_reich(s.id, t.seite) = p_reich order by random() limit 1 $$;
+
 -- ───────── Lohn am Kriegsende ─────────
 create or replace function krieg_lohn(p_krieg bigint, p_sieger text, p_klar boolean) returns void language plpgsql security definer set search_path = public as $$
 declare k welt_kriege; x record; rn text; hn text; rsitz text; erg text; xp int; rp int; ans int; item text; wend text; story text; txt text;
@@ -75,7 +85,7 @@ begin
   for x in
     select z.uid, z.reich, count(distinct z.sid) n, string_agg(distinct z.ortname, ', ') orte from (
       select t.player_id uid, s.id sid, ort_name(s.ort) ortname,
-             (select reich from welt_orte where id = case when t.seite = 'V' then s.v_ort else s.a_ort end) reich
+             sch_seite_reich(s.id, t.seite) reich
         from schlachten s join schlacht_teilnehmer t on t.schlacht_id = s.id
        where s.krieg_id = k.id and t.player_id is not null and t.seite in ('A', 'V')) z
     where z.reich in (k.a_reich, k.b_reich) group by z.uid, z.reich loop
@@ -127,7 +137,7 @@ begin
       'eingenommen', (select coalesce(json_agg(ort_name(t.ort)), '[]'::json) from welt_taten t where t.daten->>'eingenommen' is not null and (t.daten->>'schlacht')::bigint in (select id from schlachten where krieg_id = k.id)),
       'unterstuetzer', (select coalesce(json_agg(json_build_object('name', p.character_name, 'look', p.look, 'seite', u.reich, 'schlachten', u.n, 'ich', p.id = ich) order by u.n desc), '[]'::json)
         from (select z.uid, z.reich, count(distinct z.sid) n from (
-                select t.player_id uid, s.id sid, (select reich from welt_orte where id = case when t.seite = 'V' then s.v_ort else s.a_ort end) reich
+                select t.player_id uid, s.id sid, sch_seite_reich(s.id, t.seite) reich
                   from schlachten s join schlacht_teilnehmer t on t.schlacht_id = s.id where s.krieg_id = k.id and t.player_id is not null and t.seite in ('A', 'V')) z
               where z.reich in (k.a_reich, k.b_reich) group by z.uid, z.reich) u join profiles p on p.id = u.uid)
     ) order by k.status = 'aktiv' desc, k.beginn desc), '[]'::json)
