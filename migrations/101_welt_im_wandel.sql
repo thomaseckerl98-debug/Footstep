@@ -176,3 +176,12 @@ do $p$ declare d text; begin
   end if;
   execute d;
 end $p$;
+
+do $p$ declare d text; begin
+  d := pg_get_functiondef('public.krieg_nach_schlacht(bigint)'::regprocedure);
+  if position($n0$  a_sieg := sch_seite_reich(s.id, case when (s.ergebnis->>'v_sieg')::boolean then 'V' else 'A' end) = k.a_reich;$n0$ in d) = 0 then
+    if position($o0$  a_sieg := ((s.ergebnis->>'v_sieg')::boolean) = ((select reich from welt_orte where id = s.v_ort) = k.a_reich);$o0$ in d) = 0 then raise exception 'Patch krieg_nach_schlacht(bigint): Ziel 0 fehlt'; end if;
+    d := replace(d, $o0$  a_sieg := ((s.ergebnis->>'v_sieg')::boolean) = ((select reich from welt_orte where id = s.v_ort) = k.a_reich);$o0$, $n0$  a_sieg := sch_seite_reich(s.id, case when (s.ergebnis->>'v_sieg')::boolean then 'V' else 'A' end) = k.a_reich;$n0$);
+  end if;
+  execute d;
+end $p$;

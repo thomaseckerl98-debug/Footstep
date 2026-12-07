@@ -179,4 +179,8 @@ patch('kriege_pruefen()', [
    "  if random() < 1 / 45.0 then begin perform welt_ueberfall_ki(); exception when others then perform tick_fehler_merken('welt_ueberfall_ki', sqlerrm); end; end if;\n"
    "  -- Intrigen an den Höfen: etwa alle zweieinhalb Tage"),
 ])
+patch('krieg_nach_schlacht(bigint)', [
+  ("  a_sieg := ((s.ergebnis->>'v_sieg')::boolean) = ((select reich from welt_orte where id = s.v_ort) = k.a_reich);",
+   "  a_sieg := sch_seite_reich(s.id, case when (s.ergebnis->>'v_sieg')::boolean then 'V' else 'A' end) = k.a_reich;"),
+])
 OUT.write_text('-- 101: Welt im Wandel (erzeugt von tools/m101.py)\n' + '\n'.join(_p))
