@@ -34,7 +34,7 @@ end $mig$;
 
 create or replace function handel_max(p_v bigint) returns int language sql stable security definer set search_path = public as $$
   select (array[3, 4, 5, 7])[siedlung_stufe(p_v) + 1]
-    + case when exists (select 1 from villages v, jsonb_array_elements(coalesce(v.layout, '[]'::jsonb)) x where v.id = p_v and x->>0 = 'kontor') then 2 else 0 end $$;
+    + case when exists (select 1 from villages v, jsonb_array_elements(coalesce(v.layout, '[]'::jsonb)) el where v.id = p_v and el->>0 = 'kontor') then 2 else 0 end $$;
 create or replace function handel_anzahl(p_ort text) returns int language sql stable security definer set search_path = public as $$
   select count(*)::int from handelsabkommen where status = 'aktiv' and p_ort in (a_ort, b_ort) $$;
 -- Kreditrahmen: so tief darf die Kasse ins Minus (Warenwert)
@@ -271,7 +271,7 @@ begin
   select * into k from handel_kasse where village_id = vid;
   return json_build_object('heim', heim, 'darf', exists (select 1 from dorf_entscheider(heim) e where e = uid),
     'profil', handel_profil(heim), 'max', handel_max(vid), 'anzahl', handel_anzahl(heim), 'stufe', siedlung_name(siedlung_stufe(vid)),
-    'kontor', exists (select 1 from villages v, jsonb_array_elements(coalesce(v.layout, '[]'::jsonb)) x where v.id = vid and x->>0 = 'kontor'),
+    'kontor', exists (select 1 from villages v, jsonb_array_elements(coalesce(v.layout, '[]'::jsonb)) el where v.id = vid and el->>0 = 'kontor'),
     'kasse', json_build_object('guthaben', round(coalesce(k.guthaben, 0), 1), 'kredit', handel_kredit(heim), 'gesperrt', coalesce(k.gesperrt, false), 'umsatz', round(coalesce(k.umsatz, 0))),
     'unterwegs', (select coalesce(json_agg(json_build_object('von', t.von_ort, 'von_name', ort_name(t.von_ort), 'an', t.an_ort, 'an_name', ort_name(t.an_ort), 'res', t.res, 'menge', t.menge, 'wert', t.wert, 'art', t.art, 'ankunft', t.ankunft) order by t.ankunft), '[]'::json)
       from handel_transporte t where not t.angekommen and heim in (t.von_ort, t.an_ort)),
