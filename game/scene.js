@@ -4,7 +4,7 @@ import { Nature } from './nature.js?v=3';
 import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=4';
 import { heroSprite, HERO_W, HERO_H, poseOfDay } from './hero.js?v=1';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=11';
+import { Village, fieldSprite } from './life.js?v=12';
 import './buildings.js?v=5'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=2'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=1';
@@ -173,7 +173,7 @@ export class Scene {
       if (B && B.art === 'ausbau' && B.plot === s.plotId && plot) drawScaffold(c, s, plot, 'ausbau', 1);
     }
     mauern('vorne');
-    this.village.setSprites(this.sprites);
+    this.village.setSprites(this.bauSprite ? [...this.sprites, this.bauSprite] : this.sprites);
     this.filterGrass();
     this.drawMarks();
     this.hooks.onLayout?.(this.layout);
@@ -366,7 +366,7 @@ export class Scene {
     if (!list) { const pick = VILLAGERS.slice(0, 16).filter((_, i) => i % 2 === 0); list = pick.map((v, i) => ({ id: 1000 + i, name: v.name, job: v.beruf, look: v, stimmung: ['freundlich', 'herzlich', 'zurückhaltend'][i % 3], freund: null, erinnerung: null })); wand = VILLAGERS.slice(30, 34).map((v, i) => ({ id: 2000 + i, name: v.name, job: v.beruf, look: v })); }
     setMood(this.mood.time, this.mood.season);
     this.village.setPeople(list, wand);
-    if (this.sprites.length) this.village.setSprites(this.sprites);
+    if (this.sprites.length) this.village.setSprites(this.bauSprite ? [...this.sprites, this.bauSprite] : this.sprites);
   }
   sceneHour() { if (this.auto) { const d = new Date(); return d.getHours() + d.getMinutes() / 60; } return MOOD_HOUR[this.mood.time]; }
   toggleNames(v) { this.showNames = v ?? !this.showNames; }

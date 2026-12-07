@@ -73,9 +73,10 @@ export class Nav {
     const heap = [], push = (i, f) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = k * 2 + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top[1]; };
     const h = (i) => { const x = i % cols, y = (i / cols) | 0, dx = Math.abs(x - gx), dy = Math.abs(y - gy); return 0.45 * (Math.max(dx, dy) + 0.414 * Math.min(dx, dy)); };
-    g[start] = 0; push(start, h(start)); let found = false, steps = 0;
+    g[start] = 0; push(start, h(start)); let found = false, steps = 0, best = start, bestH = h(start);
     while (heap.length && steps++ < 30000) {
       const i = pop(); if (closed[i]) continue; closed[i] = 1; if (i === goal) { found = true; break; }
+      { const hh = h(i); if (hh < bestH) { bestH = hh; best = i; } }
       const x = i % cols, y = (i / cols) | 0;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
@@ -85,9 +86,10 @@ export class Nav {
         if (ng < g[j]) { g[j] = ng; from[j] = i; push(j, ng + h(j)); }
       }
     }
-    if (!found) return [[bx, by]];
-    const cells = []; for (let i = goal; i !== -1; i = from[i]) cells.push(i); cells.reverse();
-    const pts = cells.map((i) => this.center(i % cols, (i / cols) | 0)); pts[pts.length - 1] = [bx, by];
+    // nicht erreichbar: bis zur nächstgelegenen erreichbaren Stelle gehen (nie geradeaus durch Häuser)
+    const ziel = found ? goal : best; if (!found && best === start) return [];
+    const cells = []; for (let i = ziel; i !== -1; i = from[i]) cells.push(i); cells.reverse();
+    const pts = cells.map((i) => this.center(i % cols, (i / cols) | 0)); if (found) pts[pts.length - 1] = [bx, by];
     // glätten: nur gerade Abkürzungen, die frei sind und den Weg nicht verlassen (Kosten ähnlich)
     const out = [[ax, ay]]; let k = 0;
     while (k < pts.length - 1) { let j = pts.length - 1; for (; j > k + 1; j--) if (this.los(pts[k][0], pts[k][1], pts[j][0], pts[j][1]) && this.sameKind(pts[k], pts[j])) break; out.push(pts[j]); k = j; }
@@ -262,7 +264,7 @@ export class Village {
     }
     if (p.alpha < 1 && p.state !== 'leaving') p.alpha = Math.min(1, p.alpha + dt * 1.5);
     if (p.path.length) { this.walk(p, dt); if (!p.path.length) this.arrive(p); return; }
-    if (!p.arrived) { p.wait -= dt; if (p.wait > 0) { p.state = 'idle'; return; } const [tx, ty] = this.target(p); p.path = this.nav.path(p.x, p.y, tx, ty); p.state = 'walk'; p.activity = d.kind === 'social' ? 'geht zum Dorfplatz' : d.kind === 'inside' ? 'geht ' + (d.where.type === 'gasthaus' ? 'ins Gasthaus' : 'zum Essen') : (d.kind === 'work' && this.spriteOf(d.place) ? 'geht zur Arbeit' : GO_TEXT[d.kind === 'work' ? d.place : d.kind === 'home' ? 'home' : 'platz']); return; }
+    if (!p.arrived) { p.wait -= dt; if (p.wait > 0) { p.state = 'idle'; return; } const [tx, ty] = this.target(p); p.path = this.nav.path(p.x, p.y, tx, ty); if (!p.path.length) { this.arrive(p); return; } p.state = 'walk'; p.activity = d.kind === 'social' ? 'geht zum Dorfplatz' : d.kind === 'inside' ? 'geht ' + (d.where.type === 'gasthaus' ? 'ins Gasthaus' : 'zum Essen') : (d.kind === 'work' && this.spriteOf(d.place) ? 'geht zur Arbeit' : GO_TEXT[d.kind === 'work' ? d.place : d.kind === 'home' ? 'home' : 'platz']); return; }
     if (p.state === 'leaving') { p.alpha -= dt * 1.5; if (p.alpha <= 0) { p.alpha = 0; p.state = 'inside'; } return; }
     // angekommen: arbeiten / plaudern / kurz verweilen, dann neuen Platz am selben Ort suchen
     if (d.kind === 'social') { if (p.partner && p.partner.arrived && p.partner.goal?.kind === 'social') { p.dir = p.faceDir; p.activity = `plaudert mit ${p.partner.name}`; } else p.activity = 'wartet am Dorfplatz'; return; }
@@ -287,7 +289,20 @@ export class Village {
   hit(wx, wy) { for (const p of this.visible()) if (Math.abs(wx - p.x) <= 6 && wy <= p.y + 1 && wy >= p.y - 16) return p; return null; }
   draw(c, t) {
     const list = [...this.visible(), ...this.crowd.filter((p) => p.alpha > 0.01 && !(p.inside > 0))].sort((a, b) => a.y - b.y);
+    // Tiefe: Figuren und Häuser nach ihrer Fußlinie sortiert. Kommt ein Haus an die Reihe, wird es nur dort neu gemalt,
+    // wo schon gezeichnete (also dahinter stehende) Figuren es überlappen. Wer davor steht, kommt danach und bleibt sichtbar.
+    const haeuser = this.sprites.filter((s) => s.type !== 'feld' && s.canvas && !s.isBau).map((s) => ({ s, y: s.y + s.h - 3 })).sort((a, b) => a.y - b.y);
+    const gemalt = []; let hi = 0;
+    const deckeAb = (h) => {
+      const s = h.s;
+      for (const p of gemalt) {
+        const x0 = Math.max(s.x, Math.round(p.x) - 7), x1 = Math.min(s.x + s.w, Math.round(p.x) - 7 + SW);
+        const y0 = Math.max(s.y, Math.round(p.y) - FOOT), y1 = Math.min(s.y + s.h, Math.round(p.y) - FOOT + SH);
+        if (x1 > x0 && y1 > y0) c.drawImage(s.canvas, x0 - s.x, y0 - s.y, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+      }
+    };
     for (const p of list) {
+      while (hi < haeuser.length && haeuser[hi].y <= p.y) deckeAb(haeuser[hi++]);
       if (!p.cv) continue;
       c.globalAlpha = p.alpha * 0.28; c.fillStyle = 'rgb(15,18,28)'; c.fillRect(Math.round(p.x) - 4, Math.round(p.y), 8, 1); c.fillRect(Math.round(p.x) - 3, Math.round(p.y) + 1, 6, 1);
       c.globalAlpha = p.alpha;
@@ -296,14 +311,11 @@ export class Village {
       if (!moving && p.state === 'work' && ((t / 1000 + p.ph) % 2.4) < 0.35) col = 1; // kurze Arbeitsbewegung
       c.drawImage(p.cv, col * SW, DIRS.indexOf(p.dir) * SH, SW, SH, Math.round(p.x) - 7, Math.round(p.y) - FOOT, SW, SH);
       if (p.activity && p.activity.startsWith('plaudert') && ((t / 1000 + p.ph) % 4) < 1.6) { c.fillStyle = '#f4efe2'; c.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 22, 5, 3); c.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 19, 1, 1); c.fillStyle = '#5a5048'; c.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 21, 1, 1); c.fillRect(Math.round(p.x) + 1, Math.round(p.y) - 21, 1, 1); }
+      c.globalAlpha = 1; gemalt.push(p);
     }
+    while (hi < haeuser.length) deckeAb(haeuser[hi++]);
     c.globalAlpha = 1;
     for (const f of this.fx) { c.fillStyle = f.col; c.fillRect(Math.round(f.x), Math.round(f.y), 1, 1); }
-    // Häuser vor Figuren, die dahinter stehen, wieder darüberlegen (Felder nicht)
-    for (const s of this.sprites) {
-      if (s.type === 'feld' || !s.canvas) continue; const base = s.y + s.h - 3;
-      if (list.some((p) => p.y < base && p.x + 7 > s.x && p.x - 7 < s.x + s.w && p.y > s.y && p.y - FOOT < s.y + s.h)) c.drawImage(s.canvas, s.x, s.y);
-    }
     return list;
   }
   drawNames(c, list, scale2) {
