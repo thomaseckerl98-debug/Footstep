@@ -10,12 +10,32 @@ import './gebaeude_neu.js?v=2'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=1';
 import { drawExtra, drawScaffold } from './extras.js?v=2';
 import { zeichneUmfassung } from './umfassung.js?v=1';
-import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=2';
+import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=3';
 
 const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 } };
 const LAYOUT_KEY = 'mossheart_test_layout_v2';
 const DEFAULT_LAYOUT = [['langhaus', 1], ['wohnhaus', 3], ['schmiede', 4], ['scheune', 6], ['wachturm', 9], ['feld', 13]];
 const MOOD_HOUR = { morgen: 8.5, mittag: 14, abend: 18.5, nacht: 23.5 };
+// Vorstadt unterhalb des Dorfes: Bauplätze 24–47 in vier Reihen (Marktflecken, Stadt, Großstadt)
+const VH = UNTEN_H, VS_SIZES = ['M', 'S', 'M', 'S', 'M', 'L', 'M', 'S', 'M', 'L', 'S', 'M', 'S', 'M', 'L', 'M', 'S', 'M', 'L', 'S', 'M', 'S', 'M', 'L'];
+const VS_REIHEN = [{ y: 62, ids: [24, 29], ab: 1 }, { y: 134, ids: [30, 37], ab: 2 }, { y: 206, ids: [38, 42], ab: 3 }, { y: 272, ids: [43, 47], ab: 3 }];
+const VS_RAD = { L: 34, M: 28, S: 24 }, VS_GASSE = 480, VS_TIEFE = [0, 100, 172, VH];
+function vorstadtPlaetze() {
+  const out = [];
+  for (const r of VS_REIHEN) {
+    const ids = []; for (let i = r.ids[0]; i <= r.ids[1]; i++) ids.push(i);
+    const nl = Math.ceil(ids.length / 2), nr = ids.length - nl;
+    ids.forEach((id, k) => {
+      const links = k < nl, j = links ? k : k - nl, n = links ? nl : nr;
+      const x0 = links ? 70 : VS_GASSE + 70, x1 = links ? VS_GASSE - 70 : W - 70;
+      const x = Math.round(n === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * j / (n - 1) + ((id * 37) % 13) - 6);
+      const size = VS_SIZES[id - 24], sc = depthScale(H) * 0.92;
+      out.push({ id, x, y: H + r.y + ((id * 17) % 7) - 3, s: sc, size, rad: VS_RAD[size] * sc, road: 'vorstadt', shadow: 0, ab: r.ab });
+    });
+  }
+  return out;
+}
+const VORSTADT = vorstadtPlaetze();
 
 export function realMood(date = new Date()) {
   const h = date.getHours(), m = date.getMonth();
@@ -80,12 +100,14 @@ export class Scene {
     const oben = mk('lyr oben', this.world, W, OBEN_H + OBEN_UEBER); oben.style.top = `${-OBEN_H}px`; oben.style.height = `${OBEN_H + OBEN_UEBER}px`;
     this.cv = {
       oben, back: mk('lyr back', this.world, W, H), mid: mk('lyr mid', this.world, W, H), roads: mk('lyr roads', this.world, W, H),
-      village: mk('lyr village', this.world, W, H), anim: mk('lyr anim', this.world, W, H), front: mk('lyr front', this.world, W, H),
-      glow: mk('lyr glow', this.world, W * 2, (H + OBEN_H) * 2), marks: mk('lyr marks', this.world, W * 2, H * 2), lbl: mk('lyr marks', this.world, W * 2, H * 2),
+      village: mk('lyr village', this.world, W, H + VH), anim: mk('lyr anim', this.world, W, H + VH), front: mk('lyr front', this.world, W, H),
+      glow: mk('lyr glow', this.world, W * 2, (H + OBEN_H) * 2), marks: mk('lyr marks', this.world, W * 2, (H + VH) * 2), lbl: mk('lyr marks', this.world, W * 2, (H + VH) * 2),
     };
     // Licht (Sonnenschein) reicht auch über den oberen Rand in den Himmel, sonst bricht es dort hart ab
     this.cv.glow.style.top = `${-OBEN_H}px`; this.cv.glow.style.height = `${H + OBEN_H}px`;
     this.cv.unten = mk('lyr unten', this.world, W, UNTEN_H); this.cv.unten.style.top = `${H}px`; this.cv.unten.style.height = `${UNTEN_H}px`;
+    this.world.insertBefore(this.cv.unten, this.cv.mid); // Boden der Vorstadt liegt unter den Gebäuden
+    for (const k of ['village', 'anim', 'marks', 'lbl']) this.cv[k].style.height = `${H + VH}px`;
     this.cv.roads.style.opacity = 0;
     this.heroWrap = document.createElement('div'); this.heroWrap.className = 'herowrap'; this.root.appendChild(this.heroWrap);
     this.cv.hero = mk('hero', this.heroWrap, HERO_W, HERO_H); this.cv.heroFx = mk('hero', this.heroWrap, HERO_W, HERO_H);
@@ -132,8 +154,8 @@ export class Scene {
     { const d = v.back; this.root.style.background = `rgb(${d[0]},${d[1]},${d[2]})`; }
     let back = v.back; try { back = sonneWeich(new Uint8ClampedArray(v.back), W, H, time); } catch (e) { console.warn('Sonnenhof', e); }
     put(this.cv.back, back); put(this.cv.mid, v.mid); put(this.cv.roads, v.roads); put(this.cv.front, v.front);
+    try { zeichneOben(this.cv.oben, new Uint8ClampedArray(back), W, { time, weather: this.weather?.kind, land: this.land }); } catch (e) { console.warn('Himmel oben', e); }
     try {
-      zeichneOben(this.cv.oben, new Uint8ClampedArray(back), W, { time, weather: this.weather?.kind, land: this.land });
       zeichneUnten(this.cv.unten, [new Uint8ClampedArray(v.front), new Uint8ClampedArray(v.mid), new Uint8ClampedArray(v.back)], W, H, { season, land: this.land, roads: ROADS });
     } catch (e) { console.warn('Rand-Landschaft', e); }
     this.rebuildSprites();
@@ -146,12 +168,32 @@ export class Scene {
     this.ready = true;
     this.hooks.onReady?.();
   }
+  setSiedlung(st) { st = Math.max(0, Math.min(3, Number(st) || 0)); if (st === this.siedlung) return; this.siedlung = st; this.rebuildSprites(); this.applyCamera(); }
+  vorstadtStufe() { let st = this.siedlung || 0; for (const [, pid] of this.layout) { const v = VORSTADT.find((p) => p.id === pid); if (v) st = Math.max(st, v.ab); } return st; }
+  ensureVorstadt() { const st = this.vorstadtStufe(); for (const v of VORSTADT) { const i = PLOTS.findIndex((p) => p.id === v.id); if (v.ab <= st && i < 0) PLOTS.push(v); else if (v.ab > st && i >= 0) PLOTS.splice(i, 1); } return st; }
+  // Gassen und Hofflächen der Vorstadt (unter den Gebäuden)
+  zeichneVorstadt(c, st) {
+    if (!st) return;
+    const w = this.mood.season === 'winter', herbst = this.mood.season === 'herbst';
+    const erde = w ? '#bcc6d2' : herbst ? '#8c704e' : '#94785a', rand = w ? '#98a4b2' : herbst ? '#6a5236' : '#705a40', hell = w ? '#e4eaf0' : '#b0946c';
+    const tief = VS_TIEFE[st];
+    const pfad = (x0, y0, x1, y1, b) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2); c.save(); c.globalAlpha = 0.55; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n, wb = b + ((i * 7) % 3); c.fillStyle = rand; c.fillRect(Math.round(x - wb / 2 - 1), Math.round(y), Math.round(wb + 2), 3); } c.restore(); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; c.fillStyle = erde; c.fillRect(Math.round(x - b / 2), Math.round(y), Math.round(b), 2); if (i % 5 === 2) { c.fillStyle = hell; c.fillRect(Math.round(x - b / 4 + ((i * 7) % 5)), Math.round(y), 2, 1); } } };
+    // Hauptgasse vom Dorf herab, Quergassen vor jeder Reihe
+    pfad(VS_GASSE, H - 6, VS_GASSE, H + Math.min(tief, VH) - 8, 16);
+    for (const r of VS_REIHEN) { if (r.ab > st) continue; const xs = VORSTADT.filter((p) => p.ab === r.ab && p.y > H + r.y - 8 && p.y < H + r.y + 8).map((p) => p.x); const y = H + r.y + 14, xa = Math.min(...xs) - 20, xb = Math.max(...xs) + 20; for (let x = xa; x < xb; x += 4) { const yy = y + Math.sin(x / 85 + r.y) * 2.5, b = 8 + Math.sin(x / 37) * 1.5, rd = Math.min(1, (x - xa) / 30, (xb - x) / 30); c.globalAlpha = 0.85 * rd; c.fillStyle = erde; c.fillRect(x, Math.round(yy - b / 2), 4, Math.round(b)); c.globalAlpha = 0.3 * rd; c.fillStyle = rand; c.fillRect(x, Math.round(yy + b / 2), 4, 1); if ((x / 4) % 5 === 1) { c.globalAlpha = 0.6 * rd; c.fillStyle = hell; c.fillRect(x + 1, Math.round(yy - 1), 2, 1); } } c.globalAlpha = 1; }
+    // festgetretene Hofflächen auf freien Plätzen
+    for (const p of VORSTADT) { if (p.ab > st || this.layout.some((l) => l[1] === p.id)) continue; c.fillStyle = w ? 'rgba(200,210,222,.55)' : 'rgba(120,98,70,.38)'; c.beginPath(); c.ellipse(p.x, p.y - 2, p.rad * 0.95, p.rad * 0.34, 0, 0, 7); c.fill(); for (let k = 0; k < 4; k++) { c.fillStyle = '#6a4a2c'; c.fillRect(Math.round(p.x - p.rad * 0.9 + k * p.rad * 0.6), Math.round(p.y - 7), 2, 6); } }
+    // Torbogen am Übergang zur Vorstadt
+    c.fillStyle = '#4a3420'; c.fillRect(VS_GASSE - 14, H + 2, 3, 20); c.fillRect(VS_GASSE + 11, H + 2, 3, 20); c.fillStyle = '#6a4a2c'; c.fillRect(VS_GASSE - 16, H + 1, 32, 3);
+  }
   rebuildSprites() {
     if (!this.pal) return;
+    const vst = this.ensureVorstadt();
     setMood(this.mood.time, this.mood.season);
     this.mauer = this.layout.some((l) => l[0] === 'steinmauer') ? 'steinmauer' : this.layout.some((l) => l[0] === 'palisade') ? 'palisade' : null;
     this.sprites = this.layout.filter(([, plotId]) => plotId < 90).map(([type, plotId]) => { const plot = PLOTS.find((p) => p.id === plotId); return type === 'feld' ? fieldSprite(plot) : buildingSprite(type, plot, this.pal); }).sort((a, b) => (a.type === 'feld' ? -1 : 0) - (b.type === 'feld' ? -1 : 0) || (a.y + a.h) - (b.y + b.h));
-    const c = this.cv.village.getContext('2d'); c.clearRect(0, 0, W, H);
+    const c = this.cv.village.getContext('2d'); c.clearRect(0, 0, W, H + VH);
+    this.zeichneVorstadt(c, vst);
     // Baustelle eines neuen Gebäudes: wächst mit dem Fortschritt von unten nach oben (kein echtes Gebäude, nur Bild)
     const B = this.baustelle, bplot = B && PLOTS.find((p) => p.id === B.plot);
     let bau = null;
@@ -191,6 +233,7 @@ export class Scene {
   }
 
   /* ---------- Kamera ---------- */
+  unterH() { return VS_TIEFE[this.vorstadtStufe ? this.vorstadtStufe() : 0] || 0; }
   setZoom(z) { const p = ZOOMS[z]; this.zoom = z; this.view = { w: p.w, cx: p.cx, cy: p.cy }; this.applyCamera(); }
   computeCam() {
     const rw = this.root.clientWidth || window.innerWidth, rh = this.root.clientHeight || window.innerHeight, portrait = rw < rh * 0.9;
@@ -202,13 +245,13 @@ export class Scene {
       // Hochformat (Handy): mehr Breite zeigen; unten bis über das Menü schiebbar, oben geht der Himmel weiter
       const pw = v.w * 0.46; scale = rw / pw;
       vx = Math.max(0, Math.min(W - pw, v.cx - pw / 2));
-      const sichtH = (rh - inset) / scale, vyMax = H - sichtH, vyMin = Math.min(0, vyMax);
+      const sichtH = (rh - inset) / scale, vyMax = H + this.unterH() - sichtH, vyMin = Math.min(0, vyMax);
       vy = Math.min(vyMax, Math.max(vyMin, v.cy - sichtH / 2));
       v.cx = vx + pw / 2;
     } else {
       scale = Math.max(rw / v.w, rh / (v.w * 9 / 16));
       const vw = rw / scale, vh = rh / scale, sichtH = vh - inset / scale;
-      vx = Math.max(0, Math.min(W - vw, v.cx - vw / 2)); vy = Math.max(0, Math.min(H - sichtH, v.cy - sichtH / 2));
+      vx = Math.max(0, Math.min(W - vw, v.cx - vw / 2)); vy = Math.max(0, Math.min(H + this.unterH() - sichtH, v.cy - sichtH / 2));
       v.cx = vx + vw / 2; v.cy = vy + sichtH / 2;
     }
     return { scale, vx, vy, rw, rh, portrait, inset };
@@ -327,7 +370,7 @@ export class Scene {
   togglePlots(v) { this.showPlots = v ?? !this.showPlots; this.selected = null; this.selPlot = null; this.drawMarks(); this.hooks.onPlots?.(this.showPlots); }
   toggleRoads(v) { this.showRoads = v ?? !this.showRoads; this.cv.roads.style.opacity = this.showRoads ? 1 : 0; }
   drawMarks() {
-    const c = this.cv.marks.getContext('2d'); c.clearRect(0, 0, W * 2, H * 2);
+    const c = this.cv.marks.getContext('2d'); c.clearRect(0, 0, W * 2, (H + VH) * 2);
     if (!this.showPlots) return;
     c.imageSmoothingEnabled = false;
     for (const p of PLOTS) {
@@ -516,7 +559,7 @@ export class Scene {
     }
   }
   drawAnim(t, dt) {
-    const c = this.cv.anim.getContext('2d'); c.clearRect(0, 0, W, H);
+    const c = this.cv.anim.getContext('2d'); c.clearRect(0, 0, W, H + VH);
     // Wolkenschatten bei bewölktem Himmel
     if (this.weather.kind === 'wolkig' || this.weather.kind === 'regen') {
       c.fillStyle = `rgba(20,25,40,${(0.12 * this.weather.mix).toFixed(3)})`;
@@ -539,7 +582,7 @@ export class Scene {
     const vis = this.village.draw(c, t);
     for (const sp of this.sprites) if (sp.info.sails) this.drawSails(c, sp.info.sails, t);
     const lc = this.cv.lbl.getContext('2d'), selName = this.selection?.kind === 'villager' && vis.includes(this.selection.person);
-    if (this.showNames || selName || this._lblDirty) { lc.clearRect(0, 0, W * 2, H * 2); this._lblDirty = false; }
+    if (this.showNames || selName || this._lblDirty) { lc.clearRect(0, 0, W * 2, (H + VH) * 2); this._lblDirty = false; }
     if (this.showNames) { this.village.drawNames(lc, vis, 2); this._lblDirty = true; }
     else if (selName) { this.village.drawNames(lc, [this.selection.person], 2); this._lblDirty = true; }
     // Rauch aus Schornsteinen und Esse

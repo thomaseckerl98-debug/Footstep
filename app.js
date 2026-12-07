@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene, realMood } from './game/scene.js?v=23';
+import { Scene, realMood } from './game/scene.js?v=24';
 import { openCreator } from './game/creator.js?v=5';
 import { buildTalk } from './game/dialog.js?v=8';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, oddsWord } from './game/rules.js?v=1';
@@ -554,6 +554,70 @@ function renderRat(box) {
     }
   });
 }
+// ───────── Siedlungsstufe: Dorf → Marktflecken → Stadt → Großstadt ─────────
+const SIED_VORTEIL = {
+  1: ['6 neue Bauplätze in der Vorstadt', 'Wohn-, Lager- und Marktgebäude eine Stufe höher', '+8 % Produktion, +25 % Lager, +10 % Bautempo', 'Wochenmarkt-Symbol auf der Karte', 'Unterhalt: 2 Waren am Tag'],
+  2: ['8 weitere Bauplätze in der Vorstadt', 'alle Gebäude eine Stufe höher', 'Markt, Gasthaus und Schmiede je zweimal', '+16 % Produktion, +50 % Lager, +20 % Bautempo', 'auf der Karte eine Stadt – schwerer zu erobern, aber auch begehrter', 'Unterhalt: 5 Waren am Tag'],
+  3: ['10 weitere Bauplätze in der Vorstadt', 'alle Gebäude zwei Stufen höher', '+25 % Produktion, doppelte Lager, +30 % Bautempo', 'auf der Karte eine Großstadt, die ein Reich tragen kann', 'Unterhalt: 12 Waren am Tag'],
+};
+const SIED_PROJEKT = { 1: 'Marktrecht erwirken', 2: 'Stadtrecht erwirken', 3: 'Zur Großstadt ausbauen' };
+async function renderSiedlung(box, ort = null) {
+  const { data: s, error } = await db.rpc('siedlung_status', ort ? { p_ort: ort } : {});
+  if (error || !s || !box.isConnected) return;
+  if (s.eigen) scene.setSiedlung?.(s.stufe);
+  box.innerHTML = '';
+  box.append(h3(`Siedlungsstufe: ${s.name}`));
+  if (s.stufe > 0) {
+    const b = s.boni || {};
+    box.append(p(`${s.plaetze} Bauplätze · +${Math.round((b.prod - 1) * 100)} % Produktion · +${Math.round((b.lager - 1) * 100)} % Lager · +${Math.round((b.bau - 1) * 100)} % Bautempo · Unterhalt ${b.unterhalt} Waren am Tag${s.stadtrecht ? ' · ' + (s.stadtrecht === 'frei' ? 'Freistadt' : 'Stadtrecht des Königs') : ''}`, 'small muted'));
+    if (s.ruhen) box.append(p('Die Vorteile ruhen: Es leben zu wenige Leute im Ort. Mit neuen Bewohnern gelten sie wieder.', 'small fh-warn'));
+  }
+  const pj = s.projekt;
+  if (pj) {
+    const k = document.createElement('div'); k.className = 'sied-projekt';
+    k.innerHTML = `<b>Großer Ausbau: ${esc(SIED_PROJEKT[pj.ziel] || pj.name)}</b>${pj.stadtrecht ? `<span class="small muted"> · ${pj.stadtrecht === 'frei' ? 'als Freistadt' : 'mit dem Recht des Königs'}</span>` : ''}`;
+    if (pj.status === 'material') {
+      k.append(p('Erst wird Material gesammelt. Alles, was über ein Viertel des Lagers hinausgeht, kommt automatisch auf die Baustelle. Dorfmeister anderer Orte können etwas schicken.', 'small'));
+      for (const r of ['holz', 'stein', 'waren']) {
+        const soll = pj.kosten?.[r] || 0, ist = Math.min(soll, Math.floor(pj.geliefert?.[r] || 0)); if (!soll) continue;
+        const z = document.createElement('div'); z.className = 'bau-res'; z.innerHTML = `<b>${RES_NAME[r]}</b><span>${ist} / ${soll}</span><span class="bar"><span style="width:${Math.round(ist / soll * 100)}%"></span></span>`; k.append(z);
+      }
+    } else {
+      k.append(p('Alles Material liegt bereit – jetzt wird gebaut. Mit anpacken zählt doppelt; Üben → „Auf der Baustelle mitarbeiten“ geht auch in den großen Ausbau.', 'small'));
+      const z = document.createElement('div'); z.className = 'bau-res'; z.innerHTML = `<b>Bauarbeit</b><span>${pj.arbeit_ist} / ${pj.arbeit_soll}</span><span class="bar"><span style="width:${Math.round(pj.arbeit_ist / pj.arbeit_soll * 100)}%"></span></span>`; k.append(z);
+      if (s.eigen) k.append(row(btn('Mit anpacken', true, async () => { await mithelfen(); renderSiedlung(box, ort); })));
+    }
+    if (!s.eigen && s.darf_spenden) {
+      const sp = document.createElement('div'); sp.className = 'row';
+      for (const [r, m] of [['holz', 50], ['stein', 50], ['waren', 15]]) sp.append(btn(`${m} ${RES_NAME[r]} schicken`, false, async () => { const { data: x, error: e } = await db.rpc('siedlung_spenden', { p_ort: ort, p_res: r, p_menge: m }); toast(esc(e ? e.message : x.text), 7000); renderSiedlung(box, ort); }));
+      k.append(p('Aus eurem Dorflager etwas schicken – dafür steigt dein Ansehen dort:', 'small'), sp);
+    }
+    if (pj.ehrentafel?.length) {
+      const et = document.createElement('details'); et.className = 'kat'; et.innerHTML = `<summary>Ehrentafel (${pj.ehrentafel.length})</summary>`;
+      for (const e of pj.ehrentafel.slice(0, 12)) et.append(p(`${e.name}: ${e.material ? e.material + ' Material' : ''}${e.material && e.arbeit ? ' · ' : ''}${e.arbeit ? e.arbeit + ' Bauarbeit' : ''}`, 'small'));
+      k.append(et);
+    }
+    box.append(k); return;
+  }
+  const n = s.naechste;
+  if (!n?.ziel) { box.append(p('Größer geht es nicht – ihr seid eine Großstadt.', 'small')); return; }
+  const k = document.createElement('div'); k.className = 'sied-naechste';
+  k.innerHTML = `<b>Nächste Stufe: ${esc(n.name)}</b><ul class="small sied-vorteile">${(SIED_VORTEIL[n.ziel] || []).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
+  const cl = document.createElement('ul'); cl.className = 'sied-check small';
+  cl.innerHTML = (n.punkte || []).map((x) => `<li class="${x.ok ? 'ok' : ''}">${x.ok ? '✓' : '✗'} ${esc(x.text)}${x.soll != null && !x.ok ? ` <span class="muted">(${x.ist} von ${x.soll})</span>` : ''}</li>`).join('');
+  k.append(cl);
+  if (s.kosten) k.append(p(`Großer Ausbau „${SIED_PROJEKT[n.ziel]}“: ${kostenText(s.kosten)} und ${s.arbeit} Bauarbeit – je nach Dorf einige Tage bis Wochen.`, 'small muted'));
+  if (s.eigen && s.meister) {
+    const start = async (recht) => { const { data: x, error: e } = await db.rpc('siedlung_starten', recht ? { p_stadtrecht: recht } : {}); toast(esc(e ? e.message : x.text), 9000); renderSiedlung(box, ort); };
+    if (n.ziel === 2) {
+      k.append(p('Das Stadtrecht vergibt eigentlich der König. Vom König erbeten heißt: täglich 5 % der Waren als Abgabe, dafür Schutz und gute Beziehungen. Als Freistadt zahlt ihr nichts – aber die Krone wird es euch übel nehmen.', 'small'));
+      const a = btn('Vom König erbitten', true, () => start('koenig')), b2 = btn('Freistadt ausrufen', false, () => start('frei'));
+      a.disabled = b2.disabled = !n.alle_ok; k.append(row(a, b2));
+    } else { const b = btn(`${SIED_PROJEKT[n.ziel]} – großen Ausbau beginnen`, true, () => start(null)); b.disabled = !n.alle_ok; k.append(row(b)); }
+    if (!n.alle_ok) k.append(p('Sobald alle Punkte erfüllt sind, kannst du den großen Ausbau beginnen.', 'small muted'));
+  } else if (s.eigen) k.append(p('Den großen Ausbau beginnt der Dorfmeister, sobald alles erfüllt ist.', 'small muted'));
+  box.append(k);
+}
 function renderDorfUebersicht(body) {
   const D = villageState?.dorf;
   if (!D) { body.append(p('Einen Moment – das Dorf wird gerade erfasst …', 'muted small')); return; }
@@ -607,6 +671,8 @@ function renderDorfUebersicht(body) {
     body.append(p(pl.grund || '', 'small muted'));
     body.append(p(pl.fehlt?.length ? `Es fehlt noch an ${liste(pl.fehlt)}.` : 'Das Material liegt bereit – es geht los, sobald die Baustelle frei ist.', 'small'));
   }
+  // Siedlungsstufe
+  const sied = document.createElement('div'); sied.className = 'sied'; body.append(sied); renderSiedlung(sied);
   // Ampeln
   body.append(h3('Wie es dem Dorf geht'));
   const ul = document.createElement('ul'); ul.className = 'ampel-list'; body.append(ul);
@@ -1172,6 +1238,7 @@ async function loadVillageState() {
   villageState = data;
   if (Array.isArray(data.layout) && data.layout.length) scene.setLayout(data.layout);
   scene.setBaustelle?.(data.baustelle || null);
+  scene.setSiedlung?.(data.siedlung || 0);
   layoutSynced = true;
   // Neuigkeiten seit dem letzten Besuch (einmal pro Sitzung)
   if (!newsShown) setTimeout(heuteHinweis, data.dorf?.neu?.length ? 15000 : 2500);
@@ -1470,6 +1537,8 @@ async function openOrt() {
       box.append(z);
     }
   }
+  // Großer Ausbau in einem fremden Spielerort: mithelfen
+  if (o.art !== 'sonder') { const sd = document.createElement('div'); sd.className = 'sied'; box.append(sd); db.rpc('siedlung_status', { p_ort: o.id }).then(({ data: s }) => { if (s?.projekt && !s.eigen && sd.isConnected) renderSiedlung(sd, o.id); }); }
   // Hier wohnen? (nur in Dörfern)
   const ein = document.createElement('div'); ein.className = 'ort-einzug'; box.append(ein);
   db.rpc('dorf_einzug_info').then(({ data: e }) => {

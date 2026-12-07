@@ -105,7 +105,7 @@ export function zeichneOben(cv, back, W, { time = 'mittag', weather = 'klar', la
   const trueb = ['wolkig', 'regen', 'schnee', 'nebel', 'sturm', 'gewitter'].includes(weather);
   const wolken = trueb ? 16 : nacht ? 4 : 8;
   for (let k = 0; k < wolken; k++) {
-    const cx = R() * W, cy = H * (0.25 + R() * 0.7), w = 40 + R() * 110, h = 8 + R() * 14, b = glatt[Math.max(0, Math.min(W - 1, cx | 0))];
+    const cx = R() * W, cy = H * (0.25 + R() * 0.7), w = 40 + R() * 110, h = 8 + R() * 14, b = basis[Math.max(0, Math.min(W - 1, cx | 0))];
     const hell = nacht ? mix(b, [90, 100, 130], 0.5) : trueb ? mix(b, [200, 205, 212], 0.55) : mix(b, [255, 255, 255], 0.6), dunkel = mix(hell, b, 0.45);
     for (let j = 0; j < 7; j++) {
       const bx = cx + (R() - 0.5) * w, by = cy + (R() - 0.5) * h * 0.6, rr = h * (0.6 + R() * 0.7);
@@ -125,12 +125,20 @@ export function zeichneUnten(cv, layers, W, H, { season = 'sommer', land = '', r
   const winter = season === 'winter', herbst = season === 'herbst', fruehling = season === 'fruehling';
   // Bodenfarbe je Spalte aus der untersten Weltzeile (Vordergrund vor Mittelgrund), geglättet
   const roh = []; for (let x = 0; x < W; x++) roh.push(pixel(layers, W, x, H - 2) || pixel(layers, W, x, H - 6) || (winter ? [222, 228, 236] : [90, 120, 60]));
-  const boden = roh.map((_, x) => { let s = [0, 0, 0], n = 0; for (let k = -8; k <= 8; k++) { const b = roh[Math.max(0, Math.min(W - 1, x + k))]; s[0] += b[0]; s[1] += b[1]; s[2] += b[2]; n++; } return s.map((v) => v / n); });
+  // weit geglättet, damit keine senkrechten Streifen entstehen
+  const boden = roh.map((_, x) => { let s = [0, 0, 0], n = 0; for (let k = -70; k <= 70; k += 2) { const b = roh[Math.max(0, Math.min(W - 1, x + k))], g = 1 - Math.abs(k) / 75; s[0] += b[0] * g; s[1] += b[1] * g; s[2] += b[2] * g; n += g; } return s.map((v) => v / n); });
+  // weiche Flecken (Schneewehen, Grasbüschel-Felder) statt Spaltenfarben
+  const saat = hstr(land + season) % 997, zuf = (i, j) => { const h = Math.sin(i * 127.1 + j * 311.7 + saat * 1.37) * 43758.5453; return h - Math.floor(h); };
+  const rausch = (x, y, sx, sy) => { const gx = x / sx, gy = y / sy, ix = Math.floor(gx), iy = Math.floor(gy), fx = gx - ix, fy = gy - iy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const a = zuf(ix, iy), b = zuf(ix + 1, iy), c2 = zuf(ix, iy + 1), d2 = zuf(ix + 1, iy + 1); return (a + (b - a) * u) * (1 - v) + (c2 + (d2 - c2) * u) * v; };
+  const UEB = 34; // so viele Zeilen läuft das Weltbild gespiegelt weiter und blendet aus
   const img = c.createImageData(W, UH), d = img.data;
   for (let x = 0; x < W; x++) for (let y = 0; y < UH; y++) {
-    // oben exakt die Weltfarbe, nach unten etwas dunkler (näher am Betrachter, im Schatten)
-    const t = Math.min(1, y / UH), col = mix(boden[x], [boden[x][0] * 0.62, boden[x][1] * 0.66, boden[x][2] * 0.7], Math.pow(t, 0.8) * (y < 3 ? 0 : 1));
-    const n = (((x * 13 + y * 7) ^ (x * y)) % 7) - 3, i = (y * W + x) * 4;
+    const t = Math.min(1, y / UH), fl = (rausch(x, y, 70, 16) - 0.5) * (winter ? 22 : 18) + (rausch(x + 999, y, 23, 7) - 0.5) * 8;
+    let col = mix(boden[x], [boden[x][0] * 0.62, boden[x][1] * 0.66, boden[x][2] * 0.7], Math.pow(t, 0.8));
+    col = [col[0] + fl, col[1] + fl, col[2] + fl * (winter ? 1 : 0.8)];
+    if (y < UEB) { const w = pixel(layers, W, x, H - 1 - y) || pixel(layers, W, x, H - 2); if (w) col = mix(w, col, Math.pow(y / UEB, 0.7)); }
+    const n = (((x * 13 + y * 7) ^ (x * y)) % 5) - 2, i = (y * W + x) * 4;
     d[i] = col[0] + n; d[i + 1] = col[1] + n; d[i + 2] = col[2] + n; d[i + 3] = 255;
   }
   c.putImageData(img, 0, 0);

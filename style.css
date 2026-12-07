@@ -48,7 +48,7 @@ input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold); }
 .stage { position: fixed; inset: 0; overflow: hidden; background: #0b0f14; touch-action: none; overscroll-behavior: none; }
 .world { position: absolute; left: 0; top: 0; width: 960px; height: 540px; transform-origin: 0 0; will-change: transform; }
 .lyr { position: absolute; left: 0; top: 0; width: 960px; height: 540px; image-rendering: pixelated; }
-.lyr.glow { mix-blend-mode: screen; image-rendering: auto; }
+.lyr.glow { mix-blend-mode: screen; image-rendering: auto; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 70px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 70px), transparent); }
 /* oberer Rand des Weltbilds blendet weich in den Himmel darüber (keine harte Kante) */
 .lyr.back { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 26px); mask-image: linear-gradient(to bottom, transparent 0, #000 26px); }
 .lyr.marks { image-rendering: auto; }
@@ -1198,3 +1198,12 @@ b.neg { color: #ff8a6a; }
 .sr-karte .px-btn { align-self: flex-start; margin-top: 4px; }
 .sr-karte .fh-warn { color: #9a3b2c; }
 .amt-rolle .fh-warn { color: #9a3b2c; } .amt-rolle .ok { color: #3f6a2a; }
+
+/* Siedlungsstufe */
+.sied-projekt, .sied-naechste { border: 1px solid rgba(200,170,110,.25); border-radius: 5px; padding: 8px 10px; background: rgba(0,0,0,.12); display: flex; flex-direction: column; gap: 4px; }
+.sied-vorteile, .sied-check { margin: 2px 0 4px; padding-left: 1.2em; }
+.sied-check { list-style: none; padding-left: .2em; }
+.sied-check li { opacity: .9; } .sied-check li.ok { color: #9fd07a; }
+.amt-rolle .sied-check li.ok { color: #3f6a2a; }
+.sied-projekt .bau-res { display: grid; grid-template-columns: 70px 90px 1fr; align-items: center; gap: 8px; padding: 2px 0; background: none; border: 0; }
+.sied-projekt .bau-res .bar { height: 6px; }
