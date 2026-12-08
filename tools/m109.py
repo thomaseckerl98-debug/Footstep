@@ -58,7 +58,7 @@ end $$;
 
 create or replace function herrscher_worte(w jsonb) returns text language sql immutable as $$
   select coalesce(nullif(concat_ws(', ',
-    case when (w->>'ehrgeiz')::numeric >= 0.7 then 'ehrgeizig' when (w->>'ehrgeiz')::numeric <= 0.3 then 'genügsam' end,
+    case when (w->>'ehrgeiz')::numeric >= 0.7 then 'ehrgeizig' when (w->>'ehrgeiz')::numeric <= 0.3 then 'wenig ehrgeizig' end,
     case when (w->>'ehre')::numeric >= 0.7 then 'ehrenhaft' when (w->>'ehre')::numeric <= 0.3 then 'skrupellos' end,
     case when (w->>'gier')::numeric >= 0.7 then 'habgierig' end,
     case when (w->>'vorsicht')::numeric >= 0.7 then 'vorsichtig' when (w->>'vorsicht')::numeric <= 0.35 then 'kühn' end,

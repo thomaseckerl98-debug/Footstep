@@ -1383,9 +1383,13 @@ function renderPostfach(body) {
       const kurz = String(it.text || '').replace(/\s+/g, ' ').slice(0, 110);
       li.innerHTML = `<div class="pi-kopf"><b>${esc(it.titel)}</b><span class="pi-zeit">${esc(agoText(it.at))}</span></div>` +
         (postAuf === it.key ? `<div class="pi-text">${absaetze(it.text)}</div>` : `<div class="pi-kurz small">${esc(kurz)}${(it.text || '').length > 110 ? ' …' : ''}</div>`);
-      if (postAuf === it.key && it.aktion && it.ref?.story_wahl) {
+      if (postAuf === it.key && it.aktion && (it.ref?.story_wahl || it.ref?.herrscher)) {
         const r = document.createElement('div'); r.className = 'row';
-        for (const [k, t] of it.ref.optionen || []) r.append(btn(t, true, async (e) => { e.stopPropagation(); const { data: x, error } = await db.rpc('story_waehlen', { p_kapitel: Number(it.ref.story_wahl), p_wahl: k }); toast(esc(error ? error.message : x.text), 8000); hinweiseCheck(); postZaehler(); }));
+        for (const [k, t] of it.ref.optionen || []) r.append(btn(t, it.ref.story_wahl ? true : k === 'ja', async (e) => {
+          e.stopPropagation();
+          const { data: x, error } = it.ref.story_wahl ? await db.rpc('story_waehlen', { p_kapitel: Number(it.ref.story_wahl), p_wahl: k }) : await db.rpc('herrscher_antwort', { p_id: Number(it.ref.herrscher), p_wahl: k });
+          toast(esc(error ? error.message : x.text), 9000); if (!error && it.ref.herrscher) it.aktion = false; hinweiseCheck(); postZaehler();
+        }));
         li.append(r);
       }
       li.onclick = async () => { postAuf = postAuf === it.key ? null : it.key; if (!it.gelesen) await postGelesen([it.key]); zeichne(); };
@@ -2731,8 +2735,9 @@ function renderHerrschaft(body) {
 function renderReiche(body) {
   body.append(p('Wer im selben Reich lebt, ist sich näher: Streit verfliegt schneller, Freundschaft wächst leichter, und bei Angriffen schicken Orte des Reichs eher Bewaffnete. Ein ganzes Reich fällt, wenn sein Sitz und mehr als die Hälfte seiner Orte erobert sind – dann könnt ihr es ins eigene Reich eingliedern, oder wer selbst die Mehrheit hält, ruft ein eigenes Reich aus. Wird ein Reich zu mächtig, verbünden sich die anderen gegen es, und in großen Reichen spalten sich ferne Orte ab.', 'muted small'));
   const box = document.createElement('div'); body.append(box); box.append(p('…', 'muted small'));
-  db.rpc('reiche_status').then(({ data: d, error }) => {
+  Promise.all([db.rpc('reiche_status'), db.rpc('herrscher_info')]).then(([{ data: d, error }, { data: hi }]) => {
     box.innerHTML = ''; if (error || !d) { box.append(p(esc(error?.message || 'Konnte die Reiche nicht laden.'), 'muted small')); return; }
+    const hmap = Object.fromEntries((hi || []).map((h) => [h.reich, h]));
     const max = Math.max(1, ...d.reiche.map((r) => r.macht));
     for (const r of d.reiche) {
       const zeile = document.createElement('div'); zeile.className = 'reich-row' + (r.mein ? ' mein' : '');
@@ -2741,6 +2746,13 @@ function renderReiche(body) {
       zeile.innerHTML = `<div class="reich-kopf"><span class="wk-dot" style="background:${esc(r.farbe || '#999')}"></span><b>${esc(r.name)}</b>${tags.map((t) => `<span class="reich-tag">${esc(t)}</span>`).join('')}</div>
         <div class="small">${esc(r.herrscher || '')} · Sitz: ${esc(r.sitz_name || '–')} · ${r.orte} ${r.orte === 1 ? 'Ort' : 'Orte'}${r.spielerdoerfer ? ` (${r.spielerdoerfer} Spielerdörfer)` : ''}</div>
         <div class="reich-macht" title="Macht: Bewohner und Orte"><i style="width:${Math.round((r.macht / max) * 100)}%;background:${esc(r.farbe || '#999')}"></i></div>`;
+      const h = hmap[r.id];
+      if (h) {
+        const hb = document.createElement('div'); hb.className = 'herrscher-box small';
+        hb.innerHTML = `<b>${esc(h.herrscher)}</b> – ${esc(h.worte)}${h.wesen ? `<div class="muted">${esc(h.wesen)}</div>` : ''}${h.haltung ? `<div class="herrscher-haltung">${esc(h.haltung)}.</div>` : ''}` +
+          (h.taten?.length ? `<ul class="herrscher-taten">${h.taten.map((t) => `<li><span class="pi-zeit">${esc(agoText(t.at))}</span> ${esc(t.text)}</li>`).join('')}</ul>` : '<div class="muted">Hat noch keine Entscheidung getroffen.</div>');
+        zeile.append(hb);
+      }
       if (!r.mein) {
         const k = r.wir || r.ich, kz = (x) => `${x.gehalten} von ${x.gesamt} Orten${x.sitz ? ', Sitz gehalten' : ', Sitz nicht gehalten'}`;
         if (r.wir) zeile.append(p(`Dein Reich hält: ${kz(r.wir)}${r.ich && r.ich.gehalten !== r.wir.gehalten ? ` · du selbst: ${r.ich.gehalten}` : ''}`, 'small'));
@@ -2835,6 +2847,7 @@ function zeigeHinweise() {
     else if (h.ref?.handel || h.ref?.schuld) act.append(btn('Zum Handel', true, () => { zu(); diplReiter = 'handel'; openMenu('diplomatie'); }));
     if (h.ref?.gilde_angebot || h.ref?.gilde_geheim) act.append(btn('Zur Gilde', true, () => { zu(); openMenu('gilde'); }));
     if (h.ref?.quest_gefaehrte) for (const ja of [true, false]) act.append(btn(ja ? 'Mitkommen' : 'Diesmal nicht', ja, async () => { const { data: x, error } = await db.rpc('quest_gefaehrte_antwort', { p_id: h.ref.quest_gefaehrte, p_ja: ja }); toast(esc(error ? error.message : x.text), 7000); fertig(); }));
+    if (h.ref?.herrscher) for (const [k, t] of h.ref.optionen || []) act.append(btn(t, k === 'ja', async () => { const { data: x, error } = await db.rpc('herrscher_antwort', { p_id: Number(h.ref.herrscher), p_wahl: k }); toast(esc(error ? error.message : x.text), 9000); await hinweiseCheck(); r.remove(); postZaehler(); loadVillageState?.(); }));
     if (h.ref?.story_wahl) for (const [k, t] of h.ref.optionen || []) act.append(btn(t, true, async () => { const { data: x, error } = await db.rpc('story_waehlen', { p_kapitel: Number(h.ref.story_wahl), p_wahl: k }); toast(esc(error ? error.message : x.text), 8000); await hinweiseCheck(); r.remove(); postZaehler(); }));
     if (h.ref?.nebendorf || h.ref?.unruhe) act.append(btn('Zur Herrschaft', true, () => { zu(); diplReiter = 'herrschaft'; openMenu('diplomatie'); }));
     if (h.ref?.umzug) for (const ja of [true, false]) act.append(btn(ja ? 'Aufnehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('umzug_entscheiden', { p_id: h.ref.umzug, p_ja: ja }); toast(esc(error ? error.message : x.text), 6000); fertig(); }));
