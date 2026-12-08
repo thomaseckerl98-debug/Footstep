@@ -109,7 +109,7 @@ const MENUS = [
   { id: 'inventar', name: 'Inventar', tip: 'Ausrüstung und Gegenstände.' },
   { id: 'training', name: 'Üben', tip: 'Keine Lust auf Geschichten? Dein Charakter packt im Dorf mit an oder übt – bis zu 15 Stunden. So steigen deine Fertigkeiten.' },
   { id: 'quests', name: 'Quests', tip: 'Abenteuer: täglich Leicht, Mittel, Schwer – und dein eigenes, von der KI erzähltes Abenteuer.' },
-  { id: 'quest', name: 'Tagebuch', tip: 'Gerüchte, Hinweise und Aufträge aus deinen Gesprächen.' },
+  { id: 'quest', name: 'Tagebuch', tip: 'Dein Postfach: die Chronik des Mooslands, Neues zu dir, deinem Dorf, deiner Gilde und der Welt – dazu Gerüchte und Abmachungen.' },
   { id: 'karte', name: 'Karte', tip: 'Die Weltkarte mit allen Dörfern.' },
   { id: 'diplomatie', name: 'Diplomatie', tip: 'Menschen, Dörfer und Städte – wie sie zu dir stehen. Dazu die Rangliste der Dörfer.' },
   { id: 'gilde', name: 'Gilde', tip: 'Deine Gilde: Gefährten aus allen Dörfern, Ränge, Fertigkeiten und Aufträge – geheim oder offen.' },
@@ -127,6 +127,7 @@ function buildDock() {
     const cv = document.createElement('canvas'); drawIcon(cv, m.id, m.locked, 3);
     const label = document.createElement('span'); label.textContent = m.name;
     b.append(cv, label);
+    if (m.id === 'quest') { const z = document.createElement('span'); z.className = 'dock-zahl'; z.id = 'post-zahl'; z.hidden = true; b.append(z); }
     b.onmouseenter = () => showTip(`<b>${m.name}</b><br>${m.tip}`, b);
     b.onmouseleave = hideTip;
     b.onclick = () => { if (!m.locked) openMenu(m.id); else showTip(`<b>${m.name}</b><br>${m.tip}`, b); };
@@ -191,6 +192,7 @@ function renderPanel(id) {
       wrap.append(cv, t); body.append(wrap);
       body.append(p('Eigenschaften entscheiden über Antwortmöglichkeiten und Würfe in Gesprächen. Ausrüstung, Wunden und Narben folgen.', 'muted small'));
       const fb = document.createElement('div'); body.append(fb);
+      const rb = document.createElement('div'); rb.className = 'ruhm-box'; fb.before(rb); ruhmBox(rb);
       db.rpc('beschaeftigung_status').then(({ data }) => { if (data) fb.append(fertigkeitenListe(data.fertigkeiten || {}, data.segen)); });
     }
     body.append(row(btn('Aussehen ändern', false, () => showCreator(false))));
@@ -201,22 +203,7 @@ function renderPanel(id) {
   } else if (id === 'quests') {
     renderQuests(body);
   } else if (id === 'quest') {
-    body.append(h3('Tagebuch'));
-    body.append(p('Was du in Gesprächen erfährst, landet hier. Aus manchen Gerüchten werden Abenteuer.', 'muted small'));
-    if (villageState?.auftraege?.length) {
-      body.append(h3('Abmachungen'));
-      const ab = document.createElement('ul'); ab.className = 'journal'; body.append(ab);
-      for (const a of villageState.auftraege) { const li = document.createElement('li'); li.innerHTML = `<b>${esc(a.npc)}: ${esc(a.titel)}</b><br><span class="small">${a.status === 'wartet_holz' ? 'Wartet darauf, dass ich Holz aus dem Dorflager bringe.' : `In Arbeit – fertig ${esc(whenText(a.faellig_at))}.`}</span>`; ab.append(li); }
-      body.append(h3('Gerüchte und Hinweise'));
-    }
-    const ul = document.createElement('ul'); ul.className = 'journal'; body.append(ul);
-    const show = (list) => {
-      ul.innerHTML = '';
-      if (!list.length) { ul.append(p('Noch keine Einträge. Hör dich im Dorf um – manche wissen mehr, als sie sagen.', 'muted small')); return; }
-      for (const j of list) { const li = document.createElement('li'); li.innerHTML = `<b>${esc(j.title)}</b>${j.npc ? ` <span class="muted small">· von ${esc(j.npc)}</span>` : ''}<br><span class="small">${esc(j.text)}</span>`; ul.append(li); }
-    };
-    show([...journalLocal.values()].reverse());
-    db.rpc('get_journal').then(({ data, error }) => { if (!error && Array.isArray(data) && active === 'quest') show(data); });
+    renderPostfach(body);
   } else if (id === 'bewohner') {
     const all = scene ? scene.village.info() : [], info = all.filter((r) => !r.person?.namenlos), viele = all.filter((r) => r.person?.namenlos);
     body.append(p(all.length ? `${all.length} Leute leben in deinem Dorf. ${info.length === 1 ? 'Eine Person kennst' : info.length + ' kennst'} du mit Namen – mit ihnen kannst du reden, Freundschaft schließen und auf Reisen gehen.` : 'Noch wohnt niemand hier.', 'muted small'));
@@ -755,7 +742,7 @@ window.__abbruchFolge = abbruchFolge;
 const SCH_ART = { belagerung: 'Belagerung', feldschlacht: 'Offene Schlacht', zweikampf: 'Zweikampf' };
 // Belagerung nur im Krieg oder bei geplanten Angriffen – sonst ist es ein Überfall
 const schArt = (x) => (x?.art === 'belagerung' && x.echt === false ? 'Überfall' : SCH_ART[x?.art] || 'Schlacht');
-let schlachtCache = [], schlachtGezeigt = new Set();
+let schlachtCache = [], schlachtGezeigt = new Set(), schlachtErsterLauf = true;
 async function schlachtLaden() { const { data, error } = await db.rpc('schlacht_status'); if (error) { console.warn('Schlacht:', error.message); return schlachtCache; } schlachtCache = Array.isArray(data) ? data : []; return schlachtCache; }
 const restText = (iso) => { const m = Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)} Std. ${m % 60} Min.` : `${m} Min.`; };
 const aussicht = (p) => (p >= 70 ? 'sehr gut' : p >= 55 ? 'gut' : p >= 45 ? 'ausgeglichen' : p >= 30 ? 'schlecht' : 'sehr schlecht');
@@ -766,11 +753,15 @@ async function schlachtCheck() {
   document.body.classList.toggle('sch-banner', !!meine);
   if (!meine) { b?.remove(); } else {
     if (!b) { b = document.createElement('div'); b.id = 'schlacht-banner'; b.className = 'ui'; document.body.append(b); }
-    const txt = meine.status === 'angekuendigt' ? `${schArt(meine)}: ${meine.a_name} gegen ${meine.v_name}` : meine.status === 'vorbereitung' ? `${schArt(meine)}! Noch ${restText(meine.prep_bis)} Vorbereitung` : meine.mein_kampf == null ? 'Der Kampf beginnt – du wirst gebraucht!' : 'Der Kampf läuft – warte auf die anderen';
+    const wo = meine.ort_name ? ` – ${meine.ort_name}` : '';
+    const txt = meine.status === 'angekuendigt' ? `${schArt(meine)}: ${meine.a_name} gegen ${meine.v_name}` : meine.status === 'vorbereitung' ? `${schArt(meine)}${wo}! Noch ${restText(meine.prep_bis)} Vorbereitung` : meine.mein_kampf == null ? 'Der Kampf beginnt – du wirst gebraucht!' : 'Der Kampf läuft – warte auf die anderen';
     b.innerHTML = `<span>⚔ ${esc(txt)}</span>`; b.onclick = () => showSchlacht(meine.id);
   }
+  // Beim Login öffnet sich nichts von selbst – laufende Kämpfe stehen im Postfach-Fenster
+  const ersterLauf = schlachtErsterLauf; schlachtErsterLauf = false;
   for (const x of list) {
     const key = x.id + ':' + x.status;
+    if (ersterLauf) { schlachtGezeigt.add(key); if (x.hilfe_von) schlachtGezeigt.add('h' + x.id); if (x.status === 'vorbei') schlachtGezeigt.add('e' + x.id); continue; }
     if ((x.betroffen || x.meine) && ['vorbereitung', 'kampf'].includes(x.status) && !schlachtGezeigt.has(key)) { schlachtGezeigt.add(key); showSchlacht(x.id); break; }
     if (x.hilfe_von && !x.meine && !schlachtGezeigt.has('h' + x.id)) { schlachtGezeigt.add('h' + x.id); toast(`<b>Eine Brieftaube von ${esc(x.hilfe_von)}:</b> „Hilf uns bei ${esc(x.ort_name)}!“ – ${esc(x.a_name)} gegen ${esc(x.v_name)}. Auf der Karte kannst du beitreten.`, 12000); }
     if (x.status === 'vorbei' && x.meine && !schlachtGezeigt.has('e' + x.id)) { schlachtGezeigt.add('e' + x.id); if (!sessionStorage.getItem('sch_e' + x.id)) { sessionStorage.setItem('sch_e' + x.id, '1'); showSchlacht(x.id); } }
@@ -1253,11 +1244,8 @@ async function loadVillageState() {
   scene.setSiedlung?.(data.siedlung || 0);
   layoutSynced = true;
   // Neuigkeiten seit dem letzten Besuch (einmal pro Sitzung)
-  if (!newsShown) setTimeout(heuteHinweis, data.dorf?.neu?.length ? 15000 : 2500);
-  if (!newsShown && data.dorf?.neu?.length) {
-    newsShown = true;
-    showDorfLog(false);
-  } else if (!newsShown) { newsShown = true; db.rpc('dorf_gesehen'); }
+  // Nach dem Login nur ein einziges Fenster: das Postfach mit Zählern je Bereich
+  if (!newsShown) { newsShown = true; db.rpc('dorf_gesehen'); setTimeout(() => postfachPopup(), 2200); }
   const bau = data.auftraege.filter((a) => a.status === 'in_arbeit').map((a) => ({ plot: a.plot, gebaeude: a.gebaeude, zusatz: a.zusatz, status: 'bau' }));
   scene.setExtras([...data.extras, ...bau]);
   scene.village?.setTasks(data.auftraege.filter((a) => a.status === 'in_arbeit').map((a) => ({ npc_id: a.npc_id, plot: a.plot, text: `arbeitet an: ${a.titel}` })));
@@ -1330,6 +1318,114 @@ async function heuteHinweis() {
   const namen = offen.map((t) => esc(t.npc)); const liste = namen.length > 1 ? namen.slice(0, -1).join(', ') + ' und ' + namen.at(-1) : namen[0];
   toast(`<b>Heute im Dorf:</b> ${liste} ${offen.length > 1 ? 'könnten' : 'könnte'} deine Hilfe gebrauchen. Schau unter <b>Quests</b> vorbei.`, 9000);
   try { localStorage.setItem(key, '1'); } catch { /* egal */ }
+}
+function renderGeruechte(body) {
+    body.append(p('Was du in Gesprächen erfährst, landet hier. Aus manchen Gerüchten werden Abenteuer.', 'muted small'));
+    if (villageState?.auftraege?.length) {
+      body.append(h3('Abmachungen'));
+      const ab = document.createElement('ul'); ab.className = 'journal'; body.append(ab);
+      for (const a of villageState.auftraege) { const li = document.createElement('li'); li.innerHTML = `<b>${esc(a.npc)}: ${esc(a.titel)}</b><br><span class="small">${a.status === 'wartet_holz' ? 'Wartet darauf, dass ich Holz aus dem Dorflager bringe.' : `In Arbeit – fertig ${esc(whenText(a.faellig_at))}.`}</span>`; ab.append(li); }
+      body.append(h3('Gerüchte und Hinweise'));
+    }
+    const ul = document.createElement('ul'); ul.className = 'journal'; body.append(ul);
+    const show = (list) => {
+      ul.innerHTML = '';
+      if (!list.length) { ul.append(p('Noch keine Einträge. Hör dich im Dorf um – manche wissen mehr, als sie sagen.', 'muted small')); return; }
+      for (const j of list) { const li = document.createElement('li'); li.innerHTML = `<b>${esc(j.title)}</b>${j.npc ? ` <span class="muted small">· von ${esc(j.npc)}</span>` : ''}<br><span class="small">${esc(j.text)}</span>`; ul.append(li); }
+    };
+    show([...journalLocal.values()].reverse());
+    db.rpc('get_journal').then(({ data, error }) => { if (!error && Array.isArray(data) && active === 'quest' && postReiter === 'geruechte') show(data); });
+}
+
+/* ───────────── Postfach im Tagebuch: Chronik und Neuigkeiten ───────────── */
+const POST_KAT = [['chronik', 'Chronik', '❦'], ['charakter', 'Du', '☻'], ['dorf', 'Dorf', '⌂'], ['gilde', 'Gilde', '✒'], ['welt', 'Weltgeschehen', '✷'], ['updates', 'Neuerungen', '✦']];
+const POST_LEER = { chronik: 'Die Geschichte des Mooslands hat noch nicht begonnen.', charakter: 'Gerade gibt es nichts Neues über dich.', dorf: 'Im Dorf war es ruhig.', gilde: 'Du bist in keiner Gilde – oder sie hat gerade nichts zu berichten.', welt: 'Aus der Welt ist nichts Neues zu hören.', updates: 'Keine Neuerungen.' };
+const AKT = { 1: 'Erster Akt · Rabenbriefe', 2: 'Zweiter Akt · Der Kronenkrieg', 3: 'Dritter Akt · Wer die Krone trägt' };
+let postCache = null, postReiter = 'chronik', postAuf = null;
+async function postLaden() { const { data, error } = await db.rpc('news_postfach'); if (error || !data) { if (error) console.warn('Postfach:', error.message); return postCache; } postCache = data; postZaehlerSetzen(); return data; }
+function postSumme(d = postCache) { return d ? Object.values(d.zaehler || {}).reduce((a, b) => a + (b || 0), 0) : 0; }
+function postZaehlerSetzen() { const z = $('post-zahl'); if (!z) return; const n = postSumme(); z.hidden = !n; z.textContent = n > 99 ? '99+' : n; }
+async function postZaehler() { await postLaden(); if (active === 'quest' && !$('panel').hidden && postReiter !== 'geruechte') renderPanel('quest'); }
+async function postGelesen(keys) {
+  keys = keys.filter(Boolean); if (!keys.length || !postCache) return;
+  for (const it of postCache.items) if (keys.includes(it.key) && !it.gelesen) { it.gelesen = true; postCache.zaehler[it.kat] = Math.max(0, (postCache.zaehler[it.kat] || 0) - 1); }
+  postZaehlerSetzen(); await db.rpc('news_lesen', { p_keys: keys });
+}
+const absaetze = (t) => String(t || '').split(/\n{2,}/).map((x) => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('');
+function renderPostfach(body) {
+  const tabs = document.createElement('div'); tabs.className = 'post-tabs'; body.append(tabs);
+  const inhalt = document.createElement('div'); body.append(inhalt);
+  const zeichne = () => {
+    tabs.innerHTML = '';
+    for (const [k, n, ic] of [...POST_KAT, ['geruechte', 'Gerüchte', '✎']]) {
+      const z = postCache?.zaehler?.[k] || 0;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'post-tab' + (k === postReiter ? ' an' : '') + (z ? ' neu' : '');
+      b.innerHTML = `<span class="pt-ic">${ic}</span>${esc(n)}${z ? `<span class="pt-zahl">${z}</span>` : ''}`;
+      b.onclick = () => { postReiter = k; postAuf = null; zeichne(); };
+      tabs.append(b);
+    }
+    inhalt.innerHTML = '';
+    if (postReiter === 'geruechte') { renderGeruechte(inhalt); return; }
+    if (!postCache) { inhalt.append(p('Das Postfach wird geholt …', 'muted small')); return; }
+    const items = postCache.items.filter((x) => x.kat === postReiter);
+    if (postReiter === 'chronik') {
+      const k = postCache.kapitel;
+      const pi = p('', 'small post-intro'); pi.innerHTML = `<b>Die Krone des Mooslands</b> – eine Geschichte für alle Abenteurer zugleich. ${k?.nr ? `Gerade läuft Kapitel ${k.nr} von 12.` : ''} ${k?.naechstes && k.nr < 12 ? `Das nächste Kapitel folgt ${esc(whenText(k.naechstes))}.` : ''} Was ihr tut, verändert, wie sie ausgeht.`; inhalt.append(pi);
+    }
+    const ung = items.filter((x) => !x.gelesen);
+    if (ung.length > 1) inhalt.append(row(btn(`Alle ${ung.length} als gelesen markieren`, false, async () => { await postGelesen(ung.map((x) => x.key)); zeichne(); })));
+    if (!items.length) { inhalt.append(p(POST_LEER[postReiter], 'muted small')); return; }
+    const ul = document.createElement('ul'); ul.className = 'post-liste'; inhalt.append(ul);
+    let aktZuletzt = null;
+    for (const it of items) {
+      if (postReiter === 'chronik' && it.ref?.akt && it.ref.akt !== aktZuletzt) { aktZuletzt = it.ref.akt; const t = document.createElement('li'); t.className = 'post-akt'; t.textContent = AKT[it.ref.akt] || ''; ul.append(t); }
+      const li = document.createElement('li'); li.className = 'post-item' + (it.gelesen ? ' gelesen' : ' ungelesen') + (postAuf === it.key ? ' auf' : '');
+      const kurz = String(it.text || '').replace(/\s+/g, ' ').slice(0, 110);
+      li.innerHTML = `<div class="pi-kopf"><b>${esc(it.titel)}</b><span class="pi-zeit">${esc(agoText(it.at))}</span></div>` +
+        (postAuf === it.key ? `<div class="pi-text">${absaetze(it.text)}</div>` : `<div class="pi-kurz small">${esc(kurz)}${(it.text || '').length > 110 ? ' …' : ''}</div>`);
+      if (postAuf === it.key && it.aktion && it.ref?.story_wahl) {
+        const r = document.createElement('div'); r.className = 'row';
+        for (const [k, t] of it.ref.optionen || []) r.append(btn(t, true, async (e) => { e.stopPropagation(); const { data: x, error } = await db.rpc('story_waehlen', { p_kapitel: Number(it.ref.story_wahl), p_wahl: k }); toast(esc(error ? error.message : x.text), 8000); hinweiseCheck(); postZaehler(); }));
+        li.append(r);
+      }
+      li.onclick = async () => { postAuf = postAuf === it.key ? null : it.key; if (!it.gelesen) await postGelesen([it.key]); zeichne(); };
+      ul.append(li);
+    }
+  };
+  zeichne();
+  postLaden().then(() => { if (active === 'quest' && body.isConnected) zeichne(); });
+}
+// Nach dem Login: ein einziges Fenster mit Zählern je Bereich – lesen oder später
+async function postfachPopup() {
+  const [d, kl] = await Promise.all([postLaden(), schlachtLaden()]); if (!d || questWin || document.querySelector('.post-ov')) return;
+  const kaempfe = (kl || []).filter((x) => (x.meine || x.betroffen) && x.status !== 'vorbei');
+  const n = postSumme(d); if (!n && !kaempfe.length) return;
+  const { box, close } = amtOverlay(); box.classList.add('abschluss', 'post-ov');
+  const kap = d.items.find((x) => x.kat === 'chronik' && !x.gelesen);
+  box.innerHTML = `<span class="amt-label">Dein Postfach</span><h2>${!n ? 'Willkommen zurück' : n === 1 ? 'Eine Neuigkeit wartet' : n + ' Neuigkeiten warten'}</h2>` +
+    (kap ? `<p class="small post-teaser"><b>${esc(kap.titel)}</b><br>${esc(String(kap.text).split(/\n/)[0].slice(0, 170))} …</p>` : '');
+  const ul = document.createElement('div'); ul.className = 'post-kats'; box.append(ul);
+  for (const [k, name, ic] of POST_KAT) {
+    const z = d.zaehler?.[k] || 0;
+    const r = document.createElement('button'); r.type = 'button'; r.className = 'post-kat' + (z ? ' neu' : '');
+    r.innerHTML = `<span class="pt-ic">${ic}</span><span>${esc(name)}</span><span class="pk-zahl">${z || '–'}</span>`;
+    r.disabled = !z; r.onclick = () => { close(); postReiter = k; postAuf = null; openMenu('quest'); };
+    ul.append(r);
+  }
+  for (const x of kaempfe.slice(0, 2)) {
+    const r = document.createElement('button'); r.type = 'button'; r.className = 'post-kampf';
+    r.innerHTML = `<b>⚔ ${esc(schArt(x))} – ${esc(x.ort_name || '')}</b><span class="small">${esc(x.a_name)} gegen ${esc(x.v_name)} · ${x.status === 'vorbereitung' ? 'noch ' + esc(restText(x.prep_bis)) + ' Vorbereitung' : x.status === 'kampf' ? 'der Kampf läuft' : 'angekündigt'}${x.meine && !x.betroffen ? ' · du hilfst mit' : ''}</span>`;
+    r.onclick = () => { close(); showSchlacht(x.id); }; box.append(r);
+  }
+  if (d.offen) box.append(p(`${d.offen === 1 ? 'Eine Entscheidung wartet' : d.offen + ' Entscheidungen warten'} auf dich (unter „Du“).`, 'small ok'));
+  box.append(row(btn('Lesen', true, () => { close(); postReiter = (POST_KAT.find(([k]) => d.zaehler?.[k]) || ['chronik'])[0]; postAuf = null; openMenu('quest'); }), btn('Später', false, close)));
+}
+async function ruhmBox(el) {
+  const { data: r } = await db.rpc('ruhm_info'); if (!r || !el.isConnected) return;
+  const ziel = r.naechstes_bei, pr = Math.min(100, Math.round((r.ruhm / ziel) * 100));
+  el.innerHTML = `<div class="ans-head"><span>Ruhm</span><b>${r.ruhm}</b></div><div class="ruhm-bar"><span style="width:${pr}%"></span></div>
+    <div class="small">Nebendörfer: ${r.nebendoerfer} von ${r.max} · das nächste ab ${ziel} Ruhm.<br>Eroberungen ab ${r.erobern_ab} Ruhm, gegen einen Kriegsgegner schon ab ${r.erobern_krieg_ab}.</div>
+    <div class="small muted">So wächst dein Ruhm: ${r.quellen.map(esc).join(' · ')}.</div>`;
 }
 /* ───────────── Dorf-Log und Schwarzes Brett ───────────── */
 async function showDorfLog(immer) {
@@ -1719,7 +1815,8 @@ function setUnterwegs(neu) {
     clearInterval(window.__ubTimer); tick(); window.__ubTimer = setInterval(tick, 20000);
     b.append(btn('Karte', false, () => openMenu('karte')));
   } else if (u.zustand === 'ort') {
-    b.innerHTML = `<span class="ub-label">In der Fremde</span><b>${esc(u.ort_name)}</b><span class="small">Dein Platz im Dorf ist leer, bis du zurückkehrst.</span>`;
+    const k = (schlachtCache || []).find((x) => x.meine && x.status !== 'vorbei' && x.ort_name === u.ort_name);
+    b.innerHTML = `<span class="ub-label">In der Fremde</span><b>${esc(u.ort_name)}</b><span class="small">${k ? `Du hilfst bei der Verteidigung gegen ${esc(k.a_name)}. Nach dem Kampf kannst du heimreisen.` : 'Dein Platz im Dorf ist leer, bis du zurückkehrst.'}</span>`;
     b.append(btn('Ort ansehen', true, () => openOrt()));
   } else if (u.zustand === 'suche') {
     const wann = u.heimweg || u.gefunden ? `Daheim gegen ${clock(u.heim_an)} Uhr` : u.reist ? `Ankunft gegen ${clock(u.bis)} Uhr` : `Weiter gegen ${clock(u.bis)} Uhr`;
@@ -1749,7 +1846,7 @@ async function loadAmt(showChange = true) {
   const before = amt;
   amt = data;
   setUnterwegs(data.unterwegs);
-  if (data.nachrichten?.length) showNachrichten(data.nachrichten);
+  if (data.nachrichten?.length) db.rpc('nachrichten_gesehen'); // stehen jetzt im Postfach (Weltgeschehen)
   pruefeHochzeit();
   if (showChange && before && data.ansehen.stufe > before.ansehen.stufe) toast(`<b>Im Dorf sagt man jetzt über dich:</b> „${esc(data.ansehen.wort)}“${data.ansehen.kandidat && !before.ansehen.kandidat ? '<br>Man nennt deinen Namen, wenn von der Versammlung die Rede ist.' : ''}`, 9000);
   return amt;
@@ -2666,7 +2763,7 @@ async function reichUebernehmen(r, modus, d) {
 async function eroberungPlanen(o) {
   const { data: info } = await db.rpc('erobern_info', { p_ziel: o.id });
   if (!info) return;
-  if (!info.ok) { toast(`<b>${esc(o.name)} erobern?</b><br>${(info.bedingungen || []).map((b) => `${b.ok ? '✓' : '✗'} ${esc(b.text)}`).join('<br>') || esc(info.grund || '')}`, 10000); return; }
+  if (!info.ok) { const ruhmFehlt = (info.bedingungen || []).some((b) => !b.ok && b.text.startsWith('Ruhm')); toast(`<b>${esc(o.name)} erobern?</b><br>${(info.bedingungen || []).map((b) => `${b.ok ? '✓' : '✗'} ${esc(b.text)}`).join('<br>') || esc(info.grund || '')}${ruhmFehlt ? '<br><span class="small">Ruhm bekommst du für gewonnene Schlachten, Bewaffnete in fremden Kämpfen, Kriegsenden und Gildenaufträge. Deinen Stand siehst du unter <b>Charakter</b>.</span>' : ''}`, 14000); return; }
   if (!(await bestaetige({ titel: info.befreien ? `${o.name} befreien?` : `${o.name} erobern?`, text: info.befreien ? info.text + ' Siegt ihr, ist euer Dorf wieder frei.' : `Eine Belagerung mit dem Ziel, ${o.name} zu erobern. Beide Seiten haben 12 Stunden zur Vorbereitung. Siegt ihr, wird ${o.name} dein Nebendorf – mit Statthalter, Abgaben und Unruhe.`, ja: info.befreien ? 'Erheben' : 'Feldzug beginnen' }))) return;
   const { data, error } = await db.rpc('schlacht_erobern_planen', { p_ziel: o.id });
   if (error) { toast(esc(error.message)); return; }
@@ -2726,6 +2823,7 @@ function zeigeHinweise() {
     else if (h.ref?.handel || h.ref?.schuld) act.append(btn('Zum Handel', true, () => { zu(); diplReiter = 'handel'; openMenu('diplomatie'); }));
     if (h.ref?.gilde_angebot || h.ref?.gilde_geheim) act.append(btn('Zur Gilde', true, () => { zu(); openMenu('gilde'); }));
     if (h.ref?.quest_gefaehrte) for (const ja of [true, false]) act.append(btn(ja ? 'Mitkommen' : 'Diesmal nicht', ja, async () => { const { data: x, error } = await db.rpc('quest_gefaehrte_antwort', { p_id: h.ref.quest_gefaehrte, p_ja: ja }); toast(esc(error ? error.message : x.text), 7000); fertig(); }));
+    if (h.ref?.story_wahl) for (const [k, t] of h.ref.optionen || []) act.append(btn(t, true, async () => { const { data: x, error } = await db.rpc('story_waehlen', { p_kapitel: Number(h.ref.story_wahl), p_wahl: k }); toast(esc(error ? error.message : x.text), 8000); await hinweiseCheck(); r.remove(); postZaehler(); }));
     if (h.ref?.nebendorf || h.ref?.unruhe) act.append(btn('Zur Herrschaft', true, () => { zu(); diplReiter = 'herrschaft'; openMenu('diplomatie'); }));
     if (h.ref?.umzug) for (const ja of [true, false]) act.append(btn(ja ? 'Aufnehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('umzug_entscheiden', { p_id: h.ref.umzug, p_ja: ja }); toast(esc(error ? error.message : x.text), 6000); fertig(); }));
     act.append(btn(h.typ === 'info' ? 'Verstanden' : 'Später', false, fertig));
@@ -3111,7 +3209,7 @@ async function startGame() {
     me = data && typeof data === 'object' ? data : { name: 'Du', look: null };
     if (me.look) { refreshHero(true); if (!me.startpaket) setTimeout(() => showCreator(false, true), 800); else setTimeout(startregionAnbieten, 1500); } else showCreator(true);
   });
-  loadVillageState(); clearInterval(window.__villageTimer); window.__villageTimer = setInterval(() => { loadVillageState(); loadAmt(); beschCheck(); gildeCheck(); schlachtCheck(); hinweiseCheck(); }, 120000); setTimeout(hinweiseCheck, 3500); beschCheck(); setTimeout(gildeCheck, 4000); setTimeout(schlachtCheck, 2500);
+  loadVillageState(); clearInterval(window.__villageTimer); window.__villageTimer = setInterval(() => { loadVillageState(); loadAmt(); beschCheck(); gildeCheck(); schlachtCheck(); hinweiseCheck(); postLaden(); }, 120000); setTimeout(hinweiseCheck, 3500); beschCheck(); setTimeout(gildeCheck, 4000); setTimeout(schlachtCheck, 2500);
   setTimeout(einfuehrungAnbieten, 9000);
   setTimeout(async () => { await checkAmtPopups(); if (amt?.offen?.length && !document.querySelector('.amt-overlay')) toast(`<b>Am Brett:</b> ${amt.offen.length === 1 ? 'Ein Aushang wartet' : amt.offen.length + ' Aushänge warten'} auf deine Entscheidung als Dorfmeister.`, 9000); }, 3000);
   const { data } = await db.rpc('get_my_village');
