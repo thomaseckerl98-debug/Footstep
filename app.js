@@ -792,7 +792,7 @@ async function showSchlacht(id) {
   if (meineSeite) box.append(p(`${kr.genau ? 'Die Kundschafter zählen' : 'Vom Blick über die Mauer: etwa'} ${gegnerZahl} Kämpfer auf der Gegenseite.${c ? ' Aussichten: ' + aussicht(meineSeite === 'A' ? 100 - c.p : c.p) + '.' : ''}`, 'small'));
   const seiten = document.createElement('div'); seiten.className = 'sch-seiten';
   const liste = (titel, arr) => { const d = document.createElement('div'); d.innerHTML = `<b>${esc(titel)}</b>`; const ul = document.createElement('ul'); ul.className = 'small';
-    for (const t of arr || []) { const li = document.createElement('li'); li.textContent = `${t.name}${t.herkunft && t.typ !== 'ort' ? ' aus ' + t.herkunft : ''}${t.kaempfer > 1 ? ' (' + t.kaempfer + ')' : ''}${t.unterwegs ? ' – unterwegs' : ''}${t.modus === 'hinterhalt' ? ' – im Hinterhalt' : t.modus === 'geheim' ? ' – im Geheimen' : ''}`; ul.append(li); }
+    for (const t of arr || []) { const li = document.createElement('li'); li.textContent = `${t.name}${t.herkunft && t.typ !== 'ort' ? ' aus ' + t.herkunft : ''}${t.kaempfer > 1 ? ' (' + t.kaempfer + ')' : ''}${t.abgezogen ? ' – abgezogen' : t.vor_ort === false ? ' – nicht vor Ort' : t.unterwegs ? ' – unterwegs' : ''}${t.modus === 'hinterhalt' ? ' – im Hinterhalt' : t.modus === 'geheim' ? ' – im Geheimen' : ''}`; ul.append(li); }
     if (!ul.children.length) ul.innerHTML = '<li class="muted">Noch keine Verstärkung</li>'; d.append(ul); return d; };
   seiten.append(liste(s.v_name, kr.v), liste(s.a_name, kr.a)); box.append(seiten);
   if (c && meineSeite) {
@@ -1513,13 +1513,15 @@ async function reiseZiele(neu = false) {
 }
 async function reisen(ziel, z) {
   const an = new Date(Date.now() + ziel.minuten * 60000).toISOString();
+  // Steht man in einer Kampfliste, die noch nicht begonnen hat: zum Beginn zählt nur, wer dort ist
+  const liste = (schlachtCache || []).find((x) => x.meine && ['angekuendigt', 'vorbereitung'].includes(x.status) && x.ort_name !== ziel.name);
   const ok = await bestaetige({ titel: ziel.heim ? `Heim nach ${ziel.name}` : `Reise nach ${ziel.name}`,
-    text: `Von ${z.von_name || 'hier'} aus bist du ca. ${dauerText(ziel.minuten)} zu Fuß unterwegs – Ankunft gegen ${clock(an)} Uhr.${ziel.heim ? '' : ' Solange du fort bist, kannst du daheim nichts tun und dein Platz im Dorf bleibt leer.'}`, ja: 'Aufbrechen' });
+    text: `Von ${z.von_name || 'hier'} aus bist du ca. ${dauerText(ziel.minuten)} zu Fuß unterwegs – Ankunft gegen ${clock(an)} Uhr.${ziel.heim ? '' : ' Solange du fort bist, kannst du daheim nichts tun und dein Platz im Dorf bleibt leer.'}${liste ? ` Achtung: Du stehst in der Kampfliste von ${liste.ort_name}. Bist du zum Kampfbeginn gegen ${clock(liste.prep_bis)} Uhr nicht dort, zählst du nicht mit und verlierst etwas Ansehen.` : ''}`, ja: 'Aufbrechen' });
   if (!ok) return;
   const { data, error } = await db.rpc('reise_start', { p_ziel: ziel.heim ? 'heim' : ziel.id });
   if (error) { toast(esc(error.message)); return; }
   zieleCache = null; document.querySelector('.ort-overlay')?.remove();
-  toast(`<b>Du brichst auf nach ${esc(data.ziel_name)}.</b> Ankunft gegen ${clock(data.ankunft)} Uhr.`, 8000);
+  toast(`<b>Du brichst auf nach ${esc(data.ziel_name)}.</b> Ankunft gegen ${clock(data.ankunft)} Uhr.${data.warnung ? '<br>' + esc(data.warnung) : ''}`, 9000);
   loadAmt(false);
 }
 // Info-Karte der Weltkarte: Reise-Knopf für die Orte, die man besuchen kann
