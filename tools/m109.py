@@ -3,6 +3,9 @@
 # etwa einmal am Tag selbst eine Entscheidung: Forderungen an Spielerdörfer (Antwort per Knopf), Lohn für Treue,
 # Strafe für Verweigerung, Edikte für das ganze Reich, Bündnisse, Rivalitäten, selten Krieg, Frieden wenn es schlecht läuft.
 # Spielerdörfer haben bei jedem Herrscher eine Gunst (Moosherz: die bekannte Königsgunst).
+# Fassung 2 (08.12. nachmittags, Wunsch von Thomas): Herrscher kümmern sich kaum um kleine Dörfer. Sie handeln nur alle
+# 2–4 Tage und melden sich bei einem Dorf höchstens alle 14 Tage – und nur, wenn es ihnen auffällt (Kriegshilfe, Ruhm)
+# oder wenn ein Spieler ihnen einen Ort erobert hat (dann eine persönliche Drohung).
 import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from m036 import patch, parts as _p
@@ -35,7 +38,11 @@ create table if not exists herrscher_anliegen (id bigserial primary key, reich t
 create table if not exists herrscher_taten (id bigserial primary key, reich text not null, herrscher text, art text not null, text text not null, at timestamptz not null default now());
 alter table herrscher_personas enable row level security; alter table herrscher_stand enable row level security; alter table herrscher_gunst enable row level security;
 alter table herrscher_anliegen enable row level security; alter table herrscher_taten enable row level security;
-create index if not exists herrscher_anliegen_offen on herrscher_anliegen (status, bis);''')
+create index if not exists herrscher_anliegen_offen on herrscher_anliegen (status, bis);
+alter table herrscher_anliegen add column if not exists ziel_player uuid;
+alter table herrscher_anliegen add column if not exists ort text;
+create table if not exists herrscher_kontakt (village_id bigint primary key, at timestamptz not null);
+alter table herrscher_kontakt enable row level security;''')
 A('insert into herrscher_personas (name, ehrgeiz, ehre, gier, vorsicht, misstrauen, wesen) values\n' + ',\n'.join(
   f"({q(n)}, {a}, {b}, {c}, {d}, {e}, {q(w)})" for n, a, b, c, d, e, w in PERSONAS) +
   '\non conflict (name) do update set ehrgeiz = excluded.ehrgeiz, ehre = excluded.ehre, gier = excluded.gier, vorsicht = excluded.vorsicht, misstrauen = excluded.misstrauen, wesen = excluded.wesen;')
@@ -102,6 +109,43 @@ begin
   end if;
 end $$;
 
+-- Meldet sich ein Herrscher, ist für 14 Tage Ruhe (gilt für alle Herrscher zusammen)
+create or replace function herrscher_kontakt_frei(p_v bigint) returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select at from herrscher_kontakt where village_id = p_v), '-infinity') < now() - interval '14 days' $$;
+create or replace function herrscher_kontakt_setzen(p_v bigint) returns void language sql security definer set search_path = public as $$
+  insert into herrscher_kontakt (village_id, at) values (p_v, now()) on conflict (village_id) do update set at = now() $$;
+
+-- Fällt ein Dorf dem Herrscher auf? Kriegshilfe der letzten 21 Tage (eigene Leute oder geschickte Bewaffnete) und Ruhm
+create or replace function herrscher_bedeutung(p_v bigint, p_reich text) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare kh int; rm int; vn text := (select name from villages where id = p_v);
+begin
+  kh := (select count(distinct s.id) from schlachten s join schlacht_teilnehmer t on t.schlacht_id = s.id
+          where coalesce(s.krieg_id, s.krieg_beitrag) is not null and s.erstellt > now() - interval '21 days' and t.abgezogen is null
+            and (t.player_id in (select dorf_spieler(p_v)) or (t.typ = 'ort' and t.herkunft = vn)) and sch_seite_reich(s.id, t.seite) = p_reich);
+  rm := coalesce((select max(p.ruhm) from profiles p where p.id in (select dorf_spieler(p_v))), 0);
+  return jsonb_build_object('kriegshilfe', kh, 'ruhm', rm, 'wert', kh * 10 + rm / 2);
+end $$;
+
+-- Persönliche Drohung an den Spieler, der dem Herrscher einen Ort genommen hat
+create or replace function herrscher_drohung(p_reich text, p_ort text, w jsonb) returns bigint language plpgsql security definer set search_path = public as $$
+declare hn text := w->>'name'; o welt_orte; vid bigint; v_titel text; txt text; opt jsonb; aid bigint;
+begin
+  select * into o from welt_orte where id = p_ort; if o.herr is null then return null; end if;
+  vid := mein_dorf(o.herr); if vid is null then return null; end if;
+  v_titel := hn || ' will ' || o.name || ' zurück';
+  txt := herrscher_bote(p_reich) || ' Der Brief ist an dich persönlich gerichtet: „' || o.name || ' gehört zu ' || krieg_reich_name(p_reich) || '. Ihr habt es mit dem Schwert genommen. Zahlt Tribut – oder das Land wird euch nie gehorchen.“';
+  opt := jsonb_build_array(
+    jsonb_build_array('ja', 'Tribut zahlen (6 Waren, 10 Vorräte) – das beruhigt ' || o.name, jsonb_build_object('res', jsonb_build_object('waren', -6, 'nahrung', -10), 'gunst', 10, 'unruhe', jsonb_build_object('ort', o.id, 'd', -10))),
+    jsonb_build_array('halb', 'Verhandeln (3 Waren)', jsonb_build_object('res', jsonb_build_object('waren', -3), 'gunst', 3)),
+    jsonb_build_array('nein', 'Trotzen – ' || o.name || ' bleibt meins', jsonb_build_object('gunst', -15, 'unruhe', jsonb_build_object('ort', o.id, 'd', 15))));
+  insert into herrscher_anliegen (reich, herrscher, village_id, art, titel, text, optionen, bis, ziel_player, ort)
+  values (p_reich, hn, vid, 'drohung', v_titel, txt, opt, now() + interval '2 days', o.herr, o.id) returning id into aid;
+  perform hinweis_neu(o.herr, 'entscheide', v_titel, txt || ' Antwort bis ' || to_char((now() + interval '2 days') at time zone 'Europe/Berlin', 'DD.MM., HH24:MI') || ' Uhr – wer schweigt, trotzt.',
+    jsonb_build_object('herrscher', aid, 'optionen', (select jsonb_agg(jsonb_build_array(x->>0, x->>1)) from jsonb_array_elements(opt) x)));
+  perform herrscher_tat(p_reich, 'drohung', hn || ' verlangt Tribut für ' || o.name || '.');
+  return aid;
+end $$;
+
 -- Eine Forderung an ein Spielerdorf
 create or replace function herrscher_forderung(p_reich text, p_v bigint, w jsonb) returns bigint language plpgsql security definer set search_path = public as $$
 declare hn text := w->>'name'; bew int; fak numeric; feind text; was text; n int; v_titel text; txt text; opt jsonb; aid bigint; u uuid;
@@ -109,7 +153,8 @@ begin
   bew := coalesce((select (rates->>'bewohner')::int from village_eco where village_id = p_v), 10);
   fak := 1 + ((w->>'gier')::numeric - 0.5) * 0.6 - ((w->>'ehre')::numeric - 0.5) * 0.3;
   feind := (select case when k.a_reich = p_reich then krieg_reich_name(k.b_reich) else krieg_reich_name(k.a_reich) end from welt_kriege k where k.status = 'aktiv' and p_reich in (k.a_reich, k.b_reich) limit 1);
-  was := case when feind is not null and random() < 0.5 then 'leute' else (array['korn', 'holz', 'waren', 'huldigung'])[1 + floor(random() * 4)::int] end;
+  perform herrscher_kontakt_setzen(p_v);
+  was := case when feind is not null and ((herrscher_bedeutung(p_v, p_reich)->>'kriegshilfe')::int >= 1 or random() < 0.3) then 'leute' else (array['korn', 'holz', 'waren', 'huldigung'])[1 + floor(random() * 4)::int] end;
   if was = 'korn' then
     n := greatest(6, round((6 + bew * 0.5) * fak)::int); v_titel := 'Korn für die Speicher';
     txt := herrscher_bote(p_reich) || ' ' || hn || ' verlangt ' || n || ' Vorräte für die Speicher des Reichs. „Der Winter wird lang, und wer gibt, dem wird gegeben.“';
@@ -161,6 +206,7 @@ begin
   f := o->2;
   if f ? 'res' then perform eco_add(a.village_id, f->'res'); end if;
   perform herrscher_gunst_add(a.village_id, a.reich, coalesce((f->>'gunst')::int, 0));
+  if f ? 'unruhe' then update welt_orte set unruhe = greatest(0, least(100, coalesce(unruhe, 0) + (f->'unruhe'->>'d')::int)) where id = f->'unruhe'->>'ort'; end if;
   g := herrscher_gunst_wert(a.village_id, a.reich);
   txt := case when p_verfallen then 'Niemand hat geantwortet – am Hof gilt das als Absage. '
               when p_wahl = 'ja' then 'Der Bote reitet zufrieden ab. '
@@ -178,7 +224,8 @@ begin
   select * into a from herrscher_anliegen where id = p_id;
   if a.id is null then raise exception 'Dieses Anliegen gibt es nicht.'; end if;
   if a.status <> 'offen' then raise exception 'Darauf hat schon jemand geantwortet.'; end if;
-  if not exists (select 1 from herrscher_empfaenger(a.village_id) x where x = ich) then raise exception 'Darauf antwortet der Dorfmeister.'; end if;
+  if a.ziel_player is not null and a.ziel_player <> ich then raise exception 'Dieser Brief ist nicht an dich gerichtet.'; end if;
+  if a.ziel_player is null and not exists (select 1 from herrscher_empfaenger(a.village_id) x where x = ich) then raise exception 'Darauf antwortet der Dorfmeister.'; end if;
   txt := herrscher_anwenden(p_id, p_wahl, ich, false);
   return json_build_object('ok', true, 'text', txt);
 end $$;
@@ -186,7 +233,7 @@ end $$;
 -- Eine Entscheidung eines Herrschers
 create or replace function herrscher_handeln(p_reich text) returns text language plpgsql security definer set search_path = public as $$
 declare w jsonb := herrscher_wesen(p_reich); hn text; sitz_r text; kandidaten text[] := '{}'; gewichte numeric[] := '{}'; summe numeric := 0; z numeric; i int; wahl text;
-        v_ziel bigint; v_lohn bigint; v_strafe bigint; partner text; rivale text; feind_k welt_kriege; im_krieg boolean; verliert boolean; txt text; nvs bigint[];
+        v_ziel bigint; v_lohn bigint; v_strafe bigint; v_drohort text; partner text; rivale text; feind_k welt_kriege; im_krieg boolean; verliert boolean; txt text; nvs bigint[];
 begin
   hn := w->>'name'; sitz_r := (select sitz from welt_reiche where id = p_reich);
   if sitz_r is null then return null; end if;
@@ -194,16 +241,24 @@ begin
   select * into feind_k from welt_kriege k where k.status = 'aktiv' and p_reich in (k.a_reich, k.b_reich) limit 1;
   im_krieg := feind_k.id is not null;
   verliert := im_krieg and ((feind_k.a_reich = p_reich and feind_k.siege_a < feind_k.siege_b) or (feind_k.b_reich = p_reich and feind_k.siege_b < feind_k.siege_a) or feind_k.beginn < now() - interval '8 days');
-  -- Forderung: ein Spielerdorf ohne offene oder frische Forderung
-  v_ziel := (select x from unnest(nvs) x where not exists (select 1 from herrscher_anliegen h where h.village_id = x and h.reich = p_reich and (h.status = 'offen' or h.at > now() - interval '3 days')) order by random() limit 1);
-  if v_ziel is not null then kandidaten := array_append(kandidaten, 'forderung'::text); gewichte := gewichte || (1 + 2 * (w->>'gier')::numeric + case when im_krieg then 1 else 0 end); end if;
-  v_lohn := (select x from unnest(nvs) x where herrscher_gunst_wert(x, p_reich) >= 70 and not exists (select 1 from herrscher_taten t where t.reich = p_reich and t.art = 'lohn' and t.text like '%' || (select name from villages where id = x) || '%' and t.at > now() - interval '5 days') order by random() limit 1);
-  if v_lohn is not null then kandidaten := array_append(kandidaten, 'lohn'::text); gewichte := gewichte || (0.6 + (w->>'ehre')::numeric); end if;
-  v_strafe := (select x from unnest(nvs) x where herrscher_gunst_wert(x, p_reich) <= 25 and not exists (select 1 from herrscher_taten t where t.reich = p_reich and t.art = 'strafe' and t.text like '%' || (select name from villages where id = x) || '%' and t.at > now() - interval '4 days') order by random() limit 1);
-  if v_strafe is not null then kandidaten := array_append(kandidaten, 'strafe'::text); gewichte := gewichte || (0.5 + 1.5 * (w->>'misstrauen')::numeric); end if;
-  if array_length(nvs, 1) > 0 and not exists (select 1 from herrscher_taten t where t.reich = p_reich and t.art like 'edikt%' and t.at > now() - interval '6 days') then
-    kandidaten := array_append(kandidaten, 'edikt_gut'::text); gewichte := gewichte || (0.6 * (w->>'ehre')::numeric);
-    kandidaten := array_append(kandidaten, 'edikt_steuer'::text); gewichte := gewichte || (0.6 * (w->>'gier')::numeric);
+  -- Kleine Dörfer interessieren einen Herrscher kaum: Er meldet sich nur bei Dörfern, die ihm auffallen, und höchstens alle 14 Tage
+  v_ziel := (select x from unnest(nvs) x where herrscher_kontakt_frei(x) and (herrscher_bedeutung(x, p_reich)->>'wert')::int >= 20
+              and not exists (select 1 from herrscher_anliegen h where h.village_id = x and h.status = 'offen') order by random() limit 1);
+  if v_ziel is not null then kandidaten := array_append(kandidaten, 'forderung'::text); gewichte := gewichte || (0.3 + 0.7 * (w->>'gier')::numeric + case when im_krieg then 0.5 else 0 end); end if;
+  v_lohn := (select x from unnest(nvs) x where herrscher_kontakt_frei(x) and (herrscher_bedeutung(x, p_reich)->>'wert')::int >= 20
+              and ((herrscher_bedeutung(x, p_reich)->>'kriegshilfe')::int >= 2 or herrscher_gunst_wert(x, p_reich) >= 75) order by random() limit 1);
+  if v_lohn is not null then kandidaten := array_append(kandidaten, 'lohn'::text); gewichte := gewichte || (0.8 + (w->>'ehre')::numeric); end if;
+  v_strafe := (select x from unnest(nvs) x where herrscher_kontakt_frei(x) and herrscher_gunst_wert(x, p_reich) <= 25 order by random() limit 1);
+  if v_strafe is not null then kandidaten := array_append(kandidaten, 'strafe'::text); gewichte := gewichte || (0.4 + (w->>'misstrauen')::numeric); end if;
+  -- Wer dem Herrscher einen Ort genommen hat, hört von ihm – das hat Vorrang
+  v_drohort := (select o.id from welt_orte o where o.reich = p_reich and o.herr is not null and o.erobert > now() - interval '21 days'
+                  and coalesce((select reich from welt_orte where id = heim_ort(o.herr)), '') <> p_reich
+                  and not exists (select 1 from herrscher_anliegen h where h.ort = o.id and h.art = 'drohung' and h.at > now() - interval '7 days') order by o.erobert desc limit 1);
+  if v_drohort is not null then kandidaten := array_append(kandidaten, 'drohung'::text); gewichte := gewichte || (2 + (w->>'misstrauen')::numeric); end if;
+  -- Edikte betreffen das ganze Reich still (nur in der Dorfchronik), höchstens alle 10 Tage
+  if array_length(nvs, 1) > 0 and not exists (select 1 from herrscher_taten t where t.reich = p_reich and t.art like 'edikt%' and t.at > now() - interval '10 days') then
+    kandidaten := array_append(kandidaten, 'edikt_gut'::text); gewichte := gewichte || (0.4 * (w->>'ehre')::numeric);
+    kandidaten := array_append(kandidaten, 'edikt_steuer'::text); gewichte := gewichte || (0.4 * (w->>'gier')::numeric);
   end if;
   -- Bündnis: mit einem Reich, das denselben Rivalen hat (oder für offene Straßen), höchstens zwei Bündnisse
   partner := (select r2.id from welt_reiche r2 where r2.id not in (p_reich, 'frei') and r2.aufgeloest is null and r2.sitz is not null
@@ -231,15 +286,18 @@ begin
   wahl := coalesce(wahl, kandidaten[1]);
 
   if wahl = 'forderung' then perform herrscher_forderung(p_reich, v_ziel, w);
+  elsif wahl = 'drohung' then perform herrscher_drohung(p_reich, v_drohort, w);
   elsif wahl = 'lohn' then
-    perform eco_add(v_lohn, '{"waren": 4, "nahrung": 6}');
-    txt := herrscher_bote(p_reich) || ' ' || hn || ' dankt ' || (select name from villages where id = v_lohn) || ' für seine Treue und schickt Tuch, Salz und ein Fass Wein.';
+    perform eco_add(v_lohn, '{"waren": 4, "nahrung": 6}'); perform herrscher_kontakt_setzen(v_lohn);
+    txt := herrscher_bote(p_reich) || ' ' || hn || ' hat von ' || (select name from villages where id = v_lohn) || ' gehört' ||
+      case when (herrscher_bedeutung(v_lohn, p_reich)->>'kriegshilfe')::int >= 2 then ' – von euren Leuten in den Schlachten des Krieges' else ' – ein Dorf, das treu zum Reich steht' end ||
+      '. Zum Dank kommen Tuch, Salz und ein Fass Wein.';
     perform eco_log(v_lohn, 'gut', txt);
     perform ansehen_add(x, 3, 'Dank von ' || hn) from herrscher_empfaenger(v_lohn) x;
     perform hinweis_neu(x, 'info', 'Dank von ' || hn, txt || ' (+4 Waren, +6 Vorräte, +3 Ansehen)', jsonb_build_object('herrscher_lohn', v_lohn, 'at', now())) from herrscher_empfaenger(v_lohn) x;
     perform herrscher_tat(p_reich, 'lohn', txt);
   elsif wahl = 'strafe' then
-    perform eco_add(v_strafe, '{"waren": -3, "nahrung": -5, "stimmung": -2}');
+    perform eco_add(v_strafe, '{"waren": -3, "nahrung": -5, "stimmung": -2}'); perform herrscher_kontakt_setzen(v_strafe);
     perform herrscher_gunst_add(v_strafe, p_reich, 6);
     txt := 'Steuereintreiber von ' || hn || ' kommen mit Spießen nach ' || (select name from villages where id = v_strafe) || ' und nehmen, was sie finden. „Wer dem Reich nicht gibt, dem nimmt das Reich.“';
     perform eco_log(v_strafe, 'krise', txt);
@@ -283,7 +341,7 @@ begin
   for r in select * from welt_reiche where aufgeloest is null and id <> 'frei' and coalesce(herkunft, 'alt') <> 'spieler' and sitz is not null loop
     select * into st from herrscher_stand where reich = r.id;
     if st.reich is null then
-      insert into herrscher_stand (reich, name, naechste_tat) values (r.id, r.herrscher, now() + make_interval(mins => (60 + floor(random() * 720))::int)); continue;
+      insert into herrscher_stand (reich, name, naechste_tat) values (r.id, r.herrscher, now() + make_interval(mins => (720 + floor(random() * 2880))::int)); continue;
     end if;
     if st.name is distinct from r.herrscher then update herrscher_stand set name = r.herrscher where reich = r.id; end if;
     continue when st.naechste_tat > now();
@@ -293,7 +351,7 @@ begin
     end;
     w := herrscher_wesen(r.id);
     update herrscher_stand set letzte_tat = now(), letzte_art = gem,
-      naechste_tat = now() + make_interval(mins => round((16 + 24 * (w->>'vorsicht')::numeric + random() * 12) * 60)::int) where reich = r.id;
+      naechste_tat = now() + make_interval(mins => round((40 + 40 * (w->>'vorsicht')::numeric + random() * 24) * 60)::int) where reich = r.id;
     n := n + 1;
   end loop;
   return n;
@@ -315,8 +373,9 @@ patch('kriege_pruefen()', [
    "  begin perform story_tick(); exception when others then perform tick_fehler_merken('story_tick', sqlerrm); end;\n"
    "  begin perform herrscher_tick(); exception when others then perform tick_fehler_merken('herrscher_tick', sqlerrm); end;"),
 ])
-A(r'''insert into spiel_updates (titel, text) select 'Herrscher entscheiden selbst', 'Könige, Grafen und Räte haben jetzt ein eigenes Wesen und treffen etwa einmal am Tag eine Entscheidung: Sie fordern Abgaben, danken für Treue, strafen Verweigerer, erlassen Edikte, schließen Bündnisse – und manchmal beginnen sie einen Krieg. Forderungen an dein Dorf beantwortest du über die Glocke oder im Tagebuch. Wie dein Herrscher tickt, steht unter Diplomatie → Reiche.'
+A(r'''insert into spiel_updates (titel, text) select 'Herrscher entscheiden selbst', 'Könige, Grafen und Räte haben jetzt ein eigenes Wesen und entscheiden alle paar Tage selbst: Bündnisse, Rivalitäten, Edikte, Krieg und Frieden. Um kleine Dörfer kümmern sie sich kaum – melden sie sich doch einmal bei dir, dann weil du ihrem Reich im Krieg hilfst, weil dein Dorf aufstrebt oder weil du ihnen einen Ort genommen hast. Antworten kannst du über die Glocke oder im Tagebuch. Wie dein Herrscher tickt, steht unter Diplomatie → Reiche.'
 where not exists (select 1 from spiel_updates where titel = 'Herrscher entscheiden selbst');
+update spiel_updates set text = 'Könige, Grafen und Räte haben jetzt ein eigenes Wesen und entscheiden alle paar Tage selbst: Bündnisse, Rivalitäten, Edikte, Krieg und Frieden. Um kleine Dörfer kümmern sie sich kaum – melden sie sich doch einmal bei dir, dann weil du ihrem Reich im Krieg hilfst, weil dein Dorf aufstrebt oder weil du ihnen einen Ort genommen hast. Antworten kannst du über die Glocke oder im Tagebuch.' where titel = 'Herrscher entscheiden selbst';
 insert into spiel_updates (titel, text) select 'Kapitel 5 der Dorfchronik', 'Für Dorfmeister, die Kapitel 4 abgeschlossen haben: „Der Sprung im Ring“. Eine Schreiberin aus der Kanzlei bittet heimlich um Hilfe – und was du findest, passt zur Hauptgeschichte. Nebendörfer gibt es jetzt alle 80 Ruhm.'
 where not exists (select 1 from spiel_updates where titel = 'Kapitel 5 der Dorfchronik');''')
 OUT.write_text('-- 109: KI-Herrscher (erzeugt von tools/m109.py)\n' + '\n'.join(_p))
