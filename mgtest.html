@@ -1,0 +1,7 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css?v=46"></head><body style="background:#3a3a30">
+<script type="module">
+import { playMinigame } from './game/minigames.js?v=4';
+const q = new URLSearchParams(location.search);
+window.__erg = null;
+playMinigame(q.get('t'), { schwer: +(q.get('s') || 2), titel: q.get('titel') || undefined, text: q.get('text') || undefined }).then((ok) => { window.__erg = ok; });
+</script></body></html>

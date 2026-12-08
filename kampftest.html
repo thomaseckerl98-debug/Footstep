@@ -1,0 +1,16 @@
+<!doctype html><html><head><link rel="stylesheet" href="style.css"></head><body>
+<script type="module">
+import { playBattle } from './game/horde.js';
+import { planFromLook } from './game/chars.js?v=4';
+import { setMood } from './game/core.js?v=1'; setMood('mittag','sommer');
+const p = new URLSearchParams(location.search);
+window.__log = [];
+window.addEventListener('error', (e) => __log.push('ERR ' + e.message + ' @' + (e.error && e.error.stack)));
+let dbg;
+const res = playBattle({ titel: 'T', dauer: +p.get('d') || 720, schwer: +p.get('s') || 2, gegner: p.get('g') || 'banditen', ort: 'wald', modus: p.get('m') || undefined,
+  helfer: [], heroPlan: planFromLook(undefined,'T'), autostart: true, speedup: +p.get('x') || 6,
+  autopilot: ({ P, t }) => [Math.cos(t * 0.7), p.get('m') === 'marsch' ? 0.2 : Math.sin(t * 0.5)].map((v, i) => p.get('m') === 'marsch' && i === 0 ? 1 : v),
+  debug: (d) => { dbg = d; } });
+setInterval(() => { if (!dbg) return; dbg.P.hp = 9999; const b = document.querySelector('.hb-modal:not([hidden]) button, .hb-modal:not([hidden]) .hb-karte'); if (b) b.click(); window.__t = dbg.t; window.__n = dbg.enemies.length; }, 100);
+res.then((r) => { window.__done = r; });
+</script></body></html>

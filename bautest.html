@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#3c4a30">
+<canvas id="c" width="2000" height="1500"></canvas>
+<script type="module">
+import { renderWorld, buildingSprite, PLOTS, setMood } from './game/world.js?v=6';
+import './game/buildings.js?v=4';
+import { NEU } from './game/gebaeude_neu.js?v=1';
+const p = new URLSearchParams(location.search);
+const time = p.get('t') || 'mittag', season = p.get('s') || 'sommer';
+window.__err = [];
+try {
+  const res = renderWorld(time, season, p.get('land') || undefined);
+  setMood(time, season);
+  const ids = (p.get('ids') || Object.keys(NEU).join(',')).split(',');
+  const c = document.getElementById('c'), x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  const plot = PLOTS.find((q) => q.s >= 0.95) || PLOTS[0];
+  const cols = +(p.get('cols') || 6), cw = +(p.get('cw') || 250), ch = +(p.get('ch') || 230);
+  ids.forEach((id, n) => {
+    try {
+      const sp = buildingSprite(id, { ...plot, shadow: 0 }, res.pal);
+      const img = new ImageData(sp.data, sp.w, sp.h);
+      const cv = new OffscreenCanvas(sp.w, sp.h); cv.getContext('2d').putImageData(img, 0, 0);
+      const gx = (n % cols) * cw, gy = Math.floor(n / cols) * ch;
+      const sc = +(p.get('sc') || 1.25);
+      x.drawImage(cv, gx + (cw - sp.w * sc) / 2, gy + ch - 30 - sp.h * sc, sp.w * sc, sp.h * sc);
+      x.fillStyle = '#fff'; x.font = '13px sans-serif'; x.fillText(NEU[id]?.name || id, gx + 6, gy + ch - 10);
+    } catch (e) { window.__err.push(id + ': ' + e.message); }
+  });
+} catch (e) { window.__err.push('init: ' + e.stack); }
+window.__done = true;
+</script></body></html>

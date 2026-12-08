@@ -1,13 +1,12 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene, realMood } from './game/scene.js?v=28';
+import { Scene } from './game/scene.js?v=28';
 import { openCreator } from './game/creator.js?v=6';
 import { buildTalk } from './game/dialog.js?v=8';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, oddsWord } from './game/rules.js?v=1';
 import { planFromLook, portraitSprite, RACES, PW, PH } from './game/chars.js?v=5';
 import { gearFromInventory } from './game/hero.js?v=2';
-import { landFor, LAND_IDS, LAND_NAMES } from './game/lands.js?v=2';
-import { POSES, POSE_NAMES } from './game/hero.js?v=2';
+import { landFor } from './game/lands.js?v=2';
 import { setMood } from './game/core.js?v=1';
 import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=6';
 import { drawIcon } from './game/icons.js?v=6';
@@ -680,19 +679,10 @@ function renderDorfUebersicht(body) {
   const cl = document.createElement('ul'); cl.className = 'journal'; body.append(cl);
   (D.chronik || []).forEach((e, i) => { const li = document.createElement('li'); li.innerHTML = `<span class="small muted">${esc(agoText(e.at))}</span><br><span class="small">${esc(e.text)}</span>`; if (i >= 5) li.hidden = true; cl.append(li); });
   if ((D.chronik || []).length > 5) { const mb = btn('Ältere Einträge zeigen', false, () => { cl.querySelectorAll('li[hidden]').forEach((li) => { li.hidden = false; }); mb.remove(); }); body.append(row(mb)); }
-  // Ansicht und Testwerkzeuge
-  const det = document.createElement('details'); det.className = 'kat'; const sum = document.createElement('summary'); sum.textContent = 'Ansicht und Testwerkzeuge'; det.append(sum); body.append(det);
-  det.append(h3('Ansicht'));
+  // Ansicht: Ausschnitt und Namen (Tageszeit, Jahreszeit und Wetter laufen immer echt mit)
+  const det = document.createElement('details'); det.className = 'kat'; const sum = document.createElement('summary'); sum.textContent = 'Ansicht'; det.append(sum); body.append(det);
   det.append(row(...[['dorf', 'Dorf'], ['grossdorf', 'Großes Dorf'], ['stadt', 'Stadt']].map(([z, n]) => btn(n, scene.zoom === z, () => { scene.setZoom(z); renderPanel('dorf'); })),
     btn(scene.showNames ? 'Namen ausblenden' : 'Namen anzeigen', scene.showNames, () => { scene.toggleNames(); renderPanel('dorf'); })));
-  det.append(h3('Tageszeit'));
-  det.append(row(btn('Echtzeit', scene.auto, () => { const m = realMood(); scene.setMood(m.time, m.season, true); renderPanel('dorf'); }),
-    ...Object.entries(TIME_NAMES).map(([k, n]) => btn(n, !scene.auto && scene.mood.time === k, () => { scene.setMood(k, scene.mood.season); renderPanel('dorf'); }))));
-  det.append(h3('Jahreszeit (nur Ansicht)'));
-  det.append(row(...Object.entries(SEASON_NAMES).map(([k, n]) => btn(n, scene.mood.season === k, () => { scene.setMood(scene.mood.time, k); renderPanel('dorf'); }))));
-  det.append(h3('Wetter'));
-  det.append(row(btn('Automatisch', !scene.weather.forced, () => { scene.setWeather('auto'); renderPanel('dorf'); }),
-    ...Object.entries(WEATHER_NAMES).map(([k, n]) => btn(n, scene.weather.forced && scene.weather.target === k, () => { scene.setWeather(k); renderPanel('dorf'); }))));
 }
 // Gebäude in Worten: Stufe, wer dort arbeitet, was es bewirkt
 function buildingInfo(s) {
@@ -2174,11 +2164,12 @@ function renderQuests(body) {
         const z = zettel('geschichte' + (q.offen ? '' : ' gesperrt'), ROT[(k + 5) % ROT.length]);
         z.innerHTML = `<div class="auf-kopf"><span class="q-slot">Geschichte</span></div><b class="auf-titel">${esc(q.titel)}</b><p class="small auf-kurz">${esc(q.beschreibung)}</p>`;
         if (!q.offen) { z.append(p(q.hinweis ? `Du weißt noch zu wenig darüber. Vielleicht erzählen dir ${q.hinweis} mehr.` : 'Du weißt noch zu wenig darüber.', 'muted small')); g2.append(z); return; }
+        if (q.erledigt) { z.append(p('Diese Geschichte hast du schon erlebt.', 'muted small')); g2.append(z); return; }
         if (list.laufend) z.append(p('Erst die laufende Reise beenden.', 'muted small'));
         if (!list.laufend) {
           const open = btn('Ansehen', false, () => {
             open.remove(); z.classList.add('aufgeklappt'); const pk = companionPicker(list.begleiter); const msg = p('', 'small error');
-            z.append(pk.el, row(btn(q.erledigt ? 'Nochmal erleben (Testphase)' : 'Aufbrechen', true, async () => {
+            z.append(pk.el, row(btn('Aufbrechen', true, async () => {
               if (!(await aufbruchOk(q.id, q.titel))) return;
               const { data: r, error: e } = await db.rpc('quest_start', { p_quest: q.id, p_begleiter: [...pk.chosen] });
               if (e) { msg.textContent = e.message; return; } if (!r.ok) { msg.textContent = r.grund; return; }
@@ -2311,6 +2302,7 @@ function renderAdventures(body) {
       const card = document.createElement('div'); card.className = 'adv';
       card.innerHTML = `<b>${esc(q.titel)}</b><br><span class="small">${esc(q.beschreibung)}</span>`;
       if (!q.offen) { card.append(p(q.hinweis ? `Du weißt noch zu wenig darüber. Vielleicht erzählen dir ${q.hinweis} mehr.` : 'Du weißt noch zu wenig darüber.', 'muted small')); wrap.append(card); continue; }
+      if (q.erledigt) { card.append(p('Diese Geschichte hast du schon erlebt.', 'muted small')); wrap.append(card); continue; }
       const pick = document.createElement('div'); pick.className = 'pick';
       pick.append(p('Wer kommt mit? (höchstens zwei – passende Berufe helfen bei Proben)', 'muted small'));
       const chosen = new Set();
@@ -2322,7 +2314,7 @@ function renderAdventures(body) {
         l.append(cb, t); pick.append(l);
       }
       const msg = p('', 'small error');
-      pick.append(row(btn(q.erledigt ? 'Nochmal erleben (Testphase)' : 'Aufbrechen', true, async () => {
+      pick.append(row(btn('Aufbrechen', true, async () => {
         const { data: r, error: e } = await db.rpc('quest_start', { p_quest: q.id, p_begleiter: [...chosen] });
         if (e) { msg.textContent = e.message; return; }
         if (!r.ok) { msg.textContent = r.grund; return; }
@@ -3241,15 +3233,6 @@ async function startGame() {
   village = Array.isArray(data) ? data[0] : data;
   $('who').textContent = village ? `Angemeldet als ${village.character_name}` : '';
   if (village) scene.setLand(landFor(village));
-  // Vorschau im Zahnrad-Menü: andere Gegenden und Haltungen nur ansehen (wird nicht gespeichert)
-  { const own = village ? landFor(village) : 'hochtal', ls = $('land-preview'), ps = $('pose-preview');
-    if (ls && !ls.options.length) {
-      ls.innerHTML = LAND_IDS.map((id) => `<option value="${id}">${esc(LAND_NAMES[id])}${id === own ? ' (dein Dorf)' : ''}</option>`).join('');
-      ls.onchange = () => scene.setLand(ls.value, false);
-      ps.innerHTML = `<option value="">Wechselt täglich</option>` + POSES.map((p) => `<option value="${p}">${esc(POSE_NAMES[p])}</option>`).join('');
-      ps.onchange = () => scene.setPose(ps.value || null);
-    }
-    if (ls) ls.value = own; }
 }
 function stopGame() { $('game').hidden = true; $('auth-screen').hidden = false; $('password').value = ''; setPwVisible($('pw-toggle'), false); $('gear-menu').hidden = true; }
 db.auth.onAuthStateChange((ev, session) => {
