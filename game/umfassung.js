@@ -1,6 +1,6 @@
 // Palisade und Steinmauer rund ums Dorf: ein Ring um alle Bauplätze, mit Toren dort, wo Wege hinausführen.
 // Hinterer Teil wird vor den Gebäuden gezeichnet, vorderer danach – so steht die Mauer räumlich richtig.
-import { PLOTS, ROADS, PLAZA, depthScale, W, H } from './world.js?v=7';
+import { PLOTS, ROADS, PLAZA, depthScale, W, H } from './world.js?v=8';
 
 function huelle(pts) {
   pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);

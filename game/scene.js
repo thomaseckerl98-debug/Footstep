@@ -1,15 +1,15 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
-import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY } from './world.js?v=7';
-import { Nature } from './nature.js?v=4';
-import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=5';
-import { heroSprite, HERO_W, HERO_H, poseOfDay } from './hero.js?v=2';
+import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY } from './world.js?v=8';
+import { Nature } from './nature.js?v=5';
+import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=6';
+import { heroSprite, HERO_W, HERO_H, poseOfDay } from './hero.js?v=3';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=15';
-import './buildings.js?v=6'; // meldet die zusätzlichen Bausätze an
-import './gebaeude_neu.js?v=2'; // die 50 Gebäude aus Migration 077
+import { Village, fieldSprite } from './life.js?v=16';
+import './buildings.js?v=7'; // meldet die zusätzlichen Bausätze an
+import './gebaeude_neu.js?v=3'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=1';
 import { drawExtra, drawScaffold } from './extras.js?v=2';
-import { zeichneUmfassung } from './umfassung.js?v=3';
+import { zeichneUmfassung } from './umfassung.js?v=4';
 import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=3';
 
 const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 } };
@@ -66,7 +66,7 @@ export class Scene {
     { let l0 = 'hochtal'; try { l0 = localStorage.getItem('mossheart_land') || l0; } catch { /* */ } this.land = LAND_IDS.includes(l0) ? l0 : 'hochtal'; setLand(this.land); }
     this.village = new Village(); this.nature = new Nature(); this.showNames = false; this.residentsSet = false; this.selection = null; this.camTarget = null;
     this.build();
-    this.worker = new Worker(new URL('./worker.js?v=2', import.meta.url), { type: 'module' });
+    this.worker = new Worker(new URL('./worker.js?v=3', import.meta.url), { type: 'module' });
     this.worker.onmessage = (e) => this.onWorld(e.data);
     this.loadMood(this.mood.time, this.mood.season);
     window.addEventListener('resize', () => this.applyCamera(true));
@@ -209,10 +209,14 @@ export class Scene {
       if (wallBau && wallBau.gebaeude !== this.mauer) zeichneUmfassung(c, wallBau.gebaeude, null, 0.08 + 0.92 * Math.max(0, Math.min(1, wallBau.fortschritt || 0)), y0, y1);
     };
     const flach = order.filter((s) => s.type === 'feld' && !s.isBau), stehend = order.filter((s) => !(s.type === 'feld' && !s.isBau));
-    const tiefe = [...stehend.map((s) => ({ y: tiefeVon(s), s })), { y: PLAZA.y + 4 * depthScale(PLAZA.y), brett: true }].sort((a, b) => a.y - b.y);
+    // Reihenfolge nach der echten Bodenlinie (Langhäuser reichen schräg nach hinten), Brett nach seinem Fußpunkt einsortiert
+    const brettY = PLAZA.y + 4 * depthScale(PLAZA.y), reihe = nachBoden(stehend);
+    const tiefe = []; let brettDrin = false;
+    for (const s2 of reihe) { if (!brettDrin && tiefeVon(s2) > brettY) { tiefe.push({ y: brettY, brett: true }); brettDrin = true; } tiefe.push({ y: tiefeVon(s2), s: s2 }); }
+    if (!brettDrin) tiefe.push({ y: brettY, brett: true });
     let yv = -Infinity;
     for (const it of [...flach.map((s) => ({ s, flach: true })), ...tiefe]) {
-      if (!it.flach) { mauern(yv, it.y); yv = it.y; }
+      if (!it.flach && it.y > yv) { mauern(yv, it.y); yv = it.y; }
       if (it.brett) { this.brett = zeichneBrett(c); continue; }
       const s = it.s;
       const tmp = document.createElement('canvas'); tmp.width = s.w; tmp.height = s.h;
@@ -680,6 +684,42 @@ export class Scene {
 
 // Schwarzes Brett am Dorfplatz (klickbar: Neuigkeiten oder Quests)
 // Tiefe eines Gebäudes = Standort seines Bauplatzes auf dem Boden (nicht die Bildunterkante – die hängt von Schatten und Form ab)
+// Bodenlinie eines Gebäudes an Spalte x (vorderste Fußlinie aller Baukörper), null wenn dort kein Grundriss liegt
+function boden(s, x) {
+  let best = null;
+  for (const f of s.fuss || []) {
+    let y = null;
+    if (x >= f.x - f.W2 && x <= f.x + f.W2) y = f.y;
+    else if (x > f.x + f.W2 && x <= f.x + f.W2 + f.depth) y = f.y - (x - f.x - f.W2) * f.dd;
+    if (y != null && (best == null || y > best)) best = y;
+  }
+  if (best == null && !(s.fuss && s.fuss.length)) { const p = PLOTS.find((q) => q.id === s.plotId); if (p && x >= s.x + s.w * 0.15 && x <= s.x + s.w * 0.85) best = p.y; }
+  return best;
+}
+// >0: a steht vor b (später zeichnen), <0: b vor a, 0: berühren sich nicht / unklar
+function vorne(a, b) {
+  const x0 = Math.max(a.x, b.x), x1 = Math.min(a.x + a.w, b.x + b.w);
+  if (x1 - x0 < 2 || a.y >= b.y + b.h || b.y >= a.y + a.h) return 0;
+  const d = [];
+  for (let x = x0; x < x1; x++) { const ya = boden(a, x), yb = boden(b, x); if (ya != null && yb != null) d.push(ya - yb); }
+  if (d.length < 2) return 0;
+  d.sort((p, q) => p - q); const m = d[d.length >> 1];
+  return Math.abs(m) < 1 ? 0 : m;
+}
+// Zeichenreihenfolge: wer an gemeinsamen Spalten weiter unten fußt, kommt später; sonst nach Bauplatz-Tiefe
+function nachBoden(list) {
+  const n = list.length, vor = list.map(() => new Set()), grad = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const v = vorne(list[i], list[j]); if (v > 0) { vor[j].add(i); } else if (v < 0) { vor[i].add(j); } }
+  for (let i = 0; i < n; i++) for (const j of vor[i]) grad[j]++;
+  const out = [], fertig = new Array(n).fill(false);
+  while (out.length < n) {
+    let k = -1;
+    for (let i = 0; i < n; i++) if (!fertig[i] && grad[i] === 0 && (k < 0 || tiefeVon(list[i]) < tiefeVon(list[k]))) k = i;
+    if (k < 0) for (let i = 0; i < n; i++) if (!fertig[i] && (k < 0 || tiefeVon(list[i]) < tiefeVon(list[k]))) k = i; // Kreis: nach Tiefe auflösen
+    fertig[k] = true; out.push(list[k]); for (const j of vor[k]) grad[j]--;
+  }
+  return out;
+}
 function tiefeVon(s) { const p = PLOTS.find((q) => q.id === s.plotId); return p ? p.y : s.y + s.h; }
 function zeichneBrett(c) {
   const s = depthScale(PLAZA.y), x0 = Math.round(PLAZA.x + 44 * s), y1 = Math.round(PLAZA.y + 4 * s);

@@ -280,6 +280,8 @@ export const BUILDINGS = {
 };
 export const EXTRA_DRAW = {};   // weitere Bausätze (game/buildings.js) melden sich hier an
 export const KIT_COLORS = [];   // Zusatzfarben dieser Bausätze (werden pro Stimmung beleuchtet)
+// Grundrisse der zuletzt gezeichneten Gebäude (für die Zeichenreihenfolge): Front x±W2 auf y, Seitenwand bis x+W2+depth, steigt um dd je Pixel
+let FUSS = null;
 export function boxBuilding(L, x, y, c) {
   // c: s, wallH, roofH, front (half width), depth, wallFront(i,k), wallSide(i,k), roof(xx,yy,n,i), shadow, moss
   const { s, shadow = 0, moss = false } = c, snow = S().groundSnow;
@@ -288,6 +290,7 @@ export function boxBuilding(L, x, y, c) {
   const LT = (h, n, b = 2) => lit(hex(h), n[0], n[1], n[2], b, ls);
   const W2 = Math.round(c.front * s), wallH = Math.round(c.wallH * s), roofH = Math.round(c.roofH * s), depth = Math.round(c.depth * s), dd = 0.42;
   const FRONT = [-0.3, 0, 0.9], SIDE = [0.9, 0, 0.4];
+  if (FUSS) FUSS.push({ x, y, W2, depth, dd });
   // Fundament / Grundstück
   for (let yy = -3; yy <= 5; yy++) for (let xx = -W2 - 6; xx <= W2 + depth + 6; xx++) { if ((xx / (W2 + depth / 2 + 6)) ** 2 + (yy / 5) ** 2 > 1) continue; P(x + xx + depth * 0.3, y + yy - Math.max(0, xx - W2) * dd * 0.6, flat(hex(snow ? '#d4dae4' : '#7d6a50'), 0.7)); }
   for (let i = -W2 - 2; i <= W2 + depth; i++) for (let k = 0; k < 3; k++) P(x + i, y - k + (i > W2 ? Math.round((i - W2) * -dd) : 0), LT(c.base || '#7a7d86', [0, -0.3, 0.8]));
@@ -371,12 +374,13 @@ export function drawBuilding(L, type, x, y, opts = {}) {
 export function buildingSprite(type, plot, pal) {
   const s = plot.s, w = Math.round(170 * s), h = Math.round(175 * s);
   const sp = new Sprite(w, h, plot.x - Math.round(70 * s), plot.y - Math.round(155 * s));
-  const info = drawBuilding(sp, type, plot.x, plot.y, { s, shadow: T().body === 'sun' ? plot.shadow : 0, moss: plot.shadow ? true : false });
+  FUSS = [];
+  let info; try { info = drawBuilding(sp, type, plot.x, plot.y, { s, shadow: T().body === 'sun' ? plot.shadow : 0, moss: plot.shadow ? true : false }); } finally { var fuss = FUSS; FUSS = null; }
   // auf genutzten Bereich zuschneiden
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (sp.a[y * w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   const kit = KIT_COLORS.flatMap((hx) => [lit(hex(hx), 0.4, -0.5, 0.6, 3), lit(hex(hx), -0.4, 0, 0.8, 3), lit(hex(hx), 0.9, -0.3, 0.4, 3)]);
   const cw = x1 - x0 + 1, ch = y1 - y0 + 1, full = quantize(sp, kit.length ? pal.concat(kit) : pal), data = new Uint8ClampedArray(cw * ch * 4);
   for (let y = 0; y < ch; y++) data.set(full.subarray(((y0 + y) * w + x0) * 4, ((y0 + y) * w + x1 + 1) * 4), y * cw * 4);
-  return { type, plotId: plot.id, x: sp.ox + x0, y: sp.oy + y0, w: cw, h: ch, data, info };
+  return { type, plotId: plot.id, x: sp.ox + x0, y: sp.oy + y0, w: cw, h: ch, data, info, fuss };
 }
