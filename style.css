@@ -749,7 +749,7 @@ body.unterwegs #besch-banner, body.im-dialog #besch-banner { display: none; }
 .sch-aufgabe > .px-btn { grid-row: 1 / span 2; grid-column: 2; }
 .sch-aufgabe.erledigt { opacity: .65; }
 .sch-schritt { border: 1px solid #5a4428; padding: 6px 8px; margin: 6px 0; display: grid; gap: 3px; }
-@media (max-width: 640px) { .sch-seiten, .sch-faktoren { grid-template-columns: 1fr; } #schlacht-banner { top: 58px; font-size: .9rem; } }
+@media (max-width: 640px) { .sch-seiten, .sch-faktoren { gap: 8px; font-size: 13px; } #schlacht-banner { top: 58px; font-size: .9rem; } }
 /* Schwerpunkt-Wahl vor dem Kampf */
 .hb-sw { margin: 6px 0 4px; }
 .hb-swrow { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
@@ -1286,3 +1286,5 @@ b.neg { color: #ff8a6a; }
 .sch-reise h3 { margin-top: 0; }
 .sch-auto { display: flex; align-items: center; gap: 7px; margin: 6px 0 2px; font-weight: 600; cursor: pointer; color: #2e2014; opacity: 1; }
 .sch-auto input { width: 17px; height: 17px; accent-color: #e0b040; }
+
+.sch-faktoren .sch-fkopf { display: block; color: #3a2a1a; font-weight: 700; margin-bottom: 2px; }

@@ -744,7 +744,7 @@ async function schlachtCheck() {
   if (!meine) { b?.remove(); } else {
     if (!b) { b = document.createElement('div'); b.id = 'schlacht-banner'; b.className = 'ui'; document.body.append(b); }
     const wo = meine.ort_name ? ` – ${meine.ort_name}` : '';
-    const txt = meine.status === 'angekuendigt' ? `${schArt(meine)}: ${meine.a_name} gegen ${meine.v_name}` : meine.status === 'vorbereitung' ? `${schArt(meine)}${wo}! Noch ${restText(meine.prep_bis)} Vorbereitung${meine.hier || meine.unterwegs_hin ? '' : meine.auto ? ' · du gehst ' + clock(meine.los_um) + ' von selbst los' : meine.los_um ? ' · Aufbruch bis ' + clock(meine.los_um) : ''}` : meine.mein_kampf == null ? 'Der Kampf beginnt – du wirst gebraucht!' : 'Der Kampf läuft – warte auf die anderen';
+    const txt = meine.status === 'angekuendigt' ? `${schArt(meine)}: ${schGegen(meine)}` : meine.status === 'vorbereitung' ? `${schArt(meine)}${wo}! Noch ${restText(meine.prep_bis)} Vorbereitung${meine.hier || meine.unterwegs_hin ? '' : meine.auto ? ' · du gehst ' + clock(meine.los_um) + ' von selbst los' : meine.los_um ? ' · Aufbruch bis ' + clock(meine.los_um) : ''}` : meine.mein_kampf == null ? 'Der Kampf beginnt – du wirst gebraucht!' : 'Der Kampf läuft – warte auf die anderen';
     b.innerHTML = `<span>⚔ ${esc(txt)}</span>`; b.onclick = () => showSchlacht(meine.id);
   }
   // Beim Login öffnet sich nichts von selbst – laufende Kämpfe stehen im Postfach-Fenster
@@ -757,13 +757,16 @@ async function schlachtCheck() {
     if (x.status === 'vorbei' && x.meine && !schlachtGezeigt.has('e' + x.id)) { schlachtGezeigt.add('e' + x.id); if (!sessionStorage.getItem('sch_e' + x.id)) { sessionStorage.setItem('sch_e' + x.id, '1'); showSchlacht(x.id); } }
   }
 }
+// Links steht immer die eigene Seite (Unbeteiligte: die Verteidiger), rechts die Gegenseite
+const schLinks = (sc) => (sc.seite === 'A' ? 'A' : 'V');
+const schGegen = (sc) => (schLinks(sc) === 'A' ? `${sc.a_name} gegen ${sc.v_name}` : `${sc.v_name} gegen ${sc.a_name}`);
 async function showSchlacht(id) {
   await schlachtLaden(); const s = schlachtCache.find((x) => x.id === id); if (!s) { toast('Diesen Kampf gibt es nicht mehr.'); return; }
   document.querySelector('.sch-overlay')?.remove();
   const { ov, box, close } = amtOverlay(); ov.classList.add('sch-overlay'); box.classList.add('sch-box');
   const neu = () => { close(); setTimeout(() => showSchlacht(id), 150); schlachtCheck(); };
   const meineSeite = s.seite, wir = meineSeite === 'A' ? s.a_name : s.v_name, die = meineSeite === 'A' ? s.v_name : s.a_name;
-  box.insertAdjacentHTML('beforeend', `<span class="amt-label">${esc(schArt(s))} · ${esc(s.ort_name)}</span><h2>${esc(s.a_name)} gegen ${esc(s.v_name)}</h2>${s.grund ? `<p class="small">${esc(s.grund)}</p>` : ''}`);
+  box.insertAdjacentHTML('beforeend', `<span class="amt-label">${esc(schArt(s))} · ${esc(s.ort_name)}</span><h2>${esc(schGegen(s))}</h2>${s.grund ? `<p class="small">${esc(s.grund)}</p>` : ''}`);
   const msg = p('', 'small error');
   const rpc = async (n, a) => { msg.textContent = ''; const { data, error } = await db.rpc(n, a); if (error) { msg.textContent = error.message; return null; } if (data?.text) toast(esc(data.text), 7000); return data || true; };
   // Ergebnis
@@ -784,12 +787,13 @@ async function showSchlacht(id) {
   const liste = (titel, arr) => { const d = document.createElement('div'); d.innerHTML = `<b>${esc(titel)}</b>`; const ul = document.createElement('ul'); ul.className = 'small';
     for (const t of arr || []) { const li = document.createElement('li'); li.textContent = `${t.name}${t.herkunft && t.typ !== 'ort' ? ' aus ' + t.herkunft : ''}${t.kaempfer > 1 ? ' (' + t.kaempfer + ')' : ''}${t.abgezogen ? ' – abgezogen' : t.vor_ort === false ? ' – nicht vor Ort' : t.unterwegs ? ' – unterwegs' : ''}${t.modus === 'hinterhalt' ? ' – im Hinterhalt' : t.modus === 'geheim' ? ' – im Geheimen' : ''}`; ul.append(li); }
     if (!ul.children.length) ul.innerHTML = '<li class="muted">Noch keine Verstärkung</li>'; d.append(ul); return d; };
-  seiten.append(liste(s.v_name, kr.v), liste(s.a_name, kr.a)); box.append(seiten);
+  if (schLinks(s) === 'A') seiten.append(liste(s.a_name, kr.a), liste(s.v_name, kr.v)); else seiten.append(liste(s.v_name, kr.v), liste(s.a_name, kr.a));
+  box.append(seiten);
   if (c && meineSeite) {
     const f = (c.faktoren || []).map((x) => ({ ...x, pp: meineSeite === 'A' ? -x.pp : x.pp }));
     const plus = f.filter((x) => x.pp > 0), minus = f.filter((x) => x.pp < 0);
     const vn = document.createElement('div'); vn.className = 'sch-faktoren';
-    vn.innerHTML = `<div class="plus">${plus.map((x) => `<div>+ ${esc(x.text)}</div>`).join('') || '<div class="muted">Noch keine Vorteile</div>'}</div><div class="minus">${minus.map((x) => `<div>− ${esc(x.text)}</div>`).join('') || '<div class="muted">Keine Nachteile</div>'}</div>`;
+    vn.innerHTML = `<div class="plus"><b class="sch-fkopf">Für ${esc(wir)}</b>${plus.map((x) => `<div>+ ${esc(x.text)}</div>`).join('') || '<div class="muted">Noch keine Vorteile</div>'}</div><div class="minus"><b class="sch-fkopf">Für ${esc(die)}</b>${minus.map((x) => `<div>+ ${esc(x.text)}</div>`).join('') || '<div class="muted">Noch keine Vorteile</div>'}</div>`;
     box.append(h3('Vor- und Nachteile'), vn);
     if (s.gefahr && meineSeite === 'V' && s.art === 'belagerung') box.append(p('Lebensgefahr: Geht dieser Kampf schlecht aus, könnten Dorfbewohner sterben. Wer Kinder und Alte in Sicherheit bringt, verringert das.', 'small sch-gefahr'));
   }
@@ -971,7 +975,7 @@ async function karteKontext(o, x, y) {
     const gs = gildeCache || (await gildeStatus());
     if (gs?.gilde && ['meister', 'gildenmeister'].includes(gs.ich?.rang) && !ziel?.hier && !(gs.auftraege || []).some((a) => a.status === 'werbung'))
       out.push({ text: `${(ZEICHEN[gs.gilde.zeichen] || ZEICHEN.feder)[1]} Gildenauftrag planen`, sub: gs.gilde.name, onclick: () => { weltkarte?.schliessen?.(); gildeAuftragDialog(o); } });
-    for (const sc of (await schlachtLaden()).filter((x) => x.ort === o.id && x.status !== 'vorbei')) out.push({ text: `⚔ ${schArt(sc)}: ${sc.a_name} gegen ${sc.v_name}`, sub: sc.meine ? 'du bist dabei' : 'ansehen / beitreten', onclick: () => { weltkarte?.schliessen?.(); showSchlacht(sc.id); } });
+    for (const sc of (await schlachtLaden()).filter((x) => x.ort === o.id && x.status !== 'vorbei')) out.push({ text: `⚔ ${schArt(sc)}: ${schGegen(sc)}`, sub: sc.meine ? 'du bist dabei' : 'ansehen / beitreten', onclick: () => { weltkarte?.schliessen?.(); showSchlacht(sc.id); } });
     if (!ziel?.hier && ['dorf', 'burg', 'stadt', 'grossstadt', 'kloster'].includes(o.art) && o.id !== z?.heim && !o.herr_ich) out.push({ text: '⚔ Angriff planen', sub: 'Belagerung', onclick: () => { weltkarte?.schliessen?.(); angriffPlanen(o); } });
     if (!ziel?.hier && o.spieler && !o.spieler.ich) out.push({ text: '⚔ Zum Zweikampf fordern', onclick: () => { weltkarte?.schliessen?.(); zweikampfFordern(o); } });
     if (o.spieler && !o.spieler.ich) out.push({ text: `🎁 ${o.spieler.name} helfen`, sub: 'Vorräte, Gegenstände, Bewaffnete', onclick: () => { weltkarte?.schliessen?.(); hilfeOeffnen(o.id); } });
@@ -1427,7 +1431,7 @@ async function postfachPopup() {
   }
   for (const x of kaempfe.slice(0, 2)) {
     const r = document.createElement('button'); r.type = 'button'; r.className = 'post-kampf';
-    r.innerHTML = `<b>⚔ ${esc(schArt(x))} – ${esc(x.ort_name || '')}</b><span class="small">${esc(x.a_name)} gegen ${esc(x.v_name)} · ${x.status === 'vorbereitung' ? 'noch ' + esc(restText(x.prep_bis)) + ' Vorbereitung' : x.status === 'kampf' ? 'der Kampf läuft' : 'angekündigt'}${x.meine && !x.betroffen ? ' · du hilfst mit' : ''}</span>`;
+    r.innerHTML = `<b>⚔ ${esc(schArt(x))} – ${esc(x.ort_name || '')}</b><span class="small">${esc(schGegen(x))} · ${x.status === 'vorbereitung' ? 'noch ' + esc(restText(x.prep_bis)) + ' Vorbereitung' : x.status === 'kampf' ? 'der Kampf läuft' : 'angekündigt'}${x.meine && !x.betroffen ? ' · du hilfst mit' : ''}</span>`;
     r.onclick = () => { close(); showSchlacht(x.id); }; box.append(r);
   }
   if (d.offen) box.append(p(`${d.offen === 1 ? 'Eine Entscheidung wartet' : d.offen + ' Entscheidungen warten'} auf dich (unter „Du“).`, 'small ok'));
@@ -2110,7 +2114,7 @@ function auftragZettel(o, i, list) {
 function taubeZettel(sc, i) {
   const z = zettel('taube', ROT[(i + 4) % ROT.length]);
   z.innerHTML = `<div class="auf-kopf"><span class="q-slot">Brieftaube</span><span class="q-kampfbadge">${KAMPF()}${esc(schArt(sc))}</span></div>
-    <b class="auf-titel">${esc(sc.a_name)} gegen ${esc(sc.v_name)}</b><p class="small auf-kurz">${esc(sc.grund || '')}</p>
+    <b class="auf-titel">${esc(schGegen(sc))}</b><p class="small auf-kurz">${esc(sc.grund || '')}</p>
     <p class="muted small auf-fuss">bei ${esc(sc.ort_name || '')}${sc.meine ? ' · du bist dabei' : sc.betroffen ? ' · es geht um dein Dorf' : ' · jeder kann sich anschließen'}</p>`;
   z.append(row(btn(sc.meine ? 'Zur Schlacht' : 'Ansehen', !!sc.betroffen, () => showSchlacht(sc.id))));
   return z;
@@ -2413,7 +2417,7 @@ function renderKriege(body) {
       karte.append(p(aktiv ? `Seit ${agoText(k.beginn).replace(/^am /, '')} im Krieg · ${k.grund || 'alter Groll'}. Wer zuerst drei Schlachten gewinnt, gewinnt den Krieg – spätestens nach zwei Wochen ist Schluss.` : (k.ergebnis || 'Der Krieg ist vorbei.'), 'small'));
       if (k.schlacht) {
         const sc = k.schlacht, z = document.createElement('div'); z.className = 'kk-schlacht';
-        z.innerHTML = `<span class="small"><b>${sc.status === 'kampf' ? 'Jetzt wird gekämpft' : 'Nächste Schlacht'}:</b> ${esc(sc.a_name)} gegen ${esc(sc.v_name)} bei ${esc(sc.ort_name)}${sc.prep_bis && sc.status !== 'kampf' ? ' · gekämpft wird ' + esc(whenText(sc.prep_bis)) : ''}</span>`;
+        z.innerHTML = `<span class="small"><b>${sc.status === 'kampf' ? 'Jetzt wird gekämpft' : 'Nächste Schlacht'}:</b> ${esc(schGegen(sc))} bei ${esc(sc.ort_name)}${sc.prep_bis && sc.status !== 'kampf' ? ' · gekämpft wird ' + esc(whenText(sc.prep_bis)) : ''}</span>`;
         z.append(btn('Zur Schlacht', true, () => showSchlacht(sc.id))); karte.append(z);
       }
       // Unterstützer als Figuren hinter ihrem Herrscher
