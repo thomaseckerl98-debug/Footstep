@@ -1,15 +1,15 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
-import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY } from './world.js?v=6';
-import { Nature } from './nature.js?v=3';
-import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=4';
-import { heroSprite, HERO_W, HERO_H, poseOfDay } from './hero.js?v=1';
+import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY } from './world.js?v=7';
+import { Nature } from './nature.js?v=4';
+import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=5';
+import { heroSprite, HERO_W, HERO_H, poseOfDay } from './hero.js?v=2';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=14';
-import './buildings.js?v=5'; // meldet die zusätzlichen Bausätze an
+import { Village, fieldSprite } from './life.js?v=15';
+import './buildings.js?v=6'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=2'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=1';
 import { drawExtra, drawScaffold } from './extras.js?v=2';
-import { zeichneUmfassung } from './umfassung.js?v=1';
+import { zeichneUmfassung } from './umfassung.js?v=3';
 import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=3';
 
 const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 } };
@@ -66,7 +66,7 @@ export class Scene {
     { let l0 = 'hochtal'; try { l0 = localStorage.getItem('mossheart_land') || l0; } catch { /* */ } this.land = LAND_IDS.includes(l0) ? l0 : 'hochtal'; setLand(this.land); }
     this.village = new Village(); this.nature = new Nature(); this.showNames = false; this.residentsSet = false; this.selection = null; this.camTarget = null;
     this.build();
-    this.worker = new Worker(new URL('./worker.js?v=3', import.meta.url), { type: 'module' });
+    this.worker = new Worker(new URL('./worker.js?v=2', import.meta.url), { type: 'module' });
     this.worker.onmessage = (e) => this.onWorld(e.data);
     this.loadMood(this.mood.time, this.mood.season);
     window.addEventListener('resize', () => this.applyCamera(true));
@@ -191,7 +191,7 @@ export class Scene {
     const vst = this.ensureVorstadt();
     setMood(this.mood.time, this.mood.season);
     this.mauer = this.layout.some((l) => l[0] === 'steinmauer') ? 'steinmauer' : this.layout.some((l) => l[0] === 'palisade') ? 'palisade' : null;
-    this.sprites = this.layout.filter(([, plotId]) => plotId < 90).map(([type, plotId]) => { const plot = PLOTS.find((p) => p.id === plotId); return type === 'feld' ? fieldSprite(plot) : buildingSprite(type, plot, this.pal); }).sort((a, b) => (a.type === 'feld' ? -1 : 0) - (b.type === 'feld' ? -1 : 0) || (a.y + a.h) - (b.y + b.h));
+    this.sprites = this.layout.filter(([, plotId]) => plotId < 90).map(([type, plotId]) => { const plot = PLOTS.find((p) => p.id === plotId); return type === 'feld' ? fieldSprite(plot) : buildingSprite(type, plot, this.pal); }).sort((a, b) => (a.type === 'feld' ? -1 : 0) - (b.type === 'feld' ? -1 : 0) || tiefeVon(a) - tiefeVon(b));
     const c = this.cv.village.getContext('2d'); c.clearRect(0, 0, W, H + VH);
     this.zeichneVorstadt(c, vst);
     // Baustelle eines neuen Gebäudes: wächst mit dem Fortschritt von unten nach oben (kein echtes Gebäude, nur Bild)
@@ -201,15 +201,20 @@ export class Scene {
       try { bau = B.gebaeude === 'feld' ? fieldSprite(bplot) : buildingSprite(B.gebaeude, bplot, this.pal); bau.isBau = true; } catch { bau = null; }
     }
     this.bauSprite = bau;
-    const order = bau ? [...this.sprites, bau].sort((a, b) => (a.y + a.h) - (b.y + b.h)) : this.sprites;
+    const order = bau ? [...this.sprites, bau].sort((a, b) => tiefeVon(a) - tiefeVon(b)) : this.sprites;
     const wallBau = B && B.art === 'neu' && B.plot >= 90 ? B : null;
-    const mauern = (teil) => {
-      if (this.mauer) zeichneUmfassung(c, this.mauer, teil, 1);
-      if (wallBau && wallBau.gebaeude !== this.mauer) zeichneUmfassung(c, wallBau.gebaeude, teil, 0.08 + 0.92 * Math.max(0, Math.min(1, wallBau.fortschritt || 0)));
+    // Mauerstücke werden zwischen die Gebäude sortiert: was weiter vorne steht (größeres y am Fuß), wird später gezeichnet
+    const mauern = (y0, y1) => {
+      if (this.mauer) zeichneUmfassung(c, this.mauer, null, 1, y0, y1);
+      if (wallBau && wallBau.gebaeude !== this.mauer) zeichneUmfassung(c, wallBau.gebaeude, null, 0.08 + 0.92 * Math.max(0, Math.min(1, wallBau.fortschritt || 0)), y0, y1);
     };
-    mauern('hinten');
-    this.brett = zeichneBrett(c);
-    for (const s of order) {
+    const flach = order.filter((s) => s.type === 'feld' && !s.isBau), stehend = order.filter((s) => !(s.type === 'feld' && !s.isBau));
+    const tiefe = [...stehend.map((s) => ({ y: tiefeVon(s), s })), { y: PLAZA.y + 4 * depthScale(PLAZA.y), brett: true }].sort((a, b) => a.y - b.y);
+    let yv = -Infinity;
+    for (const it of [...flach.map((s) => ({ s, flach: true })), ...tiefe]) {
+      if (!it.flach) { mauern(yv, it.y); yv = it.y; }
+      if (it.brett) { this.brett = zeichneBrett(c); continue; }
+      const s = it.s;
       const tmp = document.createElement('canvas'); tmp.width = s.w; tmp.height = s.h;
       tmp.getContext('2d').putImageData(new ImageData(s.data, s.w, s.h), 0, 0);
       s.canvas = tmp;
@@ -225,7 +230,7 @@ export class Scene {
       for (const e of this.extras) if (e.plot === s.plotId && e.gebaeude === s.type && plot) drawExtra(c, s, plot, e.zusatz, e.status);
       if (B && B.art === 'ausbau' && B.plot === s.plotId && plot) drawScaffold(c, s, plot, 'ausbau', 1);
     }
-    mauern('vorne');
+    mauern(yv, Infinity);
     this.village.bauPlot = this.baustelle?.plot || null;
     this.village.setSprites(this.bauSprite ? [...this.sprites, this.bauSprite] : this.sprites);
     this.filterGrass();
@@ -674,6 +679,8 @@ export class Scene {
 }
 
 // Schwarzes Brett am Dorfplatz (klickbar: Neuigkeiten oder Quests)
+// Tiefe eines Gebäudes = Standort seines Bauplatzes auf dem Boden (nicht die Bildunterkante – die hängt von Schatten und Form ab)
+function tiefeVon(s) { const p = PLOTS.find((q) => q.id === s.plotId); return p ? p.y : s.y + s.h; }
 function zeichneBrett(c) {
   const s = depthScale(PLAZA.y), x0 = Math.round(PLAZA.x + 44 * s), y1 = Math.round(PLAZA.y + 4 * s);
   const w = Math.round(22 * s), h = Math.round(15 * s), post = Math.round(13 * s), x = x0, y = y1 - post - h;

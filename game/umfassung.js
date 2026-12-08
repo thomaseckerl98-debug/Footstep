@@ -1,6 +1,6 @@
 // Palisade und Steinmauer rund ums Dorf: ein Ring um alle Bauplätze, mit Toren dort, wo Wege hinausführen.
 // Hinterer Teil wird vor den Gebäuden gezeichnet, vorderer danach – so steht die Mauer räumlich richtig.
-import { PLOTS, ROADS, PLAZA, depthScale, W, H } from './world.js?v=6';
+import { PLOTS, ROADS, PLAZA, depthScale, W, H } from './world.js?v=7';
 
 function huelle(pts) {
   pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -30,11 +30,12 @@ export function umfassungPunkte() {
   cache = { key, pts }; return pts;
 }
 
-// art: 'palisade' | 'steinmauer'; teil: 'hinten' | 'vorne'; anteil: 0..1 (Baustelle)
-export function zeichneUmfassung(c, art, teil, anteil = 1) {
+// art: 'palisade' | 'steinmauer'; teil: 'hinten' | 'vorne' | null (alles); anteil: 0..1 (Baustelle);
+// yVon/yBis: nur Mauerstücke mit Fußpunkt in diesem Bereich – so lässt sich die Mauer zwischen die Gebäude sortieren
+export function zeichneUmfassung(c, art, teil, anteil = 1, yVon = -Infinity, yBis = Infinity) {
   const pts = umfassungPunkte(), n = Math.floor(pts.length * Math.max(0, Math.min(1, anteil)));
   const list = pts.slice(0, n).map((p, i) => ({ p, i, prev: pts[(i - 1 + pts.length) % pts.length], next: pts[(i + 1) % pts.length] }))
-    .filter((e) => (teil === 'hinten') === e.p.hinten && e.p[0] > -10 && e.p[0] < W + 10 && e.p[1] < H + 10).sort((a, b) => a.p[1] - b.p[1]);
+    .filter((e) => (teil == null || (teil === 'hinten') === e.p.hinten) && e.p[1] >= yVon && e.p[1] < yBis && e.p[0] > -10 && e.p[0] < W + 10 && e.p[1] < H + 10).sort((a, b) => a.p[1] - b.p[1]);
   for (const e of list) {
     const [x, y] = e.p, s = depthScale(y);
     if (e.p.tor) {

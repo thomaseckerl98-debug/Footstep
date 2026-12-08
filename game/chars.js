@@ -2,7 +2,7 @@
 // Beide Größen nutzen dieselben Farben aus dem Bauplan und dieselbe Lichtfunktion shade(), damit sie zusammenpassen.
 import { clamp, mul, add, sc, hex, step, rng, makeNoise, N1, N4 } from './core.js?v=1';
 import * as CORE from './core.js?v=1';
-import { Sprite } from './world.js?v=6';
+import { Sprite } from './world.js?v=7';
 
 const C3 = (c) => (typeof c === 'string' ? hex(c) : c);
 export function shade(base, nx, ny, nz, rimK = 1) {
@@ -290,7 +290,7 @@ export function sheetData(plan) {
   return { w: SW * cols, h: SH * 4, data: out };
 }
 
-export { HERO_W, HERO_H, heroSprite } from './hero.js?v=1';
+export { HERO_W, HERO_H, heroSprite } from './hero.js?v=2';
 
 /* ======================================================================
    Charaktererstellung: Auswahl -> Bauplan; Portrait (Vorderansicht) für Erstellung und spätere Gespräche

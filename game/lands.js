@@ -274,6 +274,18 @@ function makePlots(L) {
     if (!plots.every((p) => Math.hypot((p.x - c.x) * 0.8, (p.y - c.y) * 1.6) > (p.rad + rad))) continue;
     plots.push({ id, x: c.x, y: c.y, s, size, rad, road: c.road || 'feld', shadow: 0 });
   }
+  // Danach (Nummern bleiben gleich): Steht die Rückwand zu dicht an einer Geländestufe dahinter, rückt der Platz ein paar Pixel
+  // nach vorn – so weit es geht, ohne einem anderen Platz zu nahe zu kommen. Sonst ragt das Haus optisch in die Mauer.
+  for (const p of plots) {
+    let ziel = p.y;
+    for (const xx of [p.x - p.rad * 0.8, p.x, p.x + p.rad * 0.8]) for (const f of L.face(xx)) if (p.y > f.bot && p.y - p.rad * 0.6 < f.bot + 6) ziel = Math.max(ziel, Math.ceil(f.bot + 6 + p.rad * 0.6));
+    ziel = Math.min(ziel, p.y + 16, 532);
+    for (let y = ziel; y > p.y; y--) {
+      if (plots.every((q) => q === p || Math.hypot((q.x - p.x) * 0.8, (q.y - y) * 1.6) > (q.rad + p.rad) * 0.9) && !L.STREAMS.some((st) => distPoly(p.x, y, st.pts) < p.rad * 0.6)) {
+        p.y = y; p.s = L.depthScale(y + L.lift(p.x, y) * 0.5); break;
+      }
+    }
+  }
   return plots;
 }
 
