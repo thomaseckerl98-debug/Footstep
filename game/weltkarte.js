@@ -851,6 +851,25 @@ export class Weltkarte {
         this.uwTreffer.push({ wx, wy, html: `<b>Überfall</b> <span class="small">· ${ESC(l.text)}</span>` });
         continue;
       }
+      // Erste Hälfte der Vorbereitung: das Heer ist noch auf dem Marsch und zieht über die Straßen zum Lagerplatz
+      const mAn = l.marsch_an ? Date.parse(l.marsch_an) : 0, mAb = l.marsch_ab ? Date.parse(l.marsch_ab) : 0;
+      if (l.art === 'belagerer' && mAn > jetzt && mAn > mAb) {
+        const von = l.von_x != null ? { x: l.von_x, y: l.von_y } : { x: wx + Math.cos(a0) * 320, y: wy + Math.sin(a0) * 260 };
+        const pos = weg(von, { x: wx, y: wy }, mAb, mAn, l.ort); if (!pos) continue;
+        c.lineCap = 'round'; linie(pos.gegangen, 'rgba(120,40,30,.45)'); linie(pos.rest, 'rgba(200,60,40,.75)', true);
+        const px = this.sx(pos.x), py = this.sy(pos.y), mm = Math.max(1, Math.min(2.6, s * 1.6)), dir = pos.richtung || 1;
+        if (s < 0.3) { c.fillStyle = l.farbe; c.beginPath(); c.moveTo(px, py - 5); c.lineTo(px + 4, py + 2); c.lineTo(px - 4, py + 2); c.fill(); }
+        else {
+          const nF = Math.max(3, Math.min(7, Math.round((l.staerke || 6) / 3)));
+          c.fillStyle = 'rgba(200,60,40,.18)'; c.beginPath(); c.ellipse(px, py, (8 + nF * 3) * mm, 7 * mm, 0, 0, 7); c.fill();
+          for (let i = 0; i < nF; i++) { const fx2 = px - dir * (i - nF / 2) * 4 * mm, fy2 = py + (i % 2 ? 2 : -1) * mm, ph = jetzt + i * 85; c.save(); c.translate(Math.round(fx2), Math.round(fy2)); c.scale(mm * 0.9 * dir, mm * 0.9); figur(c, 0, -2, ph, '#2e2a26'); c.restore(); }
+          banner(c, px + dir * (nF / 2 + 1) * 4 * mm, py + 2 * mm, mm * 0.8, l.farbe, t);
+        }
+        const an = new Date(mAn).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+        if (s >= 0.45) this.schild(c, `⚔ ${l.name} → ${l.ort_name} · an ${an}`, px, py - 12 * mm, s < 0.8 ? 10 : 11, '#ffc8b8', false);
+        this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>Heer auf dem Marsch</b> <span class="small">· ${ESC(l.name)} zieht gegen ${ESC(l.ort_name)} · ${ESC(pos.gegend || '')} · kommt etwa ${an} an und belagert dann bis zur Schlacht</span>` });
+        continue;
+      }
       if (s < 0.3) { c.fillStyle = l.farbe; c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x + 4, y + 2); c.lineTo(x - 4, y + 2); c.fill(); continue; }
       const n = l.art === 'heerlager' ? 9 : Math.max(2, Math.min(6, Math.round((l.staerke || 6) / 4)));
       if (l.status === 'kampf') { const pu = 0.5 + 0.5 * Math.sin(t / 220); c.fillStyle = `rgba(200,40,30,${0.12 + 0.12 * pu})`; c.beginPath(); c.ellipse(x, y, 22 * m, 10 * m, 0, 0, 7); c.fill(); }
