@@ -34,7 +34,7 @@ begin
     update schlacht_teilnehmer set abgezogen = now() where id = t.id;
     perform ansehen_add(t.player_id, -2, 'Vor der Schlacht um ' || on_ || ' abgezogen');
     perform hinweis_neu(t.player_id, 'info', 'Nicht dabei in ' || on_,
-      'Als der Kampf um ' || on_ || ' begann, warst du nicht dort. Du zählst nicht mit – und wer auf dich gezählt hatte, redet darüber.', jsonb_build_object('schlacht', p_id));
+      'Als der Kampf um ' || on_ || ' begann, warst du nicht dort. Du zählst nicht mit – und wer auf dich gezählt hatte, redet darüber.', jsonb_build_object('schlacht', p_id, 'abzug', true));
     n := n + 1;
   end loop;
   return n;
