@@ -19,7 +19,7 @@ Z['bote'] = S('dorf', 'Kein Reiter in Grün und Gold diesmal. Am Brunnen steht e
   O('Den Jungen fragen, wer diese Irmentrud ist', 'junge'))
 Z['junge'] = S('dorf', 'Der Junge sieht sich um, bevor er antwortet. „Sie schreibt die Briefe des Königs ab. Alle. Sie sieht mehr als die Kanzlerin.“ Er senkt die Stimme. „Sie sagt, die Raben schreiben mit einer Hand, die nicht dem Grafen gehört.“',
   O('„Sag ihr, ich komme.“', 'umfragen', ergebnis='Der Junge nickt und ist verschwunden, bevor {A} ihm ein Brot anbieten kann.'))
-Z['umfragen'] = S('dorf', '{V} kratzt sich am Bart. „Die Meisterin von Goldacker hat so einen Brief bekommen, erzählt man. Mit Silber dabei.“ Und {A} weiß noch etwas: „In der Köhlerhütte am Waldrand übernachtet manchmal ein Bote. Einer, der nie sagt, woher er kommt.“',
+Z['umfragen'] = S('dorf', '{V} überlegt nicht lange. „Die Meisterin von Goldacker hat so einen Brief bekommen, erzählt man. Mit Silber dabei.“ Und {A} weiß noch etwas: „In der Köhlerhütte am Waldrand übernachtet manchmal ein Bote. Einer, der nie sagt, woher er kommt.“',
   O('Nach Goldacker reiten und mit der Meisterin reden', 'nach_goldacker'),
   O('Dem Boten an der Köhlerhütte auflauern', 'lauer'))
 
@@ -104,9 +104,9 @@ Z['gasse'] = S('stadt', 'In einer Gasse hinter dem Dom bleibt Irmentrud stehen. 
   O('„Du hast längst mehr gefunden. Den Brief des Herzogs.“', 'heimweg', ergebnis='Sie sieht dich lange an. Dann nickt sie, kaum sichtbar. „Darum dürft Ihr mit niemandem reden.“', folgen={'flag': 'weiss_von_ansgar', 'ansehen': 2}, wenn={'story_min': 7}))
 Z['heimweg'] = R('wald', 'Im ersten Licht verlasst ihr Moosherz. Hinter euch läuten die Glocken des Doms.', 150, 'heimkehr',
   unterwegs='{A} fragt dreimal, was in dem Brief stand. Du antwortest dreimal nicht.')
-Z['heimkehr'] = S('dorf', '{V} wartet am Tor. „Wieder beim König?“ Er sieht dir ins Gesicht und hört auf zu grinsen.',
-  O('Alles erzählen – {V} muss wissen, woher die Raben kommen', 'ende', ergebnis='{V} hört schweigend zu. „Ragnolf“, sagt er schließlich. „Dann wird es Krieg geben, früher oder später.“', folgen={'sym': {'V': 3}}),
-  O('„Geschäfte des Königs.“ Mehr nicht', 'ende', ergebnis='{V} nickt langsam. Er fragt nicht weiter, aber er wird es nicht vergessen.'))
+Z['heimkehr'] = S('dorf', '{V} wartet am Tor. „Wieder beim König?“ Dann ein Blick in dein Gesicht – und das Grinsen verschwindet.',
+  O('Alles erzählen – {V} muss wissen, woher die Raben kommen', 'ende', ergebnis='{V} hört schweigend zu. „Ragnolf“, kommt es schließlich. „Dann wird es Krieg geben, früher oder später.“', folgen={'sym': {'V': 3}}),
+  O('„Geschäfte des Königs.“ Mehr nicht', 'ende', ergebnis='{V} nickt langsam und fragt nicht weiter. Vergessen wird {V} es trotzdem nicht.'))
 Z['ende'] = E('dorf', 'In der Nacht träumst du von schwarzem Wachs und einem Sprung im Ring, fein wie ein Haar. Irgendwo in Moosherz sitzt eine Frau bei einer einzigen Kerze und sammelt. Was als Nächstes kommt, wird die Chronik erzählen.',
   {'ansehen': 12, 'kapitel': 6, 'journal': ['chronik_5', 'Der Sprung im Ring', 'Die Rabenbriefe tragen das Siegel des Burgvogts Ragnolf, nicht das des Grafen. Die Schreiberin Irmentrud sammelt heimlich Beweise, denn am Hof von Moosherz hören zu viele mit – auch der Sekretär des Herzogs Ansgar.']})
 
