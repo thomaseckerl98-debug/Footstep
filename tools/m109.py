@@ -196,14 +196,14 @@ begin
   verliert := im_krieg and ((feind_k.a_reich = p_reich and feind_k.siege_a < feind_k.siege_b) or (feind_k.b_reich = p_reich and feind_k.siege_b < feind_k.siege_a) or feind_k.beginn < now() - interval '8 days');
   -- Forderung: ein Spielerdorf ohne offene oder frische Forderung
   v_ziel := (select x from unnest(nvs) x where not exists (select 1 from herrscher_anliegen h where h.village_id = x and h.reich = p_reich and (h.status = 'offen' or h.at > now() - interval '3 days')) order by random() limit 1);
-  if v_ziel is not null then kandidaten := kandidaten || 'forderung'; gewichte := gewichte || (1 + 2 * (w->>'gier')::numeric + case when im_krieg then 1 else 0 end); end if;
+  if v_ziel is not null then kandidaten := array_append(kandidaten, 'forderung'::text); gewichte := gewichte || (1 + 2 * (w->>'gier')::numeric + case when im_krieg then 1 else 0 end); end if;
   v_lohn := (select x from unnest(nvs) x where herrscher_gunst_wert(x, p_reich) >= 70 and not exists (select 1 from herrscher_taten t where t.reich = p_reich and t.art = 'lohn' and t.text like '%' || (select name from villages where id = x) || '%' and t.at > now() - interval '5 days') order by random() limit 1);
-  if v_lohn is not null then kandidaten := kandidaten || 'lohn'; gewichte := gewichte || (0.6 + (w->>'ehre')::numeric); end if;
+  if v_lohn is not null then kandidaten := array_append(kandidaten, 'lohn'::text); gewichte := gewichte || (0.6 + (w->>'ehre')::numeric); end if;
   v_strafe := (select x from unnest(nvs) x where herrscher_gunst_wert(x, p_reich) <= 25 and not exists (select 1 from herrscher_taten t where t.reich = p_reich and t.art = 'strafe' and t.text like '%' || (select name from villages where id = x) || '%' and t.at > now() - interval '4 days') order by random() limit 1);
-  if v_strafe is not null then kandidaten := kandidaten || 'strafe'; gewichte := gewichte || (0.5 + 1.5 * (w->>'misstrauen')::numeric); end if;
+  if v_strafe is not null then kandidaten := array_append(kandidaten, 'strafe'::text); gewichte := gewichte || (0.5 + 1.5 * (w->>'misstrauen')::numeric); end if;
   if array_length(nvs, 1) > 0 and not exists (select 1 from herrscher_taten t where t.reich = p_reich and t.art like 'edikt%' and t.at > now() - interval '6 days') then
-    kandidaten := kandidaten || 'edikt_gut'; gewichte := gewichte || (0.6 * (w->>'ehre')::numeric);
-    kandidaten := kandidaten || 'edikt_steuer'; gewichte := gewichte || (0.6 * (w->>'gier')::numeric);
+    kandidaten := array_append(kandidaten, 'edikt_gut'::text); gewichte := gewichte || (0.6 * (w->>'ehre')::numeric);
+    kandidaten := array_append(kandidaten, 'edikt_steuer'::text); gewichte := gewichte || (0.6 * (w->>'gier')::numeric);
   end if;
   -- Bündnis: mit einem Reich, das denselben Rivalen hat (oder für offene Straßen), höchstens zwei Bündnisse
   partner := (select r2.id from welt_reiche r2 where r2.id not in (p_reich, 'frei') and r2.aufgeloest is null and r2.sitz is not null
@@ -212,17 +212,17 @@ begin
      order by exists (select 1 from welt_beziehungen b1, welt_beziehungen b2 where b1.art = 'rivalitaet' and b2.art = 'rivalitaet'
                         and sitz_r in (b1.a, b1.b) and r2.sitz in (b2.a, b2.b) and (case when b1.a = sitz_r then b1.b else b1.a end) = (case when b2.a = r2.sitz then b2.b else b2.a end)) desc, random() limit 1);
   if partner is not null and (select count(*) from welt_beziehungen b where b.art = 'buendnis' and sitz_r in (b.a, b.b) and (select reich from welt_orte where id = case when b.a = sitz_r then b.b else b.a end) in (select id from welt_reiche)) < 2 then
-    kandidaten := kandidaten || 'buendnis'; gewichte := gewichte || (0.8 * (w->>'vorsicht')::numeric); end if;
+    kandidaten := array_append(kandidaten, 'buendnis'::text); gewichte := gewichte || (0.8 * (w->>'vorsicht')::numeric); end if;
   -- Rivalität: ein Reich ohne Beziehung, höchstens drei Rivalen
   if partner is not null and (select count(*) from welt_beziehungen b where b.art = 'rivalitaet' and sitz_r in (b.a, b.b)) < 3 then
-    kandidaten := kandidaten || 'rivalitaet'; gewichte := gewichte || (0.5 * (w->>'misstrauen')::numeric * (w->>'ehrgeiz')::numeric); end if;
+    kandidaten := array_append(kandidaten, 'rivalitaet'::text); gewichte := gewichte || (0.5 * (w->>'misstrauen')::numeric * (w->>'ehrgeiz')::numeric); end if;
   -- Krieg: selten, nur wer ehrgeizig ist, einen Rivalen hat und nicht schwächer ist
   rivale := (select r2.id from welt_reiche r2 join welt_beziehungen b on b.art = 'rivalitaet' and ((b.a = sitz_r and b.b = r2.sitz) or (b.b = sitz_r and b.a = r2.sitz))
      where r2.id not in (p_reich, 'frei') and r2.aufgeloest is null and reich_macht(p_reich) >= reich_macht(r2.id) * 0.9 order by random() limit 1);
   if rivale is not null and not im_krieg and (w->>'ehrgeiz')::numeric > 0.6 and (select count(*) from welt_kriege where status = 'aktiv') < 2
      and coalesce((select max(ende) from welt_kriege where p_reich in (a_reich, b_reich)), now() - interval '30 days') < now() - interval '5 days' then
-    kandidaten := kandidaten || 'krieg'; gewichte := gewichte || (((w->>'ehrgeiz')::numeric - 0.5) * 1.2); end if;
-  if verliert then kandidaten := kandidaten || 'frieden'; gewichte := gewichte || (1.5 * (w->>'vorsicht')::numeric + 0.5); end if;
+    kandidaten := array_append(kandidaten, 'krieg'::text); gewichte := gewichte || (((w->>'ehrgeiz')::numeric - 0.5) * 1.2); end if;
+  if verliert then kandidaten := array_append(kandidaten, 'frieden'::text); gewichte := gewichte || (1.5 * (w->>'vorsicht')::numeric + 0.5); end if;
 
   if coalesce(array_length(kandidaten, 1), 0) = 0 then return null; end if;
   for i in 1..array_length(gewichte, 1) loop summe := summe + greatest(0, gewichte[i]); end loop;
