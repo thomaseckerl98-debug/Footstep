@@ -195,7 +195,13 @@ export function playBattle(opts = {}) {
     const mBar = el('div', 'hb-marsch'), mFill = el('div', 'hb-marschfill'); mBar.append(mFill, el('span', 'hb-marschziel', '⚑')); mBar.hidden = opts.modus !== 'marsch';
     const hSerie = el('div', 'hb-serie'), btnTon = el('button', 'hb-pause hb-ton', SFX.an ? '♪' : '✕♪'); btnTon.title = 'Ton an/aus';
     btnTon.onclick = () => { btnTon.textContent = SFX.umschalten() ? '♪' : '✕♪'; };
-    hTop.append(hLv, hZeit, hKills, btnTon, btnPause); hud.append(hSerie); hud.append(xpBar, hTop, hpBar, mBar, banner, ticker, bar);
+    // Auto-Level: nimmt beim Aufstieg selbst die seltenste Karte (zum Weiterfarmen ohne Klicken)
+    let autoLvl = false; try { autoLvl = localStorage.getItem('mh_autolevel') === '1'; } catch { /* */ }
+    const autoBox = el('label', 'hb-auto'), autoCb = document.createElement('input'); autoCb.type = 'checkbox'; autoCb.checked = autoLvl;
+    autoBox.title = 'Beim Aufstieg automatisch die seltenste Karte nehmen'; autoBox.append(autoCb, el('span', null, 'Auto-Level'));
+    for (const ev of ['pointerdown', 'touchstart', 'mousedown']) autoBox.addEventListener(ev, (e) => e.stopPropagation());
+    autoCb.onchange = () => { autoLvl = autoCb.checked; try { localStorage.setItem('mh_autolevel', autoLvl ? '1' : '0'); } catch { /* */ } if (autoLvl) autoWahl(); };
+    hTop.append(hLv, hZeit, hKills, autoBox, btnTon, btnPause); hud.append(hSerie); hud.append(xpBar, hTop, hpBar, mBar, banner, ticker, bar);
     const joy = el('div', 'hb-joy'), joyKnob = el('div', 'hb-joyknob'); joy.append(joyKnob); joy.hidden = true;
     const modal = el('div', 'hb-modal'); modal.hidden = true;
     root.append(cv, hud, joy, modal); document.body.append(root);
@@ -245,6 +251,8 @@ export function playBattle(opts = {}) {
     const marsch = opts.modus === 'marsch'; resize(); const KORR = 115, strecke = opts.strecke || Math.max(3000, (dauer || 600) * 26); let fortschritt = 0;
     // Effektive Kampfzeit: im Marsch zählt auch der Fortschritt (wer durchrennt, trifft auf stärkere Gegner)
     const effT = () => marsch ? Math.max(t, (fortschritt / strecke) * (dauer || 600)) : t;
+    // Lange Kämpfe (über 15 Min.) steigern die Gegner langsamer, damit das Ende fair bleibt
+    const tempo = dauer > 900 ? 900 / dauer : 1, zeitS = () => effT() * tempo;
     function gefahr(x, y, r, delay, dmg) { dmg = Math.min(dmg, 8 + P.maxhp * 0.26); if (marsch) y = clamp(y, -KORR + 10, KORR - 10); hazards.push({ x, y, r, delay, dmg, t: 0 }); }
     const qm = (id) => SELTEN[owned.get(id)?.q || 0].mult;
     let ST = null; // berechnete Spielerwerte
@@ -365,7 +373,19 @@ export function playBattle(opts = {}) {
     let serie = 0, serieT = 0, serieMax = 0, hitstop = 0;
     function zeigeSerie() { if (serie < 10) { hSerie.classList.remove('an'); return; } hSerie.classList.add('an'); hSerie.textContent = `${serie}× Serie`; hSerie.style.fontSize = `${Math.min(2.2, 1 + serie / 250)}rem`; hSerie.classList.remove('puls'); void hSerie.offsetWidth; hSerie.classList.add('puls'); }
     function serieZaehlen() { serie++; serieT = 2; serieMax = Math.max(serieMax, serie); if ([50, 100, 250, 500, 1000].includes(serie)) { meldung(serie >= 250 ? `Gemetzel! ${serie} am Stück` : `${serie} am Stück!`, '#ffd060', serie >= 100); SFX.serie(serie); } if (serie % 5 === 0 || serie < 12) zeigeSerie(); }
-    function zahl(x, y, v, col, big) { if (texts.length > 70) texts.shift(); texts.push({ x: x + rnd(-3, 3), y, v: Math.round(v), col, big, t: 0 }); }
+    function zahl(x, y, v, col, big) { if (texts.length > 70) texts.shift(); texts.push({ x: x + rnd(-3, 3), y, v: Math.round(v), col, big, t: 0 }); return texts[texts.length - 1]; }
+    // Schaden an einem Gegner: Treffer kurz hintereinander laufen in eine Zahl zusammen, statt zu verschwinden
+    function schadenZahl(e, d, crit) {
+      const z = e.zahl;
+      if (z && z.t < 0.35 && texts.includes(z)) { z.v = Math.round(z.v + d); z.t = Math.min(z.t, 0.12); z.x = e.x; z.y = e.y - e.r - 2; if (crit) { z.big = true; z.col = '#ffe060'; } return; }
+      e.zahl = zahl(e.x, e.y - e.r - 2, d, crit ? '#ffe060' : '#ffffff', crit);
+    }
+    let prallBudget = 0;
+    function prall(e, sx, sy, crit) { // kleiner Aufprall-Funke an der Trefferstelle
+      if (prallBudget <= 0 || !onScreen(e.x, e.y)) return; prallBudget--;
+      const a = Math.atan2(e.y - sy, e.x - sx), px = e.x - Math.cos(a) * e.r * 0.6, py = e.y - e.r * 0.4 - Math.sin(a) * e.r * 0.4;
+      fx.push({ k: 'prall', x: px, y: py, a, t: 0, life: crit ? 0.22 : 0.16, r: crit ? 9 : 6, col: crit ? '#ffe060' : '#ffffff' });
+    }
     function heal(v) { if (v <= 0) return; P.hp = Math.min(P.maxhp, P.hp + v); }
 
     /* ───────── Treffer ───────── */
@@ -379,11 +399,11 @@ export function playBattle(opts = {}) {
       if (e.slowT > 0 || e.freezeT > 0) d *= 1 + ST.coldDmg;
       if (e.poisonN > 0 && ST.poisonCurse) d *= 1 + ST.poisonCurse;
       if (e.boss) d *= 0.85;
-      e.hp -= d; e.flash = 0.08; e.sq = 0.12;
+      e.hp -= d; e.flash = 0.12; e.sq = 0.14; e.hitT = 1.6; if (!sec || crit) prall(e, sx, sy, crit);
       if (crit) SFX.krit(); else SFX.treffer();
       // jeder Treffer schubst ein wenig (große Brocken kaum, Bosse gar nicht)
       if (!m.knock && !e.boss && !sec) { const dx0 = e.x - sx, dy0 = e.y - sy, l0 = Math.hypot(dx0, dy0) || 1, f0 = e.arch === 'tank' || e.spez ? 6 : 22; e.kx += (dx0 / l0) * f0; e.ky += (dy0 / l0) * f0; }
-      if (crit || d >= 30 || texts.length < 22) zahl(e.x, e.y - e.r - 2, d, crit ? '#ffe060' : '#ffffff', crit);
+      schadenZahl(e, d, crit);
       if (m.leech) heal(d * m.leech);
       if (m.knock && !e.boss) { const dx = e.x - sx, dy = e.y - sy, l = Math.hypot(dx, dy) || 1, f = m.knock / (e.arch === 'tank' ? 2.5 : 1); e.kx += (dx / l) * f * 4; e.ky += (dy / l) * f * 4; }
       if (m.frost) { e.slow = Math.max(e.slow, Math.min(0.9, m.frost + ST.frost)); e.slowT = 2.2; if (m.freeze && Math.random() < m.freeze && !e.boss) e.freezeT = 1.2; }
@@ -592,7 +612,7 @@ export function playBattle(opts = {}) {
     let buffT = 0, shake = 0;
 
     /* ───────── Gegner erzeugen ───────── */
-    function scale() { const f = effT() / 60, diff = [0.75, 0.75, 1, 1.35][schwer] || 1; const erwartet = 1 + f * 4.5, vor = Math.max(0, (lvl - erwartet) / 10), nach = Math.max(0, (erwartet * 0.7 - lvl) / 10); return (1 + 0.22 * f + 0.09 * f * f) * diff * (1 + Math.min(1.5, vor) * 0.6) * (1 - Math.min(0.35, nach * 0.25)); }
+    function scale() { const f = zeitS() / 60, fr = effT() / 60, diff = [0.75, 0.75, 1, 1.35][schwer] || 1; const erwartet = 1 + fr * 4.5, vor = Math.max(0, (lvl - erwartet) / 10), nach = Math.max(0, (erwartet * 0.7 - lvl) / 10); return (1 + 0.22 * f + 0.09 * f * f) * diff * (1 + Math.min(1.5, vor) * 0.6) * (1 - Math.min(0.35, nach * 0.25)); }
     function spawnPos(ang, extra, opt) {
       if (!marsch || opt.boss) return { x: P.x + Math.cos(ang) * (VW / 2 + extra), y: P.y + Math.sin(ang) * (VH / 2 + extra) };
       const r = opt.ang != null ? 0.5 : Math.random();
@@ -604,7 +624,7 @@ export function playBattle(opts = {}) {
       const A = ARCH[art], d = GS[art], ang = opt.ang ?? rnd(0, TAU), extra = rnd(14, 40);
       const k = scale(), elite = !!opt.elite, boss = !!opt.boss;
       const hp = A.hp * k * (elite ? 14 : 1) * (boss ? 120 + t * 0.25 : 1);
-      const e = { id: nextId++, arch: art, name: boss ? d[0] : (elite ? 'Anführer: ' : '') + d[0], ...spawnPos(ang, extra, opt), r: A.r * (elite ? 1.6 : 1) * (boss ? 2.6 : 1), hp, maxhp: hp, spd: A.spd * (1 + Math.min(0.5, effT() / 600)) * (boss ? 0.9 : 1), dmg: A.dmg * (1 + effT() / 400) * (boss ? 2 : elite ? 1.5 : 1) * ([1, 0.8, 1, 1.25][schwer] || 1), xp: A.xp * (elite ? 25 : 1) * (boss ? 80 : 1), elite, boss, kx: 0, ky: 0, slow: 0, slowT: 0, freezeT: 0, stunT: 0, burnDps: 0, burnT: 0, poisonN: 0, poisonDps: 0, poisonT: 0, bleedN: 0, bleedDps: 0, bleedT: 0, curse: 0, curseT: 0, flash: 0, anim: rnd(0, 2), shootT: rnd(1.5, 3), chargeT: rnd(3, 6), col: typeof d[1] === 'string' ? d[2] : (d[1].top || '#888'), spr: sprFor(art, boss), wob: rnd(0, TAU) };
+      const e = { id: nextId++, arch: art, name: boss ? d[0] : (elite ? 'Anführer: ' : '') + d[0], ...spawnPos(ang, extra, opt), r: A.r * (elite ? 1.6 : 1) * (boss ? 2.6 : 1), hp, maxhp: hp, spd: A.spd * (1 + Math.min(0.5, zeitS() / 600)) * (boss ? 0.9 : 1), dmg: A.dmg * (1 + zeitS() / 400) * (boss ? 2 : elite ? 1.5 : 1) * ([1, 0.8, 1, 1.25][schwer] || 1), xp: A.xp * (elite ? 25 : 1) * (boss ? 80 : 1), elite, boss, kx: 0, ky: 0, slow: 0, slowT: 0, freezeT: 0, stunT: 0, burnDps: 0, burnT: 0, poisonN: 0, poisonDps: 0, poisonT: 0, bleedN: 0, bleedDps: 0, bleedT: 0, curse: 0, curseT: 0, flash: 0, anim: rnd(0, 2), shootT: rnd(1.5, 3), chargeT: rnd(3, 6), col: typeof d[1] === 'string' ? d[2] : (d[1].top || '#888'), spr: sprFor(art, boss), wob: rnd(0, TAU) };
       enemies.push(e); return e;
     }
     function spawnSpezial() {
@@ -753,6 +773,16 @@ export function playBattle(opts = {}) {
       if (rerolls > 0 && opts2.length) { const b = el('button', 'hb-btn', `Neu würfeln (${rerolls})`); b.onclick = () => { rerolls--; zeigeAuswahl(); }; unten.append(b); }
       const bb = el('button', 'hb-btn ghost', 'Aufbau ansehen'); bb.onclick = () => zeigeAufbau(true); unten.append(bb);
       box.append(unten); modal.append(box);
+      if (autoLvl) { box.append(el('p', 'hb-sub hb-autohin', 'Auto-Level wählt die seltenste Karte …')); autoWahl(); }
+    }
+    function autoWahl() { // seltenste Karte; Relikte zählen als das Seltenste
+      if (!autoLvl || modal.hidden) return;
+      const karten = [...modal.querySelectorAll('.hb-cards .hb-card')]; if (!karten.length) return;
+      const waffen = [...owned.keys()].filter((id) => ITEM[id].typ === 'waffe').length;
+      const wert = (c) => { const i = karten.indexOf(c), of2 = curOffers?.[i]; if (c.classList.contains('relikt')) return 1000; if (!of2 || !of2.it) return 0;
+        const it = of2.it, o = owned.get(it.id); return (of2.q || 0) * 100 + (waffen < 3 && it.typ === 'waffe' && !o ? 50 : 0) + (o ? 10 + o.lv : 0); };
+      const best = karten.reduce((a, b) => (wert(b) > wert(a) ? b : a));
+      best.classList.add('auto'); setTimeout(() => { if (!modal.hidden && autoLvl) best.click(); }, 450);
     }
     function karteSonder(name, text, fn) { const c = el('button', 'hb-card'); c.append(el('b', null, name), el('div', 'hb-ctext', text)); c.onclick = () => { fn(); weiter(); }; return c; }
     function naechste(it, lv) {
@@ -806,6 +836,7 @@ export function playBattle(opts = {}) {
 
     /* ───────── Update ───────── */
     function update(dt) {
+      prallBudget = 14;
       t += dt;
       // Bewegung
       let mx = 0, my = 0;
@@ -848,12 +879,14 @@ export function playBattle(opts = {}) {
           if (s.grav) s.vy += s.grav * dt;
           if (s.boomer != null && s.t >= s.boomer && !s.back) { s.back = true; s.hit.clear(); }
           if (s.back) { const a = Math.atan2(P.y - s.y, P.x - s.x), sp = Math.max(180, Math.hypot(s.vx, s.vy)); s.vx += (Math.cos(a) * sp - s.vx) * Math.min(1, dt * 6); s.vy += (Math.sin(a) * sp - s.vy) * Math.min(1, dt * 6); if (Math.hypot(P.x - s.x, P.y - s.y) < 8) s.life = 0; }
-          s.x += s.vx * dt; s.y += s.vy * dt; s.rot += dt * (s.shape === 'axt' || s.shape === 'bumerang' ? 14 : 0);
+          s.px = s.x; s.py = s.y; s.x += s.vx * dt; s.y += s.vy * dt; s.rot += dt * (s.shape === 'axt' || s.shape === 'bumerang' ? 14 : 0);
         }
         if (s.grow && s.r < s.rmax) s.r = Math.min(s.rmax, s.r + s.grow * dt);
         if (s.zap) { s.zap.t -= dt; if (s.zap.t <= 0) { s.zap.t = 0.35; let n2 = 0; for (const e of near(s.x, s.y, s.zap.r)) { if (n2++ >= 3) break; fx.push({ k: 'blitz', x: s.x, y: s.y, x2: e.x, y2: e.y, t: 0, life: 0.15 }); hit(e, s.dmg, s.m, s.x, s.y); } } }
         if (s.noHit || s.life <= 0) continue;
-        for (const e of near(s.x, s.y, s.r)) {
+        let kand = near(s.x, s.y, s.r);
+        if (s.px != null) { const L = Math.hypot(s.x - s.px, s.y - s.py), stp = Math.max(3, s.r + 2); if (L > stp) { const seen = new Set(kand); for (let k2 = 1, n3 = Math.ceil(L / stp); k2 < n3; k2++) for (const e of near(s.px + (s.x - s.px) * k2 / n3, s.py + (s.y - s.py) * k2 / n3, s.r)) if (!seen.has(e)) { seen.add(e); kand.push(e); } } s.px = null; }
+        for (const e of kand) {
           const last2 = s.hit.get(e.id); if (last2 != null && (s.rehit >= 99 || s.t - last2 < s.rehit)) continue;
           s.hit.set(e.id, s.t); hit(e, s.dmg, s.m, s.x, s.y, !!s.sec);
           if (s.boom) { blast(s.x, s.y, s.boom, s.dmg * 0.8, { m: s.m, col: '#ff8a3a', sec: true }); s.life = 0; break; }
@@ -899,7 +932,7 @@ export function playBattle(opts = {}) {
       // Gegner
       for (const e of enemies) {
         if (e.dead) continue;
-        e.anim += dt * 5; e.flash -= dt; if (e.sq > 0) e.sq -= dt;
+        e.anim += dt * 5; e.flash -= dt; if (e.hitT > 0) e.hitT -= dt; if (e.sq > 0) e.sq -= dt;
         // Wirkungen über Zeit
         if (e.burnT > 0) { e.burnT -= dt; e.hp -= e.burnDps * dt; if (Math.random() < dt * 4) fx.push({ k: 'funke', x: e.x + rnd(-e.r, e.r), y: e.y - e.r, t: 0, life: 0.4, col: '#ff8a3a' }); }
         if (e.poisonT > 0) { e.poisonT -= dt; e.hp -= e.poisonDps * e.poisonN * dt; } else e.poisonN = 0;
@@ -1018,6 +1051,7 @@ export function playBattle(opts = {}) {
       const row = el('div', 'hb-row center'), b = el('button', 'hb-btn', 'Weiter'); b.onclick = () => { modal.hidden = true; modal.innerHTML = ''; paused = false; last = performance.now(); if (levelQueue > 0) zeigeAuswahl(); }; row.append(b); box.append(row);
       modal.append(box); flash('rgba(255,255,255,.35)');
       if (opts.autopilot) setTimeout(() => b.click(), 60);
+      else if (autoLvl) setTimeout(() => { if (b.isConnected && !modal.hidden) b.click(); }, 1600);
     }
     function zeigeTruhe({ fusion, relikt, got, gold }) {
       const liste = el('div', 'hb-truhenliste');
@@ -1078,7 +1112,7 @@ export function playBattle(opts = {}) {
         if (sp.kind === 'mon') { const s = sp.size * gm; g.save(); g.translate(e.x, e.y + s * 0.35); if (e.face < 0) g.scale(-1, 1); g.scale(sqx, sqy); g.drawImage(scv, fr * sp.size, 0, sp.size, sp.size, -s / 2, -s * 0.85 - s * 0.15, s, s); g.restore(); }
         else { const sc2 = sp.scale * gm, row = e.face < 0 ? 3 : 2, w2 = SW * sc2 * sqx, h2 = SH * sc2 * sqy; g.drawImage(scv, (e.stunT > 0 ? 0 : Math.floor(e.anim) % 4) * SW, row * SH, SW, SH, Math.round(e.x - w2 / 2), Math.round(e.y - h2 + 4), w2, h2); }
         // Kleiner Lebensbalken unter großen Gegnern (Boss, Anführer, Spezialgegner, verwundete Brocken)
-        if (e.elite || e.boss || e.spez || (e.arch === 'tank' && e.hp < e.maxhp)) { const w = e.boss ? 36 : e.spez ? 28 : e.elite ? 20 : 14, h = e.boss || e.spez ? 3 : 2, y0 = e.y + e.r * (e.boss ? 0.9 : 0.75) + 3, q = Math.max(0, e.hp / e.maxhp); g.fillStyle = 'rgba(20,6,6,.85)'; g.fillRect(Math.round(e.x - w / 2) - 1, Math.round(y0) - 1, w + 2, h + 2); g.fillStyle = e.boss ? '#ff4040' : e.spez ? e.col : e.elite ? '#ffa040' : '#d06a50'; g.fillRect(Math.round(e.x - w / 2), Math.round(y0), Math.max(0, Math.round(w * q)), h); }
+        if (e.elite || e.boss || e.spez || (e.arch === 'tank' && e.hp < e.maxhp) || (e.hitT > 0 && e.hp < e.maxhp)) { const w = e.boss ? 36 : e.spez ? 28 : e.elite ? 20 : 14, h = e.boss || e.spez ? 3 : 2, y0 = e.y + e.r * (e.boss ? 0.9 : 0.75) + 3, q = Math.max(0, e.hp / e.maxhp); g.fillStyle = 'rgba(20,6,6,.85)'; g.fillRect(Math.round(e.x - w / 2) - 1, Math.round(y0) - 1, w + 2, h + 2); g.fillStyle = e.boss ? '#ff4040' : e.spez ? e.col : e.elite ? '#ffa040' : '#d06a50'; g.fillRect(Math.round(e.x - w / 2), Math.round(y0), Math.max(0, Math.round(w * q)), h); }
         if (e.burnT > 0) { g.fillStyle = '#ff8a3a'; g.fillRect(e.x - 1, e.y - e.r - 4, 2, 2); }
       }
       // Beschwörungen
@@ -1145,6 +1179,7 @@ export function playBattle(opts = {}) {
         else if (f.k === 'wurzel') { g.fillStyle = '#7a5a2a'; for (let i = 0; i < 5; i++) { const a = i * 1.26, l = f.r * (0.3 + 0.7 * Math.min(1, k * 3)); g.fillRect(f.x + Math.cos(a) * l * 0.5 - 1, f.y + Math.sin(a) * l * 0.35 - 4, 2, 6); } }
         else if (f.k === 'hieb') { g.strokeStyle = f.col; g.lineWidth = 2; g.beginPath(); arcS(f.x, f.y - 4, f.r * 0.85, f.a - f.s * (1 - k * 0.3), f.a + f.s * (k * 1.6 - 0.6)); g.stroke(); g.lineWidth = 1; }
         else if (f.k === 'stoss' || f.k === 'strahl' || f.k === 'dornen') { g.strokeStyle = f.col; g.lineWidth = f.k === 'strahl' ? 3 : 2; g.beginPath(); g.moveTo(f.x, f.y - 4); g.lineTo(f.x2, f.y2 - 4); g.stroke(); if (f.k === 'dornen') { g.fillStyle = f.col; for (let i = 1; i < 6; i++) { const px = f.x + (f.x2 - f.x) * i / 6, py = f.y + (f.y2 - f.y) * i / 6; g.fillRect(px - 1, py - 6, 2, 5); } } g.lineWidth = 1; }
+        else if (f.k === 'prall') { g.strokeStyle = f.col; g.fillStyle = f.col; const rr2 = f.r * (0.4 + k * 0.8); g.lineWidth = 1; g.beginPath(); ell(f.x, f.y, rr2, rr2 * 0.75, 0, 0, TAU); g.stroke(); for (let i = -1; i <= 1; i++) { const aa = f.a + Math.PI + i * 0.7, l = 2 + k * f.r; g.fillRect(f.x + Math.cos(aa) * l - 1, f.y + Math.sin(aa) * l - 1, 2, 2); } g.fillRect(f.x - 1, f.y - 1, 2, 2); }
         else if (f.k === 'blitz') { g.strokeStyle = '#fff6a0'; g.beginPath(); g.moveTo(f.x, f.y); const mx2 = (f.x + f.x2) / 2 + rnd(-5, 5), my2 = (f.y + f.y2) / 2 + rnd(-5, 5); g.lineTo(mx2, my2); g.lineTo(f.x2, f.y2); g.stroke(); }
         else if (f.k === 'einschlag') { g.strokeStyle = '#fff6a0'; g.lineWidth = 2; g.beginPath(); g.moveTo(f.x + rnd(-6, 6), f.y - 120); g.lineTo(f.x + rnd(-6, 6), f.y - 60); g.lineTo(f.x + rnd(-4, 4), f.y - 30); g.lineTo(f.x, f.y); g.stroke(); g.lineWidth = 1; g.fillStyle = '#ffffa0'; g.fillRect(f.x - 3, f.y - 2, 6, 3); }
         else if (f.k === 'zapfen') { g.fillStyle = '#c8f0ff'; const y = f.y - 80 * (1 - k); g.fillRect(f.x - 1, y - 8, 3, 8); g.fillRect(f.x, y, 1, 2); }

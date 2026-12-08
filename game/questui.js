@@ -2,7 +2,7 @@
 // Gewürfelt und entschieden wird nur auf dem Server (quest_choose); hier wird nur gezeigt.
 import { sheetData, SW, SH } from './chars.js?v=5';
 import { playMinigame } from './minigames.js?v=4';
-import { playBattle } from './horde.js?v=13';
+import { playBattle } from './horde.js?v=14';
 import { iconURL } from './kampf_icons.js?v=4';
 
 const LW = 240, LH = 100, GROUND = 88;
@@ -232,14 +232,14 @@ export function openQuest({ db, box, view, heroPlan, companionCv, CHECKS, ATTRS,
       const mg = v.minispiel, li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button'; b.className = 'dl-opt check';
       const kampf = mg.art === 'kampf';
       if (kampf) b.classList.add('kampf');
-      b.innerHTML = kampf ? `<img class="q-kampficon" src="${iconURL('kampf')}" alt=""> <span class="txt"><b>${esc(mg.titel || 'Kämpfen')}</b><br><span class="small">Kampf · ca. ${Math.round((mg.dauer || 600) / 60)} Minuten · jederzeit pausierbar</span></span>` : `<span class="tag">[Geschick]</span> <span class="txt">${esc(mg.titel || 'Versuchen')}</span>`;
+      b.innerHTML = kampf ? `<img class="q-kampficon" src="${iconURL('kampf')}" alt=""> <span class="txt"><b>${esc(mg.titel || 'Kämpfen')}</b><br><span class="small">Kampf · ca. ${Math.round((mg.dauer || 900) / 60)} Minuten · jederzeit pausierbar</span></span>` : `<span class="tag">[Geschick]</span> <span class="txt">${esc(mg.titel || 'Versuchen')}</span>`;
       b.onclick = async () => {
         if (busy) return; busy = true;
         let ok;
         if (kampf) {
           const { data: kw } = await db.rpc('kampf_werte');
           const helfer = [...(v.begleiter || []).filter((x) => x.look), ...((kw && kw.helfer) || [])].filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i);
-          const res = await playBattle({ titel: mg.titel, text: mg.text || v.text, dauer: mg.dauer || 180, schwer: mg.schwer || 2, gegner: mg.gegner, ort: mg.kampfort || v.ort, boss: mg.boss, modus: mg.modus, heroPlan, helfer, meta: kw || {} });
+          const res = await playBattle({ titel: mg.titel, text: mg.text || v.text, dauer: mg.dauer || 900, schwer: mg.schwer || 2, gegner: mg.gegner, ort: mg.kampfort || v.ort, boss: mg.boss, modus: mg.modus, heroPlan, helfer, meta: kw || {} });
           ok = res.sieg;
         } else ok = await playMinigame(mg.art, { schwer: mg.schwer, titel: mg.titel, text: mg.text });
         busy = false; send('quest_minigame', { p_run: v.run, p_erfolg: ok });

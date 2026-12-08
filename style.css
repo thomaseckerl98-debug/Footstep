@@ -1275,3 +1275,9 @@ b.neg { color: #ff8a6a; }
 .herrscher-haltung { margin-top: 3px; color: #e8c060; }
 .herrscher-taten { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .herrscher-taten li { line-height: 1.35; }
+/* Auto-Level im Kampf */
+.hb-auto { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid rgba(240,200,112,.55); background: rgba(20,12,6,.6); border-radius: 3px; cursor: pointer; font-size: 0.85em; pointer-events: auto; user-select: none; }
+.hb-auto input { accent-color: #e0b040; width: 15px; height: 15px; margin: 0; cursor: pointer; }
+.hb-auto:has(input:checked) { border-color: #ffd070; color: #ffe090; box-shadow: 0 0 6px rgba(255,200,80,.45); }
+.hb-card.auto { outline: 2px solid #ffd070; outline-offset: 2px; transform: translateY(-3px); }
+.hb-autohin { color: #ffd070; text-align: center; margin-top: 6px; }
