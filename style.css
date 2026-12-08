@@ -1268,3 +1268,5 @@ b.neg { color: #ff8a6a; }
 .ruhm-bar { height: 8px; background: rgba(107,74,46,.2); margin: 4px 0 6px; }
 .ruhm-bar span { display: block; height: 100%; background: linear-gradient(90deg, #c89a3a, #e8c060); }
 .post-kampf { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; margin: 4px 0; padding: 7px 10px; border: 2px solid #8a2a1c; background: #f3d8c8; color: #4a1a10; font: inherit; cursor: pointer; border-radius: 3px; }
+#unterwegs-banner .ub-schmal { display: none; }
+@media (max-width: 700px) { #unterwegs-banner .ub-breit { display: none; } #unterwegs-banner .ub-schmal { display: inline; } }

@@ -1797,6 +1797,7 @@ function imDorf(p) {
   const u = unterwegs;
   toast(u.zustand === 'ort' ? `<b>Du bist in ${esc(u.ort_name)}.</b> Daheim kannst du erst wieder etwas tun, wenn du zurückgereist bist.`
     : u.zustand === 'weg' ? `<b>Du bist auf dem Weg nach ${esc(u.nach_name)}</b> (Ankunft gegen ${clock(u.bis)} Uhr).`
+    : u.zustand === 'gilde' ? `<b>Du bist mit der Gilde unterwegs</b> („${esc(u.titel)}“ in ${esc(u.ort_name)}). Daheim bist du gegen ${clock(u.ende)} Uhr.`
     : u.zustand === 'wahl' ? '<b>Dein Abenteuer ist vorbei.</b> Wähle erst deinen Weg: heimkehren, bleiben oder weiterziehen.'
     : `<b>Du bist unterwegs</b> („${esc(u.titel)}“). Im Dorf kannst du erst wieder etwas tun, wenn du zurück bist.`, 6000);
   return false;
@@ -1814,9 +1815,18 @@ function setUnterwegs(neu) {
     const tick = () => { const el = b.querySelector('.ub-rest'); if (!el || !el.isConnected) return clearInterval(window.__ubTimer); const ms = new Date(u.bis) - Date.now(); if (ms <= 0) { clearInterval(window.__ubTimer); el.textContent = 'gleich da'; setTimeout(() => loadAmt(false), 1500); return; } el.textContent = dauerText(ms / 60000); };
     clearInterval(window.__ubTimer); tick(); window.__ubTimer = setInterval(tick, 20000);
     b.append(btn('Karte', false, () => openMenu('karte')));
+  } else if (u.zustand === 'gilde') {
+    // Gildenauftrag: Hinweg, am Ort, Heimweg – immer anklickbar wie eine Quest
+    const was = u.phase === 'hin' ? `Auf dem Weg nach ${esc(u.ort_name)} – Ankunft gegen ${clock(u.bis)} Uhr` : u.phase === 'dort' ? `In ${esc(u.ort_name)} – Heimweg ab ${clock(u.bis)} Uhr, daheim gegen ${clock(u.ende)} Uhr` : `Auf dem Heimweg – daheim gegen ${clock(u.ende)} Uhr`;
+    const kurz = u.phase === 'hin' ? `→ ${esc(u.ort_name)}` : u.phase === 'dort' ? `${esc(u.ort_name)} bis ${clock(u.ende)}` : `Heimweg bis ${clock(u.ende)}`;
+    b.innerHTML = `<span class="ub-label ub-breit">Gildenauftrag</span><span class="ub-label ub-schmal">Gilde</span><b class="ub-breit">${esc(u.titel.replace(/^Gildenauftrag: /, ''))}</b><b class="ub-schmal">${kurz}</b><span class="small">${was}</span>`;
+    const kb = btn('Karte', false, () => openMenu('karte')); kb.classList.add('ub-breit');
+    b.append(kb, btn('Auftrag', true, () => openMenu('gilde')));
+    clearTimeout(window.__ubGilde); const ms = new Date(u.bis) - Date.now(); if (ms > 0 && ms < 864e5) window.__ubGilde = setTimeout(() => loadAmt(false), ms + 4000);
   } else if (u.zustand === 'ort') {
     const k = (schlachtCache || []).find((x) => x.meine && x.status !== 'vorbei' && x.ort_name === u.ort_name);
     b.innerHTML = `<span class="ub-label">In der Fremde</span><b>${esc(u.ort_name)}</b><span class="small">${k ? `Du hilfst bei der Verteidigung gegen ${esc(k.a_name)}. Nach dem Kampf kannst du heimreisen.` : 'Dein Platz im Dorf ist leer, bis du zurückkehrst.'}</span>`;
+    if (k) b.append(btn('Zum Kampf', false, () => showSchlacht(k.id)));
     b.append(btn('Ort ansehen', true, () => openOrt()));
   } else if (u.zustand === 'suche') {
     const wann = u.heimweg || u.gefunden ? `Daheim gegen ${clock(u.heim_an)} Uhr` : u.reist ? `Ankunft gegen ${clock(u.bis)} Uhr` : `Weiter gegen ${clock(u.bis)} Uhr`;
