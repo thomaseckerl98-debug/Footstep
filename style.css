@@ -1281,3 +1281,8 @@ b.neg { color: #ff8a6a; }
 .hb-auto:has(input:checked) { border-color: #ffd070; color: #ffe090; box-shadow: 0 0 6px rgba(255,200,80,.45); }
 .hb-card.auto { outline: 2px solid #ffd070; outline-offset: 2px; transform: translateY(-3px); }
 .hb-autohin { color: #ffd070; text-align: center; margin-top: 6px; }
+/* Reise zur Schlacht */
+.sch-reise { margin: 10px 0; padding: 8px 10px; border: 1px solid rgba(240,200,112,.35); background: rgba(240,200,112,.06); border-radius: 3px; }
+.sch-reise h3 { margin-top: 0; }
+.sch-auto { display: flex; align-items: center; gap: 7px; margin: 6px 0 2px; font-weight: 600; cursor: pointer; color: #2e2014; opacity: 1; }
+.sch-auto input { width: 17px; height: 17px; accent-color: #e0b040; }

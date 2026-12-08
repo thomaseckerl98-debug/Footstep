@@ -744,7 +744,7 @@ async function schlachtCheck() {
   if (!meine) { b?.remove(); } else {
     if (!b) { b = document.createElement('div'); b.id = 'schlacht-banner'; b.className = 'ui'; document.body.append(b); }
     const wo = meine.ort_name ? ` – ${meine.ort_name}` : '';
-    const txt = meine.status === 'angekuendigt' ? `${schArt(meine)}: ${meine.a_name} gegen ${meine.v_name}` : meine.status === 'vorbereitung' ? `${schArt(meine)}${wo}! Noch ${restText(meine.prep_bis)} Vorbereitung` : meine.mein_kampf == null ? 'Der Kampf beginnt – du wirst gebraucht!' : 'Der Kampf läuft – warte auf die anderen';
+    const txt = meine.status === 'angekuendigt' ? `${schArt(meine)}: ${meine.a_name} gegen ${meine.v_name}` : meine.status === 'vorbereitung' ? `${schArt(meine)}${wo}! Noch ${restText(meine.prep_bis)} Vorbereitung${meine.hier || meine.unterwegs_hin ? '' : meine.auto ? ' · du gehst ' + clock(meine.los_um) + ' von selbst los' : meine.los_um ? ' · Aufbruch bis ' + clock(meine.los_um) : ''}` : meine.mein_kampf == null ? 'Der Kampf beginnt – du wirst gebraucht!' : 'Der Kampf läuft – warte auf die anderen';
     b.innerHTML = `<span>⚔ ${esc(txt)}</span>`; b.onclick = () => showSchlacht(meine.id);
   }
   // Beim Login öffnet sich nichts von selbst – laufende Kämpfe stehen im Postfach-Fenster
@@ -793,10 +793,27 @@ async function showSchlacht(id) {
     box.append(h3('Vor- und Nachteile'), vn);
     if (s.gefahr && meineSeite === 'V' && s.art === 'belagerung') box.append(p('Lebensgefahr: Geht dieser Kampf schlecht aus, könnten Dorfbewohner sterben. Wer Kinder und Alte in Sicherheit bringt, verringert das.', 'small sch-gefahr'));
   }
+  // Reise zum Kampfort: wann losgehen, automatisch aufbrechen
+  if (meineSeite && ['angekuendigt', 'vorbereitung'].includes(s.status)) {
+    const rz = document.createElement('div'); rz.className = 'sch-reise';
+    rz.append(h3(`Zur Schlacht nach ${s.ort_name}`));
+    if (s.hier) rz.append(p(`Du bist schon in ${s.ort_name}. Bleib bis zum Kampfbeginn${s.prep_bis ? ' um ' + clock(s.prep_bis) + ' Uhr' : ''} hier – oder lass dich rechtzeitig zurückbringen, wenn du vorher noch woanders hin willst.`, 'small'));
+    else if (s.unterwegs_hin) rz.append(p(`Du bist auf dem Weg nach ${s.ort_name}${s.ankunft_bei ? ' – Ankunft gegen ' + clock(s.ankunft_bei) + ' Uhr' : ''}.`, 'small'));
+    else {
+      const spaet = s.los_um && Date.parse(s.los_um) < Date.now();
+      rz.append(p(`Von hier bis ${s.ort_name}: ca. ${dauerText(s.minuten || 0)} zu Fuß. ${s.los_um ? (spaet ? 'Du müsstest schon unterwegs sein – brich jetzt auf, sonst kommst du zu spät.' : `Brich spätestens um ${clock(s.los_um)} Uhr auf, um rechtzeitig zum Kampfbeginn (${clock(s.prep_bis)} Uhr) dort zu sein.`) : ''} Bis dahin kannst du alles andere tun.`, 'small'));
+    }
+    const lab = document.createElement('label'); lab.className = 'sch-auto small'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!s.auto;
+    lab.append(cb, document.createTextNode(' Rechtzeitig automatisch zur Schlacht reisen'));
+    cb.onchange = async () => { cb.disabled = true; const r = await rpc('schlacht_autoreise', { p_id: s.id, p_an: cb.checked }); cb.disabled = false; if (!r) cb.checked = !cb.checked; else neu(); };
+    rz.append(lab, p(s.auto ? (s.auto_los ? `Losgegangen um ${clock(s.auto_los)} Uhr.` : 'Du gehst von selbst los – inklusive Fußweg, mit 10 Minuten Puffer. Läuft gerade eine Beschäftigung (z. B. Üben), wird sie dann beendet; was geschafft ist, zählt.') : 'Mit dem Haken brichst du von selbst rechtzeitig auf, egal wo du gerade bist.', 'small muted'));
+    if (!s.hier && !s.unterwegs_hin) rz.append(row(btn(`Jetzt hinreisen · ca. ${dauerText(s.minuten || 0)}`, false, async () => { const r = await rpc('reise_start', { p_ziel: s.ort }); if (r) { toast(`Du brichst auf – Ankunft gegen ${clock(r.ankunft)} Uhr.`, 8000); loadAmt(false); neu(); } })));
+    box.append(rz);
+  }
   // Vorbereitung
   if (meineSeite && s.status === 'angekuendigt') box.append(p('Die Vorbereitung beginnt, sobald die Verteidiger davon erfahren – spätestens nach zwei Tagen.', 'small muted'));
   if (meineSeite && s.status === 'vorbereitung') {
-    box.append(h3(`Vorbereitung – noch ${restText(s.prep_bis)}`), p('Jede Aufgabe kostet echte Zeit. Alles schaffst du nicht – wähle, was am meisten hilft. Andere Abenteuer ruhen so lange.', 'small muted'));
+    box.append(h3(`Vorbereitung – noch ${restText(s.prep_bis)}`), p('Jede Aufgabe kostet echte Zeit. Alles schaffst du nicht – wähle, was am meisten hilft. Nur während eine Aufgabe läuft, bist du beschäftigt.', 'small muted'));
     const laeuft = (s.aufgaben || []).find((a) => !a.fertig);
     if (laeuft) box.append(p(`Gerade dabei: ${(s.katalog.find((k) => k.id === laeuft.aufgabe) || {}).name} – fertig um ${clock(laeuft.bis)} Uhr.`, 'small'));
     const kat = document.createElement('div'); kat.className = 'sch-katalog';
@@ -834,7 +851,9 @@ async function showSchlacht(id) {
   // Kampf
   if (meineSeite && s.status === 'kampf') {
     if (s.mein_kampf != null) box.append(p(`Du hast gekämpft (${s.mein_kampf >= 0 ? '+' : ''}${Math.round(s.mein_kampf)} auf die Aussichten). Sobald alle gekämpft haben, fällt die Entscheidung.`, 'small'));
-    else if (!s.angekommen) box.append(p('Du bist noch nicht angekommen.', 'small muted'));
+    else if (!s.angekommen || s.unterwegs_hin) box.append(p(`Du bist noch auf dem Weg nach ${s.ort_name}${s.ankunft_bei ? ' – Ankunft gegen ' + clock(s.ankunft_bei) + ' Uhr' : ''}. Danach kannst du kämpfen.`, 'small muted'));
+    else if (!s.hier) box.append(p(`Gekämpft wird in ${s.ort_name}. Bis dorthin sind es ca. ${dauerText(s.minuten || 0)} zu Fuß – der Kampf läuft bis ${clock(s.ende_bis)} Uhr.`, 'small'),
+      row(btn(`Hinreisen · ca. ${dauerText(s.minuten || 0)}`, true, async () => { const r = await rpc('reise_start', { p_ziel: s.ort }); if (r) { toast(`Du brichst auf – Ankunft gegen ${clock(r.ankunft)} Uhr.`, 8000); loadAmt(false); neu(); } })));
     else box.append(p('Je länger du durchhältst, desto besser stehen die Aussichten: Überlebst du die ganze Zeit, hilft das stark – fällst du früh, schadet es. Entschieden wird am Ende trotzdem mit einem Würfel.', 'small'),
       row(btn(`In den Kampf (${s.art === 'zweikampf' ? 10 : 15} Min.)`, true, async () => {
         close(); const dauer = s.art === 'zweikampf' ? 600 : 900; const { data: kw } = await db.rpc('kampf_werte');
