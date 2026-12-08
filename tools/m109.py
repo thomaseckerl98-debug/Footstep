@@ -222,7 +222,7 @@ begin
   if rivale is not null and not im_krieg and (w->>'ehrgeiz')::numeric > 0.6 and (select count(*) from welt_kriege where status = 'aktiv') < 2
      and coalesce((select max(ende) from welt_kriege where p_reich in (a_reich, b_reich)), now() - interval '30 days') < now() - interval '5 days' then
     kandidaten := array_append(kandidaten, 'krieg'::text); gewichte := gewichte || (((w->>'ehrgeiz')::numeric - 0.5) * 1.2); end if;
-  if verliert then kandidaten := array_append(kandidaten, 'frieden'::text); gewichte := gewichte || (1.5 * (w->>'vorsicht')::numeric + 0.5); end if;
+  if verliert and not exists (select 1 from schlachten sx where sx.krieg_id = feind_k.id and sx.status <> 'vorbei') then kandidaten := array_append(kandidaten, 'frieden'::text); gewichte := gewichte || (1.5 * (w->>'vorsicht')::numeric + 0.5); end if;
 
   if coalesce(array_length(kandidaten, 1), 0) = 0 then return null; end if;
   for i in 1..array_length(gewichte, 1) loop summe := summe + greatest(0, gewichte[i]); end loop;
