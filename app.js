@@ -813,7 +813,7 @@ async function showSchlacht(id) {
   // Vorbereitung
   if (meineSeite && s.status === 'angekuendigt') box.append(p('Die Vorbereitung beginnt, sobald die Verteidiger davon erfahren – spätestens nach zwei Tagen.', 'small muted'));
   if (meineSeite && s.status === 'vorbereitung') {
-    box.append(h3(`Vorbereitung – noch ${restText(s.prep_bis)}`), p('Jede Aufgabe kostet echte Zeit. Alles schaffst du nicht – wähle, was am meisten hilft. Nur während eine Aufgabe läuft, bist du beschäftigt.', 'small muted'));
+    box.append(h3(`Vorbereitung – noch ${restText(s.prep_bis)}`), p('Jede Aufgabe kostet echte Zeit, und du kannst immer nur eine auf einmal angehen. Alles schaffst du nicht – wähle, was am meisten hilft. Die Aufgabe läuft im Hintergrund weiter: Du kannst reisen und alles andere tun.', 'small muted'));
     const laeuft = (s.aufgaben || []).find((a) => !a.fertig);
     if (laeuft) box.append(p(`Gerade dabei: ${(s.katalog.find((k) => k.id === laeuft.aufgabe) || {}).name} – fertig um ${clock(laeuft.bis)} Uhr.`, 'small'));
     const kat = document.createElement('div'); kat.className = 'sch-katalog';
