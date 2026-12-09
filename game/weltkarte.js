@@ -512,6 +512,24 @@ function figur(c, x, y, t, farbe) {
   px(c, x + 3, y - 3 + b, 1, 7, '#7a5a36');
 }
 
+// Reiter auf seinem Pferd (für Spieler mit Pferdestall): Galopp mit wechselnden Beinen, Mähne und Schweif wehen
+function reiter(c, x, y, t, farbe, fell = '#7a5234') {
+  const geht = t > 0, ph = geht ? Math.floor(t / 110) % 4 : 0, hub = geht ? [0, -1, -1, 0][ph] : 0, dunkel = '#4a3220';
+  px(c, x - 5, y + 4, 11, 1, 'rgba(0,0,0,.35)');
+  // Beine (Galopp: vorne und hinten gegenläufig)
+  const bein = (bx, vor) => { const o = geht ? (vor ? [1, 0, -1, 0] : [-1, 0, 1, 0])[ph] : 0; px(c, x + bx + o, y + 1 + hub, 1, 3 - hub, dunkel); };
+  bein(-4, false); bein(-3, true); bein(2, true); bein(3, false);
+  px(c, x - 5, y - 2 + hub, 9, 3, fell); px(c, x - 5, y - 2 + hub, 9, 1, '#9a6a44');     // Rumpf
+  px(c, x + 4, y - 4 + hub, 2, 3, fell); px(c, x + 5, y - 5 + hub, 2, 2, fell);       // Hals und Kopf
+  px(c, x + 6, y - 4 + hub, 1, 1, '#2a1a10');                                          // Nüstern
+  px(c, x + 3, y - 5 + hub + (geht && ph % 2 ? 1 : 0), 2, 1, '#2a1a10');               // Mähne
+  px(c, x - 6, y - 2 + hub + (geht ? (ph % 2) : 1), 1, 3, '#2a1a10');                  // Schweif
+  // Reiter
+  px(c, x - 2, y - 6 + hub, 4, 4, farbe || '#3f6a3a'); px(c, x - 1, y - 9 + hub, 3, 3, '#f0c8a0');
+  px(c, x + 1, y - 3 + hub, 1, 2, '#3a2a1e');                                          // Bein im Steigbügel
+  px(c, x + 2, y - 5 + hub, 3, 1, '#6b4a2e');                                          // Zügel
+}
+
 // Zelt eines Heerlagers (Spitze oben, Eingang vorn), Stoff in Lagerfarbe mit Streifen in Wappenfarbe
 function zelt(c, x, y, m, farbe, winter) {
   const w = Math.round(7 * m), h = Math.round(6 * m);
@@ -1032,7 +1050,7 @@ export class Weltkarte {
       const x = this.sx(pos.x) + off[0] * k / 3, y = this.sy(pos.y) + off[1] * k / 3;
       if (p.ich) { c.strokeStyle = `rgba(255,214,90,${0.5 + 0.4 * Math.sin(t / 300)})`; c.lineWidth = 2; c.beginPath(); c.arc(x, y - 2, 9 * k / 2 + 3, 0, 7); c.stroke(); }
       // Figur (läuft nur, wenn sie wirklich unterwegs ist)
-      c.save(); c.translate(Math.round(x), Math.round(y)); c.scale((k / 2) * (pos.richtung || 1), k / 2); figur(c, 0, -2, pos.live ? t : 0, p.ich ? '#3f6a3a' : '#4a5a8a'); c.restore();
+      c.save(); c.translate(Math.round(x), Math.round(y)); c.scale((k / 2) * (pos.richtung || 1), k / 2); if (p.beritten && pos.live) reiter(c, 0, -2, t, p.ich ? '#3f6a3a' : '#4a5a8a'); else figur(c, 0, -2, pos.live ? t : 0, p.ich ? '#3f6a3a' : '#4a5a8a'); c.restore();
       if (s >= 0.45 || p.ich) this.schild(c, p.name + (p.ich ? ' (du)' : ''), x, y - 12 * k / 2 - 6, s < 0.8 ? 10 : 12, p.ich ? '#ffe9a8' : '#e8ecf8');
     }
   }
@@ -1157,7 +1175,7 @@ export class Weltkarte {
     const box = this.el.querySelector('.wk-karte'), u = p.unterwegs;
     box.innerHTML = `<button class="px-btn icon wk-x">✕</button><span class="wk-art">${pos.daheim ? 'Zu Hause' : 'Unterwegs'}</span><h3>${ESC(p.name)}${p.ich ? ' (du)' : ''}</h3>
       <p>${ESC(pos.gegend.charAt(0).toUpperCase() + pos.gegend.slice(1))}${u?.titel ? ` – ${ESC(u.titel)}` : ''}.</p>
-      <p class="small muted">${pos.daheim ? 'Zu Hause' : pos.live ? `Auf dem Weg – Ankunft in ${Math.max(1, Math.round((pos.bis - Date.now() - (this.zeit || 0)) / 60000))} Min.` : u?.reist ? 'Auf dem Weg' : 'Am Ziel'}${pos.home ? ` · Heimat: ${ESC(pos.home.name)}` : ''}</p>
+      <p class="small muted">${pos.daheim ? 'Zu Hause' : pos.live ? `${p.beritten ? 'Reitet' : 'Auf dem Weg'} – Ankunft in ${Math.max(1, Math.round((pos.bis - Date.now() - (this.zeit || 0)) / 60000))} Min.` : u?.reist ? 'Auf dem Weg' : 'Am Ziel'}${p.beritten ? ` · 🐎 Pferde aus dem Stall: ${String(p.tempo || 2).replace('.', ',')}-mal so schnell` : ''}${pos.home ? ` · Heimat: ${ESC(pos.home.name)}` : ''}</p>
       <button class="px-btn wk-folgen">Auf der Karte folgen</button>`;
     box.querySelector('.wk-folgen').onclick = () => { this.folgeName = p.name; this.folgen = false; this.flieg(pos.x, pos.y, Math.max(this.s, 1.4)); setTimeout(() => { this.folgen = 'name'; }, 720); };
     box.hidden = false; box.querySelector('.wk-x').onclick = () => { box.hidden = true; };
@@ -1198,7 +1216,7 @@ export function reiseZeichner(daten) {
     if (pos.pfad) { c.beginPath(); pos.pfad.forEach(([x, y], i) => i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y))); c.strokeStyle = 'rgba(255,220,120,.9)'; c.lineWidth = 1; c.setLineDash([2, 2]); c.stroke(); c.setLineDash([]); }
     const hx = Math.round(X(pos.x)), hy = Math.round(Y(pos.y));
     c.strokeStyle = `rgba(255,214,90,${0.5 + 0.4 * Math.sin(t / 300)})`; c.lineWidth = 1; c.beginPath(); c.arc(hx, hy - 1, 7, 0, 7); c.stroke();
-    c.save(); c.translate(hx, hy - 1); c.scale(pos.richtung || 1, 1); figur(c, 0, 0, pos.live === false ? 0 : t, '#3f6a3a'); c.restore();
+    c.save(); c.translate(hx, hy - 1); c.scale(pos.richtung || 1, 1); if (me.beritten && pos.live !== false) reiter(c, 0, 0, t, '#3f6a3a'); else figur(c, 0, 0, pos.live === false ? 0 : t, '#3f6a3a'); c.restore();
     c.font = '700 8px "Alegreya Sans", sans-serif'; c.textAlign = 'left'; c.fillStyle = 'rgba(20,14,8,.65)'; c.fillRect(2, H - 12, Math.min(W - 4, c.measureText(pos.gegend).width + 8), 10);
     c.fillStyle = '#f4ecd8'; c.fillText(pos.gegend.charAt(0).toUpperCase() + pos.gegend.slice(1), 6, H - 4);
     return true;
