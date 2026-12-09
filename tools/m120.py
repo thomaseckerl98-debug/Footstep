@@ -15,9 +15,11 @@ _p.append(r'''create or replace function reich_kurz(p_name text) returns text la
 update welt_reiche set kurz = 'Wellige Geselligen' where id = 'r_f2c706b2';
 
 -- Wie viele Aufträge ein Spieler in einem Ort schon erledigt hat
+-- Abenteuer, die zu einem Ort gehören (Fundort, Startort oder Quest-ID endet auf _<ort>, z. B. e_wrack), plus Taten dort (Wochen-Aktionen)
 create or replace function ort_auftraege_erledigt(p_uid uuid, p_ort text) returns integer language sql stable security definer set search_path = public as $$
-  select count(*)::int from quest_runs q join quest_templates t on t.id = q.quest_id
-   where q.player_id = p_uid and q.status = 'fertig' and (t.fundort = p_ort or q.flags->>'start_ort' = p_ort); $$;
+  select ((select count(*) from quest_runs q join quest_templates t on t.id = q.quest_id
+            where q.player_id = p_uid and q.status = 'fertig' and (t.fundort = p_ort or q.flags->>'start_ort' = p_ort or t.id ~ ('_' || p_ort || '$')))
+        + (select count(*) from sonder_nutzung n where n.player_id = p_uid and n.ort = p_ort))::int; $$;
 
 -- Macht eines Reichs: Orte mit Bewohnern wie bisher, jeder Questort +15
 create or replace function reich_macht(p_reich text) returns numeric language sql stable security definer set search_path = public as $$
@@ -41,6 +43,15 @@ patch('reich_werben(text,text)', [
    "      return json_build_object('ok', true, 'text', case when (select status from reich_einladung where id = e.id) = 'beigetreten' then 'Man kennt dich in ' || o.name || '. Ohne langes Zögern schließen sie sich deinem Reich an.' else 'Man kennt dich in ' || o.name || ' – aber diesmal winken sie ab. Frag in zwei Tagen wieder.' end);\n"
    "    end if;")])
 # Aufträge an Orten des eigenen Reichs: +1 Ruhm
-patch('trg_quest_ansehen()', [("    -- Wer in einem fremden Ort hilft, macht sein Dorf dort bekannter\n",
-  "    if t.fundort is not null and (select reich from welt_orte where id = t.fundort) = reich_von(new.player_id) and reich_von(new.player_id) <> 'frei' then update profiles set ruhm = coalesce(ruhm, 0) + 1 where id = new.player_id; end if;\n    -- Wer in einem fremden Ort hilft, macht sein Dorf dort bekannter\n")])
+patch('trg_quest_ansehen()', [
+  ("      where von = new.player_id and status = 'werben' and ort in (t.fundort, new.flags->>'start_ort');",
+   "      where von = new.player_id and status = 'werben' and (ort in (t.fundort, new.flags->>'start_ort') or t.id ~ ('_' || ort || '$'));"),
+  ("    -- Wer in einem fremden Ort hilft, macht sein Dorf dort bekannter\n",
+  "    if reich_von(new.player_id) <> 'frei' and exists (select 1 from welt_orte w where w.reich = reich_von(new.player_id) and (w.id = t.fundort or (w.art = 'sonder' and t.id ~ ('_' || w.id || '$')))) then update profiles set ruhm = coalesce(ruhm, 0) + 1 where id = new.player_id; end if;\n    -- Wer in einem fremden Ort hilft, macht sein Dorf dort bekannter\n")])
+# Wochen-Aktionen an Questorten: im eigenen Reich alle 3 Tage, und sie überzeugen beim Werben (+6)
+patch('sonder_aktion(text,text)', [
+  ("  if exists (select 1 from sonder_nutzung where player_id = uid and ort = p_ort and at > now() - interval '7 days') then raise exception 'Das hast du diese Woche hier schon getan. Komm in ein paar Tagen wieder.'; end if;",
+   "  if exists (select 1 from sonder_nutzung where player_id = uid and ort = p_ort and at > now() - case when o.reich <> 'frei' and o.reich = reich_von(uid) then interval '3 days' else interval '7 days' end) then\n    raise exception '%', case when o.reich <> 'frei' and o.reich = reich_von(uid) then 'Das hast du hier vor Kurzem schon getan. Im eigenen Reich geht es alle drei Tage wieder.' else 'Das hast du diese Woche hier schon getan. Komm in ein paar Tagen wieder.' end; end if;"),
+  ("  insert into sonder_nutzung (player_id, ort, wahl) values (uid, p_ort, p_wahl);",
+   "  insert into sonder_nutzung (player_id, ort, wahl) values (uid, p_ort, p_wahl);\n  update reich_einladung set ueberzeugung = least(60, ueberzeugung + 6), log = log || jsonb_build_array(jsonb_build_object('at', now(), 'text', 'Du hast in ' || o.name || ' mit angepackt (+6 Überzeugung).')) where von = uid and ort = p_ort and status = 'werben';")])
 OUT.write_text('-- 120: Questorte im Reich, Kurznamen (erzeugt von tools/m120.py)\n' + '\n'.join(_p))
