@@ -58,6 +58,7 @@ begin
   anz := 3 + case when gh then 2 else 0 end + case when a.village_id is not null then 2 else 0 end;
   return json_build_object('darf', meister or coalesce(prof.ansehen, 0) >= 70, 'meister', meister, 'bewohner', bew, 'wohnraum', wr, 'platz', bew <= wr + 1,
     'gasthaus', gh, 'anzahl', anz, 'aushang', case when a.village_id is not null then json_build_object('job', a.job, 'bis', a.bis) end,
+    'unterwegs_berufe', (select coalesce(json_agg(distinct n.job order by n.job), '[]'::json) from npcs n where n.village_id is null and n.travel_to is null and n.tot_at is null and not n.namenlos and not n.reserviert),
     'gaeste', (select coalesce(json_agg(json_build_object('id', w.id, 'name', w.name, 'job', w.job, 'nebenberufe', w.nebenberufe, 'look', w.look, 'wesen', npc_wesen(w.traits), 'stimmung', npc_stimmung(coalesce(w.sympathy, 0)),
         'arbeitsplatz', exists (select 1 from eco_jobs j, villages vv where vv.id = vid and j.job = w.job and exists (select 1 from jsonb_array_elements(coalesce(vv.layout, '[]'::jsonb)) lx where lx->>0 = j.gebaeude)),
         'aussicht', dorf_einladen_chance(uid, vid, w.id), 'gesucht', a.job is not null and w.job = a.job,
