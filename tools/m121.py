@@ -40,7 +40,7 @@ begin
     from (select tn.name n, count(*) c from schlacht_teilnehmer tn join schlachten s on s.id = tn.schlacht_id
           where p_krieg in (s.krieg_id, s.krieg_beitrag) and tn.typ = 'spieler' and tn.kampf_mod is not null group by tn.name) z;
   t := t || E'\n\n' || case when spieler is null then 'Kein Abenteurer hat selbst zur Waffe gegriffen – die Heere der Reiche fochten allein.'
-                            else 'Selbst gekämpft haben: ' || spieler || '. Am häufigsten in der ersten Reihe stand ' || held || '.' end;
+                            when position(',' in spieler) = 0 then 'Selbst gekämpft hat: ' || spieler || '.' else 'Selbst gekämpft haben: ' || spieler || '. Am häufigsten in der ersten Reihe stand ' || held || '.' end;
   -- Wem die umkämpften Orte heute gehören
   select string_agg(o.name || ' – ' || coalesce((select name from welt_reiche where id = o.reich), 'frei'), ', ' order by o.name) into orte
     from welt_orte o where o.id in (select s.ort from schlachten s where p_krieg in (s.krieg_id, s.krieg_beitrag));
