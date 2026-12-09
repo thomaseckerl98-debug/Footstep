@@ -1229,10 +1229,12 @@ export function playBattle(opts = {}) {
       if (over) return; over = true; cancelAnimationFrame(raf);
       removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('resize', resize); document.removeEventListener('visibilitychange', vis);
       draw();
-      const res = { sieg, aufgegeben, kills, stufe: lvl, zeit: Math.round(t), boss: bossKilled, items: [...owned.values()].map((o) => [o.id, o.lv]), legenden: [...legends.keys()] };
+      const res = { sieg, aufgegeben, kills, stufe: lvl, zeit: Math.round(t), boss: bossKilled, serie: serieMax, items: [...owned.values()].map((o) => [o.id, o.lv]), legenden: [...legends.keys()] };
       modal.hidden = false; modal.innerHTML = '';
       const box = el('div', 'hb-box'); box.append(el('h3', 'hb-h', endlos ? 'Die Übung ist vorbei' : sieg ? 'Sieg!' : aufgegeben ? 'Rückzug' : 'Du bist gefallen'));
       box.append(el('p', 'hb-sub', `${fmtZeit(t)} überstanden · ${kills} Gegner besiegt · Stufe ${lvl}${bossKilled ? ' · Anführer besiegt' : ''}`));
+      if (serieMax >= 10) box.append(el('p', 'hb-sub', `Höchste Serie: ${serieMax.toLocaleString('de-DE')}× am Stück`));
+      try { dispatchEvent(new CustomEvent('mh-kampf-ende', { detail: res })); } catch { /* */ }
       if (opts.rekord != null) box.append(el('p', 'hb-sub', t > opts.rekord ? 'Neuer Rekord!' : `Dein Rekord: ${fmtZeit(opts.rekord)}`));
       const ks = aktiveKombis(); if (ks.length || legends.size) box.append(el('p', 'hb-sub', `${ks.length} Kombis${legends.size ? `, ${legends.size} Legende${legends.size > 1 ? 'n' : ''}` : ''}`));
       const w = el('div', 'hb-build'); for (const o of [...owned.values()].sort((a, b) => b.lv - a.lv).slice(0, 18)) { const r = el('div', 'hb-bitem'); r.append(itemIcon(ITEM[o.id]), el('span', null, `${ITEM[o.id].name} · ${o.lv}`)); w.append(r); } box.append(w);

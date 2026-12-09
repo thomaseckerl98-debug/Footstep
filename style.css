@@ -2,7 +2,7 @@
   --wood: #2a1f17; --wood-d: #140d09; --wood-l: #6b4a2e; --gold: #e8c25a; --gold-d: #a8842e;
   --text: #f1e6cc; --muted: #b9ab90; --error: #f09a86; --ok: #a8dc9c;
   --font: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
-  --font-pixel: 'Pixelify Sans', ui-monospace, monospace;
+  --font-pixel: 'Silkscreen', 'Pixelify Sans', ui-monospace, monospace;
 }
 html { font-size: 1.12rem; }
 @media (max-width: 600px) { html { font-size: 1.06rem; } }
@@ -1244,7 +1244,7 @@ b.neg { color: #ff8a6a; }
 .pt-zahl { background: #c0402a; color: #fff; border-radius: 9px; padding: 0 6px; font-size: .72rem; line-height: 16px; min-width: 16px; text-align: center; }
 .post-intro { background: rgba(107,74,46,.1); border-left: 3px solid #8a6a3a; padding: 6px 8px; }
 .post-liste { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
-.post-akt { font-family: 'Pixelify Sans', inherit; color: #8a5a1c; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; margin-top: 6px; border-bottom: 1px solid rgba(138,90,28,.35); }
+.post-akt { font-family: var(--font-pixel); color: #8a5a1c; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; margin-top: 6px; border-bottom: 1px solid rgba(138,90,28,.35); }
 .post-item { border-left: 3px solid #b0402a; background: rgba(255,248,230,.55); padding: 6px 9px; cursor: pointer; transition: background .15s; }
 .post-item:hover { background: rgba(255,248,230,.85); }
 .post-item.gelesen { border-left-color: #a09070; opacity: .55; filter: grayscale(.6); }
@@ -1288,3 +1288,13 @@ b.neg { color: #ff8a6a; }
 .sch-auto input { width: 17px; height: 17px; accent-color: #e0b040; }
 
 .sch-faktoren .sch-fkopf { display: block; color: #3a2a1a; font-weight: 700; margin-bottom: 2px; }
+/* Orden und Titel im Charakterprofil */
+.orden-box { margin: 10px 0; padding: 8px 10px; border: 1px solid rgba(240,200,112,.35); border-radius: 3px; background: rgba(240,200,112,.05); }
+.orden { display: flex; align-items: center; gap: 10px; margin: 6px 0 8px; }
+.orden-medaille { flex: none; width: 34px; height: 34px; border-radius: 50%; position: relative; box-shadow: inset -3px -3px 0 rgba(0,0,0,.25), inset 3px 3px 0 rgba(255,255,255,.35), 0 0 0 2px #2a1a0a; }
+.orden-medaille::after { content: ''; position: absolute; left: 50%; top: -9px; width: 12px; height: 10px; margin-left: -6px; background: #8a2a20; box-shadow: 0 0 0 2px #2a1a0a; z-index: -1; }
+.orden-bronze .orden-medaille { background: #b0703a; } .orden-silber .orden-medaille { background: #c8ccd4; }
+.orden-gold .orden-medaille { background: #e8b830; } .orden-smaragd .orden-medaille { background: #2fae6a; box-shadow: inset -3px -3px 0 rgba(0,0,0,.25), inset 3px 3px 0 rgba(255,255,255,.35), 0 0 0 2px #2a1a0a, 0 0 10px rgba(60,220,130,.6); }
+.orden-stern .orden-medaille { background: radial-gradient(circle, #fff6c0, #a0b8ff 60%, #5a4ad0); box-shadow: 0 0 0 2px #2a1a0a, 0 0 14px rgba(170,190,255,.9); }
+.titel-liste { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+.titel { padding: 2px 8px; border: 1px solid #c8a050; border-radius: 2px; background: rgba(60,40,20,.55); color: #ffe6a8; font-family: var(--font-pixel); font-size: .8rem; letter-spacing: .3px; }

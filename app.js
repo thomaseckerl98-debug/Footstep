@@ -192,6 +192,7 @@ function renderPanel(id) {
       body.append(p('Eigenschaften entscheiden über Antwortmöglichkeiten und Würfe in Gesprächen. Ausrüstung, Wunden und Narben folgen.', 'muted small'));
       const fb = document.createElement('div'); body.append(fb);
       const rb = document.createElement('div'); rb.className = 'ruhm-box'; fb.before(rb); ruhmBox(rb);
+      const ob = document.createElement('div'); ob.className = 'orden-box'; fb.before(ob); ordenBox(ob);
       db.rpc('beschaeftigung_status').then(({ data }) => { if (data) fb.append(fertigkeitenListe(data.fertigkeiten || {}, data.segen)); });
     }
     body.append(row(btn('Aussehen ändern', false, () => showCreator(false))));
@@ -854,9 +855,9 @@ async function showSchlacht(id) {
   }
   // Kampf
   if (meineSeite && s.status === 'kampf') {
-    if (s.mein_kampf != null) box.append(p(`Du hast gekämpft (${s.mein_kampf >= 0 ? '+' : ''}${Math.round(s.mein_kampf)} auf die Aussichten). Sobald alle gekämpft haben, fällt die Entscheidung.`, 'small'));
+    if (s.mein_kampf != null) box.append(p(`Du hast gekämpft (${s.mein_kampf >= 0 ? '+' : ''}${Math.round(s.mein_kampf)} auf die Aussichten). Sobald alle gekämpft haben, fällt die Entscheidung – spätestens ${s.entscheid_bis ? 'um ' + clock(s.entscheid_bis) + ' Uhr' : '12 Stunden nach dem ersten Kampf'}. Wer bis dahin nicht gekämpft hat, zählt nicht mit. Bis dahin kannst du alles andere tun.`, 'small'));
     else if (!s.angekommen || s.unterwegs_hin) box.append(p(`Du bist noch auf dem Weg nach ${s.ort_name}${s.ankunft_bei ? ' – Ankunft gegen ' + clock(s.ankunft_bei) + ' Uhr' : ''}. Danach kannst du kämpfen.`, 'small muted'));
-    else if (!s.hier) box.append(p(`Gekämpft wird in ${s.ort_name}. Bis dorthin sind es ca. ${dauerText(s.minuten || 0)} zu Fuß – der Kampf läuft bis ${clock(s.ende_bis)} Uhr.`, 'small'),
+    else if (!s.hier) box.append(p(`Gekämpft wird in ${s.ort_name}. Bis dorthin sind es ca. ${dauerText(s.minuten || 0)} zu Fuß – entschieden wird spätestens um ${clock(s.entscheid_bis || s.ende_bis)} Uhr. Wer bis dahin nicht gekämpft hat, zählt nicht mit.`, 'small'),
       row(btn(`Hinreisen · ca. ${dauerText(s.minuten || 0)}`, true, async () => { const r = await rpc('reise_start', { p_ziel: s.ort }); if (r) { toast(`Du brichst auf – Ankunft gegen ${clock(r.ankunft)} Uhr.`, 8000); loadAmt(false); neu(); } })));
     else box.append(p('Je länger du durchhältst, desto besser stehen die Aussichten: Überlebst du die ganze Zeit, hilft das stark – fällst du früh, schadet es. Entschieden wird am Ende trotzdem mit einem Würfel.', 'small'),
       row(btn(`In den Kampf (${s.art === 'zweikampf' ? 10 : 15} Min.)`, true, async () => {
@@ -1437,6 +1438,18 @@ async function postfachPopup() {
   if (d.offen) box.append(p(`${d.offen === 1 ? 'Eine Entscheidung wartet' : d.offen + ' Entscheidungen warten'} auf dich (unter „Du“).`, 'small ok'));
   box.append(row(btn('Lesen', true, () => { close(); postReiter = (POST_KAT.find(([k]) => d.zaehler?.[k]) || ['chronik'])[0]; postAuf = null; openMenu('quest'); }), btn('Später', false, close)));
 }
+// Orden und verdiente Titel im Charakterprofil (nur was man sich verdient hat)
+async function ordenBox(el) {
+  const { data: a } = await db.rpc('spieler_auszeichnungen'); if (!a || !el.isConnected) return;
+  const k = a.kombi || {}, o = k.orden || {}, tl = a.titel || [];
+  const zahl = (n) => Number(n || 0).toLocaleString('de-DE');
+  let h = '<div class="ans-head"><span>Orden und Titel</span></div>';
+  if (o.stufe > 0) h += `<div class="orden orden-${o.metall}"><span class="orden-medaille" aria-hidden="true"></span><div><b>${esc(o.name)}</b><div class="small">Höchste Kombi: ${zahl(k.wert)}× Serie${o.naechste ? ` · nächste Stufe ab ${zahl(o.naechste)}×` : ' · höchste Stufe'}</div></div></div>`;
+  else h += `<div class="small muted">Höchste Kombi: ${zahl(k.wert)}×. Den ersten Orden gibt es ab 100 Treffern am Stück.</div>`;
+  if (tl.length) h += `<div class="titel-liste">${tl.map((t) => `<span class="titel" title="${esc(t.text)}">${esc(t.name)}</span>`).join('')}</div><div class="small muted">${tl.map((t) => `<b>${esc(t.name)}:</b> ${esc(t.text)}`).join('<br>')}</div>`;
+  else h += '<div class="small muted">Noch keine Titel – die bekommt man nur für echte Taten.</div>';
+  el.innerHTML = h;
+}
 async function ruhmBox(el) {
   const { data: r } = await db.rpc('ruhm_info'); if (!r || !el.isConnected) return;
   const ziel = r.naechstes_bei, pr = Math.min(100, Math.round((r.ruhm / ziel) * 100));
@@ -1444,6 +1457,12 @@ async function ruhmBox(el) {
     <div class="small">Nebendörfer: ${r.nebendoerfer} von ${r.max} · das nächste ab ${ziel} Ruhm.<br>Eroberungen ab ${r.erobern_ab} Ruhm, gegen einen Kriegsgegner schon ab ${r.erobern_krieg_ab}.</div>
     <div class="small muted">So wächst dein Ruhm: ${r.quellen.map(esc).join(' · ')}.</div>`;
 }
+addEventListener('mh-kampf-ende', async (e) => {
+  const r = e.detail || {}; if (!r.serie || r.serie < 10) return;
+  const { data } = await db.rpc('kampf_rekord', { p_serie: r.serie, p_kills: r.kills || 0 });
+  if (data && data.orden) toast(`<b>Neuer Orden: ${esc(data.orden.name)}</b> – für ${Number(data.wert).toLocaleString('de-DE')} Treffer am Stück. Zu sehen in deinem Charakterprofil.`, 10000);
+  else if (data && data.rekord) toast(`Neue höchste Kombi: ${Number(data.wert).toLocaleString('de-DE')}× Serie!`, 6000);
+});
 /* ───────────── Dorf-Log und Schwarzes Brett ───────────── */
 async function showDorfLog(immer) {
   const { data, error } = await db.rpc('dorf_log'); if (error || !Array.isArray(data)) return;
