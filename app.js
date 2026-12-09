@@ -981,6 +981,8 @@ async function karteKontext(o, x, y) {
     if (!ziel?.hier && o.spieler && !o.spieler.ich) out.push({ text: '⚔ Zum Zweikampf fordern', onclick: () => { weltkarte?.schliessen?.(); zweikampfFordern(o); } });
     if (o.spieler && !o.spieler.ich) out.push({ text: `🎁 ${o.spieler.name} helfen`, sub: 'Vorräte, Gegenstände, Bewaffnete', onclick: () => { weltkarte?.schliessen?.(); hilfeOeffnen(o.id); } });
     if (o.id !== z?.heim && !(o.spieler?.ich)) out.push({ text: '⇄ Handelsabkommen anbieten', sub: d ? dauerText(d.minuten) : '', onclick: () => handelAnbieten(o) });
+    if (reichGruender === null) reichGruender = (await db.rpc('mein_gegruendetes_reich')).data || '';
+    if (reichGruender && o.id !== z?.heim && ['dorf', 'kloster'].includes(o.art)) out.push({ text: '👑 In dein Reich einladen', sub: 'abwägen lassen, überzeugen', onclick: () => { weltkarte?.schliessen?.(); reichEinladungOeffnen(o.id); } });
     const li = o.id !== z?.heim ? (await db.rpc('lehen_info', { p_ort: o.id })).data : null;
     if (li?.moeglich) {
       if (li.laeuft) out.push(li.meine ? { text: '🤝 Lehenseid: deine Werbung', sub: 'ansehen', onclick: () => { weltkarte?.schliessen?.(); lehenOeffnen(); } } : { text: `🤝 ${li.von} wirbt um ${o.name}` });
@@ -2787,6 +2789,20 @@ function renderReiche(body) {
           (h.taten?.length ? `<ul class="herrscher-taten">${h.taten.map((t) => `<li><span class="pi-zeit">${esc(agoText(t.at))}</span> ${esc(t.text)}</li>`).join('')}</ul>` : '<div class="muted">Hat noch keine Entscheidung getroffen.</div>');
         zeile.append(hb);
       }
+      if (r.mein && r.herkunft === 'spieler' && r.ich_gruender) {
+        const ek = document.createElement('div'); ek.className = 'reich-einladen'; zeile.append(ek);
+        ek.append(h3('Orte in dein Reich einladen'), p('Orte wägen ab: Beziehung, Handel, Schutz, Nähe, die Freunde und Feinde deines Reichs und ihre Treue zum bisherigen Herrn. Gesandte, Besuche und Aufträge dort überzeugen sie.', 'small muted'));
+        db.rpc('reich_einladen_kandidaten').then(({ data: ks }) => {
+          if (!ks?.length) { ek.append(p('Gerade kein Ort in der Nähe.', 'small muted')); return; }
+          const ul = document.createElement('ul'); ul.className = 'einladen-liste';
+          for (const kd of ks) {
+            const li = document.createElement('li');
+            li.innerHTML = `<b>${esc(kd.name)}</b> <span class="small muted">${esc(kd.reich || '')}</span> <span class="einl-aussicht a-${esc(kd.aussicht.replace(' ', '-'))}">${esc(kd.aussicht)}</span>${kd.status === 'werben' ? ' <span class="reich-tag">du wirbst</span>' : kd.status === 'bedenkzeit' ? ' <span class="reich-tag">denkt nach</span>' : ''}`;
+            li.append(btn('Ansehen', false, () => reichEinladungOeffnen(kd.ort))); ul.append(li);
+          }
+          ek.append(ul);
+        });
+      }
       if (!r.mein) {
         const k = r.wir || r.ich, kz = (x) => `${x.gehalten} von ${x.gesamt} Orten${x.sitz ? ', Sitz gehalten' : ', Sitz nicht gehalten'}`;
         if (r.wir) zeile.append(p(`Dein Reich hält: ${kz(r.wir)}${r.ich && r.ich.gehalten !== r.wir.gehalten ? ` · du selbst: ${r.ich.gehalten}` : ''}`, 'small'));
@@ -2799,6 +2815,43 @@ function renderReiche(body) {
       box.append(zeile);
     }
   });
+}
+let reichGruender = null; // Reich, das der Spieler selbst gegründet hat ('' = keins)
+// Ort ins eigene Reich einladen: Abwägung zeigen, überzeugen, Einladung aussprechen
+async function reichEinladungOeffnen(ortId) {
+  const { box, close } = amtOverlay(); box.classList.add('reich-einl');
+  const neu = async () => {
+    const { data: i, error } = await db.rpc('reich_einladung_info', { p_ort: ortId });
+    box.innerHTML = ''; if (error || !i) { box.append(p(esc(error?.message || 'Konnte nicht laden.'), 'small')); box.append(row(btn('Schließen', false, close))); return; }
+    box.insertAdjacentHTML('beforeend', `<span class="amt-label">${esc(i.reich_name || 'Dein Reich')}</span><h2>${esc(i.ort_name)} einladen</h2><p class="small">Gehört jetzt zu: ${esc(i.jetzt_reich || '–')}${i.spielerdorf ? ' · ein Spielerdorf – dessen Dorfmeister entscheidet selbst' : ''}</p>`);
+    if (!i.ok) { box.append(p(esc(i.grund), 'small')); box.append(row(btn('Schließen', false, close))); return; }
+    const a = i.abwaegung, e = i.einladung && ['werben', 'bedenkzeit'].includes(i.einladung.status) ? i.einladung : null;
+    box.append(h3('So wägt man dort ab'));
+    const ul = document.createElement('ul'); ul.className = 'einl-faktoren';
+    for (const fk of a.faktoren) { const li = document.createElement('li'); li.className = fk.pp > 0 ? 'plus' : fk.pp < 0 ? 'minus' : 'null'; li.textContent = `${fk.pp > 0 ? '+' : ''}${fk.pp} · ${fk.text}`; ul.append(li); }
+    box.append(ul);
+    const pr = Math.max(0, Math.min(100, Math.round(((a.summe + 40) / 100) * 100))), sw = Math.round(((a.schwelle + 40) / 100) * 100);
+    box.insertAdjacentHTML('beforeend', `<div class="einl-bar"><i style="width:${pr}%"></i><b style="left:${sw}%"></b></div><p class="small">Zusammen <b>${a.summe}</b> Punkte – nötig sind etwa ${a.schwelle}. Aussicht: <b>${esc(a.aussicht)}</b>. Ganz sicher ist es nie: Beim Rat spielt auch die Stimmung des Tages mit.</p>`);
+    if (!e) {
+      const alt = i.einladung;
+      if (alt?.status === 'abgelehnt' && alt.nochmal_ab && Date.parse(alt.nochmal_ab) > Date.now()) box.append(p(`Zuletzt abgelehnt. Wieder fragen ab ${new Date(alt.nochmal_ab).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} Uhr.`, 'small'));
+      else box.append(row(btn('Um diesen Ort werben', true, async () => { const r = await rpc('reich_werben', { p_ort: ortId, p_art: 'start' }); if (r) { toast(esc(r.text), 7000); neu(); } })));
+    } else if (e.status === 'bedenkzeit') {
+      box.append(p(`Die Einladung ist ausgesprochen. ${i.spielerdorf ? 'Der Dorfmeister entscheidet' : 'Der Rat berät sich'} – Antwort spätestens ${new Date(e.antwort_ab).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} Uhr.`, 'small'));
+    } else {
+      box.append(h3(`Überzeugen · ${e.ueberzeugung} von 40`));
+      const g = btn(e.gesandt_heute ? 'Gesandter war heute schon dort' : 'Gesandten schicken (10 Waren) · +5', !e.gesandt_heute, async () => { const r = await rpc('reich_werben', { p_ort: ortId, p_art: 'gesandter' }); if (r) { toast(esc(r.text), 7000); neu(); } }); g.disabled = e.gesandt_heute;
+      const bs = btn(e.besuch_heute ? 'Heute schon dort gewesen' : i.hier ? 'Mit den Leuten sprechen · +4' : 'Mit den Leuten sprechen (nur vor Ort) · +4', false, async () => { const r = await rpc('reich_werben', { p_ort: ortId, p_art: 'besuch' }); if (r) { toast(esc(r.text), 7000); neu(); } }); bs.disabled = e.besuch_heute || !i.hier;
+      box.append(row(g, bs));
+      box.append(p(i.auftraege > 0 ? `Aufträge: In ${i.ort_name} warten ${i.auftraege} Aufträge auf dich. Jeder erledigte Auftrag dort bringt +8 Überzeugung – schau vor Ort am Brett.` : `Aufträge: Jedes Abenteuer, das du in ${i.ort_name} annimmst und bestehst, bringt +8 Überzeugung.`, 'small'));
+      box.append(h3('Die Einladung aussprechen'), p(i.spielerdorf ? 'Der Dorfmeister bekommt drei Tage Zeit zu entscheiden.' : 'Der Rat berät drei Stunden. Lehnt er ab, kannst du nach zwei Tagen wieder fragen – ein Teil der Überzeugung bleibt.', 'small muted'));
+      box.append(row(btn('Einladen', true, async () => { if (!(await bestaetige({ titel: `${i.ort_name} einladen?`, text: `Aussicht: ${a.aussicht} (${a.summe} von etwa ${a.schwelle} Punkten).`, ja: 'Einladen' }))) return; const r = await rpc('reich_werben', { p_ort: ortId, p_art: 'fragen' }); if (r) { toast(esc(r.text), 8000); neu(); } }),
+        btn('Werben aufgeben', false, async () => { const r = await rpc('reich_werben', { p_ort: ortId, p_art: 'aufgeben' }); if (r) neu(); })));
+    }
+    if (i.einladung?.log?.length) { const d = document.createElement('details'); d.innerHTML = `<summary class="small">Bisher geschehen</summary><ul class="small">${i.einladung.log.slice().reverse().map((x) => `<li>${esc(x.text)}</li>`).join('')}</ul>`; box.append(d); }
+    box.append(row(btn('Schließen', false, close)));
+  };
+  neu();
 }
 async function reichUebernehmen(r, modus, d) {
   let name = null, heim = false;
@@ -2884,6 +2937,7 @@ function zeigeHinweise() {
     if (h.ref?.herrscher) for (const [k, t] of h.ref.optionen || []) act.append(btn(t, k === 'ja', async () => { const { data: x, error } = await db.rpc('herrscher_antwort', { p_id: Number(h.ref.herrscher), p_wahl: k }); toast(esc(error ? error.message : x.text), 9000); await hinweiseCheck(); r.remove(); postZaehler(); loadVillageState?.(); }));
     if (h.ref?.story_wahl) for (const [k, t] of h.ref.optionen || []) act.append(btn(t, true, async () => { const { data: x, error } = await db.rpc('story_waehlen', { p_kapitel: Number(h.ref.story_wahl), p_wahl: k }); toast(esc(error ? error.message : x.text), 8000); await hinweiseCheck(); r.remove(); postZaehler(); }));
     if (h.ref?.nebendorf || h.ref?.unruhe) act.append(btn('Zur Herrschaft', true, () => { zu(); diplReiter = 'herrschaft'; openMenu('diplomatie'); }));
+    if (h.ref?.reich_einladung && h.typ === 'entscheide') for (const ja of [true, false]) act.append(btn(ja ? 'Beitreten' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('reich_einladung_antwort', { p_id: Number(h.ref.reich_einladung), p_ja: ja }); toast(esc(error ? error.message : x.text), 9000); await fertig(); if (weltkarte) weltkarte.reicheNeu = true; }));
     if (h.ref?.umzug) for (const ja of [true, false]) act.append(btn(ja ? 'Aufnehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('umzug_entscheiden', { p_id: h.ref.umzug, p_ja: ja }); toast(esc(error ? error.message : x.text), 6000); fertig(); }));
     act.append(btn(h.typ === 'info' ? 'Verstanden' : 'Später', false, fertig));
     r.append(act); box.append(r);

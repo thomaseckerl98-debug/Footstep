@@ -1298,3 +1298,15 @@ b.neg { color: #ff8a6a; }
 .orden-stern .orden-medaille { background: radial-gradient(circle, #fff6c0, #a0b8ff 60%, #5a4ad0); box-shadow: 0 0 0 2px #2a1a0a, 0 0 14px rgba(170,190,255,.9); }
 .titel-liste { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
 .titel { padding: 2px 8px; border: 1px solid #c8a050; border-radius: 2px; background: rgba(60,40,20,.55); color: #ffe6a8; font-family: var(--font-pixel); font-size: .8rem; letter-spacing: .3px; }
+/* Orte ins Reich einladen */
+.reich-einladen { margin-top: 8px; padding-top: 6px; border-top: 1px dashed rgba(240,200,112,.35); }
+.einladen-liste { list-style: none; margin: 4px 0; padding: 0; }
+.einladen-liste li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 0; border-bottom: 1px solid rgba(240,200,112,.12); }
+.einladen-liste li .btn, .einladen-liste li button { margin-left: auto; }
+.einl-aussicht { font-size: .78rem; padding: 1px 6px; border-radius: 2px; background: rgba(0,0,0,.25); }
+.einl-aussicht.a-sehr-gut, .einl-aussicht.a-gut { color: #9ee07a; } .einl-aussicht.a-knapp { color: #f0c860; } .einl-aussicht.a-schlecht { color: #f08a70; }
+.einl-faktoren { list-style: none; padding: 0; margin: 4px 0 8px; font-size: 14px; }
+.einl-faktoren li.plus { color: #2e6a1a; font-weight: 600; } .einl-faktoren li.minus { color: #a02818; font-weight: 600; } .einl-faktoren li.null { color: #6a5a48; }
+.einl-bar { position: relative; height: 12px; margin: 4px 0; background: rgba(160,40,24,.35); border: 1px solid #5a3a1a; }
+.einl-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #4a8a2a, #7ac04a); }
+.einl-bar b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #2a1408; }
