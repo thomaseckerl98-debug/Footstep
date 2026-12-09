@@ -1,22 +1,22 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene } from './game/scene.js?v=29';
-import { openCreator } from './game/creator.js?v=7';
+import { Scene } from './game/scene.js?v=30';
+import { openCreator } from './game/creator.js?v=8';
 import { buildTalk } from './game/dialog.js?v=8';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, oddsWord } from './game/rules.js?v=1';
-import { planFromLook, portraitSprite, RACES, PW, PH } from './game/chars.js?v=6';
-import { gearFromInventory } from './game/hero.js?v=3';
+import { planFromLook, portraitSprite, RACES, PW, PH } from './game/chars.js?v=7';
+import { gearFromInventory } from './game/hero.js?v=4';
 import { landFor } from './game/lands.js?v=2';
 import { setMood } from './game/core.js?v=1';
-import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=7';
+import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=8';
 import { drawIcon } from './game/icons.js?v=6';
-import { SW, SH } from './game/chars.js?v=6';
-import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=5';
-import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=26';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=22';
+import { SW, SH } from './game/chars.js?v=7';
+import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=6';
+import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=27';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=23';
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
-import { playBattle } from './game/horde.js?v=15';
+import { playBattle } from './game/horde.js?v=16';
 import { TEILE } from './game/einfuehrung.js?v=2';
 import { iconURL } from './game/kampf_icons.js?v=4';
 const KAMPF = () => `<img class="q-kicon" src="${iconURL('kampf')}" alt="">`;
@@ -974,11 +974,14 @@ async function karteKontext(o, x, y) {
   kontextMenu(x, y, o.name, (async () => {
     if (o.art === 'sonder') {
       const typ = (o.spezial || [])[0];
-      if (istQuestOrt(o)) return [{ html: `<span class="muted">${esc(SONDER_NAME[typ] || 'Ort')}</span>` }, { text: 'Hierhin führt dich eine Geschichte.' }];
+      if (reichGruender === null) reichGruender = (await db.rpc('mein_gegruendetes_reich')).data || '';
+      const einl = reichGruender && o.reich !== reichGruender ? [{ text: '👑 In dein Reich einladen', sub: 'Questort · +15 Macht, kleine Vorteile', onclick: () => { weltkarte?.schliessen?.(); reichEinladungOeffnen(o.id); } }] : [];
+      if (istQuestOrt(o)) return [{ html: `<span class="muted">${esc(SONDER_NAME[typ] || 'Ort')}</span>` }, { text: 'Hierhin führt dich eine Geschichte.' }, ...einl];
       const z = await reiseZiele(), ziel = (z?.ziele || []).find((q) => q.id === o.id), out = [{ html: `<span class="muted">${esc(SONDER_NAME[typ] || 'Ort')} · einmal pro Woche etwas Besonderes</span>` }];
       if (ziel?.hier) out.push({ text: 'Ort ansehen', onclick: () => { weltkarte?.schliessen?.(); openOrt(); } });
       else if (ziel) out.push({ text: 'Hinreisen', sub: 'ca. ' + dauerText(ziel.minuten), disabled: !['daheim', 'ort'].includes(z.zustand), onclick: () => reisen(ziel, z) });
       out.push({ text: 'Alles über den Ort', onclick: () => weltkarte?.karte?.(o) });
+      out.push(...einl);
       return out;
     }
     const [z, kampf, dipl, rang] = await Promise.all([reiseZiele(), db.rpc('welt_kampf_info', { p_ort: o.id }).then((r) => r.data || []), diplOrte(), rangliste()]);
@@ -1007,7 +1010,7 @@ async function karteKontext(o, x, y) {
     if (o.spieler && !o.spieler.ich) out.push({ text: `🎁 ${o.spieler.name} helfen`, sub: 'Vorräte, Gegenstände, Bewaffnete', onclick: () => { weltkarte?.schliessen?.(); hilfeOeffnen(o.id); } });
     if (o.id !== z?.heim && !(o.spieler?.ich)) out.push({ text: '⇄ Handelsabkommen anbieten', sub: d ? dauerText(d.minuten) : '', onclick: () => handelAnbieten(o) });
     if (reichGruender === null) reichGruender = (await db.rpc('mein_gegruendetes_reich')).data || '';
-    if (reichGruender && o.id !== z?.heim && ['dorf', 'kloster'].includes(o.art)) out.push({ text: '👑 In dein Reich einladen', sub: 'abwägen lassen, überzeugen', onclick: () => { weltkarte?.schliessen?.(); reichEinladungOeffnen(o.id); } });
+    if (reichGruender && o.id !== z?.heim && ['dorf', 'kloster'].includes(o.art) && o.reich !== reichGruender) out.push({ text: '👑 In dein Reich einladen', sub: 'abwägen lassen, überzeugen', onclick: () => { weltkarte?.schliessen?.(); reichEinladungOeffnen(o.id); } });
     const li = o.id !== z?.heim ? (await db.rpc('lehen_info', { p_ort: o.id })).data : null;
     if (li?.moeglich) {
       if (li.laeuft) out.push(li.meine ? { text: '🤝 Lehenseid: deine Werbung', sub: 'ansehen', onclick: () => { weltkarte?.schliessen?.(); lehenOeffnen(); } } : { text: `🤝 ${li.von} wirbt um ${o.name}` });
@@ -2851,6 +2854,7 @@ async function reichEinladungOeffnen(ortId) {
     box.insertAdjacentHTML('beforeend', `<span class="amt-label">${esc(i.reich_name || 'Dein Reich')}</span><h2>${esc(i.ort_name)} einladen</h2><p class="small">Gehört jetzt zu: ${esc(i.jetzt_reich || '–')}${i.spielerdorf ? ' · ein Spielerdorf – dessen Dorfmeister entscheidet selbst' : ''}</p>`);
     if (!i.ok) { box.append(p(esc(i.grund), 'small')); box.append(row(btn('Schließen', false, close))); return; }
     const a = i.abwaegung, e = i.einladung && ['werben', 'bedenkzeit'].includes(i.einladung.status) ? i.einladung : null;
+    if (i.questort) box.append(p(`Ein Questort ohne eigenes Dorf. Im Reich bringt er: +15 Macht für dein Reich, +1 Ruhm für jedes Abenteuer dort, und die besondere Tat dieses Ortes kannst du alle 3 statt alle 7 Tage tun.${i.vertraut ? ' Man kennt dich hier schon gut – lädst du ein, entscheiden sie sofort.' : ` Kennt man dich hier (ab 3 Abenteuern oder Taten an diesem Ort, bisher ${i.erledigt}), entscheiden sie ohne Bedenkzeit.`}`, 'small'));
     box.append(h3('So wägt man dort ab'));
     const ul = document.createElement('ul'); ul.className = 'einl-faktoren';
     for (const fk of a.faktoren) { const li = document.createElement('li'); li.className = fk.pp > 0 ? 'plus' : fk.pp < 0 ? 'minus' : 'null'; li.textContent = `${fk.pp > 0 ? '+' : ''}${fk.pp} · ${fk.text}`; ul.append(li); }
@@ -2868,8 +2872,8 @@ async function reichEinladungOeffnen(ortId) {
       const g = btn(e.gesandt_heute ? 'Gesandter war heute schon dort' : 'Gesandten schicken (10 Waren) · +5', !e.gesandt_heute, async () => { const r = await rpc('reich_werben', { p_ort: ortId, p_art: 'gesandter' }); if (r) { toast(esc(r.text), 7000); neu(); } }); g.disabled = e.gesandt_heute;
       const bs = btn(e.besuch_heute ? 'Heute schon dort gewesen' : i.hier ? 'Mit den Leuten sprechen · +4' : 'Mit den Leuten sprechen (nur vor Ort) · +4', false, async () => { const r = await rpc('reich_werben', { p_ort: ortId, p_art: 'besuch' }); if (r) { toast(esc(r.text), 7000); neu(); } }); bs.disabled = e.besuch_heute || !i.hier;
       box.append(row(g, bs));
-      box.append(p(i.auftraege > 0 ? `Aufträge: In ${i.ort_name} warten ${i.auftraege} Aufträge auf dich. Jeder erledigte Auftrag dort bringt +8 Überzeugung – schau vor Ort am Brett.` : `Aufträge: Jedes Abenteuer, das du in ${i.ort_name} annimmst und bestehst, bringt +8 Überzeugung.`, 'small'));
-      box.append(h3('Die Einladung aussprechen'), p(i.spielerdorf ? 'Der Dorfmeister bekommt drei Tage Zeit zu entscheiden.' : 'Der Rat berät drei Stunden. Lehnt er ab, kannst du nach zwei Tagen wieder fragen – ein Teil der Überzeugung bleibt.', 'small muted'));
+      box.append(p(i.questort ? `Taten vor Ort: Jede besondere Tat in ${i.ort_name} bringt +6 Überzeugung, jedes Abenteuer, das hierher führt, +8.` : i.auftraege > 0 ? `Aufträge: In ${i.ort_name} warten ${i.auftraege} Aufträge auf dich. Jeder erledigte Auftrag dort bringt +8 Überzeugung – schau vor Ort am Brett.` : `Aufträge: Jedes Abenteuer, das du in ${i.ort_name} annimmst und bestehst, bringt +8 Überzeugung.`, 'small'));
+      box.append(h3('Die Einladung aussprechen'), p(i.spielerdorf ? 'Der Dorfmeister bekommt drei Tage Zeit zu entscheiden.' : i.vertraut ? 'Man kennt dich hier – sie entscheiden sofort.' : 'Der Rat berät drei Stunden. Lehnt er ab, kannst du nach zwei Tagen wieder fragen – ein Teil der Überzeugung bleibt.', 'small muted'));
       box.append(row(btn('Einladen', true, async () => { if (!(await bestaetige({ titel: `${i.ort_name} einladen?`, text: `Aussicht: ${a.aussicht} (${a.summe} von etwa ${a.schwelle} Punkten).`, ja: 'Einladen' }))) return; const r = await rpc('reich_werben', { p_ort: ortId, p_art: 'fragen' }); if (r) { toast(esc(r.text), 8000); neu(); } }),
         btn('Werben aufgeben', false, async () => { const r = await rpc('reich_werben', { p_ort: ortId, p_art: 'aufgeben' }); if (r) neu(); })));
     }

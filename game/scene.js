@@ -1,15 +1,15 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
-import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY } from './world.js?v=8';
-import { Nature } from './nature.js?v=5';
-import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=6';
-import { heroSprite, HERO_W, HERO_H, poseOfDay } from './hero.js?v=3';
+import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY } from './world.js?v=9';
+import { Nature } from './nature.js?v=6';
+import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=7';
+import { heroSprite, HERO_W, HERO_H, poseOfDay } from './hero.js?v=4';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=16';
-import './buildings.js?v=7'; // meldet die zusätzlichen Bausätze an
-import './gebaeude_neu.js?v=3'; // die 50 Gebäude aus Migration 077
+import { Village, fieldSprite } from './life.js?v=17';
+import './buildings.js?v=8'; // meldet die zusätzlichen Bausätze an
+import './gebaeude_neu.js?v=4'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=1';
 import { drawExtra, drawScaffold } from './extras.js?v=2';
-import { zeichneUmfassung } from './umfassung.js?v=4';
+import { zeichneUmfassung } from './umfassung.js?v=5';
 import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=3';
 
 const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 } };
@@ -66,7 +66,7 @@ export class Scene {
     { let l0 = 'hochtal'; try { l0 = localStorage.getItem('mossheart_land') || l0; } catch { /* */ } this.land = LAND_IDS.includes(l0) ? l0 : 'hochtal'; setLand(this.land); }
     this.village = new Village(); this.nature = new Nature(); this.showNames = false; this.residentsSet = false; this.selection = null; this.camTarget = null;
     this.build();
-    this.worker = new Worker(new URL('./worker.js?v=3', import.meta.url), { type: 'module' });
+    this.worker = new Worker(new URL('./worker.js?v=4', import.meta.url), { type: 'module' });
     this.worker.onmessage = (e) => this.onWorld(e.data);
     this.loadMood(this.mood.time, this.mood.season);
     window.addEventListener('resize', () => this.applyCamera(true));

@@ -309,7 +309,8 @@ export function boxBuilding(L, x, y, c) {
   for (let k = 0; k <= roofH + 4; k++) {
     const yy = peakY + k, half = (W2 + 5) * (k / roofH); if (yy > gy + 4) continue;
     for (let side = -1; side <= 1; side += 2) for (let t = 0; t < 4; t++) P(x + side * (half - t), yy, roofCol(x + side * (half - t), yy, side < 0 ? [-0.7, -0.5, 0.5] : [0.75, -0.55, 0.4], 0));
-    for (let i = 0; i < depth + 4; i++) P(x + half + i - 1, yy - Math.round(i * dd), roofCol(x + half + i - 1, yy - Math.round(i * dd), [0.75, -0.55, 0.4], i));
+    // Seitliche Dachfläche: in Drittelschritten, damit beim schrägen Versatz keine Pixellücken bleiben (sonst scheint der Hintergrund durch)
+    for (let sub = 0; sub < 3; sub++) { const hs = (W2 + 5) * (Math.min(roofH, k + sub / 3) / roofH); for (let i = 0; i < depth + 4; i++) P(x + hs + i - 1, yy - Math.round(i * dd), roofCol(x + Math.round(hs) + i - 1, yy - Math.round(i * dd), [0.75, -0.55, 0.4], i)); }
   }
   for (let i = -3; i < depth + 4; i++) P(x + i, peakY - Math.round(Math.max(0, i) * dd) - 1, LT(c.ridge || '#4a3424', [0, -1, 0.4]));
   return { W2, wallH, roofH, depth, dd, gy, peakY, P, LT, FRONT, SIDE, ls };

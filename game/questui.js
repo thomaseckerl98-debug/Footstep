@@ -1,8 +1,8 @@
 // Quest-Fenster: Szenenbild (Held + Begleiter), bei Reisen ein Ausschnitt der Weltkarte mit deiner Position, Wahlmöglichkeiten, Würfelzeilen.
 // Gewürfelt und entschieden wird nur auf dem Server (quest_choose); hier wird nur gezeigt.
-import { sheetData, SW, SH } from './chars.js?v=6';
+import { sheetData, SW, SH } from './chars.js?v=7';
 import { playMinigame } from './minigames.js?v=4';
-import { playBattle } from './horde.js?v=15';
+import { playBattle } from './horde.js?v=16';
 import { iconURL } from './kampf_icons.js?v=4';
 
 const LW = 240, LH = 100, GROUND = 88;

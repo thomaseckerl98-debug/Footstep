@@ -2,8 +2,8 @@
 // Fünf Posen (wechseln täglich), Kleidung und Waffe ergeben sich aus Rolle und Ausrüstung.
 import { clamp, mul, add, sc, hex, rng, makeNoise, N1, N4 } from './core.js?v=1';
 import * as CORE from './core.js?v=1';
-import { Sprite } from './world.js?v=8';
-import { shade, toRGBA, HERO_PLAN } from './chars.js?v=6';
+import { Sprite } from './world.js?v=9';
+import { shade, toRGBA, HERO_PLAN } from './chars.js?v=7';
 
 export const HERO_W = 480, HERO_H = 270;
 export const POSES = ['rast', 'ausblick', 'wache', 'lagerfeuer', 'pflege'];

@@ -1,8 +1,8 @@
 // Charaktererstellung: Auswahl von Volk, Gesicht, Haut, Haaren, Bart, Augen und Umhang mit Live-Vorschau.
 import { setMood } from './core.js?v=1';
 import { HERKUNFT, ATTRS, charAttrs } from './rules.js?v=1';
-import { RACES, FACES, SKINS, HAIRS, HAIR_STYLES, BEARDS, EYES, CLOAKS, DEFAULT_LOOK, randomLook, planFromLook, portraitSprite, sheetData, SW, SH, PW, PH } from './chars.js?v=6';
-import { heroSprite, HERO_W, gearFromInventory } from './hero.js?v=3';
+import { RACES, FACES, SKINS, HAIRS, HAIR_STYLES, BEARDS, EYES, CLOAKS, DEFAULT_LOOK, randomLook, planFromLook, portraitSprite, sheetData, SW, SH, PW, PH } from './chars.js?v=7';
+import { heroSprite, HERO_W, gearFromInventory } from './hero.js?v=4';
 
 const START = { waldlaeufer: 'Bogen, Lederwams', krieger: 'Schwert, Kettenhemd', haendler: 'Dolch, feine Kleidung', gelehrter: 'Alte Chronik, Laterne', heiler: 'Kräutertasche, Seil', schurke: 'Dolch, Dietrich, dunkler Umhang' };
 import { iconURL } from './kampf_icons.js?v=4';

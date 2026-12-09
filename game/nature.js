@@ -1,7 +1,7 @@
 // Ökosystem: Tiere mit eigenem Verhalten, Pfützen, Fußspuren im Schnee, Wasser in Bewegung.
 // Alles reagiert aufeinander: Tiere fliehen vor Bewohnern, Krähen gehen aufs Feld, Wetter verändert Wege.
 import * as CORE from './core.js?v=1';
-import { PLAZA, STREAMS, CASCADES, ROADS, LAND, horizonY } from './world.js?v=8';
+import { PLAZA, STREAMS, CASCADES, ROADS, LAND, horizonY } from './world.js?v=9';
 import { roadPoint } from './lands.js?v=2';
 const meadowY = (x) => horizonY(x);
 const freeY = (x, y0, span) => { for (let i = 0; i < 12; i++) { const y = y0 + Math.random() * span; if (!LAND.inFace(x, y, 4) && !LAND.onStream(x, y, 3)) return y; } return y0; };
