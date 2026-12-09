@@ -2,7 +2,7 @@
 export const TEILE = [
   { id: 'dorf', titel: 'Dein Dorf', icon: 'dorf', ziel: 'dorf', kurz: 'Wie es deinem Dorf geht und was du dort tun kannst.',
     schritte: [
-      'Unten im Dock öffnet „Dorf“ die Übersicht. Oben siehst du dein Lager: Holz, Stein, Waren und Vorräte, mit dem Zuwachs pro Tag.',
+      'Unten im Dock öffnet „Dorf“ die Übersicht. Oben siehst du dein Lager: 🌲 Holz, 🪨 Stein, 🛠️ Waren und 🌾 Nahrung, mit dem Zuwachs pro Tag – in jedem Reiter gleich.',
       'Die Kacheln unter „Was du hier tun kannst“ führen direkt dorthin, wo gerade etwas zu tun ist. Goldgelb heißt: Hier wartet etwas auf dich.',
       'Das Dorf arbeitet in Echtzeit weiter, auch wenn du nicht da bist. Fehlt Essen oder Brennholz, packen alle mit an. Das bremst aber den Bau.',
       'Die Ampeln zeigen, wo es hakt: Essen, Wohnraum, Stimmung, Schutz. Rot heißt: kümmern!',

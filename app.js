@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene } from './game/scene.js?v=30';
+import { Scene } from './game/scene.js?v=31';
 import { openCreator } from './game/creator.js?v=8';
 import { buildTalk } from './game/dialog.js?v=8';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, oddsWord } from './game/rules.js?v=1';
@@ -13,11 +13,11 @@ import { drawIcon } from './game/icons.js?v=6';
 import { SW, SH } from './game/chars.js?v=7';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=6';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=27';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=23';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=24';
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
 import { playBattle } from './game/horde.js?v=16';
-import { TEILE } from './game/einfuehrung.js?v=2';
+import { TEILE } from './game/einfuehrung.js?v=3';
 import { iconURL } from './game/kampf_icons.js?v=4';
 const KAMPF = () => `<img class="q-kicon" src="${iconURL('kampf')}" alt="">`;
 
@@ -230,7 +230,7 @@ function renderPanel(id) {
 /* ───────────── Berufe: wo sie wirken (Tooltip) ───────────── */
 let berufCache = null;
 async function berufDaten() { if (!berufCache) { const { data } = await db.rpc('beruf_hilfe'); berufCache = Object.fromEntries((data || []).map((b) => [b.job, b])); setTimeout(() => { berufCache = null; }, 120000); } return berufCache; }
-const RES_WIRK = { nahrung: 'Vorräte', holz: 'Holz', stein: 'Stein', waren: 'Waren', stimmung: 'Stimmung', schutz: 'Schutz', gesundheit: 'Gesundheit', wissen: 'Wissen' };
+const RES_WIRK = { nahrung: 'Nahrung', holz: 'Holz', stein: 'Stein', waren: 'Waren', stimmung: 'Stimmung', schutz: 'Schutz', gesundheit: 'Gesundheit', wissen: 'Wissen' };
 function berufHtml(job, b, nebenberuf, gast) {
   if (!b) return `<b>${esc(job)}</b><br><span class="small">Kein fester Arbeitsplatz – hilft dort aus, wo gerade jemand fehlt.</span>`;
   const wirkt = RES_WIRK[b.res] || b.res || '';
@@ -316,7 +316,8 @@ function renderFuehrung(body) {
   body.append(box);
 }
 // Dorfverwaltung: Reiter Übersicht · Bauen · Bewohner · Rat
-let dorfReiter = 'uebersicht', dorfZeig = () => {};
+let dorfReiter = 'uebersicht', dorfZeig = () => {}, dorfLagerBox = null;
+const dorfLagerNeu = (d) => { if (dorfLagerBox?.isConnected) dorfLagerBox.replaceChildren(resLager(d)); };
 function renderDorf(body) {
   const meister = !!amt?.amt?.ich;
   const kopf = document.createElement('div'); kopf.className = 'dorf-kopf';
@@ -324,6 +325,9 @@ function renderDorf(body) {
   body.append(kopf);
   const tabs = document.createElement('div'); tabs.className = 'dorf-tabs2'; body.append(tabs);
   const unter = document.createElement('p'); unter.className = 'dorf-unter small muted'; body.append(unter);
+  // Das Lager steht in allen Reitern gleich oben
+  dorfLagerBox = document.createElement('div'); dorfLagerBox.className = 'dorf-lager'; body.append(dorfLagerBox);
+  db.rpc('dorf_bauliste').then(({ data }) => { if (data) dorfLagerNeu(data); });
   const inhalt = document.createElement('div'); body.append(inhalt);
   const R = [['uebersicht', 'Übersicht', 'dorf', 'Wie es dem Dorf geht und was du gerade tun kannst.'],
     ['bauen', 'Bauen', 'bauen', meister ? 'Lager, Bauliste und neue Bauaufträge – du bestimmst, was entsteht.' : 'Lager, was gebaut wird und was du vorschlagen kannst.'],
@@ -341,7 +345,21 @@ function renderDorf(body) {
   }
   dorfZeig(dorfReiter);
 }
-const RES_NAME = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Vorräte' };
+const RES_NAME = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Nahrung' };
+const RES_ICON = { nahrung: '🌾', holz: '🌲', stein: '🪨', waren: '🛠️' };
+const resMit = (k) => `${RES_ICON[k] || ''} ${RES_NAME[k] || k}`.trim();
+// Lager eines Dorfs – in allen Dorfansichten gleich (Übersicht, Bauen)
+function resLager(d) {
+  const lager = document.createElement('div'); lager.className = 'ue-lager';
+  for (const k of ['holz', 'stein', 'waren', 'nahrung']) {
+    const v = d.res?.[k] || 0, cap = d.cap?.[k] || 1, t = d.pro_tag?.[k] || 0;
+    const c = document.createElement('div'); c.className = 'ue-res';
+    c.title = k === 'nahrung' || k === 'holz' ? 'Am Tag, unterm Strich: was nach Essen, Heizen und Bauen übrig bleibt' : 'Am Tag, unterm Strich';
+    c.innerHTML = `<span><i class="res-ic">${RES_ICON[k]}</i>${RES_NAME[k]}</span><b>${Math.floor(v)}<small> / ${cap}</small></b><div class="bar"><span style="width:${Math.min(100, (v / cap) * 100)}%"></span></div><em class="${t < 0 ? 'bad' : 'ok'}">${t > 0 ? '+' : t < 0 ? '−' : '±'}${String(Math.abs(t)).replace('.', ',')} am Tag</em>`;
+    lager.append(c);
+  }
+  return lager;
+}
 const kostenText = (k, fehlt) => Object.entries(k || {}).map(([r, v]) => `${v} ${RES_NAME[r] || r}${fehlt?.[r] ? ` (fehlt ${fehlt[r]})` : ''}`).join(', ');
 const etaText = (h) => (h == null ? 'kommt so kaum zusammen – Material besorgen' : h <= 0 ? 'Material liegt bereit' : h < 24 ? `Material in etwa ${Math.max(1, Math.round(h))} Std. zusammen` : `Material in etwa ${Math.round(h / 24)} Tagen zusammen`);
 const PLAN_PHASE = { 1: 'Grundversorgung', 2: 'Handwerk und Baustoffe', 3: 'Wachstum', 4: 'Festigung', 5: 'Blüte' };
@@ -366,18 +384,15 @@ async function renderBauen(box) {
   const neu = () => { box.innerHTML = ''; renderBauen(box); loadVillageState(); };
   const tu = async (fn, args) => { const { data: r, error: e } = await db.rpc(fn, args); if (e) { toast(esc(e.message), 6000); return null; } if (r?.text) toast(esc(r.text), 7000); neu(); return r; };
   // Lager
-  const lager = document.createElement('div'); lager.className = 'bau-lager';
-  lager.innerHTML = ['holz', 'stein', 'waren', 'nahrung'].map((r) => { const v = Math.floor(d.res?.[r] || 0), c = d.cap?.[r] || 0, t = d.pro_tag?.[r] || 0;
-    return `<div class="bau-res"><b>${RES_NAME[r]}</b><span>${v} / ${c}</span><span class="bar"><span style="width:${Math.round(Math.min(1, v / Math.max(1, c)) * 100)}%"></span></span><span class="small ${t < 0 ? 'neg' : 'muted'}" title="Was nach Essen, Heizen und Bauen übrig bleibt">${t > 0 ? '+' : t < 0 ? '−' : '±'}${String(Math.abs(t)).replace('.', ',')} am Tag${r === 'nahrung' || r === 'holz' ? ' (unterm Strich)' : ''}</span></div>`; }).join('');
-  box.append(lager);
+  dorfLagerNeu(d);
   // Versorgung: warum etwas steigt oder sinkt
   const vs = document.createElement('div'); vs.className = 'bau-versorgung small';
   const jzName = { winter: 'Im Winter', fruehling: 'Im Frühling', sommer: 'Im Sommer', herbst: 'Im Herbst' }[d.jahreszeit] || 'Gerade';
   const ausN = Math.round((d.aushilfe?.nahrung || 0) * 24), ausH = Math.round((d.aushilfe?.holz || 0) * 24);
   const netN = d.pro_tag?.nahrung || 0, erzeugtN = Math.max(0, Math.round(netN + (d.essen_tag || 0))), vorrat = Math.floor(d.res?.nahrung || 0);
-  let vt = `${jzName} essen ${d.bewohner} Leute etwa ${d.essen_tag} Vorräte am Tag${d.heizen_tag ? ` und verheizen ${String(d.heizen_tag).replace('.', ',')} Holz` : ''}. Erzeugt werden gerade etwa ${erzeugtN} Vorräte am Tag – `
-    + (netN > 0 ? `unterm Strich bleiben ${String(netN).replace('.', ',')} übrig, die Vorräte wachsen.` : netN < 0 ? `unterm Strich fehlen ${String(-netN).replace('.', ',')} am Tag${vorrat > 0 ? `, in etwa ${Math.max(1, Math.round(vorrat / -netN))} ${Math.round(vorrat / -netN) === 1 ? 'Tag' : 'Tagen'} sind die Vorräte aufgebraucht` : ''}.` : 'es reicht gerade so.');
-  if (ausN || ausH) vt += ` Reicht das nicht, packen alle mit an – Beeren, Fallen, Eisfischen, Reisig (${[ausN ? '+' + ausN + ' Vorräte' : '', ausH ? '+' + ausH + ' Holz' : ''].filter(Boolean).join(', ')} am Tag). Das deckt die Grundversorgung, bremst aber den Bau etwas.`;
+  let vt = `${jzName} essen ${d.bewohner} Leute etwa ${d.essen_tag} Nahrung am Tag${d.heizen_tag ? ` und verheizen ${String(d.heizen_tag).replace('.', ',')} Holz` : ''}. Erzeugt werden gerade etwa ${erzeugtN} Nahrung am Tag – `
+    + (netN > 0 ? `unterm Strich bleiben ${String(netN).replace('.', ',')} übrig, die Nahrung im Lager wächst.` : netN < 0 ? `unterm Strich fehlen ${String(-netN).replace('.', ',')} am Tag${vorrat > 0 ? `, in etwa ${Math.max(1, Math.round(vorrat / -netN))} ${Math.round(vorrat / -netN) === 1 ? 'Tag' : 'Tagen'} sind die Vorräte aufgebraucht` : ''}.` : 'es reicht gerade so.');
+  if (ausN || ausH) vt += ` Reicht das nicht, packen alle mit an – Beeren, Fallen, Eisfischen, Reisig (${[ausN ? '+' + ausN + ' Nahrung' : '', ausH ? '+' + ausH + ' Holz' : ''].filter(Boolean).join(', ')} am Tag). Das deckt die Grundversorgung, bremst aber den Bau etwas.`;
   vs.append(p(vt, 'small muted'));
   const nb = Object.entries(d.neben || {}).filter(([k, v]) => RES_NAME[k] && v * 24 >= 0.5).map(([k, v]) => '+' + String(Math.round(v * 24 * 10) / 10).replace('.', ',') + ' ' + RES_NAME[k]);
   if (nb.length) vs.append(p(`Jeder Bewohner hat einen Hauptberuf und drei Nebenberufe. Was knapp ist, darin helfen die Leute nebenbei mehr mit – zusammen gerade ${nb.join(', ')} am Tag.`, 'small muted'));
@@ -500,7 +515,7 @@ async function renderBewohner(box) {
   box.append(row(btn('Dorfbewohner', false, () => { diplReiter = 'leute'; openMenu('diplomatie'); }), btn('Zum Aushang', false, () => openMenu('quests'))));
   berufTipps(box);
 }
-const ANW_GRUPPE = { nahrung: 'Vorräte', holz: 'Holz', stein: 'Stein', waren: 'Werkzeug und Waren', stimmung: 'Stimmung', schutz: 'Schutz' };
+const ANW_GRUPPE = { nahrung: 'Nahrung', holz: 'Holz', stein: 'Stein', waren: 'Werkzeug und Waren', stimmung: 'Stimmung', schutz: 'Schutz' };
 function renderAnwerbung(box, a) {
   const neu = () => { box.innerHTML = ''; renderBewohner(box); };
   const los = async (job) => {
@@ -549,10 +564,10 @@ function renderAnwerbung(box, a) {
   if (!a.darf) box.append(p('Leute anwerben darf der Dorfmeister – oder wer im Dorf sehr angesehen ist (Ansehen 70).', 'small muted'));
   else if (a.bewohner > a.wohnraum) box.append(p('Es ist schon eng. Ein Neuer drückt die Stimmung, bis neuer Wohnraum steht.', 'small fh-warn'));
 }
-const ARBEITSTAG = [['holz', 'Holz schlagen', 'Das halbe Dorf zieht mit Äxten in den Wald. Viel Holz, kostet Vorräte, alle sind müde (Stimmung −2).'],
-  ['stein', 'Steine brechen', 'Mit Hacken und Keilen an den Hang. Stein, kostet Vorräte (Stimmung −3).'],
-  ['nahrung', 'Sammeltag', 'Beeren, Pilze, Fallen und Netze. Bringt Vorräte (Stimmung −1).'],
-  ['fest', 'Dorffest', 'Essen, Tanz und Musik. Kostet Vorräte und ein paar Waren, hebt die Stimmung deutlich (+8).']];
+const ARBEITSTAG = [['holz', 'Holz schlagen', 'Das halbe Dorf zieht mit Äxten in den Wald. Viel Holz, kostet Nahrung, alle sind müde (Stimmung −2).'],
+  ['stein', 'Steine brechen', 'Mit Hacken und Keilen an den Hang. Stein, kostet Nahrung (Stimmung −3).'],
+  ['nahrung', 'Sammeltag', 'Beeren, Pilze, Fallen und Netze. Bringt Nahrung (Stimmung −1).'],
+  ['fest', 'Dorffest', 'Essen, Tanz und Musik. Kostet Nahrung und ein paar Waren, hebt die Stimmung deutlich (+8).']];
 function renderRat(box) {
   renderFuehrung(box);
   if (!amt?.amt?.ich) return;
@@ -607,7 +622,7 @@ async function renderSiedlung(box, ort = null) {
       k.append(p('Erst wird Material gesammelt. Alles, was über ein Viertel des Lagers hinausgeht, kommt automatisch auf die Baustelle. Dorfmeister anderer Orte können etwas schicken.', 'small'));
       for (const r of ['holz', 'stein', 'waren']) {
         const soll = pj.kosten?.[r] || 0, ist = Math.min(soll, Math.floor(pj.geliefert?.[r] || 0)); if (!soll) continue;
-        const z = document.createElement('div'); z.className = 'bau-res'; z.innerHTML = `<b>${RES_NAME[r]}</b><span>${ist} / ${soll}</span><span class="bar"><span style="width:${Math.round(ist / soll * 100)}%"></span></span>`; k.append(z);
+        const z = document.createElement('div'); z.className = 'bau-res'; z.innerHTML = `<b>${resMit(r)}</b><span>${ist} / ${soll}</span><span class="bar"><span style="width:${Math.round(ist / soll * 100)}%"></span></span>`; k.append(z);
       }
     } else {
       k.append(p('Alles Material liegt bereit – jetzt wird gebaut. Mit anpacken zählt doppelt; Üben → „Auf der Baustelle mitarbeiten“ geht auch in den großen Ausbau.', 'small'));
@@ -649,8 +664,7 @@ function renderDorfUebersicht(body) {
   const D = villageState?.dorf;
   if (!D) { body.append(p('Einen Moment – das Dorf wird gerade erfasst …', 'muted small')); return; }
   body.append(p(`${SEASON_DE[D.jahreszeit] || ''} · Die Stimmung ist ${D.stimmung}.`, 'small muted'));
-  // Lager auf einen Blick
-  const lager = document.createElement('div'); lager.className = 'ue-lager'; body.append(lager);
+  const lager = document.createElement('i'); lager.hidden = true; body.append(lager);   // Merker: Ansicht noch offen?
   // Was du tun kannst
   body.append(h3('Was du hier tun kannst'));
   const kacheln = document.createElement('div'); kacheln.className = 'ue-kacheln'; body.append(kacheln);
@@ -662,12 +676,7 @@ function renderDorfUebersicht(body) {
   };
   Promise.all([db.rpc('dorf_bauliste'), db.rpc('anwerbung_info'), db.rpc('beschaeftigung_status')]).then(([{ data: d }, { data: aw }, { data: be }]) => {
     if (!lager.isConnected) return;
-    if (d) for (const k of ['holz', 'stein', 'waren', 'nahrung']) {
-      const v = d.res?.[k] || 0, cap = d.cap?.[k] || 1, t = d.pro_tag?.[k] || 0;
-      const c = document.createElement('div'); c.className = 'ue-res';
-      c.innerHTML = `<span>${RES_NAME[k]}</span><b>${Math.floor(v)}<small> / ${cap}</small></b><div class="bar"><span style="width:${Math.min(100, (v / cap) * 100)}%"></span></div><em class="${t < 0 ? 'bad' : 'ok'}">${t >= 0 ? '+' : ''}${String(t).replace('.', ',')} am Tag</em>`;
-      lager.append(c);
-    }
+    if (d) dorfLagerNeu(d);
     const meister = !!amt?.amt?.ich;
     const liste_n = d?.liste?.length || 0;
     kachel('bauen', meister ? 'Bauaufträge erteilen' : 'Bauen & vorschlagen',
@@ -707,7 +716,7 @@ function renderDorfUebersicht(body) {
   for (const a of D.ampeln || []) { const li = document.createElement('li'); li.className = 'a-' + (a.ampel || 'gruen'); li.innerHTML = `<i class="dot"></i><div><b>${esc(a.name)}</b><br><span class="small">${esc(a.text)}</span></div>`; ul.append(li); }
   // Güter
   body.append(h3('Was es bei uns gibt'));
-  for (const [kat, name] of [['essen', 'Essen und Vorräte'], ['bau', 'Baumaterial'], ['handwerk', 'Handwerk']]) {
+  for (const [kat, name] of [['essen', 'Essen und Nahrung'], ['bau', 'Baumaterial'], ['handwerk', 'Handwerk']]) {
     const items = (D.gueter || []).filter((g) => g.kat === kat); if (!items.length) continue;
     const det = document.createElement('details'); det.className = 'kat'; if (kat === 'essen') det.open = true;
     const sum = document.createElement('summary'); sum.textContent = name; det.append(sum);
@@ -928,11 +937,21 @@ async function showSchlacht(id) {
   }
   box.append(msg, row(btn('Schließen', false, close)));
 }
+// Rammbock & Belagerungsgerät: Haken im Angriffsdialog (nur mit Belagerungswerkstatt)
+async function geraetHaken() {
+  const { data: o } = await db.rpc('angriff_optionen');
+  if (!o?.werkstatt) return null;
+  const lab = document.createElement('label'); lab.className = 'small geraet-haken';
+  const genug = (o.holz || 0) >= o.kosten;
+  lab.innerHTML = `<input type="checkbox"${genug ? '' : ' disabled'}> 🪵 <b>Rammbock und Belagerungsgerät mitnehmen</b> (${o.kosten} Holz${genug ? '' : ` – ihr habt nur ${o.holz}`}). Stark gegen Tore und Mauern${o.zeugmeister ? ', vom Zeugmeister besonders wuchtig gebaut' : ''} – aber langsam: Gekämpft wird erst nach 18 statt 12 Stunden.`;
+  return lab;
+}
 async function angriffPlanen(o) {
   const d = (await diplOrte()).find((x) => x.id === o.id);
   const ohne = d && d.stufe >= 0;
-  if (!(await bestaetige({ titel: `Angriff auf ${o.name}?`, text: `Deine Leute ziehen mit dir gegen ${o.name}. Beide Seiten haben 12 Stunden zur Vorbereitung, dann wird gekämpft.${ohne ? ` Ihr steht mit ${o.name} nicht in Feindschaft (${d.name_stufe}) – ein Überfall ohne Grund kostet dich Ansehen und das Vertrauen der Nachbarn.` : ''}`, ja: 'Angreifen' }))) return;
-  const { data, error } = await db.rpc('schlacht_angriff_planen', { p_ziel: o.id });
+  const haken = await geraetHaken();
+  if (!(await bestaetige({ titel: `Angriff auf ${o.name}?`, text: `Deine Leute ziehen mit dir gegen ${o.name}. Beide Seiten haben 12 Stunden zur Vorbereitung, dann wird gekämpft.${ohne ? ` Ihr steht mit ${o.name} nicht in Feindschaft (${d.name_stufe}) – ein Überfall ohne Grund kostet dich Ansehen und das Vertrauen der Nachbarn.` : ''}`, ja: 'Angreifen', extra: haken }))) return;
+  const { data, error } = await db.rpc('schlacht_angriff_mit', { p_ziel: o.id, p_erobern: false, p_geraet: !!haken?.querySelector('input')?.checked });
   if (error) { toast(esc(error.message)); return; }
   toast(esc(data.text), 8000); await schlachtCheck(); showSchlacht(data.id);
 }
@@ -1576,10 +1595,11 @@ const ORT_ART = { grossstadt: 'Großstadt', stadt: 'Stadt', dorf: 'Dorf', burg: 
 const FERT_IDS = ['anpacken', 'flink', 'spuren', 'heilkunde', 'ueberreden', 'einschuechtern', 'beruhigen', 'feilschen', 'menschenkenntnis', 'altes_wissen', 'kampf'];
 const FERT_STUFE = ['Ungeübt', 'Anfänger', 'Geübt', 'Erfahren', 'Gewandt', 'Meister', 'Großmeister'];
 const FERT_NAME = (id) => (id === 'kampf' ? 'Waffenübung' : CHECKS[id]?.name || id);
-function bestaetige({ titel, text, ja = 'Ja', nein = 'Abbrechen' }) {
+function bestaetige({ titel, text, ja = 'Ja', nein = 'Abbrechen', extra = null }) {
   return new Promise((res) => {
     const { box, close } = amtOverlay(); box.classList.add('frage');
     box.innerHTML = `<h2>${esc(titel)}</h2><p>${esc(text)}</p>`;
+    if (extra) box.append(extra);
     box.append(row(btn(ja, true, () => { close(); res(true); }), btn(nein, false, () => { close(); res(false); })));
   });
 }
@@ -2556,7 +2576,6 @@ function renderRangliste(body) {
 
 
 // ───────── Handel ─────────
-const RES_ICON = { nahrung: '🍞', holz: '🪵', stein: '🪨', waren: '⚒' };
 async function handelAnbieten(o) {
   if (!(await bestaetige({ titel: `Handelsabkommen mit ${o.name}?`, text: `Eure Händler kaufen und verkaufen dann automatisch miteinander: was bei euch knapp wird, kommt per Packesel von dort – was bei euch überläuft, geht dorthin. Abkommen verbessern die Beziehung, auch zu verfeindeten Orten. ${o.spieler && !o.spieler.ich ? 'Dort muss erst jemand zustimmen.' : 'Der Ort entscheidet nach Nutzen und Beziehung.'}`, ja: 'Anfragen' }))) return;
   const { data, error } = await db.rpc('handel_anfragen', { p_ziel: o.id });
@@ -2614,7 +2633,7 @@ function clearIn(el) { el.innerHTML = ''; return el; }
 // ───────── Herrschaft (Phase 5) ─────────
 const HALTUNG = { friedlich: ['Friedlich', 'weniger Unruhe, normale Abgaben'], wehrhaft: ['Wehrhaft', '+30 % Verteidigung, etwas weniger Abgaben'], angriffslustig: ['Angriffslustig', '+30 % Abgaben, stellt mehr Kämpfer – aber mehr Unruhe'] };
 const LEHEN_ROLLE = { schutz: 'will Schutz', handel: 'will Wohlstand', recht: 'will die alten Rechte' };
-const LEHEN_GUT = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Vorräte' };
+const LEHEN_GUT = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Nahrung' };
 function lehenOeffnen() { diplReiter = 'herrschaft'; openMenu('diplomatie'); }
 function lehenStartDialog(o, li) {
   const { box, close } = amtOverlay(); box.classList.add('aushang-rolle');
@@ -2702,7 +2721,7 @@ function lehenHuldigung(w, neu) {
   box.append(wahl, row(btn('Doch noch nicht', false, close)));
 }
 // Einander helfen: Freunden Vorräte, Gegenstände und Bewaffnete schicken
-const HILFE_GUT = [['holz', 'Holz'], ['stein', 'Stein'], ['waren', 'Waren'], ['nahrung', 'Vorräte']];
+const HILFE_GUT = [['holz', '🌲 Holz'], ['stein', '🪨 Stein'], ['waren', '🛠️ Waren'], ['nahrung', '🌾 Nahrung']];
 const SELTEN_NAME = { gewoehnlich: 'gewöhnlich', gut: 'gut', selten: 'selten', meister: 'Meisterstück', legendaer: 'legendär' };
 async function hilfeOeffnen(ort) {
   const { data: d, error } = await db.rpc('hilfe_info'); if (error || !d) { toast(esc(error?.message || 'Das geht gerade nicht.')); return; }
@@ -2925,9 +2944,10 @@ async function reichUebernehmen(r, modus, d) {
 async function eroberungPlanen(o) {
   const { data: info } = await db.rpc('erobern_info', { p_ziel: o.id });
   if (!info) return;
+  const haken = info.ok && !info.befreien ? await geraetHaken() : null;
   if (!info.ok) { const ruhmFehlt = (info.bedingungen || []).some((b) => !b.ok && b.text.startsWith('Ruhm')); toast(`<b>${esc(o.name)} erobern?</b><br>${(info.bedingungen || []).map((b) => `${b.ok ? '✓' : '✗'} ${esc(b.text)}`).join('<br>') || esc(info.grund || '')}${ruhmFehlt ? '<br><span class="small">Ruhm bekommst du für gewonnene Schlachten, Bewaffnete in fremden Kämpfen, Kriegsenden und Gildenaufträge. Deinen Stand siehst du unter <b>Charakter</b>.</span>' : ''}`, 14000); return; }
-  if (!(await bestaetige({ titel: info.befreien ? `${o.name} befreien?` : `${o.name} erobern?`, text: info.befreien ? info.text + ' Siegt ihr, ist euer Dorf wieder frei.' : `Eine Belagerung mit dem Ziel, ${o.name} zu erobern. Beide Seiten haben 12 Stunden zur Vorbereitung. Siegt ihr, wird ${o.name} dein Nebendorf – mit Statthalter, Abgaben und Unruhe.`, ja: info.befreien ? 'Erheben' : 'Feldzug beginnen' }))) return;
-  const { data, error } = await db.rpc('schlacht_erobern_planen', { p_ziel: o.id });
+  if (!(await bestaetige({ titel: info.befreien ? `${o.name} befreien?` : `${o.name} erobern?`, text: info.befreien ? info.text + ' Siegt ihr, ist euer Dorf wieder frei.' : `Eine Belagerung mit dem Ziel, ${o.name} zu erobern. Beide Seiten haben 12 Stunden zur Vorbereitung. Siegt ihr, wird ${o.name} dein Nebendorf – mit Statthalter, Abgaben und Unruhe.`, ja: info.befreien ? 'Erheben' : 'Feldzug beginnen', extra: haken }))) return;
+  const { data, error } = await db.rpc('schlacht_angriff_mit', { p_ziel: o.id, p_erobern: true, p_geraet: !!haken?.querySelector('input')?.checked });
   if (error) { toast(esc(error.message)); return; }
   toast(esc(data.text), 8000); await schlachtCheck(); showSchlacht(data.id);
 }
@@ -3008,7 +3028,7 @@ let gildeCache = null;
 async function gildeStatus() { const { data, error } = await db.rpc('gilde_status'); if (error) { console.warn('Gilde:', error.message); return null; } gildeCache = data; return data; }
 // Gildenbrett: Nebenaufträge, auf die man Mitglieder schickt
 const GK_ART = { furcht: 'bringt Furcht', ansehen: 'bringt Ansehen', neutral: '' };
-const GUT_KURZ = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Vorräte' };
+const GUT_KURZ = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Nahrung' };
 const GK_ROLLE = {
   geschenkt: ['Geschenkt', 'kaum zu verfehlen, wenig Lohn'],
   leicht: ['Leicht', 'schon mit zwei passenden Leuten sicher'],

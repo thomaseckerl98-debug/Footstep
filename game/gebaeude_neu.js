@@ -52,11 +52,23 @@ export const NEU = {
   steinturm: {"name": "Steinturm", "kat": "schutz", "size": "S", "genus": "m", "kosten": {"Holz": 30, "Stein": 110}, "folgen": ["Ein runder Turm aus Bruchstein mit Zinnen.", "Bogenschützen oben sehen alles kommen."], "schutz": 5, "benoetigt": ["steinmetz", "wachturm"]},
   schiessplatz: {"name": "Schießplatz", "kat": "schutz", "size": "M", "genus": "m", "kosten": {"Holz": 60}, "folgen": ["Strohscheiben in langen Reihen.", "Hier üben die Leute für den Ernstfall."], "schutz": 2, "arbeit": {"Schützin": 1}, "benoetigt": ["jagdhuette"]},
   wassergraben: {"name": "Wassergraben", "kat": "schutz", "size": "L", "genus": "m", "kosten": {"Holz": 40, "Stein": 60}, "folgen": ["Ein Graben voll Wasser vor der Palisade.", "Angreifer kommen nur schwer an die Mauern."], "schutz": 5, "benoetigt": ["palisade"]},
-  pferdestall: {"name": "Pferdestall", "kat": "schutz", "size": "L", "genus": "m", "kosten": {"Holz": 140, "Stein": 20}, "folgen": ["Pferde ziehen Wagen mit Baumaterial und tragen Reiter.", "Schneller unterwegs, schneller gebaut."], "arbeit": {"Pferdeknecht": 1}, "bonus": {"bau": 5}, "benoetigt": ["stall"]},
+  pferdestall: {"name": "Pferdestall", "kat": "schutz", "size": "L", "genus": "m", "kosten": {"Holz": 140, "Stein": 20}, "folgen": ["Pferde ziehen Wagen und tragen Reiter: Alle aus dem Dorf reisen doppelt so schnell – auf Wegen, Quests, Anwerbe- und Gildenreisen, dazu Karren, Handelszüge und Hilfstruppen.", "Mit einem Pferdeknecht im Stall sogar 2,5-mal so schnell. Reiter geben in Feldschlachten einen starken Vorteil (bei Belagerungen nicht). Etwas schneller gebaut wird auch."], "arbeit": {"Pferdeknecht": 1}, "bonus": {"bau": 5}, "benoetigt": ["stall"]},
+  belagerungswerkstatt: {"name": "Belagerungswerkstatt", "kat": "schutz", "size": "L", "genus": "f", "kosten": {"Holz": 180, "Stein": 40, "Waren": 10}, "folgen": ["Hier entstehen Rammböcke, Sturmleitern und Schutzdächer. Bei eigenen Angriffen kannst du sie für 60 Holz mitnehmen: stark gegen Tore und Mauern.", "Das Gerät ist schwer und langsam – der Kampf beginnt erst nach 18 statt 12 Stunden. Ein Zeugmeister baut wuchtigeres Gerät."], "arbeit": {"Zeugmeister": 1}, "schutz": 1, "benoetigt": ["zimmerei"]},
   kontor: {"name": "Handelskontor", "kat": "lager", "size": "M", "genus": "n", "kosten": {"Holz": 90, "Stein": 60, "Waren": 10}, "folgen": ["Hier werden Verträge geschlossen und Waren verbucht.", "Bringt regelmäßig Waren ins Dorf."], "zuzug": 0.5, "arbeit": {"Kaufmann": 1}, "benoetigt": ["markt"]},
   gildenhaus: {"name": "Gildenhaus", "kat": "gemeinschaft", "size": "L", "genus": "n", "kosten": {"Holz": 160, "Stein": 100, "Waren": 15}, "folgen": ["Die Handwerker des Dorfs haben ein eigenes Haus.", "Alle Waren im Dorf entstehen etwas schneller."], "stimmung": 2, "zuzug": 1, "bonus": {"waren": 10}, "benoetigt": ["markt", "schreibstube"]},
 };
 Object.assign(CATALOG, NEU);
+// Was Militärgebäude im Kampf bringen (Migration 128; Punkte = Prozentpunkte auf die Siegchance, je Seite gedeckelt)
+const KRIEG = {
+  kaserne: '⚔ Im Kampf: gedrillte Kämpfer – +3 bis +5 Punkte Siegchance, im Angriff wie in der Verteidigung.',
+  ruestkammer: '⚔ Im Kampf: gut gerüstet – +2 bis +4 Punkte Siegchance.',
+  schiessplatz: '⚔ Im Kampf: geübte Schützen – +2 bis +4 Punkte, auf den eigenen Mauern noch etwas mehr.',
+  turnierplatz: '⚔ Im Kampf: kampferprobte Recken – +2 bis +3 Punkte.',
+  torhaus: '⚔ Bei einer Belagerung: +3 bis +4 Punkte – gegen einen Rammbock nur +1.',
+  steinturm: '⚔ Bei einer Belagerung: weites Schussfeld, +2 bis +3 Punkte.',
+  wassergraben: '⚔ Bei einer Belagerung: +3 bis +4 Punkte.',
+};
+for (const [id, t] of Object.entries(KRIEG)) if (CATALOG[id]?.folgen && !CATALOG[id].folgen.includes(t)) CATALOG[id].folgen.push(t);
 for (const [id, c] of Object.entries(NEU)) BUILDINGS[id] = Object.assign(BUILDINGS[id] || {}, { name: c.name, size: c.size, desc: c.folgen[0] });
 
 /* ======================================================================
@@ -439,6 +451,24 @@ D.pferdestall = (L, x, y, o) => {
   for (const dx of [-4, -2, 3, 5]) for (let k = 0; k < 5 * s; k++) g.P(hx + dx * s, hy - k, g.LT('#6a4a2a', FR));
   for (let k = 0; k < 6 * s; k++) for (let i = 0; i < 3 * s; i++) g.P(hx + 5 * s + i + k * 0.5, hy - 7 * s - k, g.LT('#8a5a32', FR));
   for (let k = 0; k < 6 * s; k++) g.P(hx + 5 * s + k * 0.5, hy - 8 * s - k, g.LT('#383430', FR));
+};
+D.belagerungswerkstatt = (L, x, y, o) => {
+  // Offene Fachwerkhalle, davor ein Rammbock auf Rädern unter seinem Schutzdach
+  const post = (i, k, W2) => (Math.abs(i) > W2 - 2 || k > 15 ? '#6b4b2e' : (i + 40) % 9 < 2 ? '#5a3e28' : '#a0805a');
+  const g = house(L, x, y, o, { front: 24, wallH: 17, roofH: 18, depth: 36, wallF: post, wallS: (i, k) => (i % 10 < 2 || k > 15 ? '#6b4b2e' : '#8a6a42'), roof: MAT.shingle, gable: () => '#6b4b2e', doorW: 12, doorH: 13, doorCol: '#2a1e14' });
+  const s = g.s, rx = Math.round(x - g.W2 - 17 * s), ry = Math.round(y + 2);
+  // Räder
+  for (const dx of [-9, 9]) for (let yy = -3 * s; yy <= 3 * s; yy++) for (let xx = -3 * s; xx <= 3 * s; xx++) { const d = Math.hypot(xx, yy) / (3 * s); if (d <= 1) g.P(rx + dx * s + xx, ry - 3 * s + yy, g.LT(d > 0.7 ? '#3a2a1a' : d < 0.3 ? '#6b4b2e' : '#4a3424', FR)); }
+  // Fahrgestell und Schutzdach
+  for (let i = -13 * s; i <= 13 * s; i++) for (let k = 0; k < 2 * s; k++) g.P(rx + i, ry - 6 * s - k, g.LT('#5a3e28', FR));
+  for (const dx of [-11, 11]) for (let k = 0; k < 10 * s; k++) g.P(rx + dx * s, ry - 8 * s - k, g.LT('#4a3220', FR));
+  for (let k = 0; k <= 7 * s; k++) for (let i = -(13 * s - k * 1.6); i <= 13 * s - k * 1.6; i++) g.P(rx + i, ry - 18 * s - k, g.LT(N3.noise((rx + i) * 0.5, k) > 0.5 ? '#8a6a42' : '#7a5a3a', k < 2 ? FR : TP));
+  // Rammbaum mit eiserner Spitze
+  for (let i = -15 * s; i <= 12 * s; i++) for (let k = -1; k < 3 * s + 1; k++) { const kopf = i < -11 * s; if (!kopf && (k < 0 || k >= 3 * s)) continue; g.P(rx + i, ry - 11 * s - k, g.LT(kopf ? (k < 1 ? '#8a8e96' : '#5f6470') : k === 0 ? '#a8804a' : '#c9a26a', FR)); }
+  // Sturmleiter an der Hallenwand
+  const lx = Math.round(x + g.W2 + 6 * s);
+  for (let k = 0; k < 22 * s; k++) { g.P(lx + k * 0.25, y - k, g.LT('#a8804a', FR)); g.P(lx + 5 * s + k * 0.25, y - k, g.LT('#a8804a', FR)); if (k % Math.max(3, Math.round(4 * s)) === 0) for (let i = 0; i <= 5 * s; i++) g.P(lx + i + k * 0.25, y - k, g.LT('#c9a26a', FR)); }
+  logs(g, x + g.W2 + 22 * s, y + 3, s * 0.8, 2);
 };
 // ── Handel ──
 D.kontor = (L, x, y, o) => {

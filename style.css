@@ -1317,3 +1317,7 @@ b.neg { color: #ff8a6a; }
 .gast-aussicht.a-gut { color: #2e6a1a; } .gast-aussicht.a-knapp { color: #8a6a10; } .gast-aussicht.a-schlecht { color: #a02818; }
 .aushang-box { margin: 6px 0 10px; padding: 6px 8px; border: 1px dashed rgba(138,90,28,.5); border-radius: 3px; }
 .aushang-sel { max-width: 100%; }
+.geraet-haken { color: #3b2a18; display: block; margin: 8px 0 4px; padding: 6px 8px; border: 1px dashed rgba(120,80,40,.5); border-radius: 4px; }
+.ue-res .res-ic { font-style: normal; margin-right: 4px; font-size: .85rem; filter: saturate(.85); }
+.dorf-lager { margin: 2px 0 8px; }
+.ue-res em { white-space: nowrap; }

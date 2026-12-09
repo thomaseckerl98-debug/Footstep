@@ -346,7 +346,7 @@ export function spielerDorfBild(o, reiche, jz = 'sommer') {
     // Hausgröße wächst mit der Ausbaustufe, ab Stufe 4 zweistöckig
     let w = 5 + Math.min(3, lv - 1) + (mitte ? 5 + Math.min(4, lv) : 0) + (['scheune', 'lagerhaus', 'kaserne', 'herrenhaus', 'gasthaus', 'bauernhof'].includes(t) ? 2 : 0);
     const hh = (lv >= 4 || mitte) ? 4 : 3;
-    let stil = stil0; if (STEIN.has(t) || (st >= 10 && lv >= 3)) stil = st >= 12 ? 'ziegel' : 'schiefer'; if (t === 'scheune' || t === 'stall' || t === 'pferdestall') stil = 'holz';
+    let stil = stil0; if (STEIN.has(t) || (st >= 10 && lv >= 3)) stil = st >= 12 ? 'ziegel' : 'schiefer'; if (t === 'scheune' || t === 'stall' || t === 'pferdestall' || t === 'belagerungswerkstatt') stil = 'holz';
     const hx = Math.round(x - w / 2), hy = Math.round(y - 4);
     if (t === 'scheune') { haus(c, hx, hy, w, hh, 'holz', 0.5); px(c, hx + 1, hy + Math.round(w / 2) + 1, w - 2, hh - 1, '#9a3a2a'); px(c, hx + Math.floor(w / 2) - 1, hy + Math.round(w / 2) + hh - 2, 2, 2, '#3a2a1c'); }
     else haus(c, hx, hy, w, hh, stil, 0.5, st >= 9 || mitte);
@@ -853,6 +853,7 @@ export class Weltkarte {
       }
       // Erste Hälfte der Vorbereitung: das Heer ist noch auf dem Marsch und zieht über die Straßen zum Lagerplatz
       const mAn = l.marsch_an ? Date.parse(l.marsch_an) : 0, mAb = l.marsch_ab ? Date.parse(l.marsch_ab) : 0;
+      const ramme = /Rammbock/.test(l.text || '');
       if (l.art === 'belagerer' && mAn > jetzt && mAn > mAb) {
         const von = l.von_x != null ? { x: l.von_x, y: l.von_y } : { x: wx + Math.cos(a0) * 320, y: wy + Math.sin(a0) * 260 };
         const pos = weg(von, { x: wx, y: wy }, mAb, mAn, l.ort); if (!pos) continue;
@@ -864,10 +865,18 @@ export class Weltkarte {
           c.fillStyle = 'rgba(200,60,40,.18)'; c.beginPath(); c.ellipse(px, py, (8 + nF * 3) * mm, 7 * mm, 0, 0, 7); c.fill();
           for (let i = 0; i < nF; i++) { const fx2 = px - dir * (i - nF / 2) * 4 * mm, fy2 = py + (i % 2 ? 2 : -1) * mm, ph = jetzt + i * 85; c.save(); c.translate(Math.round(fx2), Math.round(fy2)); c.scale(mm * 0.9 * dir, mm * 0.9); figur(c, 0, -2, ph, '#2e2a26'); c.restore(); }
           banner(c, px + dir * (nF / 2 + 1) * 4 * mm, py + 2 * mm, mm * 0.8, l.farbe, t);
+          // Rammbock auf Rädern hinter dem Heer
+          if (ramme) {
+            const rx = Math.round(px + dir * (nF / 2 + 2.5) * 4 * mm), ry = Math.round(py + 1 * mm), u = mm;
+            c.fillStyle = '#5a3e28'; c.fillRect(rx - 7 * u, ry - 5 * u, 14 * u, 4 * u);
+            c.fillStyle = '#8a6a42'; c.beginPath(); c.moveTo(rx - 8 * u, ry - 5 * u); c.lineTo(rx, ry - 10 * u); c.lineTo(rx + 8 * u, ry - 5 * u); c.fill();
+            c.fillStyle = '#c9a26a'; c.fillRect(rx - (dir > 0 ? 7 : 11) * u, ry - 4 * u, 18 * u, 2 * u);
+            c.fillStyle = '#2e2a26'; for (const dx of [-5, 5]) { c.beginPath(); c.arc(rx + dx * u, ry, 2 * u, 0, 7); c.fill(); }
+          }
         }
         const an = new Date(mAn).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-        if (s >= 0.45) this.schild(c, `⚔ ${l.name} → ${l.ort_name} · an ${an}`, px, py - 12 * mm, s < 0.8 ? 10 : 11, '#ffc8b8', false);
-        this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>Heer auf dem Marsch</b> <span class="small">· ${ESC(l.name)} zieht gegen ${ESC(l.ort_name)} · ${ESC(pos.gegend || '')} · kommt etwa ${an} an und belagert dann bis zur Schlacht</span>` });
+        if (s >= 0.45) this.schild(c, `⚔ ${l.name}${ramme ? ' (mit Rammbock)' : ''} → ${l.ort_name} · an ${an}`, px, py - 12 * mm, s < 0.8 ? 10 : 11, '#ffc8b8', false);
+        this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>Heer auf dem Marsch</b> <span class="small">· ${ESC(l.name)} zieht${ramme ? ' mit Rammbock und Belagerungsgerät – langsam –' : ''} gegen ${ESC(l.ort_name)} · ${ESC(pos.gegend || '')} · kommt etwa ${an} an und belagert dann bis zur Schlacht</span>` });
         continue;
       }
       if (s < 0.3) { c.fillStyle = l.farbe; c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x + 4, y + 2); c.lineTo(x - 4, y + 2); c.fill(); continue; }
@@ -985,7 +994,7 @@ export class Weltkarte {
       if (ab2 != null && s >= ab2) this.schild(c, r.art === 'bande' ? '⚔ ' + r.name : r.art === 'heer' ? '⚑ ' + r.name : r.name, x, y - 9 * k / 2 - 6, 10, r.art === 'bande' ? '#e8c8b8' : r.art === 'heer' ? '#ffc8b8' : '#efe4cc', false);
       this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>${ESC(r.name)}</b> <span class="small">· ${ESC(r.text || '')} · ${ESC(pos.gegend || '')} · Ankunft in ${rest(bis)}</span>` });
     }
-    const RES_N = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Vorräte' };
+    const RES_N = { holz: '🌲 Holz', stein: '🪨 Stein', waren: '🛠️ Waren', nahrung: '🌾 Nahrung' };
     for (const e of U.esel || []) {
       const ab = Date.parse(e.ab), bis = Date.parse(e.bis); if (jetzt > bis + 30000) continue;
       if (!e.ich && !this.zeige.handel && s < 0.5) continue;
@@ -1133,9 +1142,13 @@ export class Weltkarte {
   }
   karteFehde(e) {
     const box = this.el.querySelector('.wk-karte'), a = this.byId.get(e.ort), b = this.byId.get(e.ziel); if (!a || !b) return;
-    const now = Date.now() + (this.zeit || 0), std = Math.max(1, Math.round((Date.parse(e.bis) - now) / 3600000));
-    box.innerHTML = `<button class="px-btn icon wk-x" title="Schließen">✕</button><span class="wk-art">Fehde</span><h3>${ESC(a.name)} gegen ${ESC(b.name)}</h3>
-      <p>${ESC(e.text)}</p><p class="small muted">Ausgetragen wird sie in etwa ${std} Std. Wer vorher für eine Seite kämpft, gibt den Ausschlag – und macht sich Freunde und Feinde. Kämpfen kannst du in dem Ort, für den du eintrittst.</p>
+    const now = Date.now() + (this.zeit || 0), std = Math.max(1, Math.round((Date.parse(e.bis) - now) / 3600000)), k = e.krieg;
+    const datum = (t) => new Date(t).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
+    const kTxt = k ? `<p class="small"><b>Stand ${k.siege_a} : ${k.siege_b}</b> für ${ESC(k.a)} · ${k.schlachten} ${k.schlachten === 1 ? 'Schlacht' : 'Schlachten'} geschlagen</p>
+      <p class="small muted">Wer zuerst 3 Schlachten gewinnt, entscheidet den Krieg. Spätestens ab ${ESC(datum(k.spaetestens))} Uhr wird Frieden geschlossen – sobald keine Schlacht mehr läuft. Wer für eine Seite kämpft, gibt den Ausschlag – und macht sich Freunde und Feinde.</p>`
+      : `<p class="small muted">Ausgetragen wird sie in etwa ${std} Std. Wer vorher für eine Seite kämpft, gibt den Ausschlag – und macht sich Freunde und Feinde. Kämpfen kannst du in dem Ort, für den du eintrittst.</p>`;
+    box.innerHTML = `<button class="px-btn icon wk-x" title="Schließen">✕</button><span class="wk-art">${k ? 'Krieg' : 'Fehde'}</span><h3>${ESC(k ? k.a : a.name)} gegen ${ESC(k ? k.b : b.name)}</h3>
+      <p>${ESC(e.text)}</p>${kTxt}
       <div class="wk-fehde-seiten"><button class="px-btn" data-o="${ESC(a.id)}">⚔ Für ${ESC(a.name)}</button><button class="px-btn" data-o="${ESC(b.id)}">⚔ Für ${ESC(b.name)}</button></div>`;
     box.hidden = false; box.querySelector('.wk-x').onclick = () => { box.hidden = true; };
     box.querySelectorAll('[data-o]').forEach((bt) => { bt.onclick = () => { const o = this.byId.get(bt.dataset.o); this.sel = o.id; this.flieg(o.x, o.y, Math.max(this.s, 1.2)); this.karte(o); }; });
