@@ -231,13 +231,13 @@ function renderPanel(id) {
 let berufCache = null;
 async function berufDaten() { if (!berufCache) { const { data } = await db.rpc('beruf_hilfe'); berufCache = Object.fromEntries((data || []).map((b) => [b.job, b])); setTimeout(() => { berufCache = null; }, 120000); } return berufCache; }
 const RES_WIRK = { nahrung: 'Vorräte', holz: 'Holz', stein: 'Stein', waren: 'Waren', stimmung: 'Stimmung', schutz: 'Schutz', gesundheit: 'Gesundheit', wissen: 'Wissen' };
-function berufHtml(job, b, nebenberuf) {
+function berufHtml(job, b, nebenberuf, gast) {
   if (!b) return `<b>${esc(job)}</b><br><span class="small">Kein fester Arbeitsplatz – hilft dort aus, wo gerade jemand fehlt.</span>`;
   const wirkt = RES_WIRK[b.res] || b.res || '';
   let h = `<b>${esc(job)}</b>${wirkt ? ` <span class="small">· bringt ${esc(wirkt)}${b.saison ? ' (je nach Jahreszeit)' : ''}</span>` : ''}<br>`;
   if (!b.gebaeude) h += '<span class="small">Braucht kein eigenes Gebäude – wirkt im ganzen Dorf.</span>';
-  else if (b.im_dorf) h += `<span class="small">Wirkt in: <b>${esc(b.gebaeude_name || b.gebaeude)}</b> ✓ steht in deinem Dorf – ${nebenberuf ? 'könnte dort einspringen' : 'kann dort voll arbeiten'}.</span>`;
-  else h += `<span class="small">Wirkt in: <b>${esc(b.gebaeude_name || b.gebaeude)}</b> ✗ noch nicht gebaut – ${nebenberuf ? 'bringt erst etwas, wenn es steht' : 'hilft bis dahin nur anderswo aus'}.</span>`;
+  else if (b.im_dorf) h += `<span class="small">Wirkt in: <b>${esc(b.gebaeude_name || b.gebaeude)}</b> ✓ steht in deinem Dorf – ${gast ? (nebenberuf ? 'könnte dort einspringen' : 'würde dort sofort voll mitarbeiten') : nebenberuf ? 'könnte dort einspringen' : 'kann dort voll arbeiten'}.</span>`;
+  else h += `<span class="small">Wirkt in: <b>${esc(b.gebaeude_name || b.gebaeude)}</b> ✗ noch nicht gebaut – ${gast ? 'würde erst etwas bringen, wenn es steht' : nebenberuf ? 'bringt erst etwas, wenn es steht' : 'hilft bis dahin nur anderswo aus'}.</span>`;
   if (b.bewohner || b.kann_auch) h += `<br><span class="small muted">Im Dorf: ${b.bewohner || 0}× als Beruf${b.kann_auch ? `, ${b.kann_auch}× als Nebenberuf` : ''}</span>`;
   return h;
 }
@@ -245,7 +245,7 @@ function berufHtml(job, b, nebenberuf) {
 function berufTipps(root) {
   for (const el of root.querySelectorAll('[data-job]')) {
     if (el.dataset.tipp) continue; el.dataset.tipp = '1'; el.classList.add('beruf-tipp');
-    const zeig = async (e) => { e?.stopPropagation?.(); const d = await berufDaten(); showTip(berufHtml(el.dataset.job, d[el.dataset.job], el.dataset.neben === '1'), el); };
+    const zeig = async (e) => { e?.stopPropagation?.(); const d = await berufDaten(); showTip(berufHtml(el.dataset.job, d[el.dataset.job], el.dataset.neben === '1', el.dataset.gast === '1'), el); };
     el.addEventListener('mouseenter', zeig); el.addEventListener('click', zeig);
   }
 }
@@ -467,7 +467,7 @@ async function renderBewohner(box) {
     const z = document.createElement('div'); z.className = 'g-mitglied gast';
     z.append(portraitCanvas(planFromLook(w.look, w.name), 40));
     const info = document.createElement('div'); info.className = 'g-minfo';
-    info.innerHTML = `<b>${esc(w.name)}</b><br><span class="small muted">${esc(w.job)} · ${esc(w.wesen || '')}</span><br><span class="small">${esc(groß(w.stimmung))}${w.arbeitsplatz ? ' · fände bei euch Arbeit' : ''}${w.gefragt_ab ? ' · wieder fragen ' + esc(whenText(w.gefragt_ab)) : ''}</span>`;
+    info.innerHTML = `<b>${esc(w.name)}</b><br><span class="small muted"><span data-job="${esc(w.job)}" data-gast="1">${esc(w.job)}</span>${w.nebenberufe?.length ? ', kann auch ' + w.nebenberufe.map((nb) => `<span data-job="${esc(nb)}" data-gast="1" data-neben="1">${esc(nb)}</span>`).join(', ') : ''} · ${esc(w.wesen || '')}</span><br><span class="small">${esc(groß(w.stimmung))}${w.arbeitsplatz ? ' · fände bei euch Arbeit' : ''}${w.gefragt_ab ? ' · wieder fragen ' + esc(whenText(w.gefragt_ab)) : ''}</span>`;
     z.append(info);
     const b = btn(w.gefragt_ab ? 'Gefragt' : 'Einladen', !w.gefragt_ab, async () => {
       b.disabled = true; const { data: r, error: e } = await db.rpc('dorf_einladen', { p_npc: w.id });
@@ -1008,7 +1008,12 @@ async function karteKontext(o, x, y) {
     if (!ziel?.hier && ['dorf', 'burg', 'stadt', 'grossstadt', 'kloster'].includes(o.art) && o.id !== z?.heim && !o.herr_ich) out.push({ text: '⚔ Angriff planen', sub: 'Belagerung', onclick: () => { weltkarte?.schliessen?.(); angriffPlanen(o); } });
     if (!ziel?.hier && o.spieler && !o.spieler.ich) out.push({ text: '⚔ Zum Zweikampf fordern', onclick: () => { weltkarte?.schliessen?.(); zweikampfFordern(o); } });
     if (o.spieler && !o.spieler.ich) out.push({ text: `🎁 ${o.spieler.name} helfen`, sub: 'Vorräte, Gegenstände, Bewaffnete', onclick: () => { weltkarte?.schliessen?.(); hilfeOeffnen(o.id); } });
-    if (o.id !== z?.heim && !(o.spieler?.ich)) out.push({ text: '⇄ Handelsabkommen anbieten', sub: d ? dauerText(d.minuten) : '', onclick: () => handelAnbieten(o) });
+    if (o.id !== z?.heim && !(o.spieler?.ich)) {
+      const hb = (handelCache && Date.now() - handelCache.t < 60000 ? handelCache.d : (handelCache = { t: Date.now(), d: (await db.rpc('handel_status')).data }).d)?.abkommen?.find((a) => a.partner === o.id && ['aktiv', 'angefragt'].includes(a.status));
+      if (hb?.status === 'aktiv') out.push({ text: '⇄ Handelsabkommen besteht', sub: 'ansehen', onclick: () => { weltkarte?.schliessen?.(); diplReiter = 'handel'; openMenu('diplomatie'); } });
+      else if (hb) out.push({ text: '⇄ Handelsabkommen angefragt', sub: 'wartet auf Antwort', onclick: () => { weltkarte?.schliessen?.(); diplReiter = 'handel'; openMenu('diplomatie'); } });
+      else out.push({ text: '⇄ Handelsabkommen anbieten', sub: d ? dauerText(d.minuten) : '', onclick: () => { handelCache = null; handelAnbieten(o); } });
+    }
     if (reichGruender === null) reichGruender = (await db.rpc('mein_gegruendetes_reich')).data || '';
     if (reichGruender && o.id !== z?.heim && ['dorf', 'kloster'].includes(o.art) && o.reich !== reichGruender) out.push({ text: '👑 In dein Reich einladen', sub: 'abwägen lassen, überzeugen', onclick: () => { weltkarte?.schliessen?.(); reichEinladungOeffnen(o.id); } });
     const li = o.id !== z?.heim ? (await db.rpc('lehen_info', { p_ort: o.id })).data : null;
@@ -2844,10 +2849,12 @@ function renderReiche(body) {
     }
   });
 }
+let handelCache = null; // kurz gemerkter Handelsstand fürs Kontextmenü
 let reichGruender = null; // Reich, das der Spieler selbst gegründet hat ('' = keins)
 // Ort ins eigene Reich einladen: Abwägung zeigen, überzeugen, Einladung aussprechen
 async function reichEinladungOeffnen(ortId) {
   const { box, close } = amtOverlay(); box.classList.add('reich-einl');
+  const rpc = async (n, a) => { const { data, error } = await db.rpc(n, a); if (error) { toast(esc(error.message), 8000); return null; } return data || true; };
   const neu = async () => {
     const { data: i, error } = await db.rpc('reich_einladung_info', { p_ort: ortId });
     box.innerHTML = ''; if (error || !i) { box.append(p(esc(error?.message || 'Konnte nicht laden.'), 'small')); box.append(row(btn('Schließen', false, close))); return; }
