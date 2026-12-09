@@ -993,7 +993,7 @@ async function karteKontext(o, x, y) {
       if (istQuestOrt(o)) return [{ html: `<span class="muted">${esc(SONDER_NAME[typ] || 'Ort')}</span>` }, { text: 'Hierhin führt dich eine Geschichte.' }, ...einl];
       const z = await reiseZiele(), ziel = (z?.ziele || []).find((q) => q.id === o.id), out = [{ html: `<span class="muted">${esc(SONDER_NAME[typ] || 'Ort')} · einmal pro Woche etwas Besonderes</span>` }];
       if (ziel?.hier) out.push({ text: 'Ort ansehen', onclick: () => { weltkarte?.schliessen?.(); openOrt(); } });
-      else if (ziel) out.push({ text: 'Hinreisen', sub: 'ca. ' + dauerText(ziel.minuten), disabled: !['daheim', 'ort'].includes(z.zustand), onclick: () => reisen(ziel, z) });
+      else if (ziel) out.push({ text: ziel.aktuelles_ziel ? 'Hier gehst du gerade hin' : z.zustand === 'weg' ? 'Stattdessen hierhin' : 'Hinreisen', sub: 'ca. ' + dauerText(ziel.minuten), disabled: ziel.aktuelles_ziel || !['daheim', 'ort', 'weg'].includes(z.zustand), onclick: () => reisen(ziel, z) });
       out.push({ text: 'Alles über den Ort', onclick: () => weltkarte?.karte?.(o) });
       out.push(...einl);
       return out;
@@ -1003,8 +1003,8 @@ async function karteKontext(o, x, y) {
     if (rg) out.push({ html: `Rang <b>${rg.rang}.</b>${rg.vorher && rg.vorher !== rg.rang ? (rg.vorher > rg.rang ? ' <span class="rang-auf">▲</span>' : ' <span class="rang-ab">▼</span>') : ''}` });
     if (d) out.push({ html: `Zu deinem Dorf: <b>${esc(d.name_stufe)}</b> (${d.stufe > 0 ? '+' : ''}${d.stufe})` });
     if (ziel?.hier) { out.push({ text: z.zustand === 'ort' ? 'Hier bist du gerade.' : 'Hier ist dein Zuhause.' }); if (z.zustand === 'ort') out.push({ text: 'Ort ansehen', onclick: () => { weltkarte?.schliessen?.(); openOrt(); } }); }
-    else if (ziel) out.push({ text: ziel.heim ? 'Heimreisen' : 'Hinreisen', sub: 'ca. ' + dauerText(ziel.minuten), disabled: !['daheim', 'ort'].includes(z.zustand), onclick: () => reisen(ziel, z) });
-    if (ziel && !ziel.hier && !['daheim', 'ort'].includes(z?.zustand)) out.push({ text: z.zustand === 'quest' ? 'Gerade bist du auf einer Reise.' : 'Du bist schon zu Fuß unterwegs.' });
+    else if (ziel) out.push({ text: ziel.aktuelles_ziel ? 'Hier gehst du gerade hin' : z.zustand === 'weg' ? (ziel.heim ? 'Stattdessen heimreisen' : 'Stattdessen hierhin') : ziel.heim ? 'Heimreisen' : 'Hinreisen', sub: 'ca. ' + dauerText(ziel.minuten) + (z.zustand === 'weg' && !ziel.aktuelles_ziel ? ' ab hier' : ''), disabled: ziel.aktuelles_ziel || !['daheim', 'ort', 'weg'].includes(z.zustand), onclick: () => reisen(ziel, z) });
+    if (ziel && !ziel.hier && !['daheim', 'ort', 'weg'].includes(z?.zustand)) out.push({ text: z.zustand === 'quest' ? 'Gerade bist du auf einer Reise.' : 'Wähle erst deinen Weg nach dem Abenteuer.' });
     for (const k of kampf) {
       if (k.fehde) {
         const frei = ['daheim', 'ort'].includes(z?.zustand);
@@ -1601,7 +1601,7 @@ async function reisen(ziel, z) {
   // Steht man in einer Kampfliste, die noch nicht begonnen hat: zum Beginn zählt nur, wer dort ist
   const liste = (schlachtCache || []).find((x) => x.meine && ['angekuendigt', 'vorbereitung'].includes(x.status) && x.ort_name !== ziel.name);
   const ok = await bestaetige({ titel: ziel.heim ? `Heim nach ${ziel.name}` : `Reise nach ${ziel.name}`,
-    text: `Von ${z.von_name || 'hier'} aus bist du ca. ${dauerText(ziel.minuten)} zu Fuß unterwegs – Ankunft gegen ${clock(an)} Uhr.${ziel.heim ? '' : ' Solange du fort bist, kannst du daheim nichts tun und dein Platz im Dorf bleibt leer.'}${liste ? ` Achtung: Du stehst in der Kampfliste von ${liste.ort_name}. Bist du zum Kampfbeginn gegen ${clock(liste.prep_bis)} Uhr nicht dort, zählst du nicht mit und verlierst etwas Ansehen.` : ''}`, ja: 'Aufbrechen' });
+    text: `${z.zustand === 'weg' ? 'Du drehst ab und gehst von deiner jetzigen Stelle aus weiter: ' : `Von ${z.von_name || 'hier'} aus `}bist du ca. ${dauerText(ziel.minuten)} zu Fuß unterwegs – Ankunft gegen ${clock(an)} Uhr.${ziel.heim ? '' : ' Solange du fort bist, kannst du daheim nichts tun und dein Platz im Dorf bleibt leer.'}${liste ? ` Achtung: Du stehst in der Kampfliste von ${liste.ort_name}. Bist du zum Kampfbeginn gegen ${clock(liste.prep_bis)} Uhr nicht dort, zählst du nicht mit und verlierst etwas Ansehen.` : ''}`, ja: 'Aufbrechen' });
   if (!ok) return;
   const { data, error } = await db.rpc('reise_start', { p_ziel: ziel.heim ? 'heim' : ziel.id });
   if (error) { toast(esc(error.message)); return; }
@@ -1644,8 +1644,9 @@ function karteAktion(o, box) {
       if (z.zustand === 'ort') slot.append(row(btn('Ort ansehen', true, () => { weltkarte?.schliessen?.(); openOrt(); })));
       return;
     }
-    if (!['daheim', 'ort'].includes(z.zustand)) { slot.append(p(z.zustand === 'quest' ? 'Du bist gerade auf einer Reise. Wenn sie zu Ende ist, kannst du von hier aus losziehen.' : z.zustand === 'weg' ? 'Du bist schon zu Fuß unterwegs.' : 'Wähle erst deinen Weg nach dem Abenteuer.', 'small muted')); return; }
-    slot.append(row(btn(`${ziel.heim ? 'Heimreisen' : 'Hinreisen'} · ca. ${dauerText(ziel.minuten)}`, true, () => reisen(ziel, z))));
+    if (ziel.aktuelles_ziel) { slot.append(p('Hierhin bist du gerade unterwegs.', 'small muted')); return; }
+    if (!['daheim', 'ort', 'weg'].includes(z.zustand)) { slot.append(p(z.zustand === 'quest' ? 'Du bist gerade auf einer Reise. Wenn sie zu Ende ist, kannst du von hier aus losziehen.' : z.zustand === 'weg' ? 'Du bist schon zu Fuß unterwegs.' : 'Wähle erst deinen Weg nach dem Abenteuer.', 'small muted')); return; }
+    slot.append(row(btn(`${z.zustand === 'weg' ? 'Stattdessen hierhin' : ziel.heim ? 'Heimreisen' : 'Hinreisen'} · ca. ${dauerText(ziel.minuten)}`, true, () => reisen(ziel, z))));
   });
 }
 async function kartenKampf(k) {
