@@ -4,12 +4,12 @@ import { Nature } from './nature.js?v=6';
 import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=7';
 import { heroSprite, HERO_W, HERO_H, poseOfDay } from './hero.js?v=4';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=17';
+import { Village, fieldSprite } from './life.js?v=18';
 import './buildings.js?v=8'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=5'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=1';
 import { drawExtra, drawScaffold } from './extras.js?v=2';
-import { zeichneUmfassung } from './umfassung.js?v=5';
+import { zeichneUmfassung, umfassungPunkte } from './umfassung.js?v=5';
 import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=3';
 
 const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 } };
@@ -90,6 +90,13 @@ export class Scene {
   setLayout(layout) { if (!Array.isArray(layout) || !layout.length || JSON.stringify(layout) === JSON.stringify(this.layout)) return; this.layout = layout.map((x) => x.slice()); this.saveLayout(); this.rebuildSprites(); }
   setBaustelle(b) { const k = JSON.stringify(b); if (k === this._bauKey) return; this._bauKey = k; this.baustelle = b; this.rebuildSprites(); }
   setExtras(list) { const k = JSON.stringify(list || []); if (k === this._extrasKey) return; this._extrasKey = k; this.extras = list || []; this.rebuildSprites(); }
+  // Das eigene Dorf wird belagert: Vorkriegsstimmung (dunkler Himmel, Fackeln, Schützen auf den Mauern, Leute rüsten sich)
+  setKrieg(on) {
+    on = !!on; if (on === !!this.krieg) return;
+    this.krieg = on; this.village.krieg = on; this.village.mauer = this.mauer; this.village._kp = null;
+    this.root.classList.toggle('krieg', on); this._wf = null; this.embers = [];
+    for (const p of this.village.people) p.goalKey = null;   // sofort neu entscheiden
+  }
   resetLayout() { this.layout = DEFAULT_LAYOUT.map((x) => x.slice()); this.saveLayout(); this.rebuildSprites(); }
 
   build() {
@@ -114,6 +121,7 @@ export class Scene {
     this.cv.weather = mk('screen weather', this.root, 480, 270);
     this.fogEl = document.createElement('div'); this.fogEl.className = 'screen fog'; this.root.appendChild(this.fogEl);
     this.dimEl = document.createElement('div'); this.dimEl.className = 'screen dimm'; this.root.appendChild(this.dimEl);
+    this.kriegEl = document.createElement('div'); this.kriegEl.className = 'screen kriegsdunst'; this.root.appendChild(this.kriegEl);
     this.cv.shade = mk('screen shade', this.root, 320, 180); this.cv.grain = mk('screen grain', this.root, 320, 180);
     this.root.classList.toggle('gfx-spar', !!this.spar);
     this.loader = document.createElement('div'); this.loader.className = 'loader'; this.loader.textContent = 'Die Welt wird gezeichnet …'; this.root.appendChild(this.loader);
@@ -191,6 +199,7 @@ export class Scene {
     const vst = this.ensureVorstadt();
     setMood(this.mood.time, this.mood.season);
     this.mauer = this.layout.some((l) => l[0] === 'steinmauer') ? 'steinmauer' : this.layout.some((l) => l[0] === 'palisade') ? 'palisade' : null;
+    if (this.village) { this.village.mauer = this.mauer; this.village._kp = null; }
     this.sprites = this.layout.filter(([, plotId]) => plotId < 90).map(([type, plotId]) => { const plot = PLOTS.find((p) => p.id === plotId); return type === 'feld' ? fieldSprite(plot) : buildingSprite(type, plot, this.pal); }).sort((a, b) => (a.type === 'feld' ? -1 : 0) - (b.type === 'feld' ? -1 : 0) || tiefeVon(a) - tiefeVon(b));
     const c = this.cv.village.getContext('2d'); c.clearRect(0, 0, W, H + VH);
     this.zeichneVorstadt(c, vst);
@@ -548,10 +557,11 @@ export class Scene {
       const opts = this.mood.season === 'winter' ? ['klar', 'klar', 'wolkig', 'schnee', 'nebel'] : ['klar', 'klar', 'klar', 'wolkig', 'regen', 'nebel'];
       w.target = opts[Math.floor(Math.random() * opts.length)]; w.next = t + 180000 + Math.random() * 240000; this.hooks.onWeather?.(w.target);
     }
+    if (this.krieg && !w.forced && w.target === 'klar') w.target = 'wolkig';   // vor der Schlacht zieht der Himmel zu
     if (w.kind !== w.target) { w.mix -= dt / 12; if (w.mix <= 0) { w.mix = 0; w.kind = w.target; } } else w.mix = Math.min(1, w.mix + dt / 12);
     const k = w.kind, m = w.mix;
-    const dim = { klar: 0, wolkig: 0.1, regen: 0.2, nebel: 0.08, schnee: 0.12 }[k] * m;
-    const wf = this.spar ? '' : dim ? `brightness(${(1 - dim).toFixed(2)}) saturate(${(1 - dim * 0.8).toFixed(2)})` : '';
+    const dim = Math.max(this.krieg ? 0.14 : 0, { klar: 0, wolkig: 0.1, regen: 0.2, nebel: 0.08, schnee: 0.12 }[k] * m);
+    const wf = this.spar ? '' : (dim ? `brightness(${(1 - dim).toFixed(2)}) saturate(${(1 - dim * (this.krieg ? 2.2 : 0.8)).toFixed(2)})` : '') + (this.krieg ? ' contrast(1.06) sepia(0.12)' : '');
     if (wf !== this._wf) { this._wf = wf; this.world.style.filter = wf; }
     const dop = this.spar ? (dim * 0.9).toFixed(2) : '0'; if (dop !== this._dop) { this._dop = dop; this.dimEl.style.opacity = dop; }
     this.fogEl.style.opacity = (k === 'nebel' ? 0.55 : k === 'regen' ? 0.18 : 0) * m;
@@ -590,6 +600,7 @@ export class Scene {
     this.nature.drawAnimals(c, t);
     this.village.update(dt, hour, t, this.weather.kind);
     const vis = this.village.draw(c, t);
+    if (this.krieg) this.drawKrieg(c, t, dt);
     for (const sp of this.sprites) if (sp.info.sails) this.drawSails(c, sp.info.sails, t);
     const lc = this.cv.lbl.getContext('2d'), selName = this.selection?.kind === 'villager' && vis.includes(this.selection.person);
     if (this.showNames || selName || this._lblDirty) { lc.clearRect(0, 0, W * 2, (H + VH) * 2); this._lblDirty = false; }
@@ -613,15 +624,66 @@ export class Scene {
       c.globalAlpha = p.life > 11 ? Math.max(0, (14 - p.life) / 3) : 1; c.fillStyle = p.col; c.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); c.globalAlpha = 1;
     }
     // Vögel ab und zu
-    if (!this.birds && t > this.nextBirds && !night && this.weather.kind !== 'regen') { this.birds = { t0: t, y: 110 + Math.random() * 120, n: 3 + Math.floor(Math.random() * 4), dir: Math.random() < 0.5 ? 1 : -1, dur: 32000 + Math.random() * 14000 }; }
+    if (!this.birds && t > this.nextBirds && (this.krieg || (!night && this.weather.kind !== 'regen'))) { this.birds = { t0: t, y: 110 + Math.random() * 120, n: this.krieg ? 6 + Math.floor(Math.random() * 5) : 3 + Math.floor(Math.random() * 4), dir: Math.random() < 0.5 ? 1 : -1, dur: 32000 + Math.random() * 14000 }; }
     if (this.birds) {
       const b = this.birds, ph = (t - b.t0) / b.dur;
-      if (ph > 1) { this.birds = null; this.nextBirds = t + 40000 + Math.random() * 80000; }
+      if (ph > 1) { this.birds = null; this.nextBirds = t + (this.krieg ? 9000 + Math.random() * 12000 : 40000 + Math.random() * 80000); }
       else for (let i = 0; i < b.n; i++) {
         const x = b.dir > 0 ? -30 + ph * (W + 60) - i * 9 : W + 30 - ph * (W + 60) + i * 9, y = b.y + (i % 2) * 5 + Math.sin(ph * 14 + i) * 2, f = Math.floor(t / 420 + i) % 2;
         c.fillStyle = 'rgba(35,35,48,.75)'; c.fillRect(x | 0, y | 0, 1, 1); c.fillRect((x - 1) | 0, (y - f) | 0, 1, 1); c.fillRect((x + 1) | 0, (y - f) | 0, 1, 1); c.fillRect((x - 2) | 0, (y - 1 + f) | 0, 1, 1); c.fillRect((x + 2) | 0, (y - 1 + f) | 0, 1, 1);
       }
     }
+  }
+  // Feuerkörbe: an den Toren und am Dorfplatz
+  kriegFeuer() {
+    if (this._kf && this._kfKey === this.mauer) return this._kf;
+    const pts = umfassungPunkte(), tore = []; let last = -99;
+    pts.forEach((q, i) => { if (q.tor && !q.hinten && i - last > 12) { tore.push([Math.round(q[0]) + (tore.length % 2 ? 7 : -7), Math.round(q[1]) - 2]); last = i; } });
+    this._kfKey = this.mauer; this._kf = [...tore.slice(0, 4), [Math.round(PLAZA.x - 26), Math.round(PLAZA.y + 2)], [Math.round(PLAZA.x + 26), Math.round(PLAZA.y + 4)]];
+    return this._kf;
+  }
+  drawKrieg(c, t, dt) {
+    // Bogenschützen auf der Mauer (nur mit Palisade oder Steinmauer) – dort, wo kein Haus davor steht
+    if (this.mauer) {
+      const stein = this.mauer === 'steinmauer';
+      // Plätze einmal bestimmen: nur wo die Mauer wirklich gezeichnet ist und kein Haus davor steht
+      const key = this.mauer + '|' + this.sprites.length + '|' + (this._bauKey || '');
+      if (this._schuetzenKey !== key) {
+        this._schuetzenKey = key; this._schuetzen = [];
+        const vc = this.cv.village.getContext('2d', { willReadFrequently: true });
+        umfassungPunkte().forEach((q, i) => {
+          if (q.tor || i % 13 !== 5) return;
+          const sc = depthScale(q[1]), h = Math.round((stein ? 12 : 11 + (i % 3)) * sc), x = Math.round(q[0]) + 1, y = Math.round(q[1]) - h;
+          if (x < 2 || x > W - 2 || y < 2 || y > H + VH - 2) return;
+          let da = 0; try { da = vc.getImageData(x, y + 1, 1, 1).data[3]; } catch { /* */ }
+          if (!da) return;
+          if (this.sprites.some((sp) => x >= sp.x && x <= sp.x + sp.w && y - 9 >= sp.y && y - 9 <= sp.y + sp.h && sp.y + sp.h > q[1])) return;
+          this._schuetzen.push({ x, y, i, hinten: q.hinten });
+        });
+      }
+      for (const { x, y, i, hinten } of this._schuetzen) {
+        const q = { hinten };
+        const ziel = ((t / 1000 + i * 0.37) % 6) < 1.2, dir = q.hinten ? -1 : 1;
+        c.fillStyle = '#2e2a26'; c.fillRect(x - 1, y - 6, 3, 5);                 // Leib (dunkler Waffenrock)
+        c.fillStyle = (i % 2) ? '#7a2e24' : '#3a4a6a'; c.fillRect(x - 1, y - 5, 3, 2);
+        c.fillStyle = '#d8b090'; c.fillRect(x, y - 8, 1, 2);                    // Kopf
+        c.fillStyle = '#5f6470'; c.fillRect(x - 1, y - 9, 3, 1);                // Helm
+        const bx = x + (ziel ? 3 : 2) * (i % 2 ? 1 : -1);
+        c.fillStyle = '#7a5634'; for (let k = 0; k < 7; k++) c.fillRect(bx + Math.round(Math.sin((k / 6) * Math.PI) * (ziel ? 2 : 1)) * (i % 2 ? 1 : -1), y - 10 + k, 1, 1);
+        if (ziel) { c.fillStyle = '#d8d0bc'; c.fillRect(bx - (i % 2 ? 3 : -1), y - 7, 3, 1); }
+        if (dir < 0) { c.fillStyle = 'rgba(20,16,12,.25)'; c.fillRect(x - 1, y - 9, 3, 8); }
+      }
+    }
+    // Feuerkörbe mit flackernder Glut und Funken
+    const night = this.mood.time === 'nacht' || this.mood.time === 'abend';
+    for (const [fx, fy] of this.kriegFeuer()) {
+      c.fillStyle = '#2a2420'; c.fillRect(fx - 3, fy - 4, 7, 2); c.fillRect(fx - 1, fy - 2, 1, 3); c.fillRect(fx + 2, fy - 2, 1, 3); c.fillRect(fx, fy - 2, 1, 2);
+      for (let k = 0; k < 7; k++) { const fl = Math.sin(t / 90 + k * 1.7 + fx) * 0.5 + 0.5, hgt = 2 + Math.round(fl * 4); c.fillStyle = k % 3 ? '#ff9a3a' : '#ffd060'; c.fillRect(fx - 3 + k, fy - 4 - hgt, 1, hgt); }
+      if (Math.random() < dt * (night ? 6 : 3)) (this.embers ||= []).push({ x: fx + (Math.random() - 0.5) * 4, y: fy - 8, vx: (Math.random() - 0.3) * 6, vy: -10 - Math.random() * 12, life: 0, max: 1.4 + Math.random() * 1.6 });
+    }
+    this.embers = (this.embers || []).filter((e) => (e.life += dt) < e.max);
+    for (const e of this.embers) { e.x += (e.vx + 4 * (this.wind || 1)) * dt; e.y += e.vy * dt; c.globalAlpha = Math.max(0, 1 - e.life / e.max); c.fillStyle = e.life < 0.5 ? '#ffd060' : '#ff7a2a'; c.fillRect(Math.round(e.x), Math.round(e.y), 1, 1); }
+    c.globalAlpha = 1;
   }
   drawSails(c, [hx, hy, len], t) {
     const wind = this.weather.kind === 'regen' ? 1.8 : this.weather.kind === 'klar' ? 0.8 : 1.2, a0 = (t / 5200) * wind;
@@ -647,6 +709,7 @@ export class Scene {
     } else glow(sx, sy, 80, '190,205,255', 0.35 * wf);
     if (this.mood.time === 'nacht' || this.mood.time === 'abend') for (const [lx, ly] of LANTERNS) glow(lx + 2, ly - 12, 16, '255,200,120', (this.mood.time === 'nacht' ? 0.6 : 0.3) + Math.sin(t / 700 + lx) * 0.04);
     if (this.mood.time === 'nacht' || this.mood.time === 'abend') for (const s of this.sprites) { for (const w of s.info.windows) glow(w[0], w[1], 12, '255,190,100', this.mood.time === 'nacht' ? 0.55 : 0.25); }
+    if (this.krieg) for (const [fx, fy] of this.kriegFeuer()) glow(fx, fy - 6, 26, '255,140,60', (this.mood.time === 'nacht' || this.mood.time === 'abend' ? 0.75 : 0.35) + Math.sin(t / 160 + fx) * 0.08);
     for (const s of this.sprites) if (s.info.forge) glow(s.info.forge[0], s.info.forge[1], 14, '255,140,60', (this.mood.time === 'nacht' ? 0.7 : 0.35) + Math.sin(t / 380) * 0.08);
     if (this.mood.time === 'nacht' && this.mood.season !== 'winter') for (let i = 0; i < 16; i++) { const ph = ((t / 9000) + i / 16) % 1, a = Math.sin(ph * Math.PI); c.fillStyle = `rgba(210,255,150,${(a * 0.9).toFixed(2)})`; c.fillRect((300 + ((i * 71) % 420) + Math.sin(ph * 6 + i) * 6) * S2, (420 + ((i * 37) % 90) - a * 8) * S2, S2, S2); }
   }

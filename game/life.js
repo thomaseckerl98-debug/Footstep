@@ -4,6 +4,7 @@ import { distPoly } from './lands.js?v=2';
 import * as CORE from './core.js?v=1';
 import { sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=7';
 import { CATALOG, jobsAt } from './buildings.js?v=8';
+import { umfassungPunkte } from './umfassung.js?v=5';
 const FEM = new Set(['huette', 'muehle', 'baeckerei', 'brauerei', 'imkerei', 'jagdhuette', 'holzfaeller', 'steinmetz', 'koehlerei', 'schmiede', 'gerberei', 'weberei', 'toepferei', 'scheune', 'kaserne', 'schreibstube']);
 const ORT = (t) => t === 'feld' ? 'auf dem Feld' : t === 'markt' ? 'auf dem Marktplatz' : ((CATALOG[t]?.genus ? CATALOG[t].genus === 'f' : FEM.has(t)) ? 'in der ' : 'im ') + (CATALOG[t]?.name || t);
 
@@ -189,7 +190,33 @@ export class Village {
   }
   placeFor(p) { const s = this.sprites.find((q) => jobsAt(q.type).includes(p.job)); if (s) return 'b:' + s.plotId; const pl = PLACE_OF[p.job] || 'platz'; if (pl === 'wald' || pl === 'platz' || pl === 'bach') return pl; return this.byType(pl).length ? pl : 'platz'; }
   spriteOf(place) { return place && place.startsWith('b:') ? this.sprites.find((q) => q.plotId === +place.slice(2)) : null; }
+  // Belagerung droht: Das Dorf rüstet sich – Stellung an Mauer und Tor, Waffen schärfen, Vorräte bergen, Speerübungen
+  kriegsPlaetze() {
+    if (this._kp && this._kpKey === this.sprites.length + ':' + this.mauer) return this._kp;
+    const pts = umfassungPunkte(), cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+    const innen = (q, d) => { const dx = cx - q[0], dy = cy - q[1], l = Math.hypot(dx, dy) || 1; return this.nav.nearestFree(q[0] + dx / l * d, q[1] + dy / l * d * 0.62); };
+    const vorne = pts.filter((q) => !q.hinten);
+    const rand = vorne.filter((q, i) => !q.tor && i % 9 === 0).map((q) => ({ ort: innen(q, 9), dir: q[1] > cy ? 'down' : 'up' }));
+    const tore = pts.filter((q, i) => q.tor && (i % 4 === 0)).map((q) => ({ ort: innen(q, 10), dir: q[1] > cy ? 'down' : 'up' }));
+    const schmiede = this.byType('schmiede')[0] || this.byType('ruestkammer')[0], lager = this.byType('langhaus')[0] || this.byType('scheune')[0] || this.byType('kornspeicher')[0];
+    this._kpKey = this.sprites.length + ':' + this.mauer;
+    this._kp = { rand, tore, schmiede: schmiede ? this.door(schmiede) : null, lager: lager ? this.door(lager) : null };
+    return this._kp;
+  }
+  kriegWunsch(p, hour) {
+    const K = this.kriegsPlaetze(), r = hash(p.id * 31 + Math.floor(hour * 2)), pick = (arr, k) => arr[Math.floor(hash(p.id * 7 + k) * arr.length)];
+    const ph = phaseOf(hour - p.shift);
+    if ((ph === 'schlaf' || ph === 'heim') && r > 0.55) return { kind: 'home' };   // ein Teil schläft – mit dem Schwert neben dem Bett
+    const sp = (pl, text, waffe, dir) => ({ kind: 'krieg', spot: Array.isArray(pl) ? pl : pl.ort, text, waffe, dir: (!Array.isArray(pl) && pl.dir) || dir || 'down' });
+    if (r < 0.16 && K.schmiede) return sp(K.schmiede, 'schärft Klingen an der Schmiede', 'schwert', 'up');
+    if (r < 0.46 && K.rand.length) return sp(pick(K.rand, 1), this.mauer ? 'bezieht Stellung an der Mauer' : 'hält Wache am Dorfrand', hash(p.id + 3) < 0.5 ? 'bogen' : 'speer');
+    if (r < 0.6 && K.tore.length) return sp(pick(K.tore, 2), 'verstärkt das Tor mit Balken', hash(p.id + 5) < 0.5 ? 'last' : 'schild');
+    if (r < 0.82) { const a = hash(p.id + 9) * Math.PI * 2; return sp(this.nav.nearestFree(PLAZA.x + Math.cos(a) * 22, PLAZA.y + 4 + Math.sin(a) * 8), hash(p.id + 11) < 0.5 ? 'übt mit Speer und Schild' : 'verteilt Waffen und Pfeile', hash(p.id + 11) < 0.5 ? 'speer' : 'schild', Math.cos(a) > 0 ? 'left' : 'right'); }
+    if (K.lager) return sp(K.lager, 'schleppt Vorräte in Sicherheit', 'last', 'up');
+    return sp(this.nav.nearestFree(PLAZA.x, PLAZA.y + 6), 'wartet bang auf Nachricht', 'speer');
+  }
   desire(p, hour) {
+    if (this.krieg && !(p.spieler && p.taetig)) return this.kriegWunsch(p, hour);
     // Mitspieler: Was sie gerade wirklich tun, sieht man dort, wo es passiert – sonst leben sie wie alle anderen (auch schlafen)
     if (p.spieler && p.taetig) return { kind: 'work', place: p.taetig === 'bau' && this.bauPlot && this.sprites.some((q) => q.plotId === this.bauPlot) ? 'b:' + this.bauPlot : this.placeFor(p), task: p.taetigkeit };
     const ph = phaseOf(hour - p.shift);
@@ -205,7 +232,7 @@ export class Village {
     const tk = this.tasks.get(p.id); if (tk && this.sprites.some((q) => q.plotId === tk.plot)) return { kind: 'work', place: 'b:' + tk.plot, task: tk.text };
     return { kind: 'work', place: this.placeFor(p) };
   }
-  key(d) { return d.kind + (d.place || '') + (d.where ? d.where.plotId : ''); }
+  key(d) { return d.kind + (d.place || '') + (d.where ? d.where.plotId : '') + (d.spot ? d.spot.join(',') + d.text : ''); }
   pairs() {
     const social = this.people.filter((p) => p.goal && p.goal.kind === 'social'), used = new Set(), out = [];
     for (const p of social) { if (used.has(p.id)) continue; let q = social.find((o) => o.id === p.freund && !used.has(o.id)) || social.find((o) => o.id !== p.id && !used.has(o.id)); used.add(p.id); if (q) { used.add(q.id); out.push([p, q]); } else out.push([p]); }
@@ -255,6 +282,7 @@ export class Village {
     if (d.kind === 'inside') return this.door(d.where);
     if (d.kind === 'social') return p.socialSpot || this.workSpot('platz', p);
     if (d.kind === 'platz') return this.workSpot('platz', p);
+    if (d.kind === 'krieg') return d.spot;
     return this.workSpot(d.place, p);
   }
   step(p, dt, t, hour) {
@@ -276,13 +304,14 @@ export class Village {
   arrive(p) {
     const d = p.goal; p.arrived = true;
     if (d.kind === 'home' || d.kind === 'inside') { p.state = 'leaving'; p.dir = 'up'; return; }
+    if (d.kind === 'krieg') { p.state = 'ruestet'; p.wait = 9999; p.activity = d.text; p.dir = d.dir || 'down'; return; }
     p.state = d.kind === 'work' ? 'work' : 'idle'; p.wait = 18 + Math.random() * 35;
     const ws = this.spriteOf(d.place);
     p.activity = d.task ? d.task : d.kind === 'work' ? (JOB_TEXT[p.job] || (ws ? 'arbeitet ' + ORT(ws.type) : WORK_TEXT[d.place])) : d.text || 'steht am Dorfplatz';
     if (Math.random() < 0.6) p.dir = d.kind === 'work' && ws && ws.type !== 'feld' && ws.type !== 'markt' ? 'up' : 'down';
   }
   walk(p, dt) {
-    const [tx, ty] = p.path[0], dx = tx - p.x, dy = ty - p.y, dd = Math.hypot(dx, dy), sp = (p.wanderer ? 7.5 : 6.5) * dt;
+    const [tx, ty] = p.path[0], dx = tx - p.x, dy = ty - p.y, dd = Math.hypot(dx, dy), sp = (p.wanderer ? 7.5 : this.krieg ? 9.5 : 6.5) * dt;
     if (dd <= sp) { p.x = tx; p.y = ty; p.path.shift(); return; }
     p.x += (dx / dd) * sp; p.y += (dy / dd) * sp; p.dist += sp;
     p.dir = Math.abs(dx) > Math.abs(dy) * 1.2 ? (dx > 0 ? 'right' : 'left') : dy < 0 ? 'up' : 'down';
@@ -311,7 +340,9 @@ export class Village {
       const moving = p.path.length > 0;
       let col = moving ? Math.floor(p.dist / 2.6) % 4 : 4 + ((((t / 1000) + p.ph) % 5.2) > 3.2 ? 1 : 0);
       if (!moving && p.state === 'work' && ((t / 1000 + p.ph) % 2.4) < 0.35) col = 1; // kurze Arbeitsbewegung
+      if (!moving && p.state === 'ruestet' && ((t / 1000 + p.ph) % 1.8) < 0.3) col = 1;
       c.drawImage(p.cv, col * SW, DIRS.indexOf(p.dir) * SH, SW, SH, Math.round(p.x) - 7, Math.round(p.y) - FOOT, SW, SH);
+      if (this.krieg && p.goal?.kind === 'krieg') waffeZeichnen(c, p, t, moving);
       if (p.activity && p.activity.startsWith('plaudert') && ((t / 1000 + p.ph) % 4) < 1.6) { c.fillStyle = '#f4efe2'; c.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 22, 5, 3); c.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 19, 1, 1); c.fillStyle = '#5a5048'; c.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 21, 1, 1); c.fillRect(Math.round(p.x) + 1, Math.round(p.y) - 21, 1, 1); }
       c.globalAlpha = 1; gemalt.push(p);
     }
@@ -363,4 +394,15 @@ export function fieldSprite(plot) {
   // niedriger Zaun vorne
   for (let x = 0; x < w; x++) { if (x % 6 === 0) { set(x, h - 1, lit('#5a3e28', 0.8)); set(x, h - 2, lit('#6b4a2e', 0.9)); set(x, h - 3, lit('#7a5a38', 1)); } else set(x, h - 2, lit('#6b4a2e', 0.85)); }
   return { type: 'feld', plotId: plot.id, x: x0, y: y0, w, h, data, info: { chimneys: [], windows: [], forge: null } };
+}
+
+// Was die Leute in der Vorkriegsstimmung tragen: Speer, Bogen, Schild, Schwert oder eine Last (Pfeilbündel, Balken, Säcke)
+function waffeZeichnen(c, p, t, moving) {
+  const x = Math.round(p.x), y = Math.round(p.y), w = p.goal.waffe, links = p.dir === 'left', seite = links ? -1 : 1, hub = !moving && ((t / 1000 + p.ph) % 1.8) < 0.3 ? -1 : 0;
+  const px = (dx, dy, col, ww = 1, hh = 1) => { c.fillStyle = col; c.fillRect(x + dx, y + dy, ww, hh); };
+  if (w === 'speer') { const sx = seite * 5; for (let k = 3; k < 22; k++) px(sx, -k + hub, '#6b4a2e'); px(sx, -23 + hub, '#c8ccd4'); px(sx, -24 + hub, '#e8ecf0'); px(sx - 1, -22 + hub, '#9aa0aa'); px(sx + 1, -22 + hub, '#9aa0aa'); }
+  else if (w === 'bogen') { const bx = seite * 5; for (let k = 0; k < 13; k++) { const off = Math.round(Math.sin((k / 12) * Math.PI) * 2) * seite; px(bx + off, -17 + k, '#7a5634'); } for (let k = 0; k < 13; k++) px(bx, -17 + k, 'rgba(230,225,210,.55)'); px(-seite * 3, -15, '#5a3e28', 2, 6); px(-seite * 3, -16, '#d8d0bc', 2, 1); }
+  else if (w === 'schild') { const sx = seite * 4 - (links ? 3 : 0); px(sx, -12, '#5a3e28', 4, 7); px(sx + 1, -11, p.schildFarbe || '#8a3a2a', 2, 5); px(sx + 1, -9, '#d8c060', 2, 1); }
+  else if (w === 'schwert') { const sx = seite * 5; px(sx, -13 + hub, '#e0e4ea', 1, 7); px(sx - 1, -6 + hub, '#6b4a2e', 3, 1); px(sx, -5 + hub, '#4a3220'); }
+  else if (w === 'last') { px(-3, -21 + hub, '#8a6a42', 7, 3); px(-3, -21 + hub, '#a8804a', 7, 1); }
 }

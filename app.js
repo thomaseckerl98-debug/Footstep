@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene } from './game/scene.js?v=31';
+import { Scene } from './game/scene.js?v=32';
 import { openCreator } from './game/creator.js?v=8';
 import { buildTalk } from './game/dialog.js?v=8';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, oddsWord } from './game/rules.js?v=1';
@@ -790,6 +790,8 @@ async function schlachtCheck() {
   let b = $('schlacht-banner');
   const meine = list.find((x) => x.meine && x.status !== 'vorbei') || list.find((x) => x.betroffen && x.status !== 'vorbei');
   document.body.classList.toggle('sch-banner', !!meine);
+  // Wird das eigene Dorf belagert, rüstet es sich sichtbar zum Kampf
+  scene?.setKrieg?.(list.some((x) => x.betroffen && x.art === 'belagerung' && x.status !== 'vorbei' && x.seite !== 'A'));
   if (!meine) { b?.remove(); } else {
     if (!b) { b = document.createElement('div'); b.id = 'schlacht-banner'; b.className = 'ui'; document.body.append(b); }
     const wo = meine.ort_name ? ` – ${meine.ort_name}` : '';
