@@ -1,0 +1,9 @@
+-- 127: Krieg auf der Karte (erzeugt von tools/m127.py)
+do $p$ declare d text; begin
+  d := pg_get_functiondef('public.welt_karte()'::regprocedure);
+  if position($n0$json_build_object('id', id, 'ort', ort, 'ziel', ziel, 'art', art, 'text', text, 'von', von, 'bis', bis, 'krieg', case when ref like 'krieg:%' then (select json_build_object('a', krieg_reich_name(k.a_reich), 'b', krieg_reich_name(k.b_reich), 'siege_a', k.siege_a, 'siege_b', k.siege_b, 'schlachten', k.schlachten, 'beginn', k.beginn, 'spaetestens', k.beginn + interval '14 days') from welt_kriege k where k.id = substring(ref from 7)::bigint and k.status = 'aktiv') end) order by von desc), '[]'::json) from welt_ereignisse where bis > now() and not erledigt)$n0$ in d) = 0 then
+    if position($o0$json_build_object('id', id, 'ort', ort, 'ziel', ziel, 'art', art, 'text', text, 'von', von, 'bis', bis) order by von desc), '[]'::json) from welt_ereignisse where bis > now() and not erledigt)$o0$ in d) = 0 then raise exception 'Patch welt_karte(): Ziel 0 fehlt'; end if;
+    d := replace(d, $o0$json_build_object('id', id, 'ort', ort, 'ziel', ziel, 'art', art, 'text', text, 'von', von, 'bis', bis) order by von desc), '[]'::json) from welt_ereignisse where bis > now() and not erledigt)$o0$, $n0$json_build_object('id', id, 'ort', ort, 'ziel', ziel, 'art', art, 'text', text, 'von', von, 'bis', bis, 'krieg', case when ref like 'krieg:%' then (select json_build_object('a', krieg_reich_name(k.a_reich), 'b', krieg_reich_name(k.b_reich), 'siege_a', k.siege_a, 'siege_b', k.siege_b, 'schlachten', k.schlachten, 'beginn', k.beginn, 'spaetestens', k.beginn + interval '14 days') from welt_kriege k where k.id = substring(ref from 7)::bigint and k.status = 'aktiv') end) order by von desc), '[]'::json) from welt_ereignisse where bis > now() and not erledigt)$n0$);
+  end if;
+  execute d;
+end $p$;
