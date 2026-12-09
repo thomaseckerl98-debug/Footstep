@@ -4,22 +4,24 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from m036 import patch, parts as _p
 OUT = pathlib.Path(__file__).resolve().parent.parent / 'migrations' / '124_reise_umplanen.sql'
 _p.clear()
-_p.append(r'''-- Minuten von der aktuellen Wegposition zu einem neuen Ziel: umkehren (über den Startort) oder weitergehen (über das bisherige Ziel), das Kürzere zählt
+_p.append(r'''-- Minuten von der aktuellen Wegposition zu einem neuen Ziel. Gehtempo aus dem laufenden Wegstück (Minuten je Kartenschritt);
+-- von der Position aus geht es zum bisherigen Ziel oder zurück zum Startort, von dort auf der Straße weiter – das Kürzere zählt.
 create or replace function reise_umleiten_min(p_uid uuid, p_ziel text) returns integer language plpgsql stable security definer set search_path = public as $$
-declare p profiles; heim text := heim_ort(p_uid); nach text; tc numeric; f numeric; via_nach numeric; via_von numeric; t numeric;
+declare p profiles; heim text := heim_ort(p_uid); nach welt_orte; vo welt_orte; pos jsonb; sx numeric; sy numeric; px numeric; py numeric; tc numeric; k numeric; best numeric; m numeric; a welt_orte;
 begin
   select * into p from profiles where id = p_uid;
   if p.weg_bis is null or p.weg_bis <= now() then return null; end if;
-  nach := coalesce(p.aufenthalt, heim);
+  select * into nach from welt_orte where id = coalesce(p.aufenthalt, heim); select * into vo from welt_orte where id = p.weg_von;
+  sx := coalesce((p.weg_pos->>'x')::numeric, vo.x); sy := coalesce((p.weg_pos->>'y')::numeric, vo.y);
+  pos := reise_jetzt_pos(p_uid); px := (pos->>'x')::numeric; py := (pos->>'y')::numeric;
   tc := greatest(1, extract(epoch from (p.weg_bis - p.weg_ab)) / 60);
-  f := least(1, greatest(0, extract(epoch from (now() - p.weg_ab)) / 60 / tc));
-  t := case when p_ziel = nach then 0 when p_ziel = heim then heim_halb(reise_minuten(nach, p_ziel)) else reise_minuten(nach, p_ziel) end;
-  via_nach := (1 - f) * tc + t;
-  if p.weg_von is not null then
-    t := case when p_ziel = p.weg_von then 0 when p_ziel = heim then heim_halb(reise_minuten(p.weg_von, p_ziel)) else reise_minuten(p.weg_von, p_ziel) end;
-    via_von := f * tc + t;
-  end if;
-  return greatest(1, round(least(via_nach, coalesce(via_von, via_nach))))::int;
+  k := case when sx is null or sqrt(power(nach.x - sx, 2) + power(nach.y - sy, 2)) < 1 then 0.08 else tc / sqrt(power(nach.x - sx, 2) + power(nach.y - sy, 2)) end;
+  for a in select * from welt_orte where id in (nach.id, vo.id) loop
+    m := sqrt(power(a.x - px, 2) + power(a.y - py, 2)) * k
+         + case when p_ziel = a.id then 0 when p_ziel = heim then heim_halb(reise_minuten(a.id, p_ziel)) else reise_minuten(a.id, p_ziel) end;
+    if best is null or m < best then best := m; end if;
+  end loop;
+  return greatest(1, round(coalesce(best, tc)))::int;
 end $$;
 
 -- Aktuelle Position auf dem Weg (wie die Karte sie zeigt: gerade Linie vom Start zum Ziel)
