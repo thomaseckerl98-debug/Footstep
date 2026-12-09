@@ -211,19 +211,43 @@ function renderPanel(id) {
     if (viele.length) {
       const jobs = {}; for (const r of viele) jobs[r.job] = (jobs[r.job] || 0) + 1;
       const krank = viele.filter((r) => r.person?.zustand && r.person.zustand !== 'gesund').length;
-      body.append(h3('Die Leute im Dorf'), p(Object.entries(jobs).map(([j, n]) => n > 1 ? `${n}× ${j}` : j).join(', ') + '.' + (krank ? ` ${krank === 1 ? 'Eine Person ist' : krank + ' sind'} gerade krank oder verletzt.` : ''), 'small'));
+      const lp = p('', 'small'); lp.innerHTML = Object.entries(jobs).map(([j, n]) => `<span data-job="${esc(j)}">${n > 1 ? `${n}× ${esc(j)}` : esc(j)}</span>`).join(', ') + '.' + (krank ? ` ${krank === 1 ? 'Eine Person ist' : krank + ' sind'} gerade krank oder verletzt.` : '');
+      body.append(h3('Die Leute im Dorf'), lp);
     }
     for (const r of info) {
       const li = document.createElement('li');
       const cv = document.createElement('canvas'); cv.width = SW; cv.height = SH; if (r.cv) cv.getContext('2d').drawImage(r.cv, 4 * SW, 0, SW, SH, 0, 0, SW, SH);
       const t = document.createElement('div');
-      t.innerHTML = `<b>${esc(r.name)}</b> <span class="muted">· ${esc(r.job)}</span>${r.nebenberufe?.length ? `<br><span class="small muted">kann auch: ${esc(r.nebenberufe.join(', '))}</span>` : ''}<br><span class="small">wirkt ${esc(r.stimmung)} · ${esc(r.activity)}</span><br><span class="small muted">${r.erinnerung ? 'Erinnert sich: ' + esc(r.erinnerung) : 'Noch keine gemeinsamen Erlebnisse.'}</span>`;
+      t.innerHTML = `<b>${esc(r.name)}</b> <span class="muted">· <span data-job="${esc(r.job)}">${esc(r.job)}</span></span>${r.nebenberufe?.length ? `<br><span class="small muted">kann auch: ${r.nebenberufe.map((nb) => `<span data-job="${esc(nb)}" data-neben="1">${esc(nb)}</span>`).join(', ')}</span>` : ''}<br><span class="small">wirkt ${esc(r.stimmung)} · ${esc(r.activity)}</span><br><span class="small muted">${r.erinnerung ? 'Erinnert sich: ' + esc(r.erinnerung) : 'Noch keine gemeinsamen Erlebnisse.'}</span>`;
       li.append(cv, t); ul.append(li);
     }
+    berufTipps(body); body.append(p('Tipp: Fahr mit der Maus über einen Beruf (oder tipp ihn an), um zu sehen, in welchem Gebäude er wirkt und ob es schon steht.', 'small muted'));
   } else if (id === 'inventar') {
     renderInventory(body);
   }
   $('panel').hidden = false;
+}
+/* ───────────── Berufe: wo sie wirken (Tooltip) ───────────── */
+let berufCache = null;
+async function berufDaten() { if (!berufCache) { const { data } = await db.rpc('beruf_hilfe'); berufCache = Object.fromEntries((data || []).map((b) => [b.job, b])); setTimeout(() => { berufCache = null; }, 120000); } return berufCache; }
+const RES_WIRK = { nahrung: 'Vorräte', holz: 'Holz', stein: 'Stein', waren: 'Waren', stimmung: 'Stimmung', schutz: 'Schutz', gesundheit: 'Gesundheit', wissen: 'Wissen' };
+function berufHtml(job, b, nebenberuf) {
+  if (!b) return `<b>${esc(job)}</b><br><span class="small">Kein fester Arbeitsplatz – hilft dort aus, wo gerade jemand fehlt.</span>`;
+  const wirkt = RES_WIRK[b.res] || b.res || '';
+  let h = `<b>${esc(job)}</b>${wirkt ? ` <span class="small">· bringt ${esc(wirkt)}${b.saison ? ' (je nach Jahreszeit)' : ''}</span>` : ''}<br>`;
+  if (!b.gebaeude) h += '<span class="small">Braucht kein eigenes Gebäude – wirkt im ganzen Dorf.</span>';
+  else if (b.im_dorf) h += `<span class="small">Wirkt in: <b>${esc(b.gebaeude_name || b.gebaeude)}</b> ✓ steht in deinem Dorf – ${nebenberuf ? 'könnte dort einspringen' : 'kann dort voll arbeiten'}.</span>`;
+  else h += `<span class="small">Wirkt in: <b>${esc(b.gebaeude_name || b.gebaeude)}</b> ✗ noch nicht gebaut – ${nebenberuf ? 'bringt erst etwas, wenn es steht' : 'hilft bis dahin nur anderswo aus'}.</span>`;
+  if (b.bewohner || b.kann_auch) h += `<br><span class="small muted">Im Dorf: ${b.bewohner || 0}× als Beruf${b.kann_auch ? `, ${b.kann_auch}× als Nebenberuf` : ''}</span>`;
+  return h;
+}
+// Alle Elemente mit data-job bekommen den Tooltip (Maus) bzw. zeigen ihn beim Antippen
+function berufTipps(root) {
+  for (const el of root.querySelectorAll('[data-job]')) {
+    if (el.dataset.tipp) continue; el.dataset.tipp = '1'; el.classList.add('beruf-tipp');
+    const zeig = async (e) => { e?.stopPropagation?.(); const d = await berufDaten(); showTip(berufHtml(el.dataset.job, d[el.dataset.job], el.dataset.neben === '1'), el); };
+    el.addEventListener('mouseenter', zeig); el.addEventListener('click', zeig);
+  }
 }
 /* ───────────── Dorf: Ampeln statt Zahlen ───────────── */
 const SEASON_DE = { fruehling: 'Frühling', sommer: 'Sommer', herbst: 'Herbst', winter: 'Winter' };
@@ -460,6 +484,7 @@ async function renderBewohner(box) {
   box.append(h3('Wer bei euch lebt'));
   box.append(p('Alle Bewohner mit Stimmung und Erinnerungen findest du unter Diplomatie → Dorfbewohner. Neue Familien, die von selbst kommen, bitten am Aushang um Aufnahme – dort entscheidest du als Dorfmeister.', 'small muted'));
   box.append(row(btn('Dorfbewohner', false, () => { diplReiter = 'leute'; openMenu('diplomatie'); }), btn('Zum Aushang', false, () => openMenu('quests'))));
+  berufTipps(box);
 }
 const ANW_GRUPPE = { nahrung: 'Vorräte', holz: 'Holz', stein: 'Stein', waren: 'Werkzeug und Waren', stimmung: 'Stimmung', schutz: 'Schutz' };
 function renderAnwerbung(box, a) {
@@ -474,7 +499,7 @@ function renderAnwerbung(box, a) {
   else box.append(p('Diese Leute würden euch gerade am meisten helfen:', 'small muted'));
   for (const x of a.gesucht || []) {
     const z = document.createElement('div'); z.className = 'bau-option anw-gesucht';
-    z.innerHTML = `<div class="bau-info"><b>${esc(x.job)}</b><span class="small">${esc(x.grund)}</span></div>`;
+    z.innerHTML = `<div class="bau-info"><b data-job="${esc(x.job)}">${esc(x.job)}</b><span class="small">${esc(x.grund)}</span></div>`;
     const b = btn('Suchen gehen', false, () => los(x.job)); b.disabled = !!a.aktiv || !a.darf; if (!a.darf) b.title = 'Nur der Dorfmeister oder wer sehr angesehen ist (Ansehen 70)';
     z.append(b); box.append(z);
   }
@@ -3003,7 +3028,7 @@ async function renderGildenbrett(box, meister, fertig) {
       const auf = btn('Leute auswählen', false, () => { wahl.hidden = !wahl.hidden; auf.textContent = wahl.hidden ? 'Leute auswählen' : 'Zuklappen'; });
       auf.disabled = b.belegt >= b.slots || !frei.length;
       if (b.belegt >= b.slots) auf.title = 'Alle Plätze sind belegt';
-      const chance = p('Wähle eine bis drei Personen.', 'small'); const los = btn('Losschicken', true, async () => {
+      const chance = p('Wähle eine bis fünf Personen – je mehr, desto besser die Aussichten.', 'small'); const los = btn('Losschicken', true, async () => {
         los.disabled = true; const { data: r, error: e2 } = await db.rpc('gilde_mission_start', { p_kontrakt: k.id, p_mitglieder: gewaehlt() });
         if (e2) { chance.textContent = e2.message; los.disabled = false; return; }
         toast(esc(r.text), 8000); neu();
@@ -3018,8 +3043,8 @@ async function renderGildenbrett(box, meister, fertig) {
       }
       const gewaehlt = () => boxen.filter(([, i]) => i.checked).map(([id]) => id);
       const pruef = async () => {
-        const g2 = gewaehlt(); boxen.forEach(([id, i]) => { if (!i.checked) i.disabled = g2.length >= 3 || !b.leute.find((x) => x.id === id)?.frei; });
-        if (!g2.length) { chance.textContent = 'Wähle eine bis drei Personen.'; los.disabled = true; return; }
+        const g2 = gewaehlt(); boxen.forEach(([id, i]) => { if (!i.checked) i.disabled = g2.length >= 5 || !b.leute.find((x) => x.id === id)?.frei; });
+        if (!g2.length) { chance.textContent = 'Wähle eine bis fünf Personen – je mehr, desto besser die Aussichten.'; los.disabled = true; return; }
         const { data: v } = await db.rpc('gilde_mission_vorschau', { p_kontrakt: k.id, p_mitglieder: g2 });
         chance.textContent = v ? `Erfolgschance etwa ${v.chance} %${g2.some((id) => b.leute.find((x) => x.id === id)?.ich) ? ' – du bist dann ' + dauerText(v.dauer_min).replace(/\.$/, '') + ' lang unterwegs und kannst nichts anderes tun.' : '.'}` : '';
         los.disabled = false;

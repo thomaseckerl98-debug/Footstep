@@ -1310,3 +1310,5 @@ b.neg { color: #ff8a6a; }
 .einl-bar { position: relative; height: 12px; margin: 4px 0; background: rgba(160,40,24,.35); border: 1px solid #5a3a1a; }
 .einl-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #4a8a2a, #7ac04a); }
 .einl-bar b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #2a1408; }
+/* Berufe mit Tooltip */
+.beruf-tipp { cursor: help; text-decoration: underline dotted rgba(200,160,80,.7); text-underline-offset: 2px; }
