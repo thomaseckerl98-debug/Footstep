@@ -461,13 +461,27 @@ async function renderBewohner(box) {
   box.append(p(`Im Dorf leben ${g.bewohner} Leute, Wohnraum gibt es für ${g.wohnraum}. ${g.bewohner > g.wohnraum ? 'Es ist zu eng – das drückt auf die Stimmung. Ein Wohnhaus oder eine Hütte schafft Platz.' : g.bewohner === g.wohnraum ? 'Alle Betten sind belegt.' : 'Es ist noch Platz.'}`, 'small'));
   if (aw) renderAnwerbung(box, aw);
   box.append(h3('Heute bei euch zu Gast'));
-  box.append(p('Wanderer, die heute durchs Dorf ziehen. Wer dich mag, wer hier Arbeit findet und wem das Dorf gefällt, bleibt eher. Du kannst jeden alle drei Tage fragen.', 'small muted'));
+  box.append(p(`Wanderer, die heute durchs Dorf ziehen – heute ${g.anzahl || 3}. Wer dich mag, wer hier Arbeit findet und wem das Dorf gefällt, bleibt eher. Reden hebt die Aussicht. Jeden kannst du alle drei Tage fragen. Mehr Gäste bringen ${g.gasthaus ? 'dein Gasthaus (+2, steht schon)' : 'ein Gasthaus (+2)'} und ein Aushang (+2).`, 'small muted'));
+  // Aushang „Leute gesucht“
+  { const ah = document.createElement('div'); ah.className = 'aushang-box'; box.append(ah);
+    if (g.aushang) ah.append(p(`📜 Am Brett hängt ein Aushang: ${g.aushang.job ? g.aushang.job + ' gesucht' : 'Leute gesucht'} – noch bis ${whenText(g.aushang.bis)}. Es kommen mehr Gäste vorbei${g.aushang.job ? ', wer als ' + g.aushang.job + ' unterwegs ist, zuerst' : ''}.`, 'small'));
+    if (g.darf) {
+      const sel = document.createElement('select'); sel.className = 'aushang-sel';
+      berufDaten().then((bd) => {
+        const nuetzlich = (j) => bd[j]?.gebaeude && bd[j].im_dorf && !bd[j].bewohner;
+        const liste = (g.unterwegs_berufe || []).slice().sort((a2, b2) => nuetzlich(b2) - nuetzlich(a2) || a2.localeCompare(b2));
+        sel.innerHTML = `<option value="">Irgendwen – Hauptsache mehr Leute</option>` + liste.map((j) => `<option value="${esc(j)}">${esc(j)}${nuetzlich(j) ? ' ★ hätte bei euch gleich Arbeit' : ''}</option>`).join('');
+      });
+      const ab = btn(g.aushang ? 'Neuen Aushang (10 Waren)' : 'Aushang machen (10 Waren)', !g.aushang, async () => { ab.disabled = true; const { data: r, error: e } = await db.rpc('dorf_aushang_setzen', { p_job: sel.value || null }); if (e) { toast(esc(e.message), 7000); ab.disabled = false; return; } toast(esc(r.text), 8000); box.innerHTML = ''; renderBewohner(box); });
+      ah.append(p('Leute gesucht – drei Tage am Brett. In der Liste stehen die Berufe, die gerade im Land unterwegs sind (★ = hätte bei euch gleich Arbeit).', 'small muted'), row(sel, ab));
+    } }
   if (!g.gaeste.length) box.append(p('Heute ist niemand auf der Durchreise.', 'small muted'));
   for (const w of g.gaeste) {
     const z = document.createElement('div'); z.className = 'g-mitglied gast';
     z.append(portraitCanvas(planFromLook(w.look, w.name), 40));
     const info = document.createElement('div'); info.className = 'g-minfo';
-    info.innerHTML = `<b>${esc(w.name)}</b><br><span class="small muted"><span data-job="${esc(w.job)}" data-gast="1">${esc(w.job)}</span>${w.nebenberufe?.length ? ', kann auch ' + w.nebenberufe.map((nb) => `<span data-job="${esc(nb)}" data-gast="1" data-neben="1">${esc(nb)}</span>`).join(', ') : ''} · ${esc(w.wesen || '')}</span><br><span class="small">${esc(groß(w.stimmung))}${w.arbeitsplatz ? ' · fände bei euch Arbeit' : ''}${w.gefragt_ab ? ' · wieder fragen ' + esc(whenText(w.gefragt_ab)) : ''}</span>`;
+    const au = w.aussicht || {}, ch = Math.round(au.chance || 0);
+    info.innerHTML = `<b>${esc(w.name)}</b>${w.gesucht ? ' <span class="reich-tag">gesucht</span>' : ''}<br><span class="small muted"><span data-job="${esc(w.job)}" data-gast="1">${esc(w.job)}</span>${w.nebenberufe?.length ? ', kann auch ' + w.nebenberufe.map((nb) => `<span data-job="${esc(nb)}" data-gast="1" data-neben="1">${esc(nb)}</span>`).join(', ') : ''} · ${esc(w.wesen || '')}</span><br><span class="small">${esc(groß(w.stimmung))}${w.arbeitsplatz ? ' · fände bei euch Arbeit' : ''}${w.gefragt_ab ? ' · wieder fragen ' + esc(whenText(w.gefragt_ab)) : ''}</span><br><span class="small gast-aussicht a-${ch >= 60 ? 'gut' : ch >= 40 ? 'knapp' : 'schlecht'}" title="${esc((au.gruende || []).map((x) => `${x.pp > 0 ? '+' : ''}${x.pp} ${x.text}`).join('\n'))}">Aussicht ${ch} % – ${esc((au.gruende || []).filter((x) => x.text !== 'Grundlage' && x.pp !== 0).map((x) => x.text).join(', ') || 'kennt euch noch nicht')}</span>`;
     z.append(info);
     const b = btn(w.gefragt_ab ? 'Gefragt' : 'Einladen', !w.gefragt_ab, async () => {
       b.disabled = true; const { data: r, error: e } = await db.rpc('dorf_einladen', { p_npc: w.id });

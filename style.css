@@ -1312,3 +1312,8 @@ b.neg { color: #ff8a6a; }
 .einl-bar b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #2a1408; }
 /* Berufe mit Tooltip */
 .beruf-tipp { cursor: help; text-decoration: underline dotted rgba(200,160,80,.7); text-underline-offset: 2px; }
+/* Gäste: Aussicht und Aushang */
+.gast-aussicht { display: inline-block; margin-top: 2px; font-weight: 600; }
+.gast-aussicht.a-gut { color: #2e6a1a; } .gast-aussicht.a-knapp { color: #8a6a10; } .gast-aussicht.a-schlecht { color: #a02818; }
+.aushang-box { margin: 6px 0 10px; padding: 6px 8px; border: 1px dashed rgba(138,90,28,.5); border-radius: 3px; }
+.aushang-sel { max-width: 100%; }
