@@ -16,7 +16,8 @@ begin
   pos := reise_jetzt_pos(p_uid); px := (pos->>'x')::numeric; py := (pos->>'y')::numeric;
   tc := greatest(1, extract(epoch from (p.weg_bis - p.weg_ab)) / 60);
   k := case when sx is null or sqrt(power(nach.x - sx, 2) + power(nach.y - sy, 2)) < 1 then 0.08 else tc / sqrt(power(nach.x - sx, 2) + power(nach.y - sy, 2)) end;
-  for a in select * from welt_orte where id in (nach.id, vo.id) loop
+  for a in select * from welt_orte w where w.id in (nach.id, vo.id, p_ziel)
+           or w.id in (select w2.id from welt_orte w2 where w2.x is not null order by power(w2.x - px, 2) + power(w2.y - py, 2) limit 4) loop
     m := sqrt(power(a.x - px, 2) + power(a.y - py, 2)) * k
          + case when p_ziel = a.id then 0 when p_ziel = heim then heim_halb(reise_minuten(a.id, p_ziel)) else reise_minuten(a.id, p_ziel) end;
     if best is null or m < best then best := m; end if;
