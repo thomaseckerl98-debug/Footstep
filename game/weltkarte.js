@@ -1152,7 +1152,7 @@ export class Weltkarte {
       ${ai ? `<p class="small wk-ausbau">Ausbaustufe <b>${ai.stufe} von 16</b> · ${ESC(ai.name)}${ai.naechste ? ` <span class="wk-ausbau-bar"><i style="width:${Math.round(ai.anteil * 100)}%"></i></span>` : ''}</p>` : ''}
       ${o.spieler ? `<p class="small"><b>${ESC(o.spieler.name)}</b>${o.spieler.ich ? ' (du)' : ''} · geführt von ${ESC(o.spieler.fuehrung || '')}</p>` : ''}
       <p class="small">${gr} · ${MAUER_NAME[o.mauer] || ''}${o.tuerme ? ` · ${o.tuerme} ${o.tuerme === 1 ? 'Turm' : 'Türme'}` : ''} · ${ESC(o.wohlstand)}</p>
-      <p>${ESC(o.text || '')}</p>${o.existenz ? `<p class="small wk-ex"><b>Warum es besteht:</b> ${ESC(o.existenz)}</p>` : ''}
+      <p>${ESC(o.text || '')}</p>${o.existenz ? `<p class="small wk-ex"><b>Warum es besteht:</b> ${ESC(o.existenz)}</p>` : ''}${o.wesen ? `<p class="small muted">${ESC(o.wesen)}</p>` : ''}${o.vorhaben ? `<p class="small wk-vorhaben">🔨 <b>Baut gerade ${ESC(o.vorhaben.name)}</b>${o.vorhaben.stockt ? ' – die Baustelle ruht' : ''}<span class="wk-vh-bar"><span style="width:${Math.round((o.vorhaben.fortschritt || 0) * 100)}%"></span></span></p>` : ''}
       ${bez ? `<h4>Beziehungen</h4><ul class="small wk-bez">${bez}</ul>` : ''}${ev ? `<h4>Gerade jetzt</h4><ul class="small">${ev}</ul>` : ''}`;
     box.hidden = false; box.querySelector('.wk-x').onclick = () => { box.hidden = true; this.sel = null; };
     if (this.aktion) { try { this.aktion(o, box); } catch (e) { console.warn('Karte:', e); } }

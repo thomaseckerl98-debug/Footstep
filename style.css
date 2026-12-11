@@ -1327,3 +1327,6 @@ b.neg { color: #ff8a6a; }
   linear-gradient(to bottom, rgba(34,26,38,.45), rgba(34,26,38,0) 38%),
   linear-gradient(to top, rgba(60,24,10,.18), rgba(60,24,10,0) 30%); }
 .krieg .screen.kriegsdunst { opacity: 1; }
+.wk-ev-alltag { background: #b8a88a; } .wk-ev-anschluss { background: #7a5aa8; }
+.wk-vorhaben { margin: 4px 0; } .wk-vh-bar { display: block; height: 4px; margin-top: 3px; background: rgba(0,0,0,.25); border-radius: 2px; overflow: hidden; }
+.wk-vh-bar span { display: block; height: 100%; background: #c9a24a; }
