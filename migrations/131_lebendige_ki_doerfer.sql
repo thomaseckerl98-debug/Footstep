@@ -63,7 +63,7 @@ begin
       if random() < start_p * dt then
         v := ki_vorhaben_waehlen(o) || jsonb_build_object('fortschritt', 0, 'start', now(), 'nr', floor(random() * 1e6)::int);
         vref := 'vh:' || o.id || ':' || (v->>'nr');
-        perform welt_ereignis(o.id, 'bau', 'In ' || o.name || ' beginnen sie mit dem Bau: ' || (v->>'name') || '.', interval '2 days', null, vref);
+        perform welt_ereignis(o.id, 'bau', 'In ' || o.name || ' legen sie los: Sie bauen ' || (v->>'name') || '.', interval '2 days', null, vref);
         n := n + 1;
       elsif o.wesen = 'traege' and random() < 0.02 * dt then
         perform welt_ereignis(o.id, 'alltag', 'In ' || o.name || ' wird seit Wochen über ' || (ki_vorhaben_waehlen(o)->>'name') || ' geredet. Angefangen hat noch keiner.', interval '20 hours');
