@@ -92,16 +92,16 @@ begin
         if f > 0 then v := v || jsonb_build_object('fortschritt', least(1, (v->>'fortschritt')::numeric + f), 'stockt', false); end if;
         if (v->>'fortschritt')::numeric >= 1 then
           -- Fertig: Wirkung
-          case v->>'art'
-            when 'haus' then hs := hs + 1; txt := o.name || ': Ein neues Haus steht – eine junge Familie zieht ein.';
-            when 'brunnen' then wl := wl + 3; txt := o.name || ' hat einen neuen Brunnen.';
-            when 'scheune' then wl := wl + 3; txt := 'In ' || o.name || ' steht eine große neue Scheune.';
-            when 'kapelle' then wl := wl + 4; update welt_orte set spezial = array_append(spezial, 'kapelle') where id = o.id; txt := o.name || ' weiht seine neue Kapelle. Die Glocke ist bis weit ins Land zu hören.';
-            when 'muehle' then wl := wl + 4; update welt_orte set spezial = array_append(spezial, 'muehle') where id = o.id; txt := 'In ' || o.name || ' dreht sich eine neue Mühle.';
-            when 'markt' then wl := wl + 5; update welt_orte set spezial = array_append(spezial, 'markt') where id = o.id; txt := o.name || ' hat jetzt einen Marktplatz – Händler aus der Gegend kommen.';
-            when 'palisade' then update welt_orte set mauer = greatest(mauer, 1) where id = o.id; txt := o.name || ' hat sich mit einer Palisade umgeben.';
-            else wl := wl + case when weiler then 6 else 4 end; txt := o.name || ' hat ' || (v->>'name') || ' fertig. Die ' || case when weiler then 'kleine Gemeinde lebt davon – und die ganze Gegend kauft bei ihr.' else 'Leute sind stolz darauf.' end;
-          end case;
+          if v->>'art' = 'haus' then hs := hs + 1; txt := o.name || ': Ein neues Haus steht – eine junge Familie zieht ein.';
+          elsif v->>'art' = 'brunnen' then wl := wl + 3; txt := o.name || ' hat einen neuen Brunnen.';
+          elsif v->>'art' = 'scheune' then wl := wl + 3; txt := 'In ' || o.name || ' steht eine große neue Scheune.';
+          elsif v->>'art' = 'kapelle' then wl := wl + 4; update welt_orte set spezial = array_append(spezial, 'kapelle') where id = o.id; txt := o.name || ' weiht seine neue Kapelle. Die Glocke ist bis weit ins Land zu hören.';
+          elsif v->>'art' = 'muehle' then wl := wl + 4; update welt_orte set spezial = array_append(spezial, 'muehle') where id = o.id; txt := 'In ' || o.name || ' dreht sich eine neue Mühle.';
+          elsif v->>'art' = 'markt' then wl := wl + 5; update welt_orte set spezial = array_append(spezial, 'markt') where id = o.id; txt := o.name || ' hat jetzt einen Marktplatz – Händler aus der Gegend kommen.';
+          elsif v->>'art' = 'palisade' then update welt_orte set mauer = greatest(mauer, 1) where id = o.id; txt := o.name || ' hat sich mit einer Palisade umgeben.';
+          elsif weiler then wl := wl + 6; txt := o.name || ' hat ' || (v->>'name') || ' fertig. Die kleine Gemeinde lebt davon – und die ganze Gegend kauft bei ihr.';
+          else wl := wl + 4; txt := o.name || ' hat ' || (v->>'name') || ' fertig. Die Leute sind stolz darauf.';
+          end if;
           update welt_ereignisse set bis = least(bis, now()) where welt_ereignisse.ref = vref;
           perform welt_ereignis(o.id, case when v->>'art' = 'palisade' then 'mauer' else 'fest' end, txt, interval '20 hours');
           v := null; n := n + 1;
