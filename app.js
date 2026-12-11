@@ -157,6 +157,7 @@ $('panel-close').onclick = closePanel;
 const btn = (label, on, onclick) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn' + (on ? ' on' : ''); b.textContent = label; b.onclick = onclick; return b; };
 const h3 = (t) => { const e = document.createElement('h3'); e.textContent = t; return e; };
 const p = (t, cls) => { const e = document.createElement('p'); e.textContent = t; if (cls) e.className = cls; return e; };
+const ph = (html, cls) => { const e = document.createElement('p'); e.innerHTML = html; if (cls) e.className = cls; return e; };
 const p_ = p;
 const row = (...items) => { const e = document.createElement('div'); e.className = 'row'; e.append(...items); return e; };
 
@@ -2911,10 +2912,42 @@ async function reichEinladungOeffnen(ortId) {
     } else if (e.status === 'bedenkzeit') {
       box.append(p(`Die Einladung ist ausgesprochen. ${i.spielerdorf ? 'Der Dorfmeister entscheidet' : 'Der Rat berät sich'} – Antwort spätestens ${new Date(e.antwort_ab).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} Uhr.`, 'small'));
     } else {
-      box.append(h3(`Überzeugen · ${e.ueberzeugung} von 40`));
-      const g = btn(e.gesandt_heute ? 'Gesandter war heute schon dort' : 'Gesandten schicken (10 Waren) · +5', !e.gesandt_heute, async () => { const r = await rpc('reich_werben', { p_ort: ortId, p_art: 'gesandter' }); if (r) { toast(esc(r.text), 7000); neu(); } }); g.disabled = e.gesandt_heute;
-      const bs = btn(e.besuch_heute ? 'Heute schon dort gewesen' : i.hier ? 'Mit den Leuten sprechen · +4' : 'Mit den Leuten sprechen (nur vor Ort) · +4', false, async () => { const r = await rpc('reich_werben', { p_ort: ortId, p_art: 'besuch' }); if (r) { toast(esc(r.text), 7000); neu(); } }); bs.disabled = e.besuch_heute || !i.hier;
-      box.append(row(g, bs));
+      box.append(h3(`Überzeugen · ${e.ueberzeugung} Punkte (höchstens 40 zählen)`));
+      const w = i.werben || {}, lager = w.lager || {}, bed = w.bedarf || { res: [], gruende: [] }, mab = e.mission_ab || {}, laufend = e.missionen || [];
+      const tun = async (art) => { const r = await rpc('reich_werben', { p_ort: ortId, p_art: art }); if (r) { toast(esc(r.text), 8000); neu(); } };
+      if (bed.gruende?.length) box.append(ph(`<b>Was ${esc(i.ort_name)} gerade braucht:</b> ${bed.gruende.map(esc).join(' · ')}`, 'small einl-bedarf'));
+      // Geschenke (einmal am Tag)
+      box.append(ph(e.gesandt_heute ? '🎁 Geschenke: Heute ist schon eines unterwegs – morgen wieder.' : '🎁 <b>Ein Geschenk schicken</b> (eines am Tag) – was gebraucht wird, zählt mehr:', 'small'));
+      const GES = [['holz', 40, 4], ['stein', 30, 4], ['nahrung', 50, 4], ['waren', 10, 5]];
+      const gr = document.createElement('div'); gr.className = 'einl-knoepfe';
+      for (const [k, m, pp] of GES) {
+        const plus = pp + (bed.res?.includes(k) ? 3 : 0), fehlt = (lager[k] || 0) < m;
+        const b = btn(`${RES_ICON[k]} ${m} ${RES_NAME[k]} · +${plus}${bed.res?.includes(k) ? ' ★' : ''}`, bed.res?.includes(k), () => tun('geschenk_' + k));
+        b.disabled = e.gesandt_heute || fehlt; if (fehlt) b.title = `Dein Lager hat nur ${lager[k] || 0}`; gr.append(b);
+      }
+      box.append(gr);
+      // Missionen (brauchen Zeit, wirken bei Rückkehr)
+      box.append(ph('🧭 <b>Missionen</b> – deine Leute sind eine Weile unterwegs, die Überzeugung zählt bei ihrer Rückkehr:', 'small'));
+      const zeitK = (t) => new Date(t).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+      const MIS = [
+        ['bauhilfe', `🔨 Beim Bau helfen${bed.vorhaben ? ` (${bed.vorhaben})` : ''}`, '25 Holz, 15 Stein · 6 Std.', 7, !bed.vorhaben ? `${i.ort_name} baut gerade nichts` : (lager.holz || 0) < 25 || (lager.stein || 0) < 15 ? 'Zu wenig Holz oder Stein' : null],
+        ['handwerker', `🪚 Handwerker schicken${w.handwerker ? ` – ${w.handwerker}` : ''}`, '10 Holz · 12 Std.', bed.vorhaben ? 8 : 6, !w.handwerker ? 'Niemand im Dorf versteht ein Bauhandwerk' : (lager.holz || 0) < 10 ? 'Zu wenig Holz' : null],
+        ['heiler', `🌿 Heiler schicken${w.heiler ? ` – ${w.heiler}` : ''}`, '10 Nahrung · 6 Std.', bed.krise ? 10 : 6, !w.heiler ? 'Niemand im Dorf kann heilen' : (lager.nahrung || 0) < 10 ? 'Zu wenig Nahrung' : null],
+        ['patrouille', '🛡 Bewaffnete auf Wache schicken', '20 Nahrung · 8 Std.', 7, (lager.nahrung || 0) < 20 ? 'Zu wenig Nahrung' : null],
+        ['fest', '🍺 Ein Fest ausrichten', '40 Nahrung, 5 Waren · 4 Std.', 8, (lager.nahrung || 0) < 40 || (lager.waren || 0) < 5 ? 'Zu wenig Nahrung oder Waren' : null],
+        ['schlichten', '⚖ Einen Streit schlichten', 'nur vor Ort · sofort, mit Glück', '2–8', !w.hier ? `Nur, wenn du in ${i.ort_name} bist` : null],
+      ];
+      const ml = document.createElement('div'); ml.className = 'einl-missionen';
+      for (const [art, name, kosten, pp, sperre] of MIS) {
+        const lauf = laufend.find((m) => m.art === art), ab = mab[art] && Date.parse(mab[art]) > Date.now() ? mab[art] : null;
+        const z = document.createElement('div'); z.className = 'einl-mission' + (lauf ? ' laeuft' : '');
+        const info = lauf ? `unterwegs – zurück ${zeitK(lauf.bis)} Uhr` : ab ? `wieder ab ${zeitK(ab)} Uhr` : sperre || kosten;
+        z.innerHTML = `<div><b>${esc(name)}</b><span class="small muted">${esc(info)}</span></div>`;
+        const b = btn(`+${pp}`, false, () => tun(art)); b.disabled = !!(lauf || ab || sperre); b.title = kosten; z.append(b); ml.append(z);
+      }
+      box.append(ml);
+      const bs = btn(e.besuch_heute ? 'Heute schon dort gewesen' : i.hier ? '💬 Mit den Leuten sprechen · +4' : '💬 Mit den Leuten sprechen (nur vor Ort) · +4', false, () => tun('besuch')); bs.disabled = e.besuch_heute || !i.hier;
+      box.append(row(bs));
       box.append(p(i.questort ? `Taten vor Ort: Jede besondere Tat in ${i.ort_name} bringt +6 Überzeugung, jedes Abenteuer, das hierher führt, +8.` : i.auftraege > 0 ? `Aufträge: In ${i.ort_name} warten ${i.auftraege} Aufträge auf dich. Jeder erledigte Auftrag dort bringt +8 Überzeugung – schau vor Ort am Brett.` : `Aufträge: Jedes Abenteuer, das du in ${i.ort_name} annimmst und bestehst, bringt +8 Überzeugung.`, 'small'));
       box.append(h3('Die Einladung aussprechen'), p(i.spielerdorf ? 'Der Dorfmeister bekommt drei Tage Zeit zu entscheiden.' : i.vertraut ? 'Man kennt dich hier – sie entscheiden sofort.' : 'Der Rat berät drei Stunden. Lehnt er ab, kannst du nach zwei Tagen wieder fragen – ein Teil der Überzeugung bleibt.', 'small muted'));
       box.append(row(btn('Einladen', true, async () => { if (!(await bestaetige({ titel: `${i.ort_name} einladen?`, text: `Aussicht: ${a.aussicht} (${a.summe} von etwa ${a.schwelle} Punkten).`, ja: 'Einladen' }))) return; const r = await rpc('reich_werben', { p_ort: ortId, p_art: 'fragen' }); if (r) { toast(esc(r.text), 8000); neu(); } }),

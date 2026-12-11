@@ -1330,3 +1330,11 @@ b.neg { color: #ff8a6a; }
 .wk-ev-alltag { background: #b8a88a; } .wk-ev-anschluss { background: #7a5aa8; }
 .wk-vorhaben { margin: 4px 0; } .wk-vh-bar { display: block; height: 4px; margin-top: 3px; background: rgba(0,0,0,.25); border-radius: 2px; overflow: hidden; }
 .wk-vh-bar span { display: block; height: 100%; background: #c9a24a; }
+.einl-bedarf { background: rgba(201,162,74,.15); padding: 4px 8px; border-left: 3px solid #c9a24a; }
+.einl-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+.einl-knoepfe .px-btn { font-size: .78rem; padding: 4px 8px; }
+.einl-missionen { display: grid; gap: 4px; margin: 2px 0 10px; }
+.einl-mission { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; background: rgba(0,0,0,.06); border-radius: 4px; }
+.einl-mission > div { display: flex; flex-direction: column; } .einl-mission .small { font-size: .72rem; }
+.einl-mission.laeuft { background: rgba(122,170,90,.18); }
+.einl-mission .px-btn { min-width: 52px; padding: 3px 8px; }
