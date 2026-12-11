@@ -91,7 +91,7 @@ do $p$ declare d text; begin
       if p_art = 'bauhilfe' then
         if opt->'bedarf'->>'vorhaben' is null then raise exception '% baut gerade nichts.', o.name; end if;
         kost := '{"holz": 25, "stein": 15}'; std := 6; pp := 7; fort := 0.25;
-        txt := 'Deine Leute fahren Holz und Stein nach ' || o.name || ' und packen bei ' || (opt->'bedarf'->>'vorhaben') || ' mit an.';
+        txt := 'Deine Leute fahren Holz und Stein nach ' || o.name || ' und helfen auf der Baustelle mit (' || (opt->'bedarf'->>'vorhaben') || ').';
         fertig := 'Deine Leute kommen aus ' || o.name || ' zurück – der Bau ist ein gutes Stück weiter.';
       elsif p_art = 'handwerker' then
         if opt->>'handwerker' is null then raise exception 'In deinem Dorf lebt niemand, der ein Handwerk am Bau versteht.'; end if;
