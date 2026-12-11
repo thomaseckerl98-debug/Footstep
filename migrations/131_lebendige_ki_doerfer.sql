@@ -112,7 +112,7 @@ begin
       end if;
     end if;
     -- Armut: Familien ziehen weg (Weiler halten sich mit mindestens 3 Häusern)
-    if wl < 32 and hs > case when weiler then 3 else 4 end and random() < 0.012 * dt then
+    if wl < 32 and hs > 3 + (not weiler)::int and random() < 0.012 * dt then
       hs := hs - 1; perform welt_ereignis(o.id, 'krise', 'Aus ' || o.name || ' ziehen Familien fort. Es gibt zu wenig zum Leben.', interval '20 hours');
     end if;
     -- Weiler: Ihre Spezialität wird gebraucht – sie fallen nie ganz zurück
