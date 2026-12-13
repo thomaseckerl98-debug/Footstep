@@ -1,4 +1,4 @@
-# Mossheart – Erweiterungen 09.–13.12.2026 (Migrationen 110–142)
+# Mossheart – Erweiterungen 09.–13.12.2026 (Migrationen 110–143)
 
 Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 
@@ -12,6 +12,7 @@ Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 - **Krieg auf der Karte** (127): Stand, Zahl der Schlachten, spätestes Ende.
 - **Militärgebäude** (128), Punkte auf die Siegchance, je Seite gedeckelt (Angriff 10, Verteidigung einer Belagerung 14), es zählt das stärkste Dorf der Seite:
   Kaserne +3–5, Rüstkammer +2–4, Schießplatz +2–4 (auf Mauern mehr), Turnierplatz +2–3; nur Verteidigung: Torhaus +3–4 (gegen Rammbock +1), Steinturm +2–3, Wassergraben +3–4.
+- **Erobern ohne Feindschaft** (143): Feindschaft ≤ −4 ist keine Bedingung mehr. Ohne Krieg und ohne Feindschaft kostet der Feldzug zusätzlich 5 Ansehen (zum Angriff selbst), der Ort und die Nachbarn nehmen es übel; der Dialog warnt.
 - **Belagerungswerkstatt** (126): 180 Holz, 40 Stein, 10 Waren, braucht Zimmerei; Beruf Zeugmeister. Rammbock beim Angriff für 60 Holz: Kampf erst nach 18 statt 12 Std., Verteidiger −5 und −2 je Mauerstufe, mit Zeugmeister weitere −3.
 - **Waffenhilfe aus dem Reich** (139/140): Belagertes Spielerdorf in einem Reich bekommt +2 je Reichsort im Umkreis, höchstens +8.
 - **Vorkriegsstimmung** (Client): Wird das eigene Dorf belagert, trüber Himmel, Feuerkörbe, Krähen, Schützen auf der Mauer, Bewohner rüsten sich.
@@ -38,6 +39,8 @@ Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 - **Gilde** (119): bis 5 Leute je Auftrag; Gildenbrett zeigt Dauer mit Pferde-Tempo (141).
 - **Gäste** (122): Aushang für gesuchte Berufe (10 Waren, 3 Tage), Chance mit Gründen.
 - **Dorfzustand** (129): Essen nach Ertrag minus Verbrauch, Werkzeug nach Lagergröße; „Vorräte“ heißt „Nahrung“.
+- **Dorf-Übersicht neu** (143): Kennzahlen in einer Zeile (Bewohner/Betten, Stimmung, Schutz, Stärke, Fokus); Tabelle „Rohstoffe am Tag“ nach Quellen (`dorf_bilanz()`: Gebäude & Berufe, Bewohner nebenbei, Essen & Heizen, Lehen, Reich, Unterm Strich) mit Hinweis auf volle Lager und Rationen; Baustelle und Plan in einem Kasten; Abschnitt „Lehen, Reich & Handel“. Siedlungsstufe, Zustand, Güter, Chronik und Ansicht anfangs zugeklappt. `lehen_abgabe(o)` rechnet die Abgaben (nebendoerfer_tick nutzt sie); `eco_nahrung_netto` entspricht jetzt der echten Tagesrechnung.
+- **Klappbare Abschnitte** (143): Jede Überschrift in den Menüs (außer Quest-Brett) klappt ihren Abschnitt; auch alle anderen Aufklapper werden gemerkt. Zustand je Spieler in `profiles.ui.klapp` (`ui_zustand()`, `ui_klapp_setzen(jsonb)`), dazu Zwischenspeicher im Browser. `h3zu()` = Abschnitt anfangs zu; Klasse `no-klapp` oder Eltern mit „kopf“ im Klassennamen = nicht klappbar.
 - **Lagerleiste**: in allen Dorf-Reitern gleich, mit Symbolen 🌲 Holz, 🪨 Stein, 🛠️ Waren, 🌾 Nahrung.
 - **Berufe-Tooltips**, Profession bei Gästen, Handelsabkommen nicht doppelt anbieten.
 

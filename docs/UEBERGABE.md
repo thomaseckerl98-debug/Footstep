@@ -1,6 +1,6 @@
 # Mossheart – Übergabe (für jeden neuen Chat oder eine neue Person)
 
-Stand: 13.12.2026 · Migration 142 · app.js?v=114 · style.css?v=81
+Stand: 13.12.2026 · Migration 143 · app.js?v=115 · style.css?v=82
 
 Dieses Dokument reicht, um ohne Vorwissen am Spiel weiterzuarbeiten. Ausführliche Regeln je Bereich stehen in den Projekt-Dokumenten des Claude-Projekts „KI Testing“ (`claude/mossheart-*.md`). Bei Widerspruch gilt der Code.
 
@@ -27,7 +27,7 @@ Fast die ganze Spiellogik steckt in Postgres-Funktionen (gut 600). Der Browser r
 - Öffentlich und harmlos: `config.js` (Projekt-URL, publishable Key, öffentlicher VAPID-Schlüssel).
 
 ## 4. So wird ein Update eingespielt
-1. **Datenbank:** neue Datei `migrations/NNN_name.sql` (fortlaufend, zuletzt 142).
+1. **Datenbank:** neue Datei `migrations/NNN_name.sql` (fortlaufend, zuletzt 143).
    - Bestehende Funktionen werden nicht von Hand neu geschrieben, sondern gepatcht: `pg_get_functiondef` lesen, Text ersetzen, `execute` (Hilfsfunktion `patch()` in `tools/m036.py`; Beispiele `tools/m126.py` ff.). Ein Patch bricht ab, wenn der Zieltext fehlt.
    - Erst im Rückroll-Test prüfen: Datei committen und pushen, im SQL `http_get` auf die Raw-Datei mit festem Commit-SHA, md5 vergleichen, `execute`, prüfen, am Ende `raise exception` (alles wird zurückgerollt). Dann dasselbe ohne `raise` per `apply_migration`.
    - Spieler-Sicht testen mit `set_config('request.jwt.claims', ...)` und `request.jwt.claim.sub` (Tommi: 8adc8132-d453-4265-b29b-1598cc4cd295, Dorf 2 Tannhöhe, Ort `v2`).
