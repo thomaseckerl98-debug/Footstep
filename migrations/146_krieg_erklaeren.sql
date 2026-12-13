@@ -96,8 +96,9 @@ begin
   end loop;
   for x in select case when b.a = p_reich then b.b else b.a end v from reich_beziehungen b where b.aktiv and b.art = 'buendnis' and p_reich in (b.a, b.b) loop
     gmit := gmit || jsonb_build_object('id', x.v, 'name', krieg_reich_name(x.v), 'kommt', not reich_bez(x.v, mr, 'buendnis') and x.v <> mr and not krieg_reich_im_krieg(x.v)
-      and not exists (select 1 from jsonb_array_elements(mit) m where m->>'id' = x.v and (m->>'kommt')::boolean),
-      'warum', case when reich_bez(x.v, mr, 'buendnis') then 'ist auch mit euch verbündet und hält sich heraus' when krieg_reich_im_krieg(x.v) then 'führt schon einen anderen Krieg' else 'steht seinem Verbündeten bei' end);
+      and not exists (select 1 from jsonb_array_elements(mit) m where (m->>'kommt')::boolean and (m->>'id' = x.v or reich_bez(x.v, m->>'id', 'buendnis'))),
+      'warum', case when reich_bez(x.v, mr, 'buendnis') then 'ist auch mit euch verbündet und hält sich heraus'
+                    when exists (select 1 from jsonb_array_elements(mit) m where (m->>'kommt')::boolean and reich_bez(x.v, m->>'id', 'buendnis')) then 'ist auch mit euren Verbündeten verbündet und hält sich heraus' when krieg_reich_im_krieg(x.v) then 'führt schon einen anderen Krieg' else 'steht seinem Verbündeten bei' end);
   end loop;
   -- Ziele: Orte des Gegners, die man im Frieden behalten könnte (Dörfer und Burgen ohne Spieler, die nächsten zuerst)
   select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'name', o.name, 'art', o.art, 'min', reise_minuten(heim, o.id)) order by reise_minuten(heim, o.id)), '[]') into ziele
@@ -126,7 +127,7 @@ begin
             case p_grund when 'treue' then 'Bündnistreue' when 'feind' then 'offene Feindschaft' when 'ueberfall' then 'Rache für einen Überfall' else 'alte Feindschaft' end || ' – Ziel: ' || zieltext,
             amit, bmit, p_ziel, case when p_ziel = 'erobern' then p_ziel_ort end, uid) returning id into kid;
   if not reich_bez(mr, p_reich, 'rivalitaet') then insert into reich_beziehungen (a, b, art, grund) values (least(mr, p_reich), greatest(mr, p_reich), 'rivalitaet', 'Krieg'); end if;
-  txt := nm || ' erklärt im Namen von ' || krieg_reich_name(mr) || ' ' || krieg_reich_name(p_reich) || ' den Krieg – ' || (g->>'text') || ' Kriegsziel: ' || zieltext || '.'
+  txt := nm || ' erklärt im Namen von ' || krieg_reich_name(mr) || ' den Krieg gegen ' || krieg_reich_name(p_reich) || ' – ' || (g->>'text') || ' Kriegsziel: ' || zieltext || '.'
       || case when cardinality(amit) > 0 then ' An ihrer Seite: ' || (select string_agg(krieg_reich_name(v), ', ') from unnest(amit) v) || '.' else '' end
       || case when cardinality(bmit) > 0 then ' ' || krieg_reich_name(p_reich) || ' ruft ' || (select string_agg(krieg_reich_name(v), ', ') from unnest(bmit) v) || ' zu Hilfe.' else '' end;
   insert into welt_ereignisse (ort, ziel, art, text, von, bis, ref)
