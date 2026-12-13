@@ -13,7 +13,7 @@ import { drawIcon } from './game/icons.js?v=6';
 import { SW, SH } from './game/chars.js?v=7';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=6';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=27';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=27';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=28';
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
 import { playBattle } from './game/horde.js?v=16';
@@ -2729,7 +2729,7 @@ function lehenStartDialog(o, li) {
   const { box, close } = amtOverlay(); box.classList.add('aushang-rolle');
   box.innerHTML = `<span class="amt-label">Lehenseid</span><h2>${esc(o.name)} für dich gewinnen</h2>`;
   box.append(p(`Ohne Schwert: Du wirbst um ${o.name}, bis der Rat des Ortes dir den Lehenseid leistet. Drei Leute haben dort das Sagen, und jede und jeder will etwas anderes. Gewinne sie mit Geschenken, mit Wachen, die du schickst, und in Audienzen vor Ort. Das dauert mindestens drei Tage, und es kann scheitern.`, 'small'));
-  const ul = document.createElement('ul'); ul.className = 'small lehen-bed'; ul.innerHTML = (li.bedingungen || []).map((b) => `<li class="${b.ok ? 'ok' : ''}">${b.ok ? '✓' : '○'} ${esc(b.text)}</li>`).join(''); box.append(ul);
+  const ul = document.createElement('ul'); ul.className = 'small lehen-bed'; ul.innerHTML = (li.bedingungen || []).map((b) => `<li class="${b.ok ? (b.warn ? 'warn' : 'ok') : ''}">${b.ok ? (b.warn ? '⚠' : '✓') : '○'} ${esc(b.text)}</li>`).join(''); box.append(ul);
   const msg = p('', 'small error');
   const los = btn('Boten schicken', true, async () => {
     const { data, error } = await db.rpc('lehen_start', { p_ort: o.id });
@@ -3069,7 +3069,7 @@ async function eroberungPlanen(o) {
   const { data: info } = await db.rpc('erobern_info', { p_ziel: o.id });
   if (!info) return;
   const haken = info.ok && !info.befreien ? await geraetHaken() : null;
-  if (!info.ok) { const ruhmFehlt = (info.bedingungen || []).some((b) => !b.ok && b.text.startsWith('Ruhm')); toast(`<b>${esc(o.name)} erobern?</b><br>${(info.bedingungen || []).map((b) => `${b.ok ? '✓' : '✗'} ${esc(b.text)}`).join('<br>') || esc(info.grund || '')}${ruhmFehlt ? '<br><span class="small">Ruhm bekommst du für gewonnene Schlachten, Bewaffnete in fremden Kämpfen, Kriegsenden und Gildenaufträge. Deinen Stand siehst du unter <b>Charakter</b>.</span>' : ''}`, 14000); return; }
+  if (!info.ok) { const ruhmFehlt = (info.bedingungen || []).some((b) => !b.ok && b.text.startsWith('Ruhm')); toast(`<b>${esc(o.name)} erobern?</b><br>${(info.bedingungen || []).map((b) => `${b.ok ? (b.warn ? '⚠' : '✓') : '✗'} ${esc(b.text)}`).join('<br>') || esc(info.grund || '')}${ruhmFehlt ? '<br><span class="small">Ruhm bekommst du für gewonnene Schlachten, Bewaffnete in fremden Kämpfen, Kriegsenden und Gildenaufträge. Deinen Stand siehst du unter <b>Charakter</b>.</span>' : ''}`, 14000); return; }
   if (!(await bestaetige({ titel: info.befreien ? `${o.name} befreien?` : `${o.name} erobern?`, text: info.befreien ? info.text + ' Siegt ihr, ist euer Dorf wieder frei.' : `Eine Belagerung mit dem Ziel, ${o.name} zu erobern. Beide Seiten haben 12 Stunden zur Vorbereitung. Siegt ihr, wird ${o.name} dein Nebendorf – mit Statthalter, Abgaben und Unruhe.${info.ungerecht ? ` Achtung: Zwischen euch gibt es keine echte Feindschaft. Das ist erlaubt, kostet dich aber deutlich Ansehen, und ${o.name} sowie die Nachbarn werden dir das lange übelnehmen.` : ''}`, ja: info.befreien ? 'Erheben' : 'Feldzug beginnen', extra: haken }))) return;
   const { data, error } = await db.rpc('schlacht_angriff_mit', { p_ziel: o.id, p_erobern: true, p_geraet: !!haken?.querySelector('input')?.checked });
   if (error) { toast(esc(error.message)); return; }

@@ -31,9 +31,11 @@ function astar(ax, ay, bx, by, bonus) {
 function wege(orte, paare, w, h) {
   kostenRaster(w, h);
   const bonus = new Uint8Array(GW * GH), res = [];
-  for (const [a, b] of paare) {
+  for (const [a, b, typ] of paare) {
     const A = orte[a], B = orte[b]; if (!A || !B) continue;
     const p = astar(A.x, A.y, B.x, B.y, bonus); if (!p) continue;
+    // Umwege meiden: Ist der Weg mehr als dreimal so lang wie die Luftlinie, gibt es keine Straße
+    if (typ !== 'haupt' && p.length * S > Math.hypot(A.x - B.x, A.y - B.y) * 3 + 200) continue;
     for (const i of p) bonus[i] = 1;
     const pts = p.filter((_, k) => k % 2 === 0 || k === p.length - 1).map((i) => [(i % GW) * S + S / 2, ((i / GW) | 0) * S + S / 2]);
     pts[0] = [A.x, A.y]; pts[pts.length - 1] = [B.x, B.y];
@@ -41,7 +43,7 @@ function wege(orte, paare, w, h) {
     pts.length = 0; pts.push(...sm);
     const bruecken = [];
     for (let k = 1; k < pts.length; k++) { const mx = (pts[k][0] + pts[k - 1][0]) / 2, my = (pts[k][1] + pts[k - 1][1]) / 2; if (punkt(mx, my).wasser === 2) bruecken.push([mx, my, Math.atan2(pts[k][1] - pts[k - 1][1], pts[k][0] - pts[k - 1][0])]); }
-    res.push({ a: A.id, b: B.id, pts, bruecken });
+    res.push({ a: A.id, b: B.id, pts, bruecken, typ: typ || 'land' });
   }
   return res;
 }

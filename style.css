@@ -1379,3 +1379,4 @@ details.kat > summary { user-select: none; }
   .ue-res .am-tag { display: none; } .ue-res .pro-tag { display: inline; } .ue-res em { font-size: .64rem; }
   .bil { font-size: .76rem; } .bil th, .bil td { padding: 3px 2px; }
 }
+.lehen-bed li.warn { opacity: 1; color: #e6c070; } .amt-rolle .lehen-bed li.warn { color: #8a5a10; }
