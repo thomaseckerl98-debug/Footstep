@@ -72,8 +72,8 @@ do $p$ declare d text; begin
     if position($o$  -- Militärgebäude beider Seiten$o$ in d) = 0 then raise exception 'Patch sch_faktoren: Ziel fehlt'; end if;
     d := replace(d, $o$  -- Militärgebäude beider Seiten$o$, $n$  -- Waffenhilfe aus dem Reich: Reichsorte in der Nähe eines belagerten Spielerdorfs schicken Bewaffnete
   if s.art = 'belagerung' and s.v_ort is not null and (select village_id from welt_orte where id = s.v_ort) is not null and coalesce((select reich from welt_orte where id = s.v_ort), 'frei') <> 'frei' then
-    select count(*) into vid from welt_orte x, welt_orte v where v.id = s.v_ort and x.reich = v.reich and x.id <> v.id and x.art <> 'sonder'
-       and x.id is distinct from s.a_ort and sqrt(power(x.x - v.x, 2) + power(x.y - v.y, 2)) <= 1500;
+    select count(*) into vid from welt_orte ro, welt_orte vo where vo.id = s.v_ort and ro.reich = vo.reich and ro.id <> vo.id and ro.art <> 'sonder'
+       and ro.id is distinct from s.a_ort and sqrt(power(ro.x - vo.x, 2) + power(ro.y - vo.y, 2)) <= 1500;
     if vid > 0 then f := f || jsonb_build_object('text', 'Waffenhilfe aus dem Reich (' || vid || case when vid = 1 then ' Ort' else ' Orte' end || ')', 'pp', least(8, 2 * vid)); end if;
   end if;
   -- Militärgebäude beider Seiten$n$);
