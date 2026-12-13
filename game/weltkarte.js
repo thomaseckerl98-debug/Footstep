@@ -32,7 +32,7 @@ let worker = null, wid = 0; const wait = new Map();
 function startWorker() {
   if (worker !== null) return;
   try {
-    worker = new Worker(new URL('./welt_worker.js?v=5', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./welt_worker.js?v=7', import.meta.url), { type: 'module' });
     worker.onmessage = (e) => { const r = wait.get(e.data.id); wait.delete(e.data.id); r?.(e.data); };
     worker.onerror = () => { worker = false; for (const [, r] of wait) r({ fehler: 'worker' }); wait.clear(); };
   } catch { worker = false; }
@@ -460,7 +460,12 @@ export function wegeBerechnen(daten) {
     }
     // Pfade: jeder Questort zum nächsten Ort (Siedlung oder Questort mit Weg), höchstens 2
     for (const i of so) { const near = orte.map((_, j) => j).filter((j) => j !== i).sort((x, y) => D(i, x) - D(i, y)); const sied = near.filter((j) => SIED.has(orte[j].art))[0]; if (sied !== undefined) add(i, sied, 'pfad'); const n2 = near[0]; if (n2 !== sied && D(i, n2) < D(i, sied) * 0.7) add(i, n2, 'pfad'); }
-    const rangOf = { haupt: 0, land: 1, pfad: 2 };
+    const rangOf = { stein: 0, haupt: 1, land: 2, pfad: 3, trampel: 4, faehre: 5 };
+    // Das Netz kommt vom Server (welt_wege: wächst mit der Nutzung); die Rechnung oben bleibt nur als Notlösung
+    if (daten.wege?.length) {
+      kanten.clear(); const idx = new Map(orte.map((o, i) => [o.id, i]));
+      for (const w of daten.wege) { const i = idx.get(w.a), j = idx.get(w.b); if (i == null || j == null) continue; kanten.set(Math.min(i, j) + ',' + Math.max(i, j), w.typ === 'kandidat' ? 'trampel' : w.typ); }
+    }
     const list = [...kanten.entries()].map(([k, typ]) => { const [i, j] = k.split(',').map(Number); return [i, j, typ]; })
       .sort((x, y) => rangOf[x[2]] - rangOf[y[2]] || D(x[0], x[1]) - D(y[0], y[1]));
     startWorker(); if (!worker) return null;
@@ -820,8 +825,22 @@ export class Weltkarte {
     c.lineCap = 'round'; c.lineJoin = 'round';
     const pfad = (w) => { c.beginPath(); w.pts.forEach(([x, y], i) => i ? c.lineTo(this.sx(x), this.sy(y)) : c.moveTo(this.sx(x), this.sy(y))); };
     // zuerst Pfade, dann Landwege, oben die Reichsstraßen
-    for (const typ of ['pfad', 'land', 'haupt']) for (const w of this.wege) {
+    for (const typ of ['trampel', 'pfad', 'land', 'haupt', 'stein', 'faehre']) for (const w of this.wege) {
       if ((w.typ || 'land') !== typ) continue; pfad(w);
+      if (typ === 'trampel') { c.strokeStyle = 'rgba(90,65,35,.5)'; c.lineWidth = Math.max(0.7, 1.2 * s); c.setLineDash([1.5, Math.max(3, 5 * s)]); c.stroke(); continue; }
+      if (typ === 'faehre') {
+        c.strokeStyle = 'rgba(240,248,252,.75)'; c.lineWidth = Math.max(3.4, 5 * s); c.setLineDash([]); c.stroke();
+        c.strokeStyle = 'rgba(18,48,88,.95)'; c.lineWidth = Math.max(1.6, 2.4 * s); c.setLineDash([Math.max(5, 9 * s), Math.max(4, 6 * s)]); c.stroke(); c.setLineDash([]);
+        { const [bx, by] = w.pts[w.pts.length >> 1]; this.boot(c, this.sx(bx), this.sy(by), Math.max(1.1, s * 1.7)); }
+        continue;
+      }
+      if (typ === 'stein') {
+        c.setLineDash([]); c.strokeStyle = 'rgba(35,30,25,.8)'; c.lineWidth = Math.max(3.6, 7.4 * s); c.stroke();
+        c.strokeStyle = 'rgba(190,182,164,1)'; c.lineWidth = Math.max(2.2, 4.6 * s); c.stroke();
+        if (s > 0.5) { c.strokeStyle = 'rgba(120,112,100,.7)'; c.lineWidth = Math.max(0.6, 1.1 * s); c.setLineDash([2 * s, 3 * s]); c.stroke(); c.setLineDash([]); }
+        if (s > 0.6) for (const [bx, by, a] of w.bruecken) { c.save(); c.translate(this.sx(bx), this.sy(by)); c.rotate(a); c.fillStyle = '#7a7468'; c.fillRect(-10 * s, -4.2 * s, 20 * s, 8.4 * s); c.fillStyle = '#c0b8a6'; c.fillRect(-10 * s, -2.8 * s, 20 * s, 5.6 * s); c.restore(); }
+        continue;
+      }
       if (typ === 'pfad') { c.strokeStyle = 'rgba(80,55,30,.85)'; c.lineWidth = Math.max(0.8, 1.6 * s); c.setLineDash([Math.max(2, 4 * s), Math.max(2, 4 * s)]); c.stroke(); continue; }
       if (typ === 'haupt') {
         c.setLineDash([]); c.strokeStyle = 'rgba(40,26,12,.8)'; c.lineWidth = Math.max(3.4, 7 * s); c.stroke();
@@ -834,6 +853,13 @@ export class Weltkarte {
       if (s > 0.6) for (const [bx, by, a] of w.bruecken) { const g = typ === 'haupt' ? 1.4 : 1; c.save(); c.translate(this.sx(bx), this.sy(by)); c.rotate(a); c.fillStyle = typ === 'haupt' ? '#8a8478' : '#7a5a36'; c.fillRect(-7 * s * g, -3 * s * g, 14 * s * g, 6 * s * g); c.fillStyle = typ === 'haupt' ? '#b8b0a0' : '#a07a4a'; c.fillRect(-7 * s * g, -2 * s * g, 14 * s * g, 4 * s * g); c.restore(); }
     }
     c.setLineDash([]);
+  }
+  boot(c, x, y, k) {
+    c.save(); c.translate(x, y); c.scale(k, k);
+    c.fillStyle = 'rgba(20,30,40,.35)'; c.beginPath(); c.ellipse(0, 3, 8, 2, 0, 0, 7); c.fill();
+    c.fillStyle = '#6a4a2a'; c.beginPath(); c.moveTo(-7, 0); c.lineTo(7, 0); c.lineTo(5, 3); c.lineTo(-5, 3); c.closePath(); c.fill();
+    c.fillStyle = '#3a2a1a'; c.fillRect(-0.5, -8, 1, 8); c.fillStyle = '#efe6d0'; c.beginPath(); c.moveTo(0.5, -8); c.lineTo(5, -1.5); c.lineTo(0.5, -1.5); c.closePath(); c.fill();
+    c.restore();
   }
   kurve(a, b) { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y; return [mx - dy * 0.12, my + dx * 0.12]; }
   zeichneBeziehungen(c, s, t) {
