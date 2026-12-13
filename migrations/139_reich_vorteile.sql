@@ -105,7 +105,7 @@ do $p$ declare d text; begin
     if position($o$  if m > 240 then raise exception$o$ in d) = 0 or position($o$  if exists (select 1 from handelsabkommen where status = 'abgelehnt' and a_ort = heim and b_ort = p_ziel and ende > now() - interval '2 days') then$o$ in d) = 0
        or position($o$score := st * 8 + 30 + match * 14 - m / 12.0 + random() * 25;$o$ in d) = 0 then raise exception 'Patch handel_anfragen: Ziel fehlt'; end if;
     d := replace(d, $o$  if m > 240 then raise exception$o$, $n$  -- gleiches Reich: weitere Handelswege, keine Wartezeit, mehr Vertrauen
-  if m > case when o.reich <> 'frei' and o.reich = reich_von(uid) then 360 else 240 end then raise exception$n$);
+  if m > greatest(240, (coalesce(o.reich, 'frei') <> 'frei' and o.reich = reich_von(uid))::int * 360) then raise exception$n$);
     d := replace(d, $o$  if exists (select 1 from handelsabkommen where status = 'abgelehnt' and a_ort = heim and b_ort = p_ziel and ende > now() - interval '2 days') then$o$,
                     $n$  if not (o.reich <> 'frei' and o.reich = reich_von(uid)) and exists (select 1 from handelsabkommen where status = 'abgelehnt' and a_ort = heim and b_ort = p_ziel and ende > now() - interval '2 days') then$n$);
     d := replace(d, $o$score := st * 8 + 30 + match * 14 - m / 12.0 + random() * 25;$o$, $n$score := st * 8 + 30 + match * 14 - m / 12.0 + random() * 25 + case when o.reich <> 'frei' and o.reich = reich_von(uid) then 25 else 0 end;$n$);
