@@ -1,6 +1,6 @@
 # Mossheart – Übergabe (für jeden neuen Chat oder eine neue Person)
 
-Stand: 13.12.2026 · Migration 144 · app.js?v=116 · style.css?v=83
+Stand: 13.12.2026 · Migration 145 · app.js?v=117 · style.css?v=83
 
 Dieses Dokument reicht, um ohne Vorwissen am Spiel weiterzuarbeiten. Ausführliche Regeln je Bereich stehen in den Projekt-Dokumenten des Claude-Projekts „KI Testing“ (`claude/mossheart-*.md`). Bei Widerspruch gilt der Code.
 
@@ -27,7 +27,7 @@ Fast die ganze Spiellogik steckt in Postgres-Funktionen (gut 600). Der Browser r
 - Öffentlich und harmlos: `config.js` (Projekt-URL, publishable Key, öffentlicher VAPID-Schlüssel).
 
 ## 4. So wird ein Update eingespielt
-1. **Datenbank:** neue Datei `migrations/NNN_name.sql` (fortlaufend, zuletzt 144).
+1. **Datenbank:** neue Datei `migrations/NNN_name.sql` (fortlaufend, zuletzt 145).
    - Bestehende Funktionen werden nicht von Hand neu geschrieben, sondern gepatcht: `pg_get_functiondef` lesen, Text ersetzen, `execute` (Hilfsfunktion `patch()` in `tools/m036.py`; Beispiele `tools/m126.py` ff.). Ein Patch bricht ab, wenn der Zieltext fehlt.
    - Erst im Rückroll-Test prüfen: Datei committen und pushen, im SQL `http_get` auf die Raw-Datei mit festem Commit-SHA, md5 vergleichen, `execute`, prüfen, am Ende `raise exception` (alles wird zurückgerollt). Dann dasselbe ohne `raise` per `apply_migration`.
    - Spieler-Sicht testen mit `set_config('request.jwt.claims', ...)` und `request.jwt.claim.sub` (Tommi: 8adc8132-d453-4265-b29b-1598cc4cd295, Dorf 2 Tannhöhe, Ort `v2`).
@@ -51,6 +51,7 @@ Fast die ganze Spiellogik steckt in Postgres-Funktionen (gut 600). Der Browser r
 | mossheart-reich-einladung | alle 15 Min. | Einladungen, Missionen, tägliche Reichsvorteile, KI-Überwachung |
 | mossheart-schlacht-reise | alle 5 Min. | automatische Anreise zu Schlachten, fällige Schlachtentscheidungen |
 | weitere | 1–10 Min. | Anwerbung, Gilde, Handel, Hilfe, Hochzeit, Push |
+| mossheart-wege | täglich 03:53 | `wege_tick` – Wege entstehen, werden ausgebaut oder wachsen zu |
 | Sicherung | 02:30 / 03:15 | Schnappschuss und pCloud |
 
 Fehler aus den Abläufen landen in `tick_fehler` (30 Tage). `ki_status()` zeigt Gemini-Nutzung und -Probleme; bei Sperre oder 3+ Fehlern am Tag bekommt Tommi einen Hinweis.
@@ -71,7 +72,7 @@ Das Spiel läuft weiter: Render, Supabase und Gemini sind kostenlos und brauchen
 - Gemini-Gratiskontingent: Wird es knapp, nutzt das Spiel Ersatztexte; nichts geht kaputt.
 
 ## 9. Wichtige Zahlen zum Nachschlagen
-- Reisezeit: `reise_minuten` = Entfernung / 4000 × 240 Min.; Heimwege halb; Pferdestall ×2, mit Pferdeknecht ×2,5; Rastrecht im eigenen Reich −20 %.
+- Reisezeit: `reise_minuten` = effektive Entfernung über Straßen/Fähren/querfeldein (`welt_reisezeit`) / 4000 × 240 Min.; Heimwege halb; Pferdestall ×2, mit Pferdeknecht ×2,5; Rastrecht im eigenen Reich −20 %.
 - Belagerung: 12 Std. Vorbereitung (mit Rammbock 18), Entscheidung spätestens 12 Std. nach dem ersten Kampf.
 - Krieg endet bei 3 Siegen, nach der 5. Schlacht oder nach 14 Tagen.
 - Siegchance: Stärke beider Seiten plus Faktoren in Prozentpunkten (`sch_faktoren`), begrenzt auf 10–90 %.

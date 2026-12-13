@@ -1,4 +1,4 @@
-# Mossheart – Erweiterungen 09.–13.12.2026 (Migrationen 110–144)
+# Mossheart – Erweiterungen 09.–13.12.2026 (Migrationen 110–145)
 
 Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 
@@ -19,7 +19,10 @@ Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 
 ## Weltkarte
 - **Reiche** (Client): weiches Einflussfeld je Reich (Großstadt 3, Stadt 2,3, Burg 1,9, Dorf 1, Kloster 0,75, Questort 0,45), freie Orte ohne Fläche, Wasser und Hochgebirge ausgespart. Füllung mit Randschimmer, Grenzlinien per Marching Squares. Standardmäßig eingeblendet.
-- **Straßen in drei Stufen** (Client): Reichsstraßen (Spannbaum der Städte und Burgen, breit), Landwege (Nachbarschaftsgraph der Siedlungen bis etwa 90 Min., keine Parallelwege, keine Umwege über das Dreifache der Luftlinie) und gestrichelte Pfade zu Questorten.
+- **Straßennetz mit Wirkung** (145): `welt_wege` (Server) mit Typen Pflaster (`stein`, Ausfallstraßen der Städte bis 1200), Reichsstraße (`haupt`, Spannbaum der Städte und Burgen), Landweg (`land`, Nachbarschaftsgraph der Siedlungen bis 1500), Pfad (`pfad`, Questort zur nächsten Siedlung), Fähre (`faehre`: Nebelfjord–Möwenkap–Salzwacht–Leuchtturm–Tangfurt–Reusenwinkel–Fährhaus, Fährhaus–Moosherz auf dem Fluss, Seewinkel–Rußgrund über den Spiegelsee) und 67 vorberechnete `kandidat`en.
+  - Reisezeit: `reise_minuten` liest `welt_reisezeit` (Floyd–Warshall, `wege_berechnen()`, ca. 0,3 s). Kosten je Luftlinie: Pflaster 0,76, Reichsstraße 0,84–0,92, Landweg 0,90–0,97 (je weiter von einer Stadt, desto schlechter), Pfad 0,95, querfeldein 1,0, Fähre 0,55 + 24 Min. Anlegen.
+  - Wege entstehen durch Nutzung: Spielerreisen (+1, Trigger auf `profiles.weg_ab`) und Handelszüge (+0,25, Trigger auf `welt_ereignisse`) treten jeden Abschnitt des schnellsten Wegs aus (`weg_nutzen`). `wege_tick()` täglich 03:53: Kandidat ab 8 → Trampelpfad, Pfad ab 30 → Landweg, Land-/Reichsstraße ab 80 nahe einer Stadt → Pflaster; Nutzung −7 % am Tag; ungenutzte neue Pfade wachsen nach 7 Tagen wieder zu. Jede Änderung steht im Weltgeschehen.
+  - Karte: Linien kommen vom Server, Verlauf rechnet der Kartenrechner im Hintergrund (A*, Fähren übers Wasser, Zickzack begradigt). Kandidaten ab Nutzung 3 erscheinen als feine Trampelspur.
 
 ## Reisen
 - **Umplanen unterwegs** (124): neues Ziel ab der aktuellen Position.
