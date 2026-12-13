@@ -1339,3 +1339,4 @@ b.neg { color: #ff8a6a; }
 .einl-mission.laeuft { background: rgba(122,170,90,.18); }
 .einl-mission .px-btn { min-width: 52px; padding: 3px 8px; }
 .lehen-fehlt { color: #8a2e1e; margin-top: 4px; }
+.besch-fokus { outline: 3px solid #c9a24a; box-shadow: 0 0 0 6px rgba(201,162,74,.25); }

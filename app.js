@@ -266,12 +266,11 @@ function toast(html, ms = 6000) {
   let t = $('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast ui'; document.body.append(t); t.onclick = () => { t.hidden = true; }; }
   t.innerHTML = html; t.hidden = false; clearTimeout(t._tm); t._tm = setTimeout(() => { t.hidden = true; }, ms);
 }
+// „Mit anpacken“ führt direkt zur Baustellen-Arbeit unter Üben (dort zählt jede Stunde wie drei Stunden Dorfarbeit)
+let uebenFokus = null;
 async function mithelfen() {
   if (!imDorf()) return;
-  const { data, error } = await db.rpc('dorf_mithelfen');
-  if (error) return toast('Das hat nicht geklappt: ' + esc(error.message));
-  if (!data.ok) return toast(data.grund === 'muede' ? `Du hast vorhin schon mit angepackt. Wieder ${esc(whenText(data.ab))}.` : 'Gerade gibt es keine Baustelle.');
-  toast(esc(data.text)); await loadVillageState();
+  uebenFokus = 'bau'; openMenu('training');
 }
 async function showVorschlaege(box) {
   if (!imDorf()) return;
@@ -405,7 +404,7 @@ async function renderBauen(box) {
   if (d.bau) {
     const b = document.createElement('div'); b.className = 'bau-box';
     b.innerHTML = `<b>${esc(d.bau.art === 'ausbau' ? d.bau.name + ' wird ausgebaut (Stufe ' + d.bau.stufe + ')' : d.bau.name)}</b><div class="bar"><span style="width:${Math.round(d.bau.fortschritt * 100)}%"></span></div><span class="small">Fertig vermutlich ${esc(whenText(d.bau.fertig_etwa))}.</span>`;
-    b.append(row(btn('Mit anpacken', false, async () => { await mithelfen(); neu(); })));
+    b.append(row(btn('Mit anpacken', false, mithelfen)));
     box.append(b);
   } else box.append(p('Gerade wird nichts gebaut.', 'small muted'));
   // Bauliste
@@ -626,9 +625,9 @@ async function renderSiedlung(box, ort = null) {
         const z = document.createElement('div'); z.className = 'bau-res'; z.innerHTML = `<b>${resMit(r)}</b><span>${ist} / ${soll}</span><span class="bar"><span style="width:${Math.round(ist / soll * 100)}%"></span></span>`; k.append(z);
       }
     } else {
-      k.append(p('Alles Material liegt bereit – jetzt wird gebaut. Mit anpacken zählt doppelt; Üben → „Auf der Baustelle mitarbeiten“ geht auch in den großen Ausbau.', 'small'));
+      k.append(p('Alles Material liegt bereit – jetzt wird gebaut. „Mit anpacken“ (Üben → „Auf der Baustelle mitarbeiten“) geht direkt in den großen Ausbau.', 'small'));
       const z = document.createElement('div'); z.className = 'bau-res'; z.innerHTML = `<b>Bauarbeit</b><span>${pj.arbeit_ist} / ${pj.arbeit_soll}</span><span class="bar"><span style="width:${Math.round(pj.arbeit_ist / pj.arbeit_soll * 100)}%"></span></span>`; k.append(z);
-      if (s.eigen) k.append(row(btn('Mit anpacken', true, async () => { await mithelfen(); renderSiedlung(box, ort); })));
+      if (s.eigen) k.append(row(btn('Mit anpacken', true, mithelfen)));
     }
     if (!s.eigen && s.darf_spenden) {
       const sp = document.createElement('div'); sp.className = 'row';
@@ -697,7 +696,7 @@ function renderDorfUebersicht(body) {
       <div class="bar"><span style="width:${Math.round(b.fortschritt * 100)}%"></span></div>
       <span class="small">${esc(b.baumeister || 'Die Bewohner')} ${b.baumeister && b.baumeister.includes(' und ') ? 'bauen' : 'baut'} daran. Fertig vermutlich ${esc(whenText(b.fertig_etwa))}.</span><br>
       <span class="small muted">${esc(b.grund || '')}</span>`;
-    const hb = btn(D.hilfe_ab ? `Wieder mithelfen ${whenText(D.hilfe_ab)}` : 'Mit anpacken', false, mithelfen); hb.disabled = !!D.hilfe_ab;
+    const hb = btn('Mit anpacken', false, mithelfen); hb.title = 'Öffnet Üben → Auf der Baustelle mitarbeiten';
     box.append(row(hb)); body.append(box);
   } else body.append(p(D.plan ? 'Die Baustelle ruht – es fehlt noch Material.' : 'Gerade wird nichts gebaut.', 'small'));
   // Plan
@@ -1119,7 +1118,7 @@ function showSelCard(obj) {
     if (dwellers.length) card.append(p('Wohnen hier: ' + dwellers.map((q) => q.name).join(', '), 'small'));
     if (bi.folge) card.append(p('• ' + bi.folge, 'small muted'));
     const D = villageState?.dorf;
-    const up = bi.bau ? btn(D?.hilfe_ab ? 'Heute schon mitgeholfen' : 'Mit anpacken', false, mithelfen)
+    const up = bi.bau ? btn('Mit anpacken', false, mithelfen)
       : btn('Ausbau vorschlagen', false, async () => {
         if (!imDorf()) return;
         const r = await db.rpc('dorf_vorschlagen', { p_gebaeude: s.type });
@@ -1881,8 +1880,12 @@ function renderBeschaeftigung(wrap) {
           toast(`<b>${esc(a.name)}</b> – höchstens bis ${clock(new Date(Date.now() + 15 * 3600e3).toISOString())} Uhr. Aufhören kannst du jederzeit.`); beschCheck(); renderPanel('training');
         })), msg);
       }
+      if (uebenFokus === 'bau' && a.ertrag?.bau) { z.classList.add('besch-fokus'); setTimeout(() => z.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120); }
       g.append(z);
     });
+    if (uebenFokus === 'bau' && !b.aktiv && !b.arten.some((a) => a.ertrag?.bau)) toast('Gerade gibt es im Dorf keine Baustelle, auf der du mitarbeiten kannst.', 6000);
+    if (uebenFokus === 'bau' && b.aktiv) toast(`Du bist gerade beschäftigt: <b>${esc(b.aktiv.name)}</b>. Hör auf, wenn du stattdessen auf der Baustelle mitarbeiten willst.`, 7000);
+    uebenFokus = null;
     box.append(fertigkeitenListe(b.fertigkeiten || {}, b.segen));
   });
 }
