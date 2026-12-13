@@ -32,7 +32,7 @@ let worker = null, wid = 0; const wait = new Map();
 function startWorker() {
   if (worker !== null) return;
   try {
-    worker = new Worker(new URL('./welt_worker.js?v=7', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./welt_worker.js?v=9', import.meta.url), { type: 'module' });
     worker.onmessage = (e) => { const r = wait.get(e.data.id); wait.delete(e.data.id); r?.(e.data); };
     worker.onerror = () => { worker = false; for (const [, r] of wait) r({ fehler: 'worker' }); wait.clear(); };
   } catch { worker = false; }
@@ -694,48 +694,79 @@ export class Weltkarte {
       });
     }
   }
-  // Reichsgebiete: weiches Einflussfeld je Reich (Städte und Burgen strahlen weiter als Dörfer, Questorte nur wenig),
-  // Füllung mit Randschimmer und saubere Grenzlinien (Marching Squares) als Pfade in Weltkoordinaten.
+  // Reichsgebiete wie auf einer echten Karte: Jeder Ort breitet seinen Einfluss über das Gelände aus
+  // (Dijkstra auf einem Raster). Gebirge kosten viel, Flüsse sind schwer zu überqueren, Seen und Meer gar nicht –
+  // so folgen die Grenzen Kämmen und Flüssen. Freie Orte behaupten ihr Umland ohne Farbe.
+  // Ein wenig Rauschen macht die Linien unregelmäßig, ein Weichzeichner nimmt die Rasterstufen.
   reicheBild() {
     const S = 10, W = Math.ceil(WELT.w / S) + 1, H = Math.ceil(WELT.h / S) + 1, R = this.daten.reiche;
     const keys = Object.keys(R).filter((k) => k !== 'frei'), K = keys.length, idx = new Map(keys.map((k, i) => [k, i]));
     const GEW = { grossstadt: 3, stadt: 2.3, burg: 1.9, dorf: 1, kloster: 0.75, sonder: 0.45 };
-    const orte = this.daten.orte.filter((o) => idx.has(o.reich)).map((o) => { const w = GEW[o.art] || 0.8; return { x: o.x, y: o.y, w, r: idx.get(o.reich), rng: 170 + w * 175 }; });
-    const val = new Float32Array(W * H * K), maske = new Uint8Array(W * H), own = new Int16Array(W * H).fill(-1), marg = new Float32Array(W * H);
-    const T0 = 0.06; // darunter gehört das Land niemandem
+    // Gelände-Kosten je Zelle
+    const kost = new Float32Array(W * H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x, wx = Math.min(WELT.w - 1, x * S), wy = Math.min(WELT.h - 1, y * S), p = punkt(wx, wy);
-      if (p.wasser === 1 || p.wasser === 3 || p.h > 0.56) { maske[i] = 1; continue; }
-      for (const o of orte) {
-        const dx = o.x - wx; if (dx > o.rng || dx < -o.rng) continue; const dy = o.y - wy; if (dy > o.rng || dy < -o.rng) continue;
-        const d = Math.hypot(dx, dy); if (d >= o.rng) continue;
-        const v = o.w * (1 - d / o.rng) * (1 - d / o.rng * 0.4); const j = i * K + o.r; if (v > val[j]) val[j] = v;
-      }
-      let b = -1, v1 = T0, v2 = T0; for (let r = 0; r < K; r++) { const v = val[i * K + r]; if (v > v1) { v2 = v1; v1 = v; b = r; } else if (v > v2) v2 = v; }
-      own[i] = b; marg[i] = v1 - v2;
+      const wx = Math.min(WELT.w - 1, x * S), wy = Math.min(WELT.h - 1, y * S), p = punkt(wx, wy), i = y * W + x;
+      if (p.wasser === 1 || p.wasser === 3) { kost[i] = Infinity; continue; }
+      const rau = 0.85 + 0.2 * hash2(Math.floor(wx / 50), Math.floor(wy / 50)) + 0.1 * hash2(Math.floor(wx / 20) + 91, Math.floor(wy / 20) + 17);
+      let c = rau * (1 + Math.max(0, p.h - 0.45) * 4);   // je höher, desto mühsamer
+      if (p.wasser === 2) c += 9;                         // Flüsse trennen
+      else if (p.wasser === 4 || p.moor > 0.4) c += 1.2;   // Moore bremsen
+      kost[i] = c;
     }
-    // Abstand zur Grenze (in Zellen), für den Randschimmer
+    // Mehrquellen-Dijkstra: Start mit negativer Reichweite; wo die Kosten < 0 bleiben, reicht der Einfluss hin
+    const best = new Float32Array(W * H).fill(Infinity), own = new Int16Array(W * H).fill(-1), heap = [];
+    const push = (f, i) => { heap.push([f, i]); let k = heap.length - 1; while (k) { const q = (k - 1) >> 1; if (heap[q][0] <= heap[k][0]) break; [heap[q], heap[k]] = [heap[k], heap[q]]; k = q; } };
+    const pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let m = k; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return t; };
+    for (const o of this.daten.orte) {
+      const w = GEW[o.art] || 0.8, r = o.reich && idx.has(o.reich) ? idx.get(o.reich) : -2;   // −2 = frei
+      const i = Math.round(o.y / S) * W + Math.round(o.x / S), start = -(26 + w * 24);   // Reichweite in Zellen (flaches Land)
+      if (i < 0 || i >= W * H || start >= best[i]) continue; best[i] = start; own[i] = r; push(start, i);
+    }
+    const NB = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+    while (heap.length) {
+      const [f, i] = pop(); if (f > best[i] || f >= 0) continue; const x = i % W, y = (i / W) | 0;
+      for (const [dx, dy, l] of NB) {
+        const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const j = ny * W + nx;
+        const c = kost[j]; if (c === Infinity) continue; const nf = f + l * c;
+        if (nf < best[j] && nf < 0) { best[j] = nf; own[j] = own[i]; push(nf, j); }
+      }
+    }
+    for (let i = 0; i < W * H; i++) if (own[i] < 0) own[i] = -1;
+    // Kleine Splitter entfernen (Inseln unter 25 Zellen gehen an die Umgebung)
+    { const seen = new Uint8Array(W * H);
+      for (let s0 = 0; s0 < W * H; s0++) {
+        if (seen[s0] || own[s0] < 0) continue; const r = own[s0], comp = [s0]; seen[s0] = 1; const nbr = new Map();
+        for (let h = 0; h < comp.length; h++) { const i = comp[h], x = i % W, y = (i / W) | 0; for (const [dx, dy] of NB.slice(0, 4)) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const j = ny * W + nx; if (own[j] === r) { if (!seen[j]) { seen[j] = 1; comp.push(j); } } else nbr.set(own[j], (nbr.get(own[j]) || 0) + 1); } }
+        if (comp.length < 25) { let nb2 = -1, n2 = -1; for (const [k, v] of nbr) if (v > n2) { n2 = v; nb2 = k; } for (const i of comp) own[i] = nb2; }
+      } }
+    // Wasser gehört dem nächsten Reich am Ufer – so laufen keine Grenzen um Seen und Küsten herum
+    const nass = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) if (kost[i] === Infinity) nass[i] = 1;
+    { const qq = []; for (let i = 0; i < W * H; i++) if (!nass[i] && own[i] >= 0) qq.push(i);
+      for (let h = 0; h < qq.length; h++) { const i = qq[h], x = i % W, y = (i / W) | 0; for (const [dx, dy] of NB.slice(0, 4)) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const j = ny * W + nx; if (nass[j] && own[j] < 0) { own[j] = own[i]; qq.push(j); } } } }
+    // Abstand zur Grenze (für den Randschimmer)
     const dist = new Uint8Array(W * H).fill(255), q = [];
-    for (let i = 0; i < W * H; i++) { if (own[i] < 0) continue; const x = i % W, y = (i / W) | 0; if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const nx = x + dx, ny = y + dy; return nx < 0 || ny < 0 || nx >= W || ny >= H || own[ny * W + nx] !== own[i]; })) { dist[i] = 0; q.push(i); } }
-    for (let h = 0; h < q.length; h++) { const i = q[h], x = i % W, y = (i / W) | 0, d = dist[i]; if (d >= 8) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const j = ny * W + nx; if (own[j] === own[i] && dist[j] > d + 1) { dist[j] = d + 1; q.push(j); } } }
+    for (let i = 0; i < W * H; i++) { if (own[i] < 0) continue; const x = i % W, y = (i / W) | 0; if (NB.slice(0, 4).some(([dx, dy]) => { const nx = x + dx, ny = y + dy; return nx < 0 || ny < 0 || nx >= W || ny >= H || own[ny * W + nx] !== own[i]; })) { dist[i] = 0; q.push(i); } }
+    for (let h = 0; h < q.length; h++) { const i = q[h], x = i % W, y = (i / W) | 0, d = dist[i]; if (d >= 8) continue; for (const [dx, dy] of NB.slice(0, 4)) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const j = ny * W + nx; if (own[j] === own[i] && dist[j] > d + 1) { dist[j] = d + 1; q.push(j); } } }
     const img = new ImageData(W, H), rgb = keys.map((k) => { const c = R[k].farbe || '#999999'; return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }), sum = {};
     for (let i = 0; i < W * H; i++) {
-      const k = own[i]; if (k < 0) continue; const d = Math.min(8, dist[i]);
-      img.data.set([...rgb[k], Math.round(26 + Math.max(0, 6 - d) * 17)], i * 4);
+      const k = own[i]; if (k < 0 || nass[i]) continue; const d = Math.min(8, dist[i]);
+      img.data.set([...rgb[k], Math.round(30 + Math.max(0, 6 - d) * 14)], i * 4);
       const sm = (sum[keys[k]] ||= [0, 0, 0]); sm[0] += (i % W) * S; sm[1] += ((i / W) | 0) * S; sm[2]++;
     }
     this.reicheCv = document.createElement('canvas'); this.reicheCv.width = W; this.reicheCv.height = H; this.reicheCv.getContext('2d').putImageData(img, 0, 0);
     this.reicheS = S;
-    // Grenzlinien je Reich: Höhenlinie von (eigener Einfluss − stärkster fremder) knapp innerhalb des Gebiets
+    // Grenzlinien: Zugehörigkeit je Reich weichzeichnen, dann Höhenlinie bei 0,5 (Marching Squares)
+    const blur = (f) => { const g = new Float32Array(W * H); for (let pass = 0; pass < 2; pass++) { const src = pass ? g.slice() : f; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s2 = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; s2 += src[ny * W + nx]; n++; } g[y * W + x] = s2 / n; } } return g; };
     this.grenzen = [];
     for (let r = 0; r < K; r++) {
       if (!own.some((o) => o === r)) continue;
-      const f = new Float32Array(W * H);
-      for (let i = 0; i < W * H; i++) { if (maske[i]) { f[i] = -1; continue; } let o2 = T0; for (let s2 = 0; s2 < K; s2++) if (s2 !== r && val[i * K + s2] > o2) o2 = val[i * K + s2]; f[i] = val[i * K + r] - o2 - 0.012; }
+      const ind = new Float32Array(W * H); for (let i = 0; i < W * H; i++) ind[i] = own[i] === r ? 1 : 0;
+      const raw = blur(ind), f = new Float32Array(W * H); for (let i = 0; i < W * H; i++) f[i] = raw[i] - 0.56;
       const path = new Path2D(), lerpP = (a, b) => a / (a - b);
       for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
         const a = f[y * W + x], b = f[y * W + x + 1], c2 = f[(y + 1) * W + x + 1], d = f[(y + 1) * W + x];
         const code = (a > 0 ? 8 : 0) | (b > 0 ? 4 : 0) | (c2 > 0 ? 2 : 0) | (d > 0 ? 1 : 0); if (code === 0 || code === 15) continue;
+        if (nass[y * W + x] + nass[y * W + x + 1] + nass[(y + 1) * W + x] + nass[(y + 1) * W + x + 1] >= 3) continue;
         const X = x * S, Y = y * S;
         const pt = { t: [X + lerpP(a, b) * S, Y], r: [X + S, Y + lerpP(b, c2) * S], b: [X + lerpP(d, c2) * S, Y + S], l: [X, Y + lerpP(a, d) * S] };
         const seg = (p1, p2) => { path.moveTo(...pt[p1]); path.lineTo(...pt[p2]); };
@@ -746,8 +777,7 @@ export class Weltkarte {
       }
       this.grenzen.push({ farbe: R[keys[r]].farbe || '#999', path });
     }
-    // Beschriftung: am Sitz des Reichs, sonst in der Mitte des Gebiets
-    this.reichMitte = Object.entries(sum).filter(([, v]) => v[2] > 120).map(([k, v]) => { const sitz = this.daten.orte.find((o) => o.reich === k && ['grossstadt', 'stadt', 'burg'].includes(o.art)); return { k, x: v[0] / v[2], y: v[1] / v[2], n: v[2], sitz: !!sitz }; });
+    this.reichMitte = Object.entries(sum).filter(([, v]) => v[2] > 120).map(([k, v]) => ({ k, x: v[0] / v[2], y: v[1] / v[2], n: v[2] }));
   }
   zeichneReiche(c, s, X0, Y0, WW, HH) {
     c.imageSmoothingEnabled = true; c.drawImage(this.reicheCv, X0 - this.reicheS / 2 * s, Y0 - this.reicheS / 2 * s, this.reicheCv.width * this.reicheS * s, this.reicheCv.height * this.reicheS * s); c.imageSmoothingEnabled = false;
@@ -823,11 +853,11 @@ export class Weltkarte {
   }
   zeichneWege(c, s) {
     c.lineCap = 'round'; c.lineJoin = 'round';
-    const pfad = (w) => { c.beginPath(); w.pts.forEach(([x, y], i) => i ? c.lineTo(this.sx(x), this.sy(y)) : c.moveTo(this.sx(x), this.sy(y))); };
+    const pfad = (w) => { c.beginPath(); for (const t of w.teile || [w.pts]) t.forEach(([x, y], i) => i ? c.lineTo(this.sx(x), this.sy(y)) : c.moveTo(this.sx(x), this.sy(y))); };
     // zuerst Pfade, dann Landwege, oben die Reichsstraßen
     for (const typ of ['trampel', 'pfad', 'land', 'haupt', 'stein', 'faehre']) for (const w of this.wege) {
       if ((w.typ || 'land') !== typ) continue; pfad(w);
-      if (typ === 'trampel') { c.strokeStyle = 'rgba(90,65,35,.5)'; c.lineWidth = Math.max(0.7, 1.2 * s); c.setLineDash([1.5, Math.max(3, 5 * s)]); c.stroke(); continue; }
+      if (typ === 'trampel') { c.setLineDash([]); c.strokeStyle = 'rgba(105,80,50,.2)'; c.lineWidth = Math.max(0.6, 1.1 * s); c.stroke(); continue; }
       if (typ === 'faehre') {
         c.strokeStyle = 'rgba(240,248,252,.75)'; c.lineWidth = Math.max(3.4, 5 * s); c.setLineDash([]); c.stroke();
         c.strokeStyle = 'rgba(18,48,88,.95)'; c.lineWidth = Math.max(1.6, 2.4 * s); c.setLineDash([Math.max(5, 9 * s), Math.max(4, 6 * s)]); c.stroke(); c.setLineDash([]);
@@ -841,14 +871,14 @@ export class Weltkarte {
         if (s > 0.6) for (const [bx, by, a] of w.bruecken) { c.save(); c.translate(this.sx(bx), this.sy(by)); c.rotate(a); c.fillStyle = '#7a7468'; c.fillRect(-10 * s, -4.2 * s, 20 * s, 8.4 * s); c.fillStyle = '#c0b8a6'; c.fillRect(-10 * s, -2.8 * s, 20 * s, 5.6 * s); c.restore(); }
         continue;
       }
-      if (typ === 'pfad') { c.strokeStyle = 'rgba(80,55,30,.85)'; c.lineWidth = Math.max(0.8, 1.6 * s); c.setLineDash([Math.max(2, 4 * s), Math.max(2, 4 * s)]); c.stroke(); continue; }
+      if (typ === 'pfad') { c.setLineDash([]); c.strokeStyle = 'rgba(95,70,40,.32)'; c.lineWidth = Math.max(0.7, 1.4 * s); c.stroke(); continue; }
       if (typ === 'haupt') {
         c.setLineDash([]); c.strokeStyle = 'rgba(40,26,12,.8)'; c.lineWidth = Math.max(3.4, 7 * s); c.stroke();
         c.strokeStyle = 'rgba(176,140,92,1)'; c.lineWidth = Math.max(2, 4.2 * s); c.stroke();
         if (s > 0.5) { c.strokeStyle = 'rgba(150,125,90,.55)'; c.lineWidth = Math.max(0.6, 1 * s); c.setLineDash([6 * s, 7 * s]); c.stroke(); c.setLineDash([]); }
       } else {
-        c.strokeStyle = 'rgba(60,40,20,.55)'; c.lineWidth = Math.max(2, 4.2 * s); c.setLineDash([]); c.stroke();
-        c.strokeStyle = 'rgba(196,160,108,.95)'; c.lineWidth = Math.max(1.1, 2.4 * s); c.stroke();
+        c.strokeStyle = 'rgba(60,42,22,.5)'; c.lineWidth = Math.max(2, 3.6 * s); c.setLineDash([]); c.stroke();
+        c.strokeStyle = 'rgba(178,144,98,.95)'; c.lineWidth = Math.max(1.1, 2 * s); c.stroke();
       }
       if (s > 0.6) for (const [bx, by, a] of w.bruecken) { const g = typ === 'haupt' ? 1.4 : 1; c.save(); c.translate(this.sx(bx), this.sy(by)); c.rotate(a); c.fillStyle = typ === 'haupt' ? '#8a8478' : '#7a5a36'; c.fillRect(-7 * s * g, -3 * s * g, 14 * s * g, 6 * s * g); c.fillStyle = typ === 'haupt' ? '#b8b0a0' : '#a07a4a'; c.fillRect(-7 * s * g, -2 * s * g, 14 * s * g, 4 * s * g); c.restore(); }
     }
