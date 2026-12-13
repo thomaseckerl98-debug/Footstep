@@ -13,7 +13,7 @@ import { drawIcon } from './game/icons.js?v=6';
 import { SW, SH } from './game/chars.js?v=7';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=6';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=27';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=26';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=27';
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
 import { playBattle } from './game/horde.js?v=16';
@@ -1011,8 +1011,7 @@ async function karteKontext(o, x, y) {
       const typ = (o.spezial || [])[0];
       if (reichGruender === null) reichGruender = (await db.rpc('mein_gegruendetes_reich')).data || '';
       const einl = reichGruender && o.reich !== reichGruender ? [{ text: '👑 In dein Reich einladen', sub: 'Questort · +15 Macht, kleine Vorteile', onclick: () => { weltkarte?.schliessen?.(); reichEinladungOeffnen(o.id); } }] : [];
-      if (istQuestOrt(o)) return [{ html: `<span class="muted">${esc(SONDER_NAME[typ] || 'Ort')}</span>` }, { text: 'Hierhin führt dich eine Geschichte.' }, ...einl];
-      const z = await reiseZiele(), ziel = (z?.ziele || []).find((q) => q.id === o.id), out = [{ html: `<span class="muted">${esc(SONDER_NAME[typ] || 'Ort')} · einmal pro Woche etwas Besonderes</span>` }];
+      const z = await reiseZiele(), ziel = (z?.ziele || []).find((q) => q.id === o.id), out = [{ html: `<span class="muted">${esc(SONDER_NAME[typ] || 'Ort')}${istQuestOrt(o) ? ' · hierhin führt eine Geschichte' : ' · einmal pro Woche etwas Besonderes'}</span>` }];
       if (ziel?.hier) out.push({ text: 'Ort ansehen', onclick: () => { weltkarte?.schliessen?.(); openOrt(); } });
       else if (ziel) out.push({ text: ziel.aktuelles_ziel ? 'Hier gehst du gerade hin' : z.zustand === 'weg' ? 'Stattdessen hierhin' : 'Hinreisen', sub: 'ca. ' + dauerText(ziel.minuten), disabled: ziel.aktuelles_ziel || !['daheim', 'ort', 'weg'].includes(z.zustand), onclick: () => reisen(ziel, z) });
       out.push({ text: 'Alles über den Ort', onclick: () => weltkarte?.karte?.(o) });

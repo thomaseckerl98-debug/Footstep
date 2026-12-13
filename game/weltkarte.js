@@ -1129,10 +1129,10 @@ export class Weltkarte {
     if (o.art === 'sonder') {
       const typ = (o.spezial || [])[0], aktion = SONDER_AKTION.has(typ);
       box.innerHTML = `<button class="px-btn icon wk-x" title="Schließen">✕</button><span class="wk-art">${ESC(SONDER_NAME[typ] || 'Ort')}</span><h3>${ESC(o.name)}</h3>
-        ${aktion ? `<p>${ESC(o.text || '')}</p><p class="small muted">${ESC(o.existenz || '')} Einmal pro Woche kann man hier etwas Besonderes tun – vor Ort im Ortsfenster.</p>` : '<p class="small muted">Hierhin führt dich eine Geschichte.</p>'}
+        ${aktion ? `<p>${ESC(o.text || '')}</p><p class="small muted">${ESC(o.existenz || '')} Einmal pro Woche kann man hier etwas Besonderes tun – vor Ort im Ortsfenster.</p>` : `${o.text ? `<p>${ESC(o.text)}</p>` : ''}<p class="small muted">Hierhin führt dich eine Geschichte – du kannst aber auch selbst hinreisen, etwa um den Ort für dein Reich zu gewinnen.</p>`}
         <div class="wk-aktionen"></div>`;
       box.hidden = false; box.querySelector('.wk-x').onclick = () => { box.hidden = true; this.sel = null; };
-      if (aktion && this.aktion) { try { this.aktion(o, box); } catch (e) { console.warn('Karte:', e); } }
+      if (this.aktion) { try { this.aktion(o, box); } catch (e) { console.warn('Karte:', e); } }
       return;
     }
     const bez = this.daten.beziehungen.filter((b) => b.a === o.id || b.b === o.id).map((b) => {
