@@ -799,12 +799,16 @@ export class Weltkarte {
     }
     this.reichMitte = Object.entries(sum).filter(([, v]) => v[2] > 120).map(([k, v]) => ({ k, x: v[0] / v[2], y: v[1] / v[2], n: v[2] }));
   }
+  // Weit weg: Länder eingefärbt (mit Namen); je näher man heranzoomt, desto mehr verblasst die Fläche –
+  // übrig bleibt eine feine, ruhige Grenzlinie in der Farbe des Reichs
   zeichneReiche(c, s, X0, Y0, WW, HH) {
-    c.imageSmoothingEnabled = true; c.drawImage(this.reicheCv, X0 - this.reicheS / 2 * s, Y0 - this.reicheS / 2 * s, this.reicheCv.width * this.reicheS * s, this.reicheCv.height * this.reicheS * s); c.imageSmoothingEnabled = false;
-    c.save(); c.translate(X0, Y0); c.scale(s, s); c.lineCap = 'round'; c.lineJoin = 'round';
-    for (const g of this.grenzen) { c.strokeStyle = 'rgba(30,20,12,.55)'; c.lineWidth = Math.max(2.6, 3.6 * s) / s; c.setLineDash([]); c.stroke(g.path); }
-    for (const g of this.grenzen) { c.strokeStyle = g.farbe; c.lineWidth = Math.max(1.4, 2 * s) / s; c.setLineDash([9 / s, 5 / s]); c.stroke(g.path); }
-    c.setLineDash([]); c.restore();
+    const nah = Math.max(0, Math.min(1, (s - 0.42) / 0.45));   // 0 = weit weg, 1 = nah
+    const flaeche = 1 - 0.88 * nah;
+    if (flaeche > 0.02) { c.save(); c.globalAlpha = flaeche; c.imageSmoothingEnabled = true; c.drawImage(this.reicheCv, X0 - this.reicheS / 2 * s, Y0 - this.reicheS / 2 * s, this.reicheCv.width * this.reicheS * s, this.reicheCv.height * this.reicheS * s); c.restore(); c.imageSmoothingEnabled = false; }
+    c.save(); c.translate(X0, Y0); c.scale(s, s); c.lineCap = 'round'; c.lineJoin = 'round'; c.setLineDash([]);
+    for (const g of this.grenzen) { c.strokeStyle = 'rgba(30,20,12,.28)'; c.lineWidth = 3 / s; c.stroke(g.path); }
+    c.globalAlpha = 0.85; for (const g of this.grenzen) { c.strokeStyle = g.farbe; c.lineWidth = 1.6 / s; c.stroke(g.path); }
+    c.restore();
   }
   async berechneWege() {
     const w = await wegeBerechnen(this.daten); if (!w) return;
@@ -1216,7 +1220,7 @@ export class Weltkarte {
       const col = b.art === 'meer' || b.art === 'see' || b.art === 'fluss' ? '#1e3e58' : b.art === 'berg' ? '#3a3026' : b.art === 'wald' ? '#1e3a1c' : '#4a3420';
       this.sperrtext(c, b.t, this.sx(b.x), this.sy(b.y), gr, (b.sp || 1) * Math.min(1.4, Math.max(0.4, s * 2)), col, b.rot || 0, b.art !== 'land' && b.art !== 'berg', b.art === 'meer' ? 'rgba(170,205,215,.55)' : 'rgba(244,236,216,.7)');
     }
-    if (this.zeige.reiche && this.reichMitte && s < 0.75) for (const m of this.reichMitte) { const R = this.daten.reiche[m.k]; this.sperrtext(c, R.kurz.toUpperCase(), this.sx(m.x), this.sy(m.y) - 40 * s, Math.max(16, 44 * s), 10 * s + 3, R.farbe, 0, false, 'rgba(30,20,10,.55)'); }
+    if (this.zeige.reiche && this.reichMitte && s < 0.62) for (const m of this.reichMitte) { const R = this.daten.reiche[m.k]; this.sperrtext(c, R.kurz.toUpperCase(), this.sx(m.x), this.sy(m.y) - 40 * s, Math.max(16, 44 * s), 10 * s + 3, R.farbe, 0, false, 'rgba(30,20,10,.55)'); }
     // Orte mit Vorrang: große zuerst
     const rang = { grossstadt: 0, stadt: 1, burg: 2, kloster: 3, dorf: 4, sonder: 5 }, placed = [];
     for (const o of this.daten.orte.slice().sort((a, b) => (o2(a) - o2(b)))) {
