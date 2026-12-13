@@ -1134,6 +1134,7 @@ async function karteKontext(o, x, y) {
       else out.push({ text: '⇄ Handelsabkommen anbieten', sub: d ? dauerText(d.minuten) : '', onclick: () => { handelCache = null; handelAnbieten(o); } });
     }
     if (reichGruender === null) reichGruender = (await db.rpc('mein_gegruendetes_reich')).data || '';
+    if (reichGruender && o.reich && o.reich !== 'frei' && o.reich !== reichGruender && o.id !== z?.heim) out.push({ text: '⚔ Krieg erklären', sub: 'dem Reich dieses Orts', onclick: () => { weltkarte?.schliessen?.(); kriegErklaerenOeffnen(o.reich); } });
     if (reichGruender && o.id !== z?.heim && ['dorf', 'kloster'].includes(o.art) && o.reich !== reichGruender) out.push({ text: '👑 In dein Reich einladen', sub: 'abwägen lassen, überzeugen', onclick: () => { weltkarte?.schliessen?.(); reichEinladungOeffnen(o.id); } });
     const li = o.id !== z?.heim ? (await db.rpc('lehen_info', { p_ort: o.id })).data : null;
     if (li?.moeglich) {
@@ -2930,7 +2931,8 @@ function renderHerrschaft(body) {
 function renderReiche(body) {
   body.append(p('Wer im selben Reich lebt, ist sich näher: Streit verfliegt schneller, Freundschaft wächst leichter, und bei Angriffen schicken Orte des Reichs eher Bewaffnete. Ein ganzes Reich fällt, wenn sein Sitz und mehr als die Hälfte seiner Orte erobert sind – dann könnt ihr es ins eigene Reich eingliedern, oder wer selbst die Mehrheit hält, ruft ein eigenes Reich aus. Wird ein Reich zu mächtig, verbünden sich die anderen gegen es, und in großen Reichen spalten sich ferne Orte ab.', 'muted small'));
   const box = document.createElement('div'); body.append(box); box.append(p('…', 'muted small'));
-  Promise.all([db.rpc('reiche_status'), db.rpc('herrscher_info')]).then(([{ data: d, error }, { data: hi }]) => {
+  Promise.all([db.rpc('reiche_status'), db.rpc('herrscher_info'), reichGruender === null ? db.rpc('mein_gegruendetes_reich') : Promise.resolve({ data: reichGruender })]).then(([{ data: d, error }, { data: hi }, { data: rg }]) => {
+    reichGruender = rg || '';
     box.innerHTML = ''; if (error || !d) { box.append(p(esc(error?.message || 'Konnte die Reiche nicht laden.'), 'muted small')); return; }
     const hmap = Object.fromEntries((hi || []).map((h) => [h.reich, h]));
     const max = Math.max(1, ...d.reiche.map((r) => r.macht));
@@ -2962,6 +2964,7 @@ function renderReiche(body) {
           ek.append(ul);
         });
       }
+      if (!r.mein && r.id !== 'frei' && reichGruender) { const kb = btn('⚔ Krieg erklären', false, () => kriegErklaerenOeffnen(r.id)); kb.title = 'Kriegsgrund, Verbündete und Kriegsziel ansehen'; zeile.append(row(kb)); }
       if (!r.mein) {
         const k = r.wir || r.ich, kz = (x) => `${x.gehalten} von ${x.gesamt} Orten${x.sitz ? ', Sitz gehalten' : ', Sitz nicht gehalten'}`;
         if (r.wir) zeile.append(p(`Dein Reich hält: ${kz(r.wir)}${r.ich && r.ich.gehalten !== r.wir.gehalten ? ` · du selbst: ${r.ich.gehalten}` : ''}`, 'small'));
@@ -2977,6 +2980,48 @@ function renderReiche(body) {
 }
 let handelCache = null; // kurz gemerkter Handelsstand fürs Kontextmenü
 let reichGruender = null; // Reich, das der Spieler selbst gegründet hat ('' = keins)
+// Krieg erklären: Kriegsgrund wählen, sehen, wer mitzieht, Kriegsziel festlegen
+async function kriegErklaerenOeffnen(reichId) {
+  const { box, close } = amtOverlay(); box.classList.add('krieg-erkl');
+  box.append(p('…', 'small muted'));
+  const { data: i, error } = await db.rpc('krieg_erklaeren_info', { p_reich: reichId });
+  box.innerHTML = '';
+  if (error || !i) { box.append(p(esc(error?.message || 'Konnte nicht laden.'), 'small')); box.append(row(btn('Schließen', false, close))); return; }
+  box.insertAdjacentHTML('beforeend', `<span class="amt-label">${esc(i.mein_name || 'Dein Reich')}</span><h2>⚔ Krieg gegen ${esc(i.reich_name)}</h2>`);
+  if (!i.ok) { box.append(p(esc(i.sperre || 'Das geht gerade nicht.'), 'small')); box.append(row(btn('Schließen', false, close))); return; }
+  let grund = i.gruende[0]?.id, ziel = 'erobern', zielOrt = i.ziele_orte[0]?.id || null;
+  if (!i.ziele_orte.length) ziel = 'tribut';
+  const wahl = (titel, opts, akt, set) => {
+    box.append(h3(titel)); const ul = document.createElement('div'); ul.className = 'krieg-wahl'; box.append(ul);
+    const male = () => { ul.innerHTML = ''; for (const o of opts) { const b = document.createElement('button'); b.type = 'button'; b.className = 'krieg-opt' + (o.id === akt() ? ' an' : ''); b.disabled = !!o.aus; b.innerHTML = `<b>${esc(o.name)}</b>${o.text ? `<span class="small">${esc(o.text)}</span>` : ''}`; b.onclick = () => { set(o.id); male(); }; ul.append(b); } };
+    male();
+  };
+  wahl('Kriegsgrund', i.gruende.map((g) => ({ id: g.id, name: { treue: 'Bündnistreue', feind: 'Offene Feindschaft', ueberfall: 'Rache für einen Überfall', rivalitaet: 'Alte Feindschaft' }[g.id] || g.id, text: g.text.replace(/^Bündnistreue: /, '') })), () => grund, (v) => { grund = v; });
+  box.append(h3('Wer zieht mit?'));
+  const seite = (titel, l) => `<div class="krieg-seite"><b>${esc(titel)}</b><ul>${l.length ? l.map((m) => `<li class="${m.kommt ? 'ja' : 'nein'}">${m.kommt ? '⚔' : '–'} ${esc(m.name)} <span class="small muted">${esc(m.warum)}</span></li>`).join('') : '<li class="nein small muted">niemand</li>'}</ul></div>`;
+  box.insertAdjacentHTML('beforeend', `<div class="krieg-seiten">${seite('Deine Seite: ' + i.mein_name, i.mit)}${seite('Gegenseite: ' + i.reich_name, i.gegner_mit)}</div>
+    <p class="small">Macht ungefähr: <b>${i.macht.wir}</b> gegen <b>${i.macht.sie}</b>. Gekämpft wird in Schlachten um einzelne Orte – wer drei gewinnt, gewinnt den Krieg (spätestens nach 14 Tagen oder fünf Schlachten). Deine eigenen Kämpfe zählen mit.</p>`);
+  const zielBox = document.createElement('div');
+  wahl('Kriegsziel', [
+    { id: 'erobern', name: 'Einen Ort erobern', text: 'Siegt deine Seite, wird der gewählte Ort dein Lehen.', aus: !i.ziele_orte.length },
+    { id: 'tribut', name: 'Tribut erzwingen', text: 'Siegt deine Seite, zahlt der Gegner 120 Holz, 80 Stein, 25 Waren und 150 Nahrung an dein Dorf.' },
+    { id: 'ehre', name: 'Ehre und Rache', text: 'Siegt deine Seite: +20 Ansehen und viel Ruhm.' }], () => ziel, (v) => { ziel = v; zielMalen(); });
+  box.append(zielBox);
+  const zielMalen = () => {
+    zielBox.innerHTML = ''; if (ziel !== 'erobern') return;
+    const sel = document.createElement('select'); sel.className = 'krieg-ort';
+    for (const o of i.ziele_orte) { const op = document.createElement('option'); op.value = o.id; op.textContent = `${o.name} (${o.art === 'burg' ? 'Burg' : o.art === 'kloster' ? 'Kloster' : 'Dorf'}, ${o.min} Min.)`; if (o.id === zielOrt) op.selected = true; sel.append(op); }
+    sel.onchange = () => { zielOrt = sel.value; }; zielBox.append(p('Welchen Ort?', 'small'), sel);
+  };
+  zielMalen();
+  box.append(p('Verlierst du, kostet es Ansehen und dein Dorf zahlt Tribut. Ein Krieg lässt sich nicht zurücknehmen.', 'small muted'));
+  box.append(row(btn('Krieg erklären', true, async () => {
+    if (!await bestaetige({ titel: `Krieg gegen ${i.reich_name}?`, text: 'Die Kriegserklärung ist endgültig. Alle im Moosland werden davon hören.', ja: 'Ja, Krieg' })) return;
+    const { data: r, error: e2 } = await db.rpc('krieg_erklaeren', { p_reich: reichId, p_grund: grund, p_ziel: ziel, p_ziel_ort: ziel === 'erobern' ? zielOrt : null });
+    if (e2) { toast(esc(e2.message), 8000); return; }
+    close(); toast(esc(r.text), 12000); if (active === 'diplomatie') renderPanel('diplomatie');
+  }), btn('Abbrechen', false, close)));
+}
 // Ort ins eigene Reich einladen: Abwägung zeigen, überzeugen, Einladung aussprechen
 async function reichEinladungOeffnen(ortId) {
   const { box, close } = amtOverlay(); box.classList.add('reich-einl');

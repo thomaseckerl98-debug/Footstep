@@ -1380,3 +1380,12 @@ details.kat > summary { user-select: none; }
   .bil { font-size: .76rem; } .bil th, .bil td { padding: 3px 2px; }
 }
 .lehen-bed li.warn { opacity: 1; color: #e6c070; } .amt-rolle .lehen-bed li.warn { color: #8a5a10; }
+/* Krieg erklären */
+.krieg-wahl { display: grid; gap: 5px; margin: 4px 0 6px; }
+.krieg-opt { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border: 1px solid #8a6a3a; background: rgba(255, 248, 230, .5); border-radius: 3px; cursor: pointer; color: inherit; font: inherit; }
+.krieg-opt.an { background: #f3dfb0; border-color: #6a3a1a; box-shadow: inset 3px 0 0 #8a2a1a; }
+.krieg-opt:disabled { opacity: .45; cursor: default; }
+.krieg-seiten { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.krieg-seite ul { list-style: none; margin: 3px 0; padding: 0; } .krieg-seite li { margin: 2px 0; } .krieg-seite li.ja { font-weight: 600; } .krieg-seite li .small { font-weight: normal; display: block; }
+.krieg-ort { margin: 2px 0 6px; padding: 4px; font: inherit; }
+@media (max-width: 520px) { .krieg-seiten { grid-template-columns: 1fr; } }
