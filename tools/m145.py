@@ -124,7 +124,7 @@ revoke execute on function public.wege_tick() from public, anon, authenticated;
 
 -- ── Grundnetz einmalig anlegen ──
 do $g$
-declare gr text[]; drin text[]; best record; o record; p record; si record; dd float8; n int;
+declare gr text[]; drin text[]; best record; o record; si record;
 begin
   if exists (select 1 from welt_wege) then return; end if;
   -- Reichsstraßen: minimaler Spannbaum der Städte und Burgen
