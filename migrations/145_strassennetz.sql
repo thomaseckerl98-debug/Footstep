@@ -142,7 +142,7 @@ begin
     if si.id is not null then insert into welt_wege (a, b, typ, laenge) values (least(o.id, si.id), greatest(o.id, si.id), 'pfad', si.d) on conflict do nothing; end if;
   end loop;
   -- Pflaster rund um Städte
-  update welt_wege set typ = 'stein' where typ in ('haupt', 'land') and weg_guete(a, b) >= 0.85;
+  update welt_wege set typ = 'stein' where typ in ('haupt', 'land') and weg_guete(a, b) >= 0.95;
   -- Fähren über Meer, Fluss und See
   insert into welt_wege (a, b, typ, herkunft, laenge)
     select least(p.a, p.b), greatest(p.a, p.b), 'faehre', 'faehre', sqrt(power(x1.x - x2.x, 2) + power(x1.y - x2.y, 2))
