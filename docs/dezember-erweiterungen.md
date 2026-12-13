@@ -1,0 +1,46 @@
+# Mossheart – Erweiterungen 09.–13.12.2026 (Migrationen 110–142)
+
+Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
+
+## Kampf und Krieg
+- **Kampfdauer** (110): Story-Kämpfe 10/15/20 Min. je nach Schwierigkeit; Auto-Level-Haken wählt die seltenste Karte.
+- **Ruhm** (111): aus allen ruhmreichen Taten (Brett 1/2/4, Haupt 2/4/6, Chronik 5/8/12, Kartenkämpfe, Siedlung, geheime Gildenaufträge); Nachzahlung erfolgt.
+- **Belagerung** (112–114): Heer marschiert sichtbar die halbe Vorbereitung, dann Belagerung; Heimreise und Vorbereitungsaufgaben blockieren nicht mehr; Haken „rechtzeitig automatisch zur Schlacht reisen“; eigene Seite immer links.
+- **Orden und Titel** (116): Orden für höchste Kombo (Bronze 100 … Sternenkette 10 000); Titel Anführer, Lebensretter, Schlachtensieger, Lehnsherr, Stadtgründer, Chronist, Abenteurer, Ruhmreich. Schlacht entschieden spätestens 12 Std. nach dem ersten Kampf; wer nicht kämpft, zählt nicht.
+- **Kriegsbericht** (121) am Kriegsende ins Weltgeschehen.
+- **Seiten bei Verbündeten** (125): Greift ein fremdes, verbündetes Reich an, kämpft es für die Gegenseite des angegriffenen Orts.
+- **Krieg auf der Karte** (127): Stand, Zahl der Schlachten, spätestes Ende.
+- **Militärgebäude** (128), Punkte auf die Siegchance, je Seite gedeckelt (Angriff 10, Verteidigung einer Belagerung 14), es zählt das stärkste Dorf der Seite:
+  Kaserne +3–5, Rüstkammer +2–4, Schießplatz +2–4 (auf Mauern mehr), Turnierplatz +2–3; nur Verteidigung: Torhaus +3–4 (gegen Rammbock +1), Steinturm +2–3, Wassergraben +3–4.
+- **Belagerungswerkstatt** (126): 180 Holz, 40 Stein, 10 Waren, braucht Zimmerei; Beruf Zeugmeister. Rammbock beim Angriff für 60 Holz: Kampf erst nach 18 statt 12 Std., Verteidiger −5 und −2 je Mauerstufe, mit Zeugmeister weitere −3.
+- **Waffenhilfe aus dem Reich** (139/140): Belagertes Spielerdorf in einem Reich bekommt +2 je Reichsort im Umkreis, höchstens +8.
+- **Vorkriegsstimmung** (Client): Wird das eigene Dorf belagert, trüber Himmel, Feuerkörbe, Krähen, Schützen auf der Mauer, Bewohner rüsten sich.
+
+## Reisen
+- **Umplanen unterwegs** (124): neues Ziel ab der aktuellen Position.
+- **Pferdestall** (126): alles aus dem Dorf reist doppelt so schnell (Pferdeknecht 2,5×): Wege, Quest-Reisen, Heimwege, Anwerbung, Gildenaufträge (nur Hin- und Rückweg), Karren, Handelszüge, Hilfstruppen, Belagerungsmarsch. Reiter in Feldschlachten +4 je Dorf mit Stall (+6 mit Pferdeknecht), höchstens +12; bei Belagerungen nichts. Auf der Karte reitet die Figur.
+- **Alle Orte bereisbar** (138), auch Questorte; Ortsbild je Landschaft (`ort_bild`).
+- **Rastrecht** (139): zwischen zwei Orten des eigenen Reichs −20 % Reisezeit.
+
+## Reiche, Einladungen, Lehen
+- **Eigenes Reich** (117/118/120): Orte einladen (Dörfer, Kloster, Questorte, Spielerdörfer über ihren Dorfmeister); Abwägung ab 25 Punkten; Bund der welligen Geselligen ist mit Moosherz befreundet; Kurzname auf der Karte.
+- **Überzeugungsarbeit** (132–134): Geschenke in jedem Rohstoff (einmal am Tag, +4/+5, gebraucht +3), Missionen mit Rückkehrzeit: Bauhilfe, Handwerker, Heiler, Wache, Fest, Streit schlichten (vor Ort). Gespräch vor Ort +4, Aufträge im Ort +8; Überzeugung zählt höchstens 40.
+- **Treue** (135): zu einem befreundeten Reich nur −15 (sonst −35).
+- **Lehen** (136/137): auch verlassene Spielerdörfer (kein Spieler, kein Dorfmeister); „Neutral“ zählt als „nicht feind“; Bedingungen nennen Zahlen.
+- **Reichsvorteile** (139): tägliche Abgaben der KI-Reichsorte ohne Lehnsherrn an den Gründer (Stein 4, Holz 5, Waren 2 oder Nahrung 6 je nach Spezialität, nach Wohlstand); Handel im Reich eher angenommen, bis 6 Std. Weg, keine Wartezeit nach Ablehnung; Beziehungen zu Reichsorten erholen sich täglich bis „Freundlich“; Gäste aus dem Reich +10.
+
+## Lebendige Welt
+- **KI-Dörfer** (131): Wesen (fleißig, stolz, bedächtig, träge, zerstritten), Vorhaben mit Baugerüst auf der Karte, Weiler bleiben klein, Armut, Alltag, Schutzsuche und Überlaufen (höchstens einmal in 5 Tagen). Details in `mossheart-welt-im-wandel.md`.
+- **Balance-Messung** (142): `balance_messen(anlass)` speichert Zählerstände in `balance_messung`; Grundlinie 13.12.2026, Nachprüfung geplant 20.12.2026.
+
+## Dorf und Oberfläche
+- **Baustellen-Hilfe** (119): „Auf der Baustelle mitarbeiten“ (Üben) zählt je Stunde wie 3 Std. Dorfarbeit; „Mit anpacken“ führt seit 13.12. dorthin.
+- **Gilde** (119): bis 5 Leute je Auftrag; Gildenbrett zeigt Dauer mit Pferde-Tempo (141).
+- **Gäste** (122): Aushang für gesuchte Berufe (10 Waren, 3 Tage), Chance mit Gründen.
+- **Dorfzustand** (129): Essen nach Ertrag minus Verbrauch, Werkzeug nach Lagergröße; „Vorräte“ heißt „Nahrung“.
+- **Lagerleiste**: in allen Dorf-Reitern gleich, mit Symbolen 🌲 Holz, 🪨 Stein, 🛠️ Waren, 🌾 Nahrung.
+- **Berufe-Tooltips**, Profession bei Gästen, Handelsabkommen nicht doppelt anbieten.
+
+## Überwachung
+- **KI** (141): `ki_protokoll` (Limit, Gesprächsfehler, gescheiterte eigene Geschichten), `ki_status()`, Hinweis an Tommi bei Sperre oder 3+ Fehlern in 24 Std. (höchstens alle 12 Std.).
+- **Abläufe**: Fehler in `tick_fehler`.
