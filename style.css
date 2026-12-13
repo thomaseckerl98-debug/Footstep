@@ -1158,7 +1158,7 @@ b.neg { color: #ff8a6a; }
 .ampel-grid li { border-bottom: 1px dashed rgba(255,255,255,.08); }
 .ampel-grid .dot { width: 10px; height: 10px; flex: none; margin-top: 4px; border-radius: 50%; background: #7ac05a; box-shadow: 0 0 6px currentColor; color: #7ac05a; }
 .ampel-grid .a-gelb .dot { background: #e0b040; color: #e0b040; } .ampel-grid .a-rot .dot { background: #e05a3a; color: #e05a3a; }
-@media (max-width: 520px) { .ue-kacheln, .ampel-grid { grid-template-columns: 1fr; } .ue-lager { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .ue-kacheln, .ampel-grid { grid-template-columns: 1fr; } }
 /* Handy: Hinweisbänder nicht über dem offenen Fenster – sie wandern als schmale Leiste über das Dock */
 @media (max-width: 700px) {
   body:has(#panel:not([hidden])) #besch-banner { top: auto; bottom: calc(var(--dock-h, 150px) + 8px); padding: 4px 10px; font-size: .8rem; }
@@ -1340,3 +1340,42 @@ b.neg { color: #ff8a6a; }
 .einl-mission .px-btn { min-width: 52px; padding: 3px 8px; }
 .lehen-fehlt { color: #8a2e1e; margin-top: 4px; }
 .besch-fokus { outline: 3px solid #c9a24a; box-shadow: 0 0 0 6px rgba(201,162,74,.25); }
+
+/* Auf- und zuklappbare Abschnitte (Zustand je Spieler gemerkt) */
+details.klapp { margin: 2px 0; border-top: 1px solid rgba(200, 160, 96, .16); }
+details.klapp > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; user-select: none; }
+details.klapp > summary::-webkit-details-marker { display: none; }
+details.klapp > summary::before { content: '▸'; display: inline-block; width: 10px; color: var(--gold); font-size: .8rem; transition: transform .15s; flex: none; }
+details.klapp[open] > summary::before { transform: rotate(90deg); }
+details.klapp > summary h3 { margin: 7px 0; }
+details.klapp > summary:hover h3 { color: var(--gold); }
+details.klapp:not([open]) > summary h3 { color: #d8c9a8; }
+.klapp-inhalt { padding-bottom: 4px; }
+details.kat > summary { user-select: none; }
+/* Dorf-Übersicht: Kennzahlen und Rohstoff-Bilanz */
+.ue-kennzahlen { display: flex; flex-wrap: wrap; gap: 4px 5px; margin: 4px 0 2px; font-size: .76rem; }
+.ue-kennzahlen span { background: rgba(0, 0, 0, .25); border: 1px solid #4a3522; border-radius: 3px; padding: 2px 6px; color: var(--text); }
+.bil { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.bil th, .bil td { padding: 3px 4px; text-align: right; white-space: nowrap; }
+.bil thead th { font-weight: normal; color: var(--muted); font-size: .8rem; }
+.bil thead th small { display: block; font-size: .66rem; }
+.bil tbody th { text-align: left; font-weight: normal; color: var(--text); white-space: normal; }
+.bil tbody tr { border-top: 1px solid rgba(255, 255, 255, .07); }
+.bil tr.aussen th { color: #e0c88f; }
+.bil tr.leer { opacity: .5; }
+.bil tr.summe { border-top: 2px solid #8a6a3a; } .bil tr.summe th, .bil tr.summe td { font-weight: bold; }
+.bil .ok { color: #a8dc8a; } .bil .bad { color: #f0957a; } .bil-0 { color: var(--muted); font-style: normal; }
+.bil-box p { margin: 3px 0; }
+.ue-lehen { margin: 4px 0; padding-left: 16px; } .ue-lehen li { margin: 2px 0; } .ue-lehen .bad { color: #f0957a; }
+.ue-kachel { padding: 6px 7px; } .ue-kachel canvas { width: 26px; height: 26px; }
+.ue-kachel span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ue-kachel b { font-size: .84rem; }
+.ue-kachel b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.ue-res .pro-tag { display: none; }
+@media (max-width: 520px) {
+  .ue-lager { grid-template-columns: repeat(4, 1fr); gap: 3px; }
+  .ue-res { padding: 3px 4px; } .ue-res > span { font-size: .66rem; } .ue-res b { font-size: .85rem; } .ue-res b small { font-size: .6rem; }
+  .ue-res .am-tag { display: none; } .ue-res .pro-tag { display: inline; } .ue-res em { font-size: .64rem; }
+  .bil { font-size: .76rem; } .bil th, .bil td { padding: 3px 2px; }
+}
