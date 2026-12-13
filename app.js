@@ -2649,6 +2649,8 @@ function lehenStartDialog(o, li) {
     if (error) { msg.textContent = error.message; return; }
     close(); weltkarte?.schliessen?.(); toast(esc(data.text), 9000); lehenOeffnen();
   }); los.disabled = !li.ok;
+  const fehlt = (li.bedingungen || []).filter((b) => !b.ok).map((b) => b.text);
+  if (fehlt.length) { los.title = 'Noch nicht möglich:\n• ' + fehlt.join('\n• '); box.append(p(`Noch nicht möglich: ${fehlt.join(' · ')}`, 'small lehen-fehlt')); }
   box.append(msg, row(los, btn('Später', false, close)));
 }
 function renderLehen(box) {

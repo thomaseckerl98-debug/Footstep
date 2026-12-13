@@ -1338,3 +1338,4 @@ b.neg { color: #ff8a6a; }
 .einl-mission > div { display: flex; flex-direction: column; } .einl-mission .small { font-size: .72rem; }
 .einl-mission.laeuft { background: rgba(122,170,90,.18); }
 .einl-mission .px-btn { min-width: 52px; padding: 3px 8px; }
+.lehen-fehlt { color: #8a2e1e; margin-top: 4px; }
