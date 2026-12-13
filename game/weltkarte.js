@@ -719,6 +719,7 @@ export class Weltkarte {
     const pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let m = k; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return t; };
     for (const o of this.daten.orte) {
       const w = GEW[o.art] || 0.8, r = o.reich && idx.has(o.reich) ? idx.get(o.reich) : -2;   // −2 = frei
+      if (r === -2 && o.art === 'sonder') continue;   // freie Questorte sind kein eigenes Land
       const i = Math.round(o.y / S) * W + Math.round(o.x / S), start = -(26 + w * 24);   // Reichweite in Zellen (flaches Land)
       if (i < 0 || i >= W * H || start >= best[i]) continue; best[i] = start; own[i] = r; push(start, i);
     }
@@ -732,17 +733,36 @@ export class Weltkarte {
       }
     }
     for (let i = 0; i < W * H; i++) if (own[i] < 0) own[i] = -1;
-    // Kleine Splitter entfernen (Inseln unter 25 Zellen gehen an die Umgebung)
-    { const seen = new Uint8Array(W * H);
-      for (let s0 = 0; s0 < W * H; s0++) {
-        if (seen[s0] || own[s0] < 0) continue; const r = own[s0], comp = [s0]; seen[s0] = 1; const nbr = new Map();
-        for (let h = 0; h < comp.length; h++) { const i = comp[h], x = i % W, y = (i / W) | 0; for (const [dx, dy] of NB.slice(0, 4)) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const j = ny * W + nx; if (own[j] === r) { if (!seen[j]) { seen[j] = 1; comp.push(j); } } else nbr.set(own[j], (nbr.get(own[j]) || 0) + 1); } }
-        if (comp.length < 25) { let nb2 = -1, n2 = -1; for (const [k, v] of nbr) if (v > n2) { n2 = v; nb2 = k; } for (const i of comp) own[i] = nb2; }
-      } }
-    // Wasser gehört dem nächsten Reich am Ufer – so laufen keine Grenzen um Seen und Küsten herum
     const nass = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) if (kost[i] === Infinity) nass[i] = 1;
-    { const qq = []; for (let i = 0; i < W * H; i++) if (!nass[i] && own[i] >= 0) qq.push(i);
-      for (let h = 0; h < qq.length; h++) { const i = qq[h], x = i % W, y = (i / W) | 0; for (const [dx, dy] of NB.slice(0, 4)) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const j = ny * W + nx; if (nass[j] && own[j] < 0) { own[j] = own[i]; qq.push(j); } } } }
+    const freiSitz = new Set(); for (const o of this.daten.orte) if (!(o.reich && idx.has(o.reich)) && o.art !== 'sonder') freiSitz.add(Math.round(o.y / S) * W + Math.round(o.x / S));
+    // Zusammenhängende Flächen gleicher Art (Land nach Besitzer, Wasser für sich) mit ihren Nachbarn
+    const flaeche = (s0, gleich) => { const comp = [s0], seen = new Set([s0]), nbr = new Map(); let rand = false;
+      for (let h = 0; h < comp.length; h++) { const i = comp[h], x = i % W, y = (i / W) | 0;
+        for (const [dx, dy] of NB.slice(0, 4)) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) { rand = true; continue; } const j = ny * W + nx;
+          if (gleich(j)) { if (!seen.has(j)) { seen.add(j); comp.push(j); } } else if (!nass[j] || nass[i]) nbr.set(own[j], (nbr.get(own[j]) || 0) + 1); } }
+      return { comp, nbr, rand }; };
+    const mehrheit = (nbr, ohne) => { let k2 = ohne, n2 = -1; for (const [k, v] of nbr) if (k !== ohne && v > n2) { n2 = v; k2 = k; } return k2; };
+    { const fertig = new Uint8Array(W * H);
+      for (let s0 = 0; s0 < W * H; s0++) {
+        if (fertig[s0] || nass[s0]) continue; const r = own[s0];
+        const { comp, nbr, rand } = flaeche(s0, (j) => !nass[j] && own[j] === r); for (const i of comp) fertig[i] = 1;
+        // Splitter eines Reichs (unter 25 Zellen) gehen an die Umgebung
+        if (r >= 0 && comp.length < 25) { const k2 = mehrheit(nbr, r); for (const i of comp) own[i] = k2; }
+        // Neutrale Lücken ohne eigenen freien Ort, ganz von Reichen umschlossen, gehören dem Reich drumherum
+        else if (r < 0 && !rand && comp.length < 600 && !comp.some((i) => freiSitz.has(i)) && !nbr.has(-1) && !nbr.has(-2)) { const k2 = mehrheit(nbr, -1); if (k2 >= 0) for (const i of comp) own[i] = k2; }
+      } }
+    for (let i = 0; i < W * H; i++) if (own[i] < 0 && !nass[i]) own[i] = -1;
+    // Wasser: Seen gehören dem Reich, das den größten Teil des Ufers hält (sonst niemandem);
+    // das Meer dem jeweils nächsten Küstenreich – so laufen keine Grenzlinien um Seen und an Küsten entlang
+    { const fertig = new Uint8Array(W * H), meer = [];
+      for (let s0 = 0; s0 < W * H; s0++) {
+        if (fertig[s0] || !nass[s0]) continue; const { comp, nbr, rand } = flaeche(s0, (j) => nass[j] === 1); for (const i of comp) fertig[i] = 1;
+        if (rand || comp.length > 3000) { meer.push(...comp); continue; }
+        let k2 = -1, n2 = -1; for (const [k, v] of nbr) if (v > n2) { n2 = v; k2 = k; } for (const i of comp) own[i] = k2 >= 0 ? k2 : -1;
+      }
+      const ist = new Uint8Array(W * H); for (const i of meer) { ist[i] = 1; own[i] = -1; }
+      const qq = []; for (let i = 0; i < W * H; i++) if (!nass[i] && own[i] >= 0) qq.push(i);
+      for (let h = 0; h < qq.length; h++) { const i = qq[h], x = i % W, y = (i / W) | 0; for (const [dx, dy] of NB.slice(0, 4)) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const j = ny * W + nx; if (ist[j] && own[j] < 0) { own[j] = own[i]; qq.push(j); } } } }
     // Abstand zur Grenze (für den Randschimmer)
     const dist = new Uint8Array(W * H).fill(255), q = [];
     for (let i = 0; i < W * H; i++) { if (own[i] < 0) continue; const x = i % W, y = (i / W) | 0; if (NB.slice(0, 4).some(([dx, dy]) => { const nx = x + dx, ny = y + dy; return nx < 0 || ny < 0 || nx >= W || ny >= H || own[ny * W + nx] !== own[i]; })) { dist[i] = 0; q.push(i); } }
