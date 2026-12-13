@@ -1,6 +1,6 @@
 # Mossheart – Übergabe (für jeden neuen Chat oder eine neue Person)
 
-Stand: 13.12.2026 · Migration 143 · app.js?v=115 · style.css?v=82
+Stand: 13.12.2026 · Migration 144 · app.js?v=116 · style.css?v=83
 
 Dieses Dokument reicht, um ohne Vorwissen am Spiel weiterzuarbeiten. Ausführliche Regeln je Bereich stehen in den Projekt-Dokumenten des Claude-Projekts „KI Testing“ (`claude/mossheart-*.md`). Bei Widerspruch gilt der Code.
 
@@ -27,7 +27,7 @@ Fast die ganze Spiellogik steckt in Postgres-Funktionen (gut 600). Der Browser r
 - Öffentlich und harmlos: `config.js` (Projekt-URL, publishable Key, öffentlicher VAPID-Schlüssel).
 
 ## 4. So wird ein Update eingespielt
-1. **Datenbank:** neue Datei `migrations/NNN_name.sql` (fortlaufend, zuletzt 143).
+1. **Datenbank:** neue Datei `migrations/NNN_name.sql` (fortlaufend, zuletzt 144).
    - Bestehende Funktionen werden nicht von Hand neu geschrieben, sondern gepatcht: `pg_get_functiondef` lesen, Text ersetzen, `execute` (Hilfsfunktion `patch()` in `tools/m036.py`; Beispiele `tools/m126.py` ff.). Ein Patch bricht ab, wenn der Zieltext fehlt.
    - Erst im Rückroll-Test prüfen: Datei committen und pushen, im SQL `http_get` auf die Raw-Datei mit festem Commit-SHA, md5 vergleichen, `execute`, prüfen, am Ende `raise exception` (alles wird zurückgerollt). Dann dasselbe ohne `raise` per `apply_migration`.
    - Spieler-Sicht testen mit `set_config('request.jwt.claims', ...)` und `request.jwt.claim.sub` (Tommi: 8adc8132-d453-4265-b29b-1598cc4cd295, Dorf 2 Tannhöhe, Ort `v2`).
@@ -76,4 +76,4 @@ Das Spiel läuft weiter: Render, Supabase und Gemini sind kostenlos und brauchen
 - Krieg endet bei 3 Siegen, nach der 5. Schlacht oder nach 14 Tagen.
 - Siegchance: Stärke beider Seiten plus Faktoren in Prozentpunkten (`sch_faktoren`), begrenzt auf 10–90 %.
 - Reich-Einladung: Abwägung ab 25 Punkten; Überzeugung zählt höchstens 40.
-- Lehen: Nachbarort bis etwa 42 Min. Fußweg, gleiches Reich oder frei, höchstens 3.
+- Lehen: bis etwa 100 Min. Fußweg (Nachbarn bis 42 Min. bevorzugt), gleiches Reich oder frei, höchstens 3.

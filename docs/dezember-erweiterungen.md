@@ -1,4 +1,4 @@
-# Mossheart – Erweiterungen 09.–13.12.2026 (Migrationen 110–143)
+# Mossheart – Erweiterungen 09.–13.12.2026 (Migrationen 110–144)
 
 Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 
@@ -17,6 +17,10 @@ Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 - **Waffenhilfe aus dem Reich** (139/140): Belagertes Spielerdorf in einem Reich bekommt +2 je Reichsort im Umkreis, höchstens +8.
 - **Vorkriegsstimmung** (Client): Wird das eigene Dorf belagert, trüber Himmel, Feuerkörbe, Krähen, Schützen auf der Mauer, Bewohner rüsten sich.
 
+## Weltkarte
+- **Reiche** (Client): weiches Einflussfeld je Reich (Großstadt 3, Stadt 2,3, Burg 1,9, Dorf 1, Kloster 0,75, Questort 0,45), freie Orte ohne Fläche, Wasser und Hochgebirge ausgespart. Füllung mit Randschimmer, Grenzlinien per Marching Squares. Standardmäßig eingeblendet.
+- **Straßen in drei Stufen** (Client): Reichsstraßen (Spannbaum der Städte und Burgen, breit), Landwege (Nachbarschaftsgraph der Siedlungen bis etwa 90 Min., keine Parallelwege, keine Umwege über das Dreifache der Luftlinie) und gestrichelte Pfade zu Questorten.
+
 ## Reisen
 - **Umplanen unterwegs** (124): neues Ziel ab der aktuellen Position.
 - **Pferdestall** (126): alles aus dem Dorf reist doppelt so schnell (Pferdeknecht 2,5×): Wege, Quest-Reisen, Heimwege, Anwerbung, Gildenaufträge (nur Hin- und Rückweg), Karren, Handelszüge, Hilfstruppen, Belagerungsmarsch. Reiter in Feldschlachten +4 je Dorf mit Stall (+6 mit Pferdeknecht), höchstens +12; bei Belagerungen nichts. Auf der Karte reitet die Figur.
@@ -28,6 +32,8 @@ Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 - **Überzeugungsarbeit** (132–134): Geschenke in jedem Rohstoff (einmal am Tag, +4/+5, gebraucht +3), Missionen mit Rückkehrzeit: Bauhilfe, Handwerker, Heiler, Wache, Fest, Streit schlichten (vor Ort). Gespräch vor Ort +4, Aufträge im Ort +8; Überzeugung zählt höchstens 40.
 - **Treue** (135): zu einem befreundeten Reich nur −15 (sonst −35).
 - **Lehen** (136/137): auch verlassene Spielerdörfer (kein Spieler, kein Dorfmeister); „Neutral“ zählt als „nicht feind“; Bedingungen nennen Zahlen.
+- **Lehen in der Ferne** (144): Lehenseid bis etwa 100 Min. Fußweg (vorher 42). Nachbarn bis 42 Min.: Schultheiß +1. Ab etwa 66 Min.: Schultheiß −1. Ab 42 Min. braucht es mehr Stärke (×1,3 bis ×1,7), die Gemeinde stimmt seltener zu (bis −20 %), und ferne Lehen und Eroberungen werden schneller unruhig (bis +0,2 Unruhe pro Stunde).
+- **Freie Orte und Reiche** (144): Freie Dörfer zählen „Was ein Reich bietet“ (+1, +2 je Siedlung im Reich, höchstens +9). Bedächtige Dörfer −4, zerstrittene −3.
 - **Reichsvorteile** (139): tägliche Abgaben der KI-Reichsorte ohne Lehnsherrn an den Gründer (Stein 4, Holz 5, Waren 2 oder Nahrung 6 je nach Spezialität, nach Wohlstand); Handel im Reich eher angenommen, bis 6 Std. Weg, keine Wartezeit nach Ablehnung; Beziehungen zu Reichsorten erholen sich täglich bis „Freundlich“; Gäste aus dem Reich +10.
 
 ## Lebendige Welt
