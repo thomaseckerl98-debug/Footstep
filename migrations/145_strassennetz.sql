@@ -42,7 +42,7 @@ begin
     for j in 1..n loop v := dik + d[(k - 1) * n + j]; if v < d[(i - 1) * n + j] then d[(i - 1) * n + j] := v; nx[(i - 1) * n + j] := nx[(i - 1) * n + k]; end if; end loop;
   end loop; end loop;
   insert into welt_reisezeit (a, b, eff, nach)
-    select ids[i], ids[j], round(d[(i - 1) * n + j]::numeric, 1), ids[nx[(i - 1) * n + j]] from generate_series(1, n) i, generate_series(1, n) j where i <> j and d[(i - 1) * n + j] < 1e12
+    select ids[gi], ids[gj], round(d[(gi - 1) * n + gj]::numeric, 1), ids[nx[(gi - 1) * n + gj]] from generate_series(1, n) gi, generate_series(1, n) gj where gi <> gj and d[(gi - 1) * n + gj] < 1e12
   on conflict (a, b) do update set eff = excluded.eff, nach = excluded.nach;
   return n;
 end $$;
