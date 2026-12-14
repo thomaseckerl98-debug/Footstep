@@ -486,6 +486,17 @@ export function route(x0, y0, x1, y1) {
   if (!erg.cum) { const cum = [0]; for (let i = 1; i < erg.length; i++) cum.push(cum[i - 1] + Math.hypot(erg[i][0] - erg[i - 1][0], erg[i][1] - erg[i - 1][1])); erg.cum = cum; }
   return erg;
 }
+// Ausschnitt einer Route zwischen den Anteilen t0 und t1 (rückwärts, wenn t1 < t0), mit Boot-Kennung und Längen
+function teilRoute(r, t0, t1) {
+  const cum = r.cum, L = cum[cum.length - 1] || 1, rw = t1 < t0, s0 = Math.max(0, Math.min(t0, t1)) * L, s1 = Math.min(1, Math.max(t0, t1)) * L;
+  const bei = (sv) => { let i = 0; while (i < cum.length - 2 && cum[i + 1] < sv) i++; const g = cum[i + 1] - cum[i] || 1, f = Math.max(0, Math.min(1, (sv - cum[i]) / g)); return [[lerp(r[i][0], r[i + 1][0], f), lerp(r[i][1], r[i + 1][1], f)], i]; };
+  const [p0, i0] = bei(s0), [p1, i1] = bei(s1), pts = [p0], boot = [];
+  for (let i = i0 + 1; i <= i1; i++) { pts.push(r[i]); boot.push(!!r.boot?.[i - 1]); }
+  pts.push(p1); boot.push(!!r.boot?.[i1]);
+  if (rw) { pts.reverse(); boot.reverse(); }
+  const cum2 = [0]; for (let i = 1; i < pts.length; i++) cum2.push(cum2[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  pts.boot = boot; pts.cum = cum2; return pts;
+}
 // Punkt bei Anteil t (0…1) entlang der Route, dazu Laufrichtung und der schon gegangene Teil
 function aufRoute(r, t) {
   const cum = r.cum || [0, Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1])], L = cum[cum.length - 1] || 1, ziel = t * L;
@@ -521,6 +532,15 @@ export function spielerPos(sp, orte, jetzt = Date.now()) {
   const home = orte.find((o) => o.id === sp.ort); if (!home) return null;
   const u = sp.unterwegs; if (!u || u.daheim) return { x: home.x, y: home.y + 8, home, unterwegs: false, daheim: true, gegend: 'zu Hause in ' + home.name };
   // Live: Start- und Zielpunkt mit Zeiten → Position wird jeden Frame aus der Uhrzeit berechnet, entlang der Straßen
+  // Abenteuer: die ganze Strecke vom Startort zum Ort der Geschichte folgt den Straßen; u0/u1 sind Anteile davon
+  if (u.start_pos && u.ziel_pos && u.u0 != null && u.u1 != null) {
+    const ganz = route(u.start_pos.x, u.start_pos.y, u.ziel_pos.x, u.ziel_pos.y), u0 = +u.u0, u1 = +u.u1;
+    const ab = u.ab ? Date.parse(u.ab) : 0, bis = u.bis ? Date.parse(u.bis) : 0, live = ab && bis > ab && jetzt < bis;
+    const t = live ? Math.max(0, Math.min(1, (jetzt - ab) / (bis - ab))) : 1;
+    if (u0 === u1 || !live) { const a = aufRoute(ganz, Math.max(0, Math.min(1, u1))); return { x: a.x, y: a.y, richtung: a.dx < -0.01 ? -1 : 1, home, ziel: [a.x, a.y], t: 1, route: ganz, pfad: a.gegangen, unterwegs: true, gegend: gegend(a.x, a.y, orte) }; }
+    const r = teilRoute(ganz, u0, u1), a = aufRoute(r, t), e = r[r.length - 1];
+    return { x: a.x, y: a.y, richtung: a.dx < -0.01 ? -1 : 1, boot: !!r.boot?.[a.i] && t < 1, home, ziel: [e[0], e[1]], von: [r[0][0], r[0][1]], t, live: t < 1, bis, route: r, gegangen: a.gegangen, rest: a.rest, pfad: a.gegangen, unterwegs: true, gegend: r.boot?.[a.i] && t < 1 ? 'im Boot' : gegend(a.x, a.y, orte) };
+  }
   if (u.von_pos && u.nach_pos && u.ab && u.bis) {
     const ab = Date.parse(u.ab), bis = Date.parse(u.bis), t = bis > ab ? Math.max(0, Math.min(1, (jetzt - ab) / (bis - ab))) : 1;
     const r = route(u.von_pos.x, u.von_pos.y, u.nach_pos.x, u.nach_pos.y), a = aufRoute(r, t);
