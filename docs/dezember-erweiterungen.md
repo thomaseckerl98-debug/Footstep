@@ -1,4 +1,4 @@
-# Mossheart – Erweiterungen 09.–14.12.2026 (Migrationen 110–151)
+# Mossheart – Erweiterungen 09.–14.12.2026 (Migrationen 110–153)
 
 Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 
@@ -50,6 +50,31 @@ Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 - Bereinigt: Fehde Eisgrund–Brandenstein (Rabenfels und Ostmark sind verbündet) beigelegt. Einseitiger „Bund“ des Nebelmoors mit Kalkgrube wird zum Handel. Abspaltungsfeindschaft Kalkgrube–Moosherz wird zum Bündnis. Bund Nebelmoor–Rabenfels gilt offiziell. Das Misstrauen des Salzbunds hat jetzt einen Grund (Handel mit der Ostmark).
 - **Lage der Reiche** (Diplomatie → Reiche, `politische_lage()`): Kriege mit Seiten, Ziel und Stand; Lager; wer zwischen den Fronten steht; Rang, Tribut und Spannungen für das eigene Reich; wer mit wem und warum; wer regiert; Meldungen der letzten drei Wochen (Beitritte zusammengefasst).
 - **Tagebuch statt Glocke**: Die Hinweise stehen im Tagebuch unter „Zu tun“ (Entscheidungen, zu lösen, Infos). Der Zähler am Tagebuch zählt sie mit. Die Farben passen zum hellen Grund.
+
+## Begrenzter Krieg (152)
+- In erklärten Kriegen mit Ziel (Ort erobern, Tribut, Ehre) greifen nur die beiden Kriegsführer an, und nur Orte des anderen. Verbündete ziehen nicht selbst los, sondern schicken Hilfstruppen in jede Schlacht ihrer Seite („Hilfstruppen aus …“, 2 je Verbündetem, höchstens 4). Ein Gegenangriff hat einen Grund: „X will Y als Faustpfand nehmen – wer Z will, soll dafür bezahlen.“
+- Die Belagerung von Kalkgrube durch Rabenfels (Schlacht 46) wurde abgeblasen: „Rabenfels zögert“.
+
+## Handlungsfäden und Lage je Rolle (153)
+- **Rollen** (`politik_rolle`): Herrscher (hat ein Reich gegründet), Vorsteher (Dorfmeister oder Lehnsherr), Bürger. `politische_lage()` liefert je Rolle anderes:
+  - Herrscher: Gründe aller Beziehungen, Spannungen und Annäherungen, Einschätzung der Herrscher, Berichte zu allem.
+  - Vorsteher: Gründe und Berichte zum eigenen Reich.
+  - Bürger: Bekanntmachungen (Krieg, Frieden, Bündnis, Reich, Aufstand) und Gerede (`geruecht`). Tribute nur als Gerücht.
+  - Ränge ohne Zahlen (`einfluss_oeffentlich`), auch in `reiche_status` und beim Aufstieg.
+- **Handlungsfäden** (`faden_vorlagen`, `politik_faeden`, `faden_wissen`, `faden_missionen`, `faden_effekte`, Takt `faeden_tick` alle 15 Min.). Sie entstehen aus der echten Lage: Krieg Spielerreich gegen KI-Reich, beide Seiten haben einen KI-Verbündeten.
+  - „Das Silber der Krone“ (`faesser`):
+    1. Schwere Fässer zwischen den Sitzen des Feinds und seines Verbündeten.
+    2. Wendung: Es ist Silber des eigenen Verbündeten, der Kämmerer verrät die Krone. Entscheidung: warnen, erpressen oder den Verbündeten des Feinds abwerben (er verlässt den Krieg).
+    3. Späte Wendung beim Erpressen (35 %): Der Kämmerer redet.
+  - „Die Krone des Moorkönigs“ (`moor`, 12 Std. später, nur mit einem Moor-Reich, das mit der Gegenseite verbündet ist):
+    1. Die Alte vom Moor bietet Verrat an ihrem Verbündeten an.
+    2. Ein Pfad am Grab im eigenen Reich.
+    3. Wendung: Sie wollte nur die Krone aus dem Grab. Ende: Feindschaft oder Bund mit dem Moor.
+  - Herrscher bekommen „Geheimer Bericht“ mit Entscheidungen. Missionen dauern 1–4 Std. Die Aussicht wird nur in Worten gezeigt; intern Grundwert + 6 je Stufe der besten passenden Fertigkeit + 8 je gefundener Spur, 10–90 %. Wer nicht entscheidet, dem geschieht nach der Frist der Standard.
+  - Vorsteher hören es „aus dem Amt“. Bürger schnappen es beim Üben in der Schenke auf (`faden_schenke`).
+  - Wer davon gehört hat, kann „der Sache nachgehen“ (1 Std.). Erfolg: Hinweis ins Tagebuch, +3 Waren, +2 Ansehen, Übung, und bessere Aussichten für den Herrscher.
+  - Folgen wirken in Schlachten (`faden_effekte`, z. B. „Söldner laufen davon“, „Hinterhalt im Moor“), auf Bündnisse, Ruhm, Gunst des Königs und Ressourcen.
+- **Oberfläche**: Diplomatie → Reiche beginnt mit der eigenen Sicht und den Geschichten (Entscheidungen und „Der Sache nachgehen“ direkt dort und im Tagebuch). Die Regeln der Reiche stehen aufklappbar. Am Handy ist die Statusleiste einzeilig, und die Fenster rutschen darunter.
 
 ## Beruf statt Klasse (151)
 - Jeder Spieler wählt frei einen Dorfberuf aus allen Berufen (`eco_jobs`, 88 Stück). Das geht im Charakter-Editor, bei der ersten Erschaffung als Pflicht, und im Charakter-Reiter. Wechsel alle 7 Tage (`beruf_waehlen`, `profiles.beruf`/`beruf_seit`). Die Herkunft bleibt als Hintergrund und Startausrüstung.
