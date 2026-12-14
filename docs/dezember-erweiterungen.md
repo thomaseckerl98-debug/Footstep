@@ -1,4 +1,4 @@
-# Mossheart – Erweiterungen 09.–14.12.2026 (Migrationen 110–154)
+# Mossheart – Erweiterungen 09.–14.12.2026 (Migrationen 110–155)
 
 Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 
@@ -33,7 +33,7 @@ Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 - **Rastrecht** (139): zwischen zwei Orten des eigenen Reichs −20 % Reisezeit.
 
 ## Reiche, Einladungen, Lehen
-- **Eigenes Reich** (117/118/120): Orte einladen (Dörfer, Kloster, Questorte, Spielerdörfer über ihren Dorfmeister); Abwägung ab 25 Punkten; Bund der welligen Geselligen ist mit Moosherz befreundet; Kurzname auf der Karte.
+- **Eigenes Reich** (117/118/120): Orte einladen (Dörfer, Kloster, Questorte, Spielerdörfer über ihren Dorfmeister); Abwägung ab 25 Punkten; Wellige Gesellen ist mit Moosherz befreundet; Kurzname auf der Karte.
 - **Überzeugungsarbeit** (132–134): Geschenke in jedem Rohstoff (einmal am Tag, +4/+5, gebraucht +3), Missionen mit Rückkehrzeit: Bauhilfe, Handwerker, Heiler, Wache, Fest, Streit schlichten (vor Ort). Gespräch vor Ort +4, Aufträge im Ort +8; Überzeugung zählt höchstens 40.
 - **Treue** (135): zu einem befreundeten Reich nur −15 (sonst −35).
 - **Lehen** (136/137): auch verlassene Spielerdörfer (kein Spieler, kein Dorfmeister); „Neutral“ zählt als „nicht feind“; Bedingungen nennen Zahlen.
@@ -43,8 +43,9 @@ Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 - **Einflussstufen** (150), für jedes Reich: Punkte aus den Orten (Großstadt 6, Stadt 4, Burg 3, Dorf/Kloster 2, besonderer Ort 1, Spielerdorf +1). Bund unter 12, Herrschaft ab 12, Fürstentum ab 20, Königreich ab 32 (Stand 14.12.: Moosherz 39, Geselligen 18, Rabenfels 17, Salzbund/Ostmark 13, Nebelmoor 6). Je Stufe: Abgaben +25 %, Gewicht in Schlachten 2 Punkte („Gewicht des Reichs“), Beitritt +3. Auf- und Abstieg (`einfluss_tick`, alle 15 Min.) melden sich als Welt-Tat. Steigt ein Spielerreich auf, gibt es einen Hinweis, und verbündete KI-Höfe schicken Geschenke (2 Waren und 4 Nahrung je Stufe). Auf der Karte stehen größere Namen und der Rang darunter.
 - **Abgaben** (150): Alle KI-Orte ohne Lehnsherrn zahlen, auch Burgen, Städte und besondere Orte (`reich_abgabe2`: besonderer Ort 1 Ware oder die halbe Spezialität, Burg 3 Stein und 2 Nahrung, Stadt ×1,5 plus 2 Waren, Großstadt ×2 plus 3 Waren).
 - **Friedensbitte mit Tribut** (150): Ein KI-Reich, das im Krieg gegen ein Spielerreich hinten liegt, bittet um Frieden (stündlich 25 %, höchstens alle 48 Std., verfällt nach 24 Std.). Voraussetzung: Die Spielerseite ist nicht hoffnungslos unterlegen (Macht mindestens 60 % oder gleiche Stufe). Wer annimmt, gewinnt den Krieg mit Kriegsziel, die Feindschaft „Krieg“ endet, und es gibt +3 Ansehen. Der Tribut kommt täglich, solange Frieden herrscht: Holz 2+P/3, Stein 1+P/6, Waren 1+P/8, Nahrung 3+P/3 (P = Einflusspunkte des Zahlenden). Greift eine Seite die andere an (Schlacht oder Kriegserklärung), endet der Tribut. Bricht das Spielerreich den Frieden, kostet das −10 Ansehen. Tabelle `friedensbitten`.
-- **Sitz** (150): Der Sitz des Bunds der welligen Geselligen ist Tannhöhe (v2).
+- **Sitz** (150): Der Sitz des der Welligen Gesellen ist Tannhöhe (v2).
 - **Lehen gehören ins Reich** (154): Bekommt ein Ort einen neuen Lehnsherrn (Eroberung, Lehenseid, Kriegsziel), wechselt er in dessen Reich (`lehen_ins_reich`, Trigger auf `welt_orte.herr`), mit Welt-Tat und Hinweis. Traubenhang wurde nachgeholt.
+- **Name** (155): Das Reich von Tommi heißt „Wellige Gesellen“ (vorher „Bund der welligen Geselligen“); alte Chronik-, Hinweis- und Schlachttexte wurden mit umbenannt.
 
 ## Politik stimmig (149)
 - Maßgeblich ist die Reichsebene (`reich_beziehungen`). KI-Herrscher schließen Bündnisse und Feindschaften nur noch mit Reichen, zu denen es noch keine offizielle Beziehung gibt, nie ungefragt mit Spielerreichen, und das Ergebnis gilt offiziell. Kriege gegen Verbündete gibt es nicht. Intrigen treffen keine Spielerreiche und zerbrechen keine Bündnisse („Doch der Bund hält“). `krieg_beginnen` startet keinen Krieg zwischen Verbündeten oder mit Spielerreichen.
