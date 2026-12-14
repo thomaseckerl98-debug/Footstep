@@ -1,0 +1,107 @@
+# Inhalt der Handlungsfäden (Migration 153). Platzhalter: {mein} {feind} {fh} {fsitz} {verb} {vh} {vsitz} {freund} {kh} {ksitz} {ziel} {moor} {mh} {msitz} {grab}
+FAESSER = {
+ "1": {
+  "titel": "Schwere Fässer", "dauer_h": 10,
+  "geruecht": "Fuhrknechte erzählen von Weinfässern, die nachts von {fsitz} nach {vsitz} rollen – so schwer, dass die Achsen brechen. Für Wein, sagen sie, viel zu schwer.",
+  "vorsteher": "Händler aus deinem Ort klagen: Auf der Straße zwischen {fsitz} und {vsitz} wird jeder Wagen durchsucht – nur die Fässer von {fh} nicht. Was schickt {feind} da nach {vsitz}?",
+  "bericht": "Deine Späher melden: Seit Kriegsbeginn rollen jede Nacht Fässer von {fsitz} nach {vsitz}, bewacht wie ein Königsschatz. {vh} nimmt sie selbst in Empfang. Was immer darin ist – es hält {verb} an der Seite von {feind}.",
+  "optionen": [
+   {"id": "kundschafter", "text": "Kundschafter hinterherschicken", "kosten": {"waren": 4}, "mission_h": 3, "fert": ["spuren", "flink"], "basis": 45,
+    "erfolg": {"text": "Deine Kundschafter stechen nachts ein Fass an. Kein Wein: gemünztes Silber – geprägt mit dem Hirsch von {freund}.", "weiter": 2, "lohn": {"ruhm": 2}},
+    "misserfolg": {"text": "Deine Kundschafter werden am Pass entdeckt und kommen mit leeren Händen zurück. In {fsitz} weiß man jetzt, dass du hinsiehst.", "weiter": 2,
+                   "bonus": [{"wer": "feind", "pp": 3, "text": "Gewarnt vor deinen Spähern", "tage": 2}]}},
+   {"id": "ueberfall", "text": "Einen Wagenzug überfallen", "kosten": {"nahrung": 10}, "mission_h": 4, "fert": ["kampf", "einschuechtern"], "basis": 35,
+    "erfolg": {"text": "Deine Leute stellen den Wagenzug im Hohlweg. Im Fass: Silber mit dem Hirsch von {freund}. Ein Teil davon bleibt bei euch.", "weiter": 2, "lohn": {"waren": 15, "ruhm": 3}},
+    "misserfolg": {"text": "Der Wagenzug ist besser bewacht als gedacht. Deine Leute fliehen, und {fh} lässt die Wachen verdoppeln.", "weiter": 2, "lohn": {"ansehen": -2},
+                   "bonus": [{"wer": "feind", "pp": 3, "text": "Wagenzüge schwer bewacht", "tage": 2}]}},
+   {"id": "abwarten", "text": "Abwarten und beobachten",
+    "erfolg": {"text": "Du lässt die Wagen ziehen und wartest ab, was geschieht.", "weiter": 2}}],
+  "standard": {"text": "Die Fässer rollen weiter – niemand hat nachgesehen.", "weiter": 2},
+  "nachgehen": {"fert": ["menschenkenntnis", "ueberreden"], "basis": 50, "hinweis": "Ein betrunkener Fuhrknecht flüstert: Unter dem Teer der Fässer sei ein Wappen eingebrannt – ein Hirsch."}},
+ "2": {
+  "titel": "Das Silber der Krone", "dauer_h": 18,
+  "geruecht": "In den Schenken heißt es, in der Schatzkammer von {ksitz} fehle Silber. Der Kämmerer von {kh} trage neuerdings Pelze aus {vsitz}.",
+  "vorsteher": "Ein Bote aus {ksitz} fragt in deinem Ort herum, ob jemand den Kämmerer des Königs auf der Straße nach {vsitz} gesehen hat. Er wirkt nervös.",
+  "bericht": "Jetzt passt alles zusammen: Das Silber stammt aus der Schatzkammer von {freund}. Der Kämmerer von {kh} verkauft die Krone an {feind} – und {fh} bezahlt damit {vh} für seine Waffenhilfe. Dein eigener Verbündeter bezahlt, ohne es zu wissen, deinen Feind. Wer davon weiß, hält das Schicksal dieses Krieges in der Hand.",
+  "optionen": [
+   {"id": "warnen", "text": "{kh} warnen", "mission_h": 2, "fert": ["ueberreden", "menschenkenntnis"], "basis": 60,
+    "erfolg": {"text": "{kh} lässt den Kämmerer noch in der Nacht festnehmen. Das Silber versiegt – in {vsitz} murren die Söldner, und {kh} wird dir das nicht vergessen.", "weiter": "ende",
+               "lohn": {"ruhm": 8, "gunst": 10, "waren": 10}, "bonus": [{"wer": "feind", "pp": -4, "text": "Das Silber bleibt aus – Söldner laufen davon", "tage": 4}],
+               "tat": {"art": "herrscher", "ort": "ksitz", "titel": "Verrat am Hof von {freund}", "text": "Der Kämmerer von {kh} wurde in Ketten gelegt. Er soll Silber der Krone an {feind} verkauft haben. Aufgedeckt hat es {mein}.", "geruecht": "Man sagt, der Kämmerer habe einen Bruder in {vsitz}."}},
+    "misserfolg": {"text": "Der Kämmerer kommt dir zuvor: Er beschuldigt deine Boten, Lügen über den Hof zu verbreiten. {kh} ist verstimmt – und das Silber rollt weiter.", "weiter": "ende",
+                   "lohn": {"gunst": -5}, "bonus": [{"wer": "feind", "pp": 2, "text": "Das Silber rollt weiter", "tage": 3}]}},
+   {"id": "erpressen", "text": "Den Kämmerer erpressen", "mission_h": 3, "fert": ["einschuechtern", "menschenkenntnis"], "basis": 45,
+    "erfolg": {"text": "Ein Brief, ein Treffen im Dunkeln: Der Kämmerer zahlt – und schickt künftig weniger Silber nach {fsitz}. Was er dir gibt, bleibt unter euch.", "weiter": "ende",
+               "lohn": {"waren": 25}, "bonus": [{"wer": "feind", "pp": -2, "text": "Weniger Silber aus {ksitz}", "tage": 3}], "spaeter": {"chance": 35, "stufe": 3, "nach_h": 20}},
+    "misserfolg": {"text": "Der Kämmerer lacht dich aus und lässt deinen Boten verprügeln.", "weiter": "ende", "lohn": {"ansehen": -3}}},
+   {"id": "abwerben", "text": "{vh} ein besseres Angebot machen", "kosten": {"waren": 30}, "mission_h": 3, "fert": ["feilschen", "ueberreden"], "basis": 40,
+    "erfolg": {"text": "{vh} wiegt dein Silber in der Hand und lacht: Silber ist Silber. Er ruft seine Hilfstruppen heim – {verb} hält sich aus dem Krieg heraus.", "weiter": "ende",
+               "lohn": {"ruhm": 10}, "verlaesst": "verb",
+               "tat": {"art": "krieg", "ort": "vsitz", "titel": "{verb} verlässt den Krieg", "text": "{vh} ruft seine Leute von der Seite von {feind} zurück. Warum, darüber schweigt man in {vsitz}.", "geruecht": "Man sagt, {vh} habe von zwei Seiten Silber genommen."}},
+    "misserfolg": {"text": "{vh} nimmt dein Silber – und erzählt {fh} davon. Jetzt weiß {feind}, dass du verhandelst.", "weiter": "ende",
+                   "bonus": [{"wer": "feind", "pp": 2, "text": "{vh} hat dich verraten", "tage": 3}]}}],
+  "standard": {"text": "Ohne dein Zutun fliegt der Kämmerer von selbst auf. {kh} lässt ihn in den Turm werfen – dass du es vorher wusstest, erfährt niemand.", "weiter": "ende",
+               "bonus": [{"wer": "feind", "pp": -2, "text": "Das Silber bleibt aus", "tage": 3}]},
+  "nachgehen": {"fert": ["altes_wissen", "spuren"], "basis": 50, "hinweis": "Ein Schreiber aus {ksitz} erzählt: Die Bücher der Schatzkammer stimmen seit Wochen nicht – und der Kämmerer hat einen Bruder in {vsitz}."}},
+ "3": {
+  "titel": "Der Kämmerer redet", "dauer_h": 12,
+  "geruecht": "Am Hof von {ksitz} soll ein Name gefallen sein, den niemand laut auszusprechen wagt.",
+  "vorsteher": "Reiter von {kh} sind in der Gegend und stellen Fragen über {mein}.",
+  "bericht": "Böse Nachricht: Der Kämmerer wurde doch gefasst. Unter der Folter nennt er deinen Namen – du hättest von dem Verrat gewusst und daran verdient. {kh} verlangt eine Erklärung.",
+  "optionen": [
+   {"id": "gestehen", "text": "Gestehen und das Silber zurückgeben", "kosten": {"waren": 25},
+    "erfolg": {"text": "Du stehst zu deinem Fehler. {kh} ist gekränkt, aber er schätzt Ehrlichkeit.", "weiter": "ende", "lohn": {"gunst": -5, "ansehen": 2}}},
+   {"id": "leugnen", "text": "Alles leugnen", "mission_h": 2, "fert": ["ueberreden", "beruhigen"], "basis": 45,
+    "erfolg": {"text": "Deine Worte überzeugen: Der Kämmerer lüge, um seinen Hals zu retten. {kh} glaubt dir – vorerst.", "weiter": "ende"},
+    "misserfolg": {"text": "{kh} glaubt dir kein Wort. Am Hof von {ksitz} gilt dein Name nun als der eines Verräters.", "weiter": "ende", "lohn": {"gunst": -15, "ansehen": -5}}}],
+  "standard": {"text": "Du schweigst. Am Hof von {ksitz} versteht man das als Geständnis.", "weiter": "ende", "lohn": {"gunst": -10, "ansehen": -3}}}
+}
+
+MOOR = {
+ "1": {
+  "titel": "Lichter im Moor", "dauer_h": 12,
+  "geruecht": "Bei {msitz} brennen nachts blaue Lichter. Kräuterweiber sagen, {mh} rede mit den Toten – oder mit Boten aus zwei Reichen zugleich.",
+  "vorsteher": "Moorleute kaufen in deinem Ort Schaufeln und Seile, viel mehr, als man für Torf braucht. Sie bezahlen mit alten, grünen Münzen.",
+  "bericht": "Eine Kröte sitzt auf deiner Schwelle, einen Brief im Maul. {mh} schreibt: Sie kenne den Pfad, auf dem {verb} heimlich Truppen verlegt. Sie verrät ihn dir – für einen Wagen Vorräte. Dabei ist {moor} mit {verb} verbündet.",
+  "optionen": [
+   {"id": "annehmen", "text": "Den Handel annehmen", "kosten": {"nahrung": 25},
+    "erfolg": {"text": "Die Kröte hüpft davon. Am Morgen liegt eine Karte auf deiner Schwelle.", "weiter": 2}},
+   {"id": "verhandeln", "text": "Hart verhandeln", "kosten": {"nahrung": 12}, "mission_h": 1, "fert": ["feilschen", "menschenkenntnis"], "basis": 55,
+    "erfolg": {"text": "Die Alte kichert: Du gefällst ihr. Die Karte bekommst du für die Hälfte.", "weiter": 2},
+    "misserfolg": {"text": "Die Alte ist beleidigt – jetzt kostet die Karte das Doppelte. Du zahlst zähneknirschend.", "weiter": 2, "lohn": {"nahrung": -15}}},
+   {"id": "ablehnen", "text": "Ablehnen",
+    "erfolg": {"text": "Du schickst die Kröte zurück. Wer seinen Verbündeten verrät, verrät auch dich.", "weiter": "ende", "lohn": {"ansehen": 2}}}],
+  "standard": {"text": "Die Kröte wartet bis zum Abend und verschwindet dann im Schilf.", "weiter": "ende"},
+  "nachgehen": {"fert": ["spuren", "altes_wissen"], "basis": 50, "hinweis": "Eine Kräuterfrau erzählt: Die grünen Münzen der Moorleute stammen aus alten Gräbern. Jemand gräbt dort, wo niemand graben sollte."}},
+ "2": {
+  "titel": "Der Pfad durchs Moor", "dauer_h": 16,
+  "geruecht": "Man sagt, im Moor gebe es Pfade, die nur bei Nebel zu sehen sind.",
+  "vorsteher": "Ein Hirte schwört, er habe im Nebel beim {grab} Bewaffnete gesehen.",
+  "bericht": "Die Karte zeigt einen Pfad durchs Moor – er führt am {grab} vorbei, das zu deinem Reich gehört. Dort könnten deine Leute {verb} auflauern. Seltsam nur: Warum liegt das Grab so genau auf dem Weg?",
+  "optionen": [
+   {"id": "hinterhalt", "text": "Am Pfad einen Hinterhalt legen", "mission_h": 4, "fert": ["kampf", "spuren"], "basis": 50,
+    "erfolg": {"text": "Im Nebel überrascht ihr einen Trupp von {verb}. Sie fliehen in Panik – und hinter euch hört ihr Schaufeln am {grab}.", "weiter": 3,
+               "lohn": {"ruhm": 6}, "bonus": [{"wer": "mein", "pp": 4, "text": "Hinterhalt im Moor", "tage": 3}]},
+    "misserfolg": {"text": "Der Nebel ist zu dicht, ihr verirrt euch. Als ihr zurückkommt, ist am {grab} frisch gegraben.", "weiter": 3}},
+   {"id": "bewachen", "text": "Erst das Grab bewachen lassen", "mission_h": 3, "fert": ["spuren", "altes_wissen"], "basis": 55,
+    "erfolg": {"text": "Deine Wachen finden am {grab} keine Soldaten – sondern Moorleute mit Schaufeln. Die Alte wollte nie {verb} schaden. Sie wollte, dass niemand das Grab bewacht.", "weiter": 3, "lohn": {"ruhm": 4}},
+    "misserfolg": {"text": "Deine Wachen sehen nur Nebel. Am Morgen ist das Grab aufgewühlt.", "weiter": 3}}],
+  "standard": {"text": "Du lässt die Karte liegen. Im Moor bleibt es ruhig – zu ruhig.", "weiter": 3},
+  "nachgehen": {"fert": ["menschenkenntnis", "ueberreden"], "basis": 50, "hinweis": "Im {grab} soll der alte Moorkönig liegen – mit seiner Krone aus grünem Gold."}},
+ "3": {
+  "titel": "Die Krone des Moorkönigs", "dauer_h": 16,
+  "geruecht": "Moorleute singen nachts ein altes Lied: Bekommt der Moorkönig seine Krone zurück, gehört das Land wieder dem Moor.",
+  "vorsteher": "Am {grab} wurde gegraben. Die Leute in deinem Ort haben Angst vor den Toten.",
+  "bericht": "Jetzt ist es klar: {mh} hat dich benutzt. Während deine Leute im Moor nach {verb} suchten, gruben ihre Leute im {grab} nach der Krone des alten Moorkönigs. Mit ihr will {moor} Ansprüche auf das Land stellen – auf dein Land.",
+  "optionen": [
+   {"id": "stellen", "text": "Die Grabräuber stellen", "mission_h": 3, "fert": ["kampf", "einschuechtern"], "basis": 50,
+    "erfolg": {"text": "Ihr erwischt sie mit der Krone in den Händen. Die Krone aus grünem Gold liegt jetzt in deiner Halle – und {moor} ist euer Feind.", "weiter": "ende",
+               "lohn": {"ruhm": 10, "waren": 20}, "beziehung": {"mit": "moor", "art": "rivalitaet", "grund": "Die Krone des Moorkönigs"},
+               "tat": {"art": "intrige", "ort": "msitz", "titel": "Die Krone des Moorkönigs", "text": "{mein} hat die Krone des alten Moorkönigs an sich genommen. Im Moor schwört man Rache.", "geruecht": "Man sagt, die Krone flüstere nachts."}},
+    "misserfolg": {"text": "Die Grabräuber verschwinden im Nebel – mit der Krone. {mh} lacht über dich.", "weiter": "ende", "lohn": {"ansehen": -3}}},
+   {"id": "handel", "text": "Der Alten einen Handel anbieten", "mission_h": 2, "fert": ["ueberreden", "beruhigen"], "basis": 55,
+    "erfolg": {"text": "Die Alte nimmt die Krone, du bekommst ihr Wort: {moor} kämpft nie gegen {mein}. Ein Bund mit dem Moor – doch in {ksitz} sieht man das nicht gern.", "weiter": "ende",
+               "lohn": {"nahrung": 20, "gunst": -8}, "beziehung": {"mit": "moor", "art": "buendnis", "grund": "Der Handel um die Krone"}},
+    "misserfolg": {"text": "Die Alte traut dir nicht. Sie nimmt die Krone und verschwindet im Nebel.", "weiter": "ende"}}],
+  "standard": {"text": "Während du zögerst, ist die Krone verschwunden. Im Moor feiert man.", "weiter": "ende", "lohn": {"ansehen": -2}}}
+}
