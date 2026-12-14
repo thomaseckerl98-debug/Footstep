@@ -70,7 +70,7 @@ end $$;
 
 -- Wirkungen eines Ausgangs
 create or replace function public.faden_anwenden(p_faden bigint, e jsonb) returns text language plpgsql security definer set search_path = public as $$
-declare f politik_faeden; v bigint; k text; x jsonb; r text; txt text; lohn text := ''; ziel text;
+declare f politik_faeden; v bigint; k text; x jsonb; r text; txt text; lohn text := ''; v_ziel text;
 begin
   select * into f from politik_faeden where id = p_faden for update;
   txt := faden_text(f, e->>'text');
@@ -86,19 +86,19 @@ begin
     end loop;
   end if;
   for x in select * from jsonb_array_elements(coalesce(e->'bonus', '[]')) loop
-    ziel := case x->>'wer' when 'feind' then f.ph->>'feind_id' when 'verb' then f.ph->>'verb_id' else f.reich end;
-    if ziel is not null then insert into faden_effekte (faden_id, reich, pp, text, bis) values (f.id, ziel, (x->>'pp')::int, faden_text(f, x->>'text'), now() + make_interval(days => coalesce((x->>'tage')::int, 2))); end if;
+    v_ziel := case x->>'wer' when 'feind' then f.ph->>'feind_id' when 'verb' then f.ph->>'verb_id' else f.reich end;
+    if v_ziel is not null then insert into faden_effekte (faden_id, reich, pp, text, bis) values (f.id, v_ziel, (x->>'pp')::int, faden_text(f, x->>'text'), now() + make_interval(days => coalesce((x->>'tage')::int, 2))); end if;
   end loop;
   if e ? 'verlaesst' and f.krieg is not null then
-    ziel := f.ph->>(e->>'verlaesst' || '_id');
-    update welt_kriege set a_mit = array_remove(a_mit, ziel), b_mit = array_remove(b_mit, ziel) where id = f.krieg and status = 'aktiv';
+    v_ziel := f.ph->>(e->>'verlaesst' || '_id');
+    update welt_kriege set a_mit = array_remove(a_mit, v_ziel), b_mit = array_remove(b_mit, v_ziel) where id = f.krieg and status = 'aktiv';
   end if;
   if e ? 'beziehung' then
-    ziel := f.ph->>((e->'beziehung'->>'mit') || '_id');
-    if ziel is not null then
-      update reich_beziehungen set aktiv = false, ende = now() where aktiv and a = least(ziel, f.reich) and b = greatest(ziel, f.reich) and art <> (e->'beziehung'->>'art');
-      insert into reich_beziehungen (a, b, art, grund, aktiv, seit) select least(ziel, f.reich), greatest(ziel, f.reich), e->'beziehung'->>'art', faden_text(f, e->'beziehung'->>'grund'), true, now()
-        where not reich_bez(ziel, f.reich, e->'beziehung'->>'art');
+    v_ziel := f.ph->>((e->'beziehung'->>'mit') || '_id');
+    if v_ziel is not null then
+      update reich_beziehungen set aktiv = false, ende = now() where aktiv and a = least(v_ziel, f.reich) and b = greatest(v_ziel, f.reich) and art <> (e->'beziehung'->>'art');
+      insert into reich_beziehungen (a, b, art, grund, aktiv, seit) select least(v_ziel, f.reich), greatest(v_ziel, f.reich), e->'beziehung'->>'art', faden_text(f, e->'beziehung'->>'grund'), true, now()
+        where not reich_bez(v_ziel, f.reich, e->'beziehung'->>'art');
     end if;
   end if;
   if e ? 'tat' then
