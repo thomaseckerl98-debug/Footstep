@@ -1,0 +1,25 @@
+# Mossheart – Hinweise für Claude (wird beim Arbeiten im Repo automatisch gelesen)
+
+Mossheart ist das Browser-Multiplayer-Spiel von Thomas („Tommi“) und seinen Freunden. Antworte immer **komplett auf Deutsch**, Thomas ist technisch unerfahren: Schritte, die er selbst machen muss, Klick für Klick erklären.
+
+## Zuerst lesen
+1. `docs/UEBERGABE.md` – wo alles liegt, wie Updates eingespielt werden, Hintergrund-Abläufe.
+2. `docs/dezember-erweiterungen.md` – alle Änderungen seit Migration 145, neueste unten.
+3. Die neueste Datei in `migrations/` zeigt den aktuellen Stand der Datenbank (nächste Nummer = höchste + 1).
+
+## Feste Regeln
+- Niemals den Supabase **service_role/secret Key** oder das **DB-Passwort** verwenden oder erfragen. Keine Passwörter/API-Keys/Tokens im Chat annehmen, nie Geheimnisse committen.
+- Edge Functions **`npc-talk` und `quest-weaver` nicht neu ausrollen** (Platzhalter `__FN_TOKEN__`, live läuft die Version mit echtem Token).
+- Tabellen `app_private`, `push_konfig`, `sicherung_konfig` nie auslesen oder ausgeben.
+- **Kein DELETE/DROP/TRUNCATE** über die Datenbank-Werkzeuge (auch nicht in Rückroll-Tests), **kein UPDATE ohne WHERE**, **kein Force-Push**.
+- Testkonten nur nach Rückfrage. Nichts aus bekannten Werken nachbauen. Keine Magie, keine Götter, keine Untoten.
+- Nichts erfinden: prüfen oder Wahrscheinlichkeit nennen. Bei Unklarheit fragen, Entscheidungen als Auswahl anbieten.
+- Jede Änderung **immer auch am Server und für alle 4 Jahreszeiten** umsetzen (Thomas erwähnt das nicht mehr extra).
+- **Balance** bei jeder Änderung mitprüfen und mit Zahlen berichten.
+- Am Ende **immer visuell prüfen** (Screenshot) und ob es zum Spielstil passt.
+
+## Ablauf je Änderung
+Migration per `tools/mNNN.py` (`from m036 import A, patch, parts as _p; _p.clear()`) → Commit → Push → Rückroll-Test (Raw-Datei per `http_get` über Commit-SHA, md5 prüfen, ausführen, `raise exception`) → `apply_migration` → Client-`?v=` hochzählen → Push → Render `trigger_deploy` für `srv-dc03jg2jnfac738scf7g` → Screenshot.
+
+## Übergabe aktuell halten (Pflicht)
+Nach jeder Migration: `docs/dezember-erweiterungen.md` ergänzen und in `docs/UEBERGABE.md` die Zeile „Stand: …“ (Datum, Migration, Versionen) aktualisieren. So kann jeder neue Claude-Account allein aus dem Repo weitermachen.
