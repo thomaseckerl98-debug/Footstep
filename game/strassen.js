@@ -70,6 +70,22 @@ function entschleifen(p) {
   }
   return out;
 }
+// Orte, durch die ein Weg führt (Haltestellen): dort kann man zu- und aussteigen. t = Anteil der Weglänge (0…1)
+const NAEHE = { grossstadt: 80, stadt: 65, burg: 55, kloster: 45, dorf: 45, sonder: 30 };
+export function halte(pts, orte, a, b) {
+  const cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+  const L = cum[cum.length - 1] || 1, out = [];
+  for (const o of orte) {
+    if (o.id === a || o.id === b) continue; const r = NAEHE[o.art] ?? 40;
+    let best = null;
+    for (let k = 0; k < pts.length - 1; k++) {
+      const [ax, ay] = pts[k], [bx, by] = pts[k + 1], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((o.x - ax) * dx + (o.y - ay) * dy) / l2));
+      const d = Math.hypot(ax + dx * u - o.x, ay + dy * u - o.y); if (!best || d < best.d) best = { d, t: (cum[k] + Math.sqrt(l2) * u) / L };
+    }
+    if (best && best.d <= r && best.t > 0.02 && best.t < 0.98) out.push({ ort: o.id, t: Math.round(best.t * 1000) / 1000 });
+  }
+  return out.sort((x, y) => x.t - y.t);
+}
 // Charakter je Wegart: Pflaster und Reichsstraßen gestreckt und ruhig, Landwege leicht bewegt,
 // Pfade und Trampelspuren schmiegen sich ans Gelände (Hänge, Wald, Moor stärker gemieden) und schlängeln sich mehr
 const ART = {
@@ -151,7 +167,7 @@ export function strassenNetz(orte, paare, w, h) {
     const bruecken = [];
     for (const q of teile) for (let k = 1; k < q.length; k++) { const mx = (q[k][0] + q[k - 1][0]) / 2, my = (q[k][1] + q[k - 1][1]) / 2; if (!wasser && punkt(mx, my).wasser === 2) bruecken.push([mx, my, Math.atan2(q[k][1] - q[k - 1][1], q[k][0] - q[k - 1][0])]); }
     const luft = Math.hypot(A.x - B.x, A.y - B.y) || 1;
-    res.push({ a: A.id, b: B.id, pts, bruecken, typ, teile, umweg: Math.round(pl(pts) / luft * 1000) / 1000 });
+    res.push({ a: A.id, b: B.id, pts, bruecken, typ, teile, umweg: Math.round(pl(pts) / luft * 1000) / 1000, halte: wasser ? [] : halte(pts, orte, A.id, B.id) });
   }
   return res;
 }

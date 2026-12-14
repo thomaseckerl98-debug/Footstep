@@ -406,6 +406,20 @@ export function setzeWegnetz(wege, orte, extra = {}) {
     // Kosten genau wie am Server (weg_kosten: Wegart, Länge, Schnee); ohne Angabe die Grundformel
     const luft = Math.hypot(A.x - B.x, A.y - B.y), c = w.k != null ? +w.k : w.typ === 'faehre' ? luft * 0.55 + 400 : luft * FAKTOR[w.typ];
     dazu(A, B, { a: w.a, b: w.b, ...stk(w.pts, w.typ === 'faehre'), L: plen(w.pts), cab: c, cba: c, typ: w.typ });
+    // Haltestellen: Orte, durch die die Straße führt – Teilstrecken dazwischen, anteilig wie am Server
+    // Server speichert die Haltestellen in Richtung a→b mit a < b; die Linie hier kann andersherum laufen
+    const halte = w.halteServer ? (w.a < w.b ? w.halteServer : w.halteServer.map((h) => ({ ort: h.ort, t: 1 - h.t })).reverse()) : w.halte;
+    if (halte?.length) {
+      const cum = [0]; for (let i = 1; i < w.pts.length; i++) cum.push(cum[i - 1] + Math.hypot(w.pts[i][0] - w.pts[i - 1][0], w.pts[i][1] - w.pts[i - 1][1]));
+      const L = cum[cum.length - 1] || 1, idx = (t) => { let i = 0; while (i < cum.length - 1 && cum[i + 1] < t * L) i++; return i; };
+      const stops = [{ ort: w.a, t: 0 }, ...halte.filter((h) => knoten.has(h.ort)), { ort: w.b, t: 1 }];
+      for (let i = 0; i < stops.length - 1; i++) {
+        const u = stops[i], v = stops[i + 1]; if (u.ort === v.ort || (i === 0 && i + 1 === stops.length - 1)) continue;
+        const U = knoten.get(u.ort), V = knoten.get(v.ort), i0 = idx(u.t), i1 = idx(v.t);
+        const pts = [[U.x, U.y], ...w.pts.slice(i0 + 1, i1 + 1), [V.x, V.y]], kc = c * Math.max(0, v.t - u.t);
+        dazu(U, V, { a: u.ort, b: v.ort, ...stk(pts, false), L: plen(pts), cab: kc, cba: kc, typ: w.typ });
+      }
+    }
   }
   for (const f of extra.fluesse || []) {
     const A = knoten.get(f.a), B = knoten.get(f.b); if (!A || !B || !f.pts) continue;
@@ -488,11 +502,11 @@ export function wegeBerechnen(daten) {
     // Straßennetz vom Server (welt_wege: wächst mit der Nutzung); Reihenfolge und Verlauf wie in game/strassen.js
     const orte = daten.orte, list = wegPaare(orte, daten.wege || []);
     startWorker(); if (!worker) return null;
-    const r = await job({ typ: 'wege', orte: orte.map((o) => ({ id: o.id, x: o.x, y: o.y })), paare: list, w: WELT.w, h: WELT.h });
+    const r = await job({ typ: 'wege', orte: orte.map((o) => ({ id: o.id, x: o.x, y: o.y, art: o.art })), paare: list, w: WELT.w, h: WELT.h });
     if (r.fehler || !r.wege) { console.warn('Wege:', r.fehler); wegeLaeuft = null; return null; }
     const friert = new Set((daten.wege || []).filter((w) => w.friert).map((w) => w.a + '|' + w.b)), winter = daten.jz === 'winter';
     const vomServer = new Map((daten.wege || []).map((w) => [w.a < w.b ? w.a + '|' + w.b : w.b + '|' + w.a, w]));
-    for (const w of r.wege) { const sv = vomServer.get(w.a < w.b ? w.a + '|' + w.b : w.b + '|' + w.a); w.friert = !!sv?.friert; w.k = sv?.k; w.umwegServer = sv?.umweg; }
+    for (const w of r.wege) { const sv = vomServer.get(w.a < w.b ? w.a + '|' + w.b : w.b + '|' + w.a); w.friert = !!sv?.friert; w.k = sv?.k; w.umwegServer = sv?.umweg; w.halteServer = sv?.halte; }
     const fluesse = (daten.fluesse || []).map((f) => { const l = flussVerbindung(orte, f.a, f.b); return l && { ...f, ...l }; }).filter(Boolean);
     const sperr = new Set((daten.quer_gesperrt || []).map(([a, b]) => (a < b ? a + '|' + b : b + '|' + a)));
     setzeWegnetz(r.wege, orte, { fluesse, sperr, winter });
@@ -556,6 +570,19 @@ function figur(c, x, y, t, farbe) {
   px(c, x - 2, y + 4, 5, 1, 'rgba(0,0,0,.35)'); px(c, x - 1, y - 4 + b, 3, 3, '#f0c8a0'); px(c, x - 2, y - 1 + b, 5, 4, farbe || '#3f6a3a');
   if (geht) { px(c, x - 1 - schritt, y + 3, 1, 2, '#3a2a1e'); px(c, x + 1 + (1 - schritt), y + 3, 1, 2, '#3a2a1e'); } else { px(c, x - 1, y + 3, 1, 2, '#3a2a1e'); px(c, x + 1, y + 3, 1, 2, '#3a2a1e'); }
   px(c, x + 3, y - 3 + b, 1, 7, '#7a5a36');
+}
+
+// Im Boot: sitzt hinten im Kahn, das Segel bläht sich vor ihm, leichtes Schaukeln und Bugwelle
+function imBoot(c, t, farbe) {
+  const w = Math.round(Math.sin(t / 420) * 0.6);
+  px(c, -8, 5, 17, 1, 'rgba(230,245,250,.55)'); px(c, 9, 4 + w, 2, 1, 'rgba(240,250,255,.8)');
+  // Figur (nur Oberkörper über der Bordwand)
+  px(c, -5, -4 + w, 3, 3, '#f0c8a0'); px(c, -6, -1 + w, 5, 3, farbe);
+  // Mast und Segel
+  px(c, 1, -10 + w, 1, 12, '#3a2a1a');
+  for (let i = 0; i < 7; i++) px(c, 2, -9 + i + w, 1 + Math.round(i * 0.8), 1, i % 3 ? '#efe6d0' : '#dcd0b4');
+  // Rumpf
+  px(c, -8, 2 + w, 17, 1, '#8a6238'); px(c, -7, 3 + w, 15, 1, '#6a4a2a'); px(c, -6, 4 + w, 13, 1, '#4a3420');
 }
 
 // Reiter auf seinem Pferd (für Spieler mit Pferdestall): Galopp mit wechselnden Beinen, Mähne und Schweif wehen
@@ -839,7 +866,8 @@ export class Weltkarte {
   async berechneWege() {
     const w = await wegeBerechnen(this.daten); if (!w) return;
     // Weicht die echte Länge eines Wegs vom Stand am Server ab (neuer Pfad, gepflastert …), bekommt der Server sie mit
-    const neu = w.filter((x) => x.typ !== 'trampel' && x.umweg && (x.umwegServer == null || Math.abs(x.umweg - x.umwegServer) > 0.02)).map((x) => ({ a: x.a, b: x.b, typ: x.typ, umweg: x.umweg }));
+    const gleich = (p, q) => JSON.stringify((p || []).map((h) => h.ort).sort()) === JSON.stringify((q || []).map((h) => h.ort).sort());
+    const neu = w.filter((x) => x.typ !== 'trampel' && x.umweg && (x.umwegServer == null || Math.abs(x.umweg - x.umwegServer) > 0.02 || !gleich(x.halte, x.halteServer))).map((x) => ({ a: x.a, b: x.b, typ: x.typ, umweg: x.umweg, halte: x.halte }));
     if (neu.length && this.db) this.db.rpc('wege_umweg_melden', { p: neu }).then(() => {}, () => {});
     this.wege = w; this.wegIndex = new Map(); for (const x of w) { this.wegIndex.set(x.a + '>' + x.b, x.pts); this.wegIndex.set(x.b + '>' + x.a, x.pts.slice().reverse()); }
   }
@@ -1229,7 +1257,7 @@ export class Weltkarte {
       const x = this.sx(pos.x) + off[0] * k / 3, y = this.sy(pos.y) + off[1] * k / 3;
       if (p.ich) { c.strokeStyle = `rgba(255,214,90,${0.5 + 0.4 * Math.sin(t / 300)})`; c.lineWidth = 2; c.beginPath(); c.arc(x, y - 2, 9 * k / 2 + 3, 0, 7); c.stroke(); }
       // Figur (läuft nur, wenn sie wirklich unterwegs ist)
-      if (pos.boot) { c.save(); c.translate(Math.round(x), Math.round(y)); c.scale((k / 2) * (pos.richtung || 1) * 0.85, (k / 2) * 0.85); figur(c, -3, -1, 0, p.ich ? '#3f6a3a' : '#4a5a8a'); c.restore(); this.boot(c, Math.round(x) + 2 * (pos.richtung || 1), Math.round(y) + k * 0.9, k / 2.4); }
+      if (pos.boot) { c.save(); c.translate(Math.round(x), Math.round(y)); c.scale((k / 2) * (pos.richtung || 1), k / 2); imBoot(c, t, p.ich ? '#3f6a3a' : '#4a5a8a'); c.restore(); }
       else { c.save(); c.translate(Math.round(x), Math.round(y)); c.scale((k / 2) * (pos.richtung || 1), k / 2); if (p.beritten && pos.live) reiter(c, 0, -2, t, p.ich ? '#3f6a3a' : '#4a5a8a'); else figur(c, 0, -2, pos.live ? t : 0, p.ich ? '#3f6a3a' : '#4a5a8a'); c.restore(); }
       if (s >= 0.45 || p.ich) this.schild(c, p.name + (p.ich ? ' (du)' : ''), x, y - 12 * k / 2 - 6, s < 0.8 ? 10 : 12, p.ich ? '#ffe9a8' : '#e8ecf8');
     }
