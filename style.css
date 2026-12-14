@@ -1412,3 +1412,4 @@ details.kat > summary { user-select: none; }
 .lage-herrscher { list-style: none; padding: 0; margin: 4px 0 8px; display: flex; flex-direction: column; gap: 4px; }
 .lage-herrscher li { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; color: #2b1d10; }
 .lage-meld .post-item { cursor: default; }
+.reich-tag.rang-2 { background: #6a4a8a; color: #fff; } .reich-tag.rang-3 { background: #a8802a; color: #fff; }

@@ -1220,7 +1220,12 @@ export class Weltkarte {
       const col = b.art === 'meer' || b.art === 'see' || b.art === 'fluss' ? '#1e3e58' : b.art === 'berg' ? '#3a3026' : b.art === 'wald' ? '#1e3a1c' : '#4a3420';
       this.sperrtext(c, b.t, this.sx(b.x), this.sy(b.y), gr, (b.sp || 1) * Math.min(1.4, Math.max(0.4, s * 2)), col, b.rot || 0, b.art !== 'land' && b.art !== 'berg', b.art === 'meer' ? 'rgba(170,205,215,.55)' : 'rgba(244,236,216,.7)');
     }
-    if (this.zeige.reiche && this.reichMitte && s < 0.62) for (const m of this.reichMitte) { const R = this.daten.reiche[m.k]; this.sperrtext(c, R.kurz.toUpperCase(), this.sx(m.x), this.sy(m.y) - 40 * s, Math.max(16, 44 * s), 10 * s + 3, R.farbe, 0, false, 'rgba(30,20,10,.55)'); }
+    if (this.zeige.reiche && this.reichMitte && s < 0.62) for (const m of this.reichMitte) {
+      // Größere Reiche tragen größere Namen, darunter ihre Stufe (Bund, Herrschaft, Fürstentum, Königreich)
+      const R = this.daten.reiche[m.k], st = R.stufe || 0, f = 0.8 + 0.14 * st, gr = Math.max(14, 44 * s * f);
+      this.sperrtext(c, R.kurz.toUpperCase(), this.sx(m.x), this.sy(m.y) - 40 * s, gr, (10 * s + 3) * f, R.farbe, 0, false, 'rgba(30,20,10,.55)');
+      this.sperrtext(c, ['Bund', 'Herrschaft', 'Fürstentum', 'Königreich'][st] || '', this.sx(m.x), this.sy(m.y) - 40 * s + gr * 0.85, Math.max(11, gr * 0.42), 2 + 2 * s, 'rgba(250,240,215,.9)', 0, true, 'rgba(30,20,10,.6)');
+    }
     // Orte mit Vorrang: große zuerst
     const rang = { grossstadt: 0, stadt: 1, burg: 2, kloster: 3, dorf: 4, sonder: 5 }, placed = [];
     for (const o of this.daten.orte.slice().sort((a, b) => (o2(a) - o2(b)))) {

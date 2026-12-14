@@ -13,7 +13,7 @@ import { drawIcon } from './game/icons.js?v=6';
 import { SW, SH } from './game/chars.js?v=7';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=6';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=27';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=32';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=33';
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
 import { playBattle } from './game/horde.js?v=16';
@@ -2943,7 +2943,7 @@ function renderReiche(body) {
     const max = Math.max(1, ...d.reiche.map((r) => r.macht));
     for (const r of d.reiche) {
       const zeile = document.createElement('div'); zeile.className = 'reich-row' + (r.mein ? ' mein' : '');
-      const tags = [r.mein ? 'dein Reich' : '', r.buendnis ? 'verbündet' : '', r.rivalitaet ? 'verfeindet' : '', r.bund_gegen ? 'im Bund gegen ' + r.bund_gegen : '',
+      const tags = [r.einfluss ? r.einfluss.name : '', r.mein ? 'dein Reich' : '', r.buendnis ? 'verbündet' : '', r.rivalitaet ? 'verfeindet' : '', r.bund_gegen ? 'im Bund gegen ' + r.bund_gegen : '',
         r.herkunft === 'abtruennig' ? 'abgespalten' : '', r.herkunft === 'spieler' ? 'von einem Spieler gegründet' : ''].filter(Boolean);
       zeile.innerHTML = `<div class="reich-kopf"><span class="wk-dot" style="background:${esc(r.farbe || '#999')}"></span><b>${esc(r.name)}</b>${tags.map((t) => `<span class="reich-tag">${esc(t)}</span>`).join('')}</div>
         <div class="small">${esc(r.herrscher || '')} · Sitz: ${esc(r.sitz_name || '–')} · ${r.orte} ${r.orte === 1 ? 'Ort' : 'Orte'}${r.spielerdoerfer ? ` (${r.spielerdoerfer} Spielerdörfer)` : ''}</div>
@@ -3009,6 +3009,7 @@ async function lageZeichnen(el) {
     satz(`<span class="lage-ic">⚔</span><b>Krieg:</b> ${esc(liste(a))} gegen ${esc(liste(b))}. ${k.erklaert_von ? `Erklärt von ${esc(k.erklaert_von)} – ` : ''}Grund: ${esc(String(k.grund || 'alter Groll').replace(/ – Ziel:.*$/, ''))}.${ziel ? ` Ziel: ${esc(ziel)}.` : ''} Stand ${k.siege_a}:${k.siege_b} nach ${k.schlachten} ${k.schlachten === 1 ? 'Schlacht' : 'Schlachten'}.${k.seite ? ` <i>Du kämpfst auf der Seite von ${esc(nm(k.seite === 'a' ? k.a : k.b))}.</i>` : ''}`, 'krieg');
   }
   if (!d.kriege.length) satz('<span class="lage-ic">☮</span>Gerade führt kein Reich Krieg.');
+  for (const t of d.tribute || []) if (t.an !== d.mein_reich && t.von !== d.mein_reich) satz(`<span class="lage-ic">⚖</span><b>Tribut:</b> ${esc(nm(t.von))} zahlt ${esc(nm(t.an))} täglich ${esc(t.text)}, solange Frieden herrscht.`);
   // Lager: Läuft ein Krieg, ordnen sich die Reiche nach seinen Seiten. Wer mit beiden Seiten verbündet ist, steht dazwischen.
   const seiteVon = new Map(), zwischen = new Map();
   const hk = d.kriege[0];
@@ -3038,7 +3039,11 @@ async function lageZeichnen(el) {
   // Für dich
   if (d.mein_reich && d.mein_reich !== 'frei') {
     const fr = partner(d.mein_reich, 'buendnis'), fe = partner(d.mein_reich, 'rivalitaet'), sp = bez.filter((b) => b.art === 'spannung' && (b.a === d.mein_reich || b.b === d.mein_reich));
-    satz(`<span class="lage-ic">☻</span><b>Für ${esc(d.mein_name)}:</b> ${fr.length ? `verbündet mit ${esc(liste(fr))}` : 'keine Verbündeten'} · ${fe.length ? `verfeindet mit ${esc(liste(fe))}` : 'keine erklärten Feinde'}.${sp.map((b) => ` Vorsicht: ${esc(nm(b.a === d.mein_reich ? b.b : b.a))} misstraut euch (${esc(b.grund)}).`).join('')}`, 'du');
+    const ei = R[d.mein_reich]?.einfluss, vt = ei?.vorteile || {};
+    const ein = ei ? ` Rang: <b>${esc(ei.name)}</b> (${ei.punkte} Punkte${ei.naechste ? `, ${ei.naechste_name} ab ${ei.naechste}` : ''})${ei.stufe ? ` – Abgaben +${vt.abgaben} %, Gewicht in Schlachten +${vt.kampf}, Orte treten leichter bei (+${vt.beitritt})` : ''}.` : '';
+    const trib = (d.tribute || []).filter((t) => t.an === d.mein_reich).map((t) => ` ${esc(nm(t.von))} zahlt euch täglich Tribut (${esc(t.text)}), solange Frieden herrscht – ein Angriff auf sie beendet das.`).join('');
+    const trib2 = (d.tribute || []).filter((t) => t.von === d.mein_reich).map((t) => ` Ihr zahlt ${esc(nm(t.an))} täglich Tribut (${esc(t.text)}).`).join('');
+    satz(`<span class="lage-ic">☻</span><b>Für ${esc(d.mein_name)}:</b> ${fr.length ? `verbündet mit ${esc(liste(fr))}` : 'keine Verbündeten'} · ${fe.length ? `verfeindet mit ${esc(liste(fe))}` : 'keine erklärten Feinde'}.${ein}${trib}${trib2}${sp.map((b) => ` Vorsicht: ${esc(nm(b.a === d.mein_reich ? b.b : b.a))} misstraut euch (${esc(b.grund)}).`).join('')}`, 'du');
   } else satz('<span class="lage-ic">☻</span>Dein Dorf gehört keinem Reich an. Kriege zwischen den Reichen betreffen dich nur, wenn du dich einer Seite anschließt.', 'du');
 
   // Wer mit wem
@@ -3055,11 +3060,12 @@ async function lageZeichnen(el) {
     }
   }
   // Herrscher in einem Satz
-  const hs = d.reiche.filter((r) => r.wesen);
+  const hs = d.reiche;
   if (hs.length) {
     el.append(h3('Wer regiert'));
+    el.append(p('Der Rang eines Reichs wächst mit seinen Orten: Bund, Herrschaft (ab 12 Punkten), Fürstentum (ab 20), Königreich (ab 32). Großstadt 6, Stadt 4, Burg 3, Dorf und Kloster 2, besondere Orte 1, Spielerdörfer +1. Jeder Rang bringt mehr Abgaben, mehr Gewicht in Schlachten und zieht Orte an.', 'small muted'));
     const ul = document.createElement('ul'); ul.className = 'lage-herrscher'; el.append(ul);
-    for (const r of hs) { const li = document.createElement('li'); li.innerHTML = `${nameH(r.id)} <span class="small">– ${esc(r.herrscher)} in ${esc(r.sitz_name || '?')}: ${esc(r.wesen)}</span>`; ul.append(li); }
+    for (const r of hs) { const li = document.createElement('li'); li.innerHTML = `${nameH(r.id)}${r.einfluss ? `<span class="reich-tag rang-${r.einfluss.stufe}">${esc(r.einfluss.name)} · ${r.einfluss.punkte}</span>` : ''} <span class="small">– ${esc(r.herrscher)} in ${esc(r.sitz_name || '?')}${r.wesen ? `: ${esc(r.wesen)}` : ''}</span>`; ul.append(li); }
   }
   // Was zuletzt geschah
   el.append(h3('Was zuletzt geschah'));
@@ -3280,6 +3286,7 @@ function hinweisZeile(h, nachher) {
   if (h.ref?.story_wahl) for (const [k, t] of h.ref.optionen || []) act.append(btn(t, true, async () => { const { data: x, error } = await db.rpc('story_waehlen', { p_kapitel: Number(h.ref.story_wahl), p_wahl: k }); toast(esc(error ? error.message : x.text), 8000); await hinweiseCheck(); weg(); postZaehler(); }));
   if (h.ref?.nebendorf || h.ref?.unruhe) act.append(btn('Zur Herrschaft', true, () => { diplReiter = 'herrschaft'; openMenu('diplomatie'); }));
   if (h.ref?.reich_einladung && h.typ === 'entscheide') for (const ja of [true, false]) act.append(btn(ja ? 'Beitreten' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('reich_einladung_antwort', { p_id: Number(h.ref.reich_einladung), p_ja: ja }); toast(esc(error ? error.message : x.text), 9000); await fertig(); if (weltkarte) weltkarte.reicheNeu = true; }));
+  if (h.ref?.friedensbitte && h.typ === 'entscheide') for (const [k, t] of h.ref.optionen || [['ja', 'Frieden annehmen'], ['nein', 'Weiterkämpfen']]) act.append(btn(t, k === 'ja', async () => { const { data: x, error } = await db.rpc('friedensbitte_antwort', { p_id: Number(h.ref.friedensbitte), p_ja: k === 'ja' }); toast(esc(error ? error.message : x.text), 10000); await hinweiseCheck(); weg(); if (weltkarte) weltkarte.reicheNeu = true; }));
   if (h.ref?.umzug) for (const ja of [true, false]) act.append(btn(ja ? 'Aufnehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('umzug_entscheiden', { p_id: h.ref.umzug, p_ja: ja }); toast(esc(error ? error.message : x.text), 6000); fertig(); }));
   act.append(btn(h.typ === 'info' ? 'Erledigt' : 'Ausblenden', false, fertig));
   r.append(act); return r;
