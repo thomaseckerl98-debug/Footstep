@@ -526,6 +526,7 @@ async function renderBewohner(box) {
   const [{ data: g, error }, { data: aw }] = await Promise.all([db.rpc('dorf_gaeste'), db.rpc('anwerbung_info')]);
   box.innerHTML = ''; if (error || !g) { box.append(p(error?.message || 'Gerade nicht erreichbar.', 'error')); return; }
   box.append(p(`Im Dorf leben ${g.bewohner} Leute, Wohnraum gibt es für ${g.wohnraum}. ${g.bewohner > g.wohnraum ? 'Es ist zu eng – das drückt auf die Stimmung. Ein Wohnhaus oder eine Hütte schafft Platz.' : g.bewohner === g.wohnraum ? 'Alle Betten sind belegt.' : 'Es ist noch Platz.'}`, 'small'));
+  if (aw?.einwohner) box.append(p(`Mit ihren Familien zählt das Dorf ${aw.einwohner} Einwohner: In jedem belegten Bett lebt ein Haushalt mit im Schnitt ${String(aw.je_bett).replace('.', ',')} Leuten. Die Familien versorgen sich selbst (Gärten, Kleinvieh) und stellen im Ernstfall Wehrfähige. Mit jeder Siedlungsstufe werden die Haushalte größer.`, 'small muted'));
   if (aw) renderAnwerbung(box, aw);
   box.append(h3('Heute bei euch zu Gast'));
   box.append(p(`Wanderer, die heute durchs Dorf ziehen – heute ${g.anzahl || 3}. Wer dich mag, wer hier Arbeit findet und wem das Dorf gefällt, bleibt eher. Reden hebt die Aussicht. Jeden kannst du alle drei Tage fragen. Mehr Gäste bringen ${g.gasthaus ? 'dein Gasthaus (+2, steht schon)' : 'ein Gasthaus (+2)'} und ein Aushang (+2).`, 'small muted'));
@@ -770,7 +771,7 @@ function renderDorfUebersicht(body) {
     if (!lager.isConnected) return;
     if (d) dorfLagerNeu(d);
     if (bil) {
-      kz.insertAdjacentHTML('beforeend', `<span title="Bewohner und Betten">👥 ${bil.bewohner} / ${bil.wohnraum} Betten</span><span title="Stimmung">Stimmung ${bil.stimmung} (${STIMMUNG_W(bil.stimmung)})</span><span title="Schutz durch Wachen, Mauern und Türme">🛡 Schutz ${String(bil.schutz).replace('.', ',')}</span><span title="Ungefähre Kampfkraft deiner Leute">⚔ Stärke ${bil.staerke}</span>${bil.fokus ? `<span title="Schwerpunkt der Ratssitzung">Fokus: ${esc(FOKUS[bil.fokus]?.[0] || bil.fokus)}</span>` : ''}`);
+      kz.insertAdjacentHTML('beforeend', `<span title="Einwohner mit Familien · ansprechbare Bewohner / Betten">👥 ${bil.einwohner ?? bil.bewohner} Einwohner · ${bil.bewohner} / ${bil.wohnraum} Betten</span><span title="Stimmung">Stimmung ${bil.stimmung} (${STIMMUNG_W(bil.stimmung)})</span><span title="Schutz durch Wachen, Mauern und Türme">🛡 Schutz ${String(bil.schutz).replace('.', ',')}</span><span title="Ungefähre Kampfkraft deiner Leute">⚔ Stärke ${bil.staerke}</span>${bil.fokus ? `<span title="Schwerpunkt der Ratssitzung">Fokus: ${esc(FOKUS[bil.fokus]?.[0] || bil.fokus)}</span>` : ''}`);
       kz.querySelector('[title="Stimmung im Dorf"]')?.remove();
       bilBox.replaceChildren(bilanzTabelle(bil, d));
       lr.replaceChildren();
@@ -789,7 +790,7 @@ function renderDorfUebersicht(body) {
       d?.bau ? `Im Bau: ${d.bau.name} (${Math.round((d.bau.fortschritt || 0) * 100)} %)${liste_n ? ` · ${liste_n} auf der Bauliste` : ''}` : liste_n ? `${liste_n} Auftrag${liste_n > 1 ? 'e' : ''} warten auf Material` : 'Gerade wird nichts gebaut – such etwas aus.',
       'Zum Bauen', () => dorfZeig('bauen'), !d?.bau && !liste_n && meister);
     const ges = aw?.gesucht?.[0];
-    kachel('bewohner', 'Bewohner & Anwerben', `${aw?.bewohner ?? '?'} Leute, ${aw?.wohnraum ?? '?'} Betten${ges ? ` · gesucht: ${ges.job}` : ''}${aw?.aktiv ? ' · du bist auf Anwerbereise' : ''}`, 'Zu den Bewohnern', () => dorfZeig('bewohner'), (aw?.bewohner || 0) > (aw?.wohnraum || 0));
+    kachel('bewohner', 'Bewohner & Anwerben', `${aw?.einwohner ? aw.einwohner + ' Einwohner · ' : ''}${aw?.bewohner ?? '?'} Bewohner, ${aw?.wohnraum ?? '?'} Betten${ges ? ` · gesucht: ${ges.job}` : ''}${aw?.aktiv ? ' · du bist auf Anwerbereise' : ''}`, 'Zu den Bewohnern', () => dorfZeig('bewohner'), (aw?.bewohner || 0) > (aw?.wohnraum || 0));
     if (meister) kachel('rat', 'Arbeitstag ausrufen', d?.arbeitstag_ab ? `Wieder ${whenText(d.arbeitstag_ab)}.` : 'Heute möglich: Das ganze Dorf hilft einen Tag lang bei einer Sache.', 'Zum Rat', () => dorfZeig('rat'), !d?.arbeitstag_ab);
     if (amt?.offen?.length) kachel('quests', 'Aushänge entscheiden', `${amt.offen.length} ${amt.offen.length === 1 ? 'Aushang wartet' : 'Aushänge warten'} am Brett auf dich.`, 'Zum Brett', () => openMenu('quests'), true);
     kachel('training', be?.aktiv ? 'Du bist beschäftigt' : 'Selbst mit anpacken', be?.aktiv ? `${be.aktiv.name} – bis gegen ${clock(be.aktiv.bis)} Uhr.` : 'Holz, Stein, Felder – bringt dem Dorf Rohstoffe und dir Übung.', 'Zum Üben', () => openMenu('training'));
@@ -977,7 +978,7 @@ async function showSchlacht(id) {
   // Vorbereitung
   if (meineSeite && s.status === 'angekuendigt') box.append(p('Die Vorbereitung beginnt, sobald die Verteidiger davon erfahren – spätestens nach zwei Tagen.', 'small muted'));
   if (meineSeite && s.status === 'vorbereitung') {
-    box.append(h3(`Vorbereitung – noch ${restText(s.prep_bis)}`), p('Jede Aufgabe kostet echte Zeit, und du kannst immer nur eine auf einmal angehen. Alles schaffst du nicht – wähle, was am meisten hilft. Die Aufgabe läuft im Hintergrund weiter: Du kannst reisen und alles andere tun.', 'small muted'));
+    box.append(h3(`Vorbereitung – noch ${restText(s.prep_bis)}`), p(`Jede Aufgabe kostet echte Zeit, und du kannst immer nur eine auf einmal angehen. Alles schaffst du nicht – wähle, was am meisten hilft. Die Aufgabe läuft im Hintergrund weiter: Du kannst reisen und alles andere tun.${!s.angekommen ? ' Du bist nicht vor Ort: Boten richten es für dich aus, das dauert ein Viertel länger.' : ''}`, 'small muted'));
     const laeuft = (s.aufgaben || []).find((a) => !a.fertig);
     if (laeuft) box.append(p(`Gerade dabei: ${(s.katalog.find((k) => k.id === laeuft.aufgabe) || {}).name} – fertig um ${clock(laeuft.bis)} Uhr.`, 'small'));
     const kat = document.createElement('div'); kat.className = 'sch-katalog';
@@ -986,10 +987,22 @@ async function showSchlacht(id) {
       const fertig = (s.aufgaben || []).find((a) => a.aufgabe === k.id && a.fertig);
       const d = document.createElement('div'); d.className = 'sch-aufgabe' + (k.erledigt ? ' erledigt' : '');
       d.innerHTML = `<b>${esc(k.name)}</b> <span class="small muted">· ${dauerText(k.min)}${k.risiko >= 0.25 ? ' · riskant' : k.risiko >= 0.1 ? ' · etwas Risiko' : ''}${k.andere ? ' · schon von ' + esc(k.andere) : ''}</span><div class="small">${esc(fertig ? fertig.text : k.text)}</div>`;
-      if (!k.erledigt) { const b2 = btn('Angehen', false, async () => { if (await rpc('schlacht_aufgabe', { p_id: s.id, p_aufgabe: k.id })) neu(); }); b2.disabled = !!laeuft || k.min > restMin || !s.angekommen; d.append(b2); }
+      if (!k.erledigt) { const fern = !s.angekommen, min = Math.ceil(k.min * (fern ? 1.25 : 1)); const b2 = btn(fern ? `Per Boten angehen · ${dauerText(min)}` : 'Angehen', false, async () => { if (await rpc('schlacht_aufgabe', { p_id: s.id, p_aufgabe: k.id })) neu(); }); b2.disabled = !!laeuft || min > restMin; d.append(b2); }
       kat.append(d);
     }
     box.append(kat);
+    // Beistand verbündeter Höfe (nur für den Herrscher eines Reichs im Krieg)
+    const bs = document.createElement('div'); box.append(bs);
+    db.rpc('krieg_beistand_info', { p_id: s.id }).then(({ data }) => {
+      if (!data?.length || !bs.isConnected) return;
+      bs.append(h3('Beistand verbündeter Höfe'), p('Als Herrscher kannst du jeden Verbündeten in diesem Krieg einmal je Schlacht um Truppen bitten. Ob er zusagt, hängt von seiner Gunst ab – und eine Zusage kostet Gunst. Bekommst du Hilfe, ruft auch die Gegenseite ihre Verbündeten.', 'small muted'));
+      for (const h of data) {
+        const t = h.gefragt ? (h.ja ? `${h.herrscher} hat Truppen geschickt.` : `${h.herrscher} hat abgelehnt.`) : h.zu_spaet ? `Von dort ca. ${dauerText(h.minuten)} – die Truppen kämen zu spät.` : `${h.gunst}. Aussicht: ${h.aussicht}. Anmarsch ca. ${dauerText(h.minuten)}.`;
+        const b3 = btn(`👑 ${h.name} um Beistand bitten`, false, async () => { b3.disabled = true; const r = await rpc('krieg_beistand_bitten', { p_id: s.id, p_reich: h.reich }); if (r) { toast(r.text, 12000); neu(); } else b3.disabled = false; });
+        b3.disabled = !!h.gefragt || !!h.zu_spaet;
+        bs.append(p(t, 'small'), row(b3));
+      }
+    });
     // Brieftauben an Mitspieler
     const sp = document.createElement('div'); box.append(sp);
     db.rpc('gilde_spieler_liste').then(({ data }) => {
