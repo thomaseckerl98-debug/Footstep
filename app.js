@@ -887,11 +887,12 @@ function hudSlot(id) {
 }
 function hudFertig(b, key, info) {
   const x = document.createElement('button'); x.type = 'button'; x.className = 'hud-zu'; x.textContent = '×'; x.title = 'Ausblenden – im Tagebuch unter „Zu tun“ findest du es wieder';
-  x.onclick = (e) => { e.stopPropagation(); HUD_ZU.add(key); hudSpeichern(); b.hidden = true; if (active === 'quest' && !$('panel').hidden && postReiter === 'todo') renderPanel('quest'); };
-  b.append(x); b.hidden = HUD_ZU.has(key); laufend.set(b.id, { ...info, key, el: b });
+  x.onclick = (e) => { e.stopPropagation(); HUD_ZU.add(key); hudSpeichern(); b.hidden = true; hudMessen(); if (active === 'quest' && !$('panel').hidden && postReiter === 'todo') renderPanel('quest'); };
+  b.append(x); b.hidden = HUD_ZU.has(key); laufend.set(b.id, { ...info, key, el: b }); hudMessen();
 }
-function hudWeg(id) { $(id)?.remove(); laufend.delete(id); }
-function hudZeigen(id) { const l = laufend.get(id); if (!l) return; HUD_ZU.delete(l.key); hudSpeichern(); l.el.hidden = false; }
+function hudMessen() { requestAnimationFrame(() => { const st = $('hud-stack'); const h = st ? [...st.children].filter((c) => !c.hidden).reduce((a, c) => a + c.offsetHeight + 4, 0) : 0; document.documentElement.style.setProperty('--hud-h', h + 'px'); document.body.classList.toggle('hud-an', h > 0); }); }
+function hudWeg(id) { $(id)?.remove(); laufend.delete(id); hudMessen(); }
+function hudZeigen(id) { const l = laufend.get(id); if (!l) return; HUD_ZU.delete(l.key); hudSpeichern(); l.el.hidden = false; hudMessen(); }
 async function schlachtCheck() {
   const list = await schlachtLaden();
   let b = $('schlacht-banner');
@@ -2989,7 +2990,7 @@ function renderHerrschaft(body) {
 }
 // Reiche: Macht, Bündnisse, und wer ein ganzes Reich übernehmen kann
 function renderReiche(body) {
-  body.append(p('Wer im selben Reich lebt, ist sich näher: Streit verfliegt schneller, Freundschaft wächst leichter, und bei Angriffen schicken Orte des Reichs eher Bewaffnete. Ein ganzes Reich fällt, wenn sein Sitz und mehr als die Hälfte seiner Orte erobert sind – dann könnt ihr es ins eigene Reich eingliedern, oder wer selbst die Mehrheit hält, ruft ein eigenes Reich aus. Wird ein Reich zu mächtig, verbünden sich die anderen gegen es, und in großen Reichen spalten sich ferne Orte ab.', 'muted small'));
+  { const rg = document.createElement('details'); rg.className = 'lage-regeln'; rg.innerHTML = '<summary class="small">Wie Reiche funktionieren</summary><p class="small muted">Wer im selben Reich lebt, ist sich näher: Streit verfliegt schneller, Freundschaft wächst leichter, und bei Angriffen schicken Orte des Reichs eher Bewaffnete. Ein ganzes Reich fällt, wenn sein Sitz und mehr als die Hälfte seiner Orte erobert sind – dann könnt ihr es ins eigene Reich eingliedern, oder wer selbst die Mehrheit hält, ruft ein eigenes Reich aus. Wird ein Reich zu mächtig, verbünden sich die anderen gegen es, und in großen Reichen spalten sich ferne Orte ab.</p>'; body.append(rg); }
   const lage = document.createElement('div'); lage.className = 'lage'; body.append(lage); lageZeichnen(lage);
   body.append(h3('Die Reiche im Einzelnen'));
   const box = document.createElement('div'); body.append(box); box.append(p('…', 'muted small'));
@@ -3056,6 +3057,36 @@ async function lageZeichnen(el) {
   const hat = (x, y, art) => bez.some((b) => b.art === art && ((b.a === x && b.b === y) || (b.a === y && b.b === x)));
   const partner = (x, art) => bez.filter((b) => b.art === art && (b.a === x || b.b === x)).map((b) => (b.a === x ? b.b : b.a));
 
+  const ROLLE = { herrscher: ['Mit den Augen eines Herrschers', 'Deine Gesandten und Späher berichten dir, was an den Höfen vor sich geht – auch das, was nicht ausgerufen wird.'],
+    vorsteher: ['Aus deinem Amt', 'Als Dorfmeister oder Lehnsherr erfährst du, was dein Reich betrifft. Alles andere ist Gerede.'],
+    buerger: ['Was man so hört', 'Du kennst, was ausgerufen wird, und was man sich auf der Straße erzählt. Wer mehr wissen will, hört sich in der Schenke um.'] }[d.rolle || 'buerger'];
+  const pers = document.createElement('div'); pers.className = 'lage-pers'; pers.innerHTML = `<b>${esc(ROLLE[0])}</b><span class="small">${esc(ROLLE[1])}</span>`; el.append(pers);
+  // Geschichten, die gerade laufen – je nach Rolle: Bericht mit Entscheidung, Nachricht aus dem Amt oder Gerücht
+  if ((d.faeden || []).length) {
+    el.append(h3({ herrscher: 'Geheime Berichte', vorsteher: 'Was in deinem Amt ankommt', buerger: 'Was man sich erzählt' }[d.rolle] || 'Was man sich erzählt'));
+    for (const f of d.faeden) {
+      const z = document.createElement('div'); z.className = 'lage-faden fe-' + f.ebene;
+      const quelle = { bericht: 'Geheimer Bericht', amt: 'Aus dem Amt', geruecht: 'Aufgeschnappt', strasse: 'Gerede' }[f.ebene] || '';
+      z.innerHTML = `<div class="lf-kopf"><span class="lf-quelle">${esc(quelle)}</span><b>${esc(f.titel)}</b>${f.status === 'fertig' ? '<span class="pi-zeit">abgeschlossen</span>' : ''}</div><p class="small">${esc(f.text || '')}</p>`;
+      if (f.verlauf?.length) z.insertAdjacentHTML('beforeend', `<details class="lf-verlauf"><summary class="small">Bisher</summary>${f.verlauf.map((v) => `<p class="small muted">${esc(v.text)}</p>`).join('')}</details>`);
+      if (f.spuren > 0 && f.ebene === 'bericht') z.append(p(`Deine Leute haben ${f.spuren === 1 ? 'eine Spur' : f.spuren + ' Spuren'} gefunden – das verbessert deine Aussichten.`, 'small ok'));
+      if (f.unterwegs) z.append(p('Deine Leute sind unterwegs. Bald weißt du mehr.', 'small muted'));
+      else if (f.optionen?.length && f.status === 'laeuft') {
+        const act = document.createElement('div'); act.className = 'hw-act';
+        for (const o of f.optionen) {
+          const k = o.kosten ? Object.entries(o.kosten).map(([r, v]) => `${v} ${RES_NAME[r] || r}`).join(', ') : '';
+          const b = btn(o.text + (o.aussicht ? ` · ${o.aussicht}` : '') + (k ? ` · kostet ${k}` : ''), o.mission, async () => {
+            const { data: x, error } = await db.rpc('faden_waehlen', { p_faden: f.id, p_wahl: o.id }); toast(esc(error ? error.message : x.text), 10000); if (!error) { hinweiseCheck(); el.innerHTML = ''; lageZeichnen(el); }
+          });
+          act.append(b);
+        }
+        z.append(act);
+      } else if (f.kann_nachgehen) {
+        z.append(row(btn('Der Sache nachgehen', true, async () => { const { data: x, error } = await db.rpc('faden_nachgehen', { p_faden: f.id }); toast(esc(error ? error.message : x.text), 9000); if (!error) { hinweiseCheck(); el.innerHTML = ''; lageZeichnen(el); } })));
+      } else if (f.ebene === 'strasse') z.append(p('In der Schenke hört man mehr darüber.', 'small muted'));
+      el.append(z);
+    }
+  }
   el.append(h3('Die Lage im Moosland'));
   const kurz = document.createElement('ul'); kurz.className = 'lage-kurz'; el.append(kurz);
   const satz = (html, cls = '') => { const li = document.createElement('li'); if (cls) li.className = cls; li.innerHTML = html; kurz.append(li); };
@@ -3066,7 +3097,7 @@ async function lageZeichnen(el) {
     satz(`<span class="lage-ic">⚔</span><b>Krieg:</b> ${esc(liste(a))} gegen ${esc(liste(b))}. ${k.erklaert_von ? `Erklärt von ${esc(k.erklaert_von)} – ` : ''}Grund: ${esc(String(k.grund || 'alter Groll').replace(/ – Ziel:.*$/, ''))}.${ziel ? ` Ziel: ${esc(ziel)}.` : ''} Stand ${k.siege_a}:${k.siege_b} nach ${k.schlachten} ${k.schlachten === 1 ? 'Schlacht' : 'Schlachten'}.${k.seite ? ` <i>Du kämpfst auf der Seite von ${esc(nm(k.seite === 'a' ? k.a : k.b))}.</i>` : ''}`, 'krieg');
   }
   if (!d.kriege.length) satz('<span class="lage-ic">☮</span>Gerade führt kein Reich Krieg.');
-  for (const t of d.tribute || []) if (t.an !== d.mein_reich && t.von !== d.mein_reich) satz(`<span class="lage-ic">⚖</span><b>Tribut:</b> ${esc(nm(t.von))} zahlt ${esc(nm(t.an))} täglich ${esc(t.text)}, solange Frieden herrscht.`);
+  for (const t of d.tribute || []) if (t.an !== d.mein_reich && t.von !== d.mein_reich) satz(`<span class="lage-ic">⚖</span>Man sagt, ${esc(nm(t.von))} zahle ${esc(nm(t.an))} Tribut, um den Frieden zu halten.`);
   // Lager: Läuft ein Krieg, ordnen sich die Reiche nach seinen Seiten. Wer mit beiden Seiten verbündet ist, steht dazwischen.
   const seiteVon = new Map(), zwischen = new Map();
   const hk = d.kriege[0];
@@ -3097,22 +3128,22 @@ async function lageZeichnen(el) {
   if (d.mein_reich && d.mein_reich !== 'frei') {
     const fr = partner(d.mein_reich, 'buendnis'), fe = partner(d.mein_reich, 'rivalitaet'), sp = bez.filter((b) => b.art === 'spannung' && (b.a === d.mein_reich || b.b === d.mein_reich));
     const ei = R[d.mein_reich]?.einfluss, vt = ei?.vorteile || {};
-    const ein = ei ? ` Rang: <b>${esc(ei.name)}</b> (${ei.punkte} Punkte${ei.naechste ? `, ${ei.naechste_name} ab ${ei.naechste}` : ''})${ei.stufe ? ` – Abgaben +${vt.abgaben} %, Gewicht in Schlachten +${vt.kampf}, Orte treten leichter bei (+${vt.beitritt})` : ''}.` : '';
-    const trib = (d.tribute || []).filter((t) => t.an === d.mein_reich).map((t) => ` ${esc(nm(t.von))} zahlt euch täglich Tribut (${esc(t.text)}), solange Frieden herrscht – ein Angriff auf sie beendet das.`).join('');
-    const trib2 = (d.tribute || []).filter((t) => t.von === d.mein_reich).map((t) => ` Ihr zahlt ${esc(nm(t.an))} täglich Tribut (${esc(t.text)}).`).join('');
+    const ein = ei ? ` Man spricht von euch als <b>${esc(ei.name)}</b>${ei.stufe ? ' – eure Orte liefern mehr ab, eure Heere wiegen schwerer, und freie Orte schauen auf euch' : ''}.` : '';
+    const trib = (d.tribute || []).filter((t) => t.an === d.mein_reich).map((t) => ` ${esc(nm(t.von))} zahlt euch täglich Tribut${t.text ? ` (${esc(t.text)})` : ''}, solange Frieden herrscht.`).join('');
+    const trib2 = (d.tribute || []).filter((t) => t.von === d.mein_reich).map((t) => ` Ihr zahlt ${esc(nm(t.an))} täglich Tribut${t.text ? ` (${esc(t.text)})` : ''}.`).join('');
     satz(`<span class="lage-ic">☻</span><b>Für ${esc(d.mein_name)}:</b> ${fr.length ? `verbündet mit ${esc(liste(fr))}` : 'keine Verbündeten'} · ${fe.length ? `verfeindet mit ${esc(liste(fe))}` : 'keine erklärten Feinde'}.${ein}${trib}${trib2}${sp.map((b) => ` Vorsicht: ${esc(nm(b.a === d.mein_reich ? b.b : b.a))} misstraut euch (${esc(b.grund)}).`).join('')}`, 'du');
   } else satz('<span class="lage-ic">☻</span>Dein Dorf gehört keinem Reich an. Kriege zwischen den Reichen betreffen dich nur, wenn du dich einer Seite anschließt.', 'du');
 
   // Wer mit wem
   el.append(h3('Wer mit wem – und warum'));
-  el.append(p('Bündnisse und Feindschaften gelten für das ganze Reich: Verbündete ziehen im Krieg mit, Feinde greifen eher an. Spannungen sind Misstrauen zwischen Höfen – noch keine erklärte Feindschaft.', 'small muted'));
+  el.append(p(d.rolle === 'herrscher' ? 'Bündnisse und Feindschaften gelten für das ganze Reich. Spannungen und Annäherungen kennst nur du – deine Gesandten haben sie bemerkt.' : d.rolle === 'vorsteher' ? 'Bündnisse und Feindschaften gelten für das ganze Reich. Die Gründe kennst du nur, wo es dein eigenes Reich betrifft.' : 'Wer mit wem verbündet oder verfeindet ist, weiß jeder. Die Gründe kennen nur die Höfe.', 'small muted'));
   const tab = document.createElement('div'); tab.className = 'lage-bez'; el.append(tab);
   for (const art of ['buendnis', 'rivalitaet', 'spannung', 'annaeherung']) {
     const rs = bez.filter((b) => b.art === art); if (!rs.length) continue;
     const kopf = document.createElement('div'); kopf.className = 'lage-bez-kopf'; kopf.textContent = `${LAGE_ART[art][1]} ${LAGE_ART[art][0]}${rs.length > 1 && art !== 'spannung' && art !== 'annaeherung' ? (art === 'buendnis' ? 'se' : 'en') : ''}`; tab.append(kopf);
     for (const b of rs) {
       const z = document.createElement('div'); z.className = 'lage-zeile lz-' + art + (b.a === d.mein_reich || b.b === d.mein_reich ? ' mein' : '');
-      z.innerHTML = `<div class="lz-paar">${nameH(b.a)}<span class="lz-ic">${LAGE_ART[art][1]}</span>${nameH(b.b)}</div><div class="small lz-grund">${esc(b.grund || '')}${b.gegen ? ` · gerichtet gegen ${esc(b.gegen)}` : ''} <span class="pi-zeit">seit ${esc(agoText(b.seit))}</span></div>`;
+      z.innerHTML = `<div class="lz-paar">${nameH(b.a)}<span class="lz-ic">${LAGE_ART[art][1]}</span>${nameH(b.b)}</div><div class="small lz-grund">${b.grund ? esc(b.grund) : '<i>Gründe unbekannt</i>'}${b.gegen ? ` · gerichtet gegen ${esc(b.gegen)}` : ''} <span class="pi-zeit">seit ${esc(agoText(b.seit))}</span></div>`;
       tab.append(z);
     }
   }
@@ -3120,9 +3151,9 @@ async function lageZeichnen(el) {
   const hs = d.reiche;
   if (hs.length) {
     el.append(h3('Wer regiert'));
-    el.append(p('Der Rang eines Reichs wächst mit seinen Orten: Bund, Herrschaft (ab 12 Punkten), Fürstentum (ab 20), Königreich (ab 32). Großstadt 6, Stadt 4, Burg 3, Dorf und Kloster 2, besondere Orte 1, Spielerdörfer +1. Jeder Rang bringt mehr Abgaben, mehr Gewicht in Schlachten und zieht Orte an.', 'small muted'));
+    el.append(p('Je mehr Orte zu einem Reich gehören, desto höher steigt es im Rang – vom Bund über Herrschaft und Fürstentum bis zum Königreich.' + (d.rolle === 'herrscher' ? ' Was deine Gesandten über die Herrscher sagen, steht dahinter.' : ''), 'small muted'));
     const ul = document.createElement('ul'); ul.className = 'lage-herrscher'; el.append(ul);
-    for (const r of hs) { const li = document.createElement('li'); li.innerHTML = `${nameH(r.id)}${r.einfluss ? `<span class="reich-tag rang-${r.einfluss.stufe}">${esc(r.einfluss.name)} · ${r.einfluss.punkte}</span>` : ''} <span class="small">– ${esc(r.herrscher)} in ${esc(r.sitz_name || '?')}${r.wesen ? `: ${esc(r.wesen)}` : ''}</span>`; ul.append(li); }
+    for (const r of hs) { const li = document.createElement('li'); li.innerHTML = `${nameH(r.id)}${r.einfluss ? `<span class="reich-tag rang-${r.einfluss.stufe}">${esc(r.einfluss.name)}</span>` : ''} <span class="small">– ${esc(r.herrscher)} in ${esc(r.sitz_name || '?')}${r.wesen ? `: ${esc(r.wesen)}` : ''}</span>`; ul.append(li); }
   }
   // Was zuletzt geschah
   el.append(h3('Was zuletzt geschah'));
@@ -3141,8 +3172,9 @@ async function lageZeichnen(el) {
     for (const m of meld) {
       if (m.beitritt && m.orte.length > 1) { m.titel = `${m.beitritt} wächst um ${m.orte.length} Orte`; m.text = `Neu dabei: ${liste(m.orte)}.`; }
       if (m.text === m.titel) m.text = '';
-      const li = document.createElement('li'); li.className = 'post-item';
-      li.innerHTML = `<div class="pi-kopf"><b>${ic[m.art] || '•'} ${esc(m.titel)}</b><span class="pi-zeit">${esc(agoText(m.at))}</span></div>${m.text ? `<div class="pi-kurz small">${esc(m.text)}</div>` : ''}${m.geruecht ? `<div class="small lz-geruecht">Gerücht: ${esc(m.geruecht)}</div>` : ''}`;
+      if (m.quelle === 'gerede') { m.titel = 'Man erzählt sich …'; m.text = m.geruecht; m.geruecht = null; }
+      const li = document.createElement('li'); li.className = 'post-item q-' + (m.quelle || 'bekanntmachung');
+      li.innerHTML = `<div class="pi-kopf"><b>${m.quelle === 'gerede' ? '🗨' : ic[m.art] || '•'} ${esc(m.titel)}</b>${m.quelle && m.quelle !== 'bekanntmachung' ? `<span class="lf-quelle">${m.quelle === 'bericht' ? 'Bericht' : 'Gerede'}</span>` : ''}<span class="pi-zeit">${esc(agoText(m.at))}</span></div>${m.text ? `<div class="pi-kurz small">${esc(m.text)}</div>` : ''}${m.geruecht ? `<div class="small lz-geruecht">Gerücht: ${esc(m.geruecht)}</div>` : ''}`;
       ul.append(li);
     }
   }
@@ -3344,6 +3376,8 @@ function hinweisZeile(h, nachher) {
   if (h.ref?.nebendorf || h.ref?.unruhe) act.append(btn('Zur Herrschaft', true, () => { diplReiter = 'herrschaft'; openMenu('diplomatie'); }));
   if (h.ref?.reich_einladung && h.typ === 'entscheide') for (const ja of [true, false]) act.append(btn(ja ? 'Beitreten' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('reich_einladung_antwort', { p_id: Number(h.ref.reich_einladung), p_ja: ja }); toast(esc(error ? error.message : x.text), 9000); await fertig(); if (weltkarte) weltkarte.reicheNeu = true; }));
   if (h.ref?.friedensbitte && h.typ === 'entscheide') for (const [k, t] of h.ref.optionen || [['ja', 'Frieden annehmen'], ['nein', 'Weiterkämpfen']]) act.append(btn(t, k === 'ja', async () => { const { data: x, error } = await db.rpc('friedensbitte_antwort', { p_id: Number(h.ref.friedensbitte), p_ja: k === 'ja' }); toast(esc(error ? error.message : x.text), 10000); await hinweiseCheck(); weg(); if (weltkarte) weltkarte.reicheNeu = true; }));
+  if (h.ref?.faden && h.typ === 'entscheide') for (const [k, t] of h.ref.optionen || []) act.append(btn(t, k !== 'abwarten' && k !== 'ablehnen', async () => { const { data: x, error } = await db.rpc('faden_waehlen', { p_faden: Number(h.ref.faden), p_wahl: k }); toast(esc(error ? error.message : x.text), 10000); if (!error) { await hinweiseCheck(); weg(); } }));
+  if (h.ref?.faden_spur) act.append(btn('Der Sache nachgehen', true, async () => { const { data: x, error } = await db.rpc('faden_nachgehen', { p_faden: Number(h.ref.faden_spur) }); toast(esc(error ? error.message : x.text), 9000); if (!error) { await hinweiseCheck(); weg(); } }));
   if (h.ref?.umzug) for (const ja of [true, false]) act.append(btn(ja ? 'Aufnehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('umzug_entscheiden', { p_id: h.ref.umzug, p_ja: ja }); toast(esc(error ? error.message : x.text), 6000); fertig(); }));
   act.append(btn(h.typ === 'info' ? 'Erledigt' : 'Ausblenden', false, fertig));
   r.append(act); return r;
@@ -3766,3 +3800,5 @@ db.auth.onAuthStateChange((ev, session) => {
   if (session) { klappUid = session.user?.id || ''; if ($('game').hidden) startGame(); } else stopGame();
 });
 setMode('login');
+
+addEventListener('resize', () => hudMessen());

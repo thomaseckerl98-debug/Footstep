@@ -1431,3 +1431,32 @@ body.unterwegs #hud-stack #besch-banner { display: none; }
 
 /* Breites Quest-Brett: Statusleiste rutscht nach unten rechts, damit sie nichts verdeckt */
 body.panel-breit #hud-stack { top: auto; bottom: 112px; }
+
+/* Lage: Perspektive, Geschichten, lesbar auf dunklem Grund */
+.lage-pers { display: grid; gap: 2px; padding: 7px 10px; margin: 4px 0 8px; border: 2px solid #6b4a2e; background: rgba(107,74,46,.25); color: var(--text); }
+.lage-pers b { color: var(--gold); }
+.lage-faden { padding: 8px 10px; margin: 6px 0; border-left: 4px solid #8a6a3a; background: rgba(255,248,230,.75); color: #2b1d10; }
+.lage-faden.fe-bericht { border-color: #6a3a8a; background: rgba(236,226,246,.85); }
+.lage-faden.fe-amt { border-color: #3a6a8a; background: rgba(222,234,244,.85); }
+.lage-faden p { margin: 4px 0 6px; color: #3a2a18; }
+.lf-kopf { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.lf-quelle { font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; color: #6a4a8a; }
+.fe-amt .lf-quelle { color: #2a5a7a; } .fe-geruecht .lf-quelle, .fe-strasse .lf-quelle { color: #7a5a3a; }
+.lage-faden .hw-act .px-btn { text-align: left; white-space: normal; }
+.lf-verlauf summary { cursor: pointer; color: #6a5a40; }
+.lage-herrscher li { color: var(--text); }
+.lage-herrscher li b { color: var(--gold); }
+.lage-herrscher .small { color: var(--muted); }
+.post-item.q-gerede { border-left-color: #8a7a5a; font-style: italic; }
+.post-item.q-bericht { border-left-color: #6a3a8a; }
+.post-item .lf-quelle { margin-left: auto; margin-right: 6px; }
+/* Handy: Statusleiste kompakt, Fenster rutscht darunter */
+@media (max-width: 700px) {
+  #hud-stack { gap: 4px; }
+  #hud-stack > * { padding: 4px 28px 4px 10px !important; font-size: .85rem; justify-content: flex-start !important; gap: 6px !important; flex-wrap: nowrap !important; overflow: hidden; }
+  #hud-stack .small, #hud-stack .ub-label { display: none !important; }
+  #hud-stack #schlacht-banner span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hud-stack .px-btn { padding: 2px 8px !important; font-size: .8rem !important; flex: none; }
+  body.hud-an .panel { top: calc(58px + var(--hud-h, 0px) + 6px) !important; max-height: calc(100vh - 210px - var(--hud-h, 0px)) !important; }
+}
+.lage-regeln summary { cursor: pointer; color: var(--muted); margin: 2px 0 6px; }
