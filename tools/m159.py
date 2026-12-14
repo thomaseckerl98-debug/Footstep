@@ -30,7 +30,7 @@ patch('dorf_staerke(text)', [(
 patch('dorf_bilanz()', [(
   "'bewohner', cnt, 'wohnraum', (r->>'wohnraum')::int,",
   "'bewohner', cnt, 'wohnraum', (r->>'wohnraum')::int, 'einwohner', einwohner_gesamt(vid), 'je_bett', familie_je_bett(vid),")])
-patch('eco_view()', [(
+patch('anwerbung_info()', [(
   "'bewohner', (e.rates->>'bewohner')::int, 'wohnraum', (e.rates->>'wohnraum')::int,",
   "'bewohner', (e.rates->>'bewohner')::int, 'wohnraum', (e.rates->>'wohnraum')::int, 'einwohner', einwohner_gesamt(e.village_id), 'je_bett', familie_je_bett(e.village_id),")])
 A("update public.welt_orte set einwohner = einwohner_gesamt(village_id) where village_id is not null;")

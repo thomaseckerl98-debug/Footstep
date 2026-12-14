@@ -43,9 +43,9 @@ do $p$ declare d text; begin
 end $p$;
 
 do $p$ declare d text; begin
-  d := pg_get_functiondef('public.eco_view()'::regprocedure);
+  d := pg_get_functiondef('public.anwerbung_info()'::regprocedure);
   if position($n0$'bewohner', (e.rates->>'bewohner')::int, 'wohnraum', (e.rates->>'wohnraum')::int, 'einwohner', einwohner_gesamt(e.village_id), 'je_bett', familie_je_bett(e.village_id),$n0$ in d) = 0 then
-    if position($o0$'bewohner', (e.rates->>'bewohner')::int, 'wohnraum', (e.rates->>'wohnraum')::int,$o0$ in d) = 0 then raise exception 'Patch eco_view(): Ziel 0 fehlt'; end if;
+    if position($o0$'bewohner', (e.rates->>'bewohner')::int, 'wohnraum', (e.rates->>'wohnraum')::int,$o0$ in d) = 0 then raise exception 'Patch anwerbung_info(): Ziel 0 fehlt'; end if;
     d := replace(d, $o0$'bewohner', (e.rates->>'bewohner')::int, 'wohnraum', (e.rates->>'wohnraum')::int,$o0$, $n0$'bewohner', (e.rates->>'bewohner')::int, 'wohnraum', (e.rates->>'wohnraum')::int, 'einwohner', einwohner_gesamt(e.village_id), 'je_bett', familie_je_bett(e.village_id),$n0$);
   end if;
   execute d;
