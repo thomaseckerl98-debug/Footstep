@@ -381,19 +381,28 @@ export function spielerDorfBild(o, reiche, jz = 'sommer') {
   return { cv: c0, S, r };
 }
 
-/* ───────── Wegnetz: Figuren laufen auf den Straßen, nicht quer durchs Gelände ───────── */
+/* ───────── Wegnetz: Figuren nehmen denselben Weg, mit dem der Server die Reisezeit rechnet ─────────
+   (wege_berechnen/weg_kosten): Straßen kosten je Luftlinie Pflaster 0,76, Reichsstraße ~0,88, Landweg ~0,93,
+   Pfad 0,95, Fähre 0,55 + Anlegen; querfeldein zwischen zwei Orten bis 1800 kostet die volle Luftlinie.
+   Trampelspuren zählen (wie am Server) noch nicht als Weg. So wird nur abgekürzt, wenn es wirklich Zeit spart. */
 const lerp = (a, b, t) => a + (b - a) * t;
 let NETZ = null; const ROUTEN = new Map();
 const plen = (pts) => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; };
+const FAKTOR = { stein: 0.756, haupt: 0.882, land: 0.934, pfad: 0.945 }, QUER = 1800;
 export function setzeWegnetz(wege, orte) {
   if (!wege?.length) return;
-  const knoten = new Map(orte.map((o) => [o.id, { x: o.x, y: o.y, r: ortRadius(o), kanten: [] }])), kanten = [];
-  for (const w of wege) { if (!knoten.has(w.a) || !knoten.has(w.b) || w.pts.length < 2) continue; const k = { a: w.a, b: w.b, pts: w.pts, L: plen(w.pts) }; kanten.push(k); knoten.get(w.a).kanten.push(k); knoten.get(w.b).kanten.push(k); }
-  NETZ = { knoten, kanten }; ROUTEN.clear();
+  const knoten = new Map(orte.map((o) => [o.id, { id: o.id, x: o.x, y: o.y, r: ortRadius(o), kanten: [] }])), kanten = [];
+  for (const w of wege) {
+    const A = knoten.get(w.a), B = knoten.get(w.b); if (!A || !B || w.pts.length < 2) continue;
+    const luft = Math.hypot(A.x - B.x, A.y - B.y), c = w.typ === 'faehre' ? luft * 0.55 + 400 : FAKTOR[w.typ] ? luft * FAKTOR[w.typ] : null;
+    if (c == null) continue; // Trampelspur: noch kein Weg
+    const k = { a: w.a, b: w.b, pts: w.pts, L: plen(w.pts), c, typ: w.typ }; kanten.push(k); A.kanten.push(k); B.kanten.push(k);
+  }
+  NETZ = { knoten, kanten, liste: [...knoten.values()] }; ROUTEN.clear();
 }
-// Nächster Punkt auf einer Straße (oder ein Ort, wenn man mitten drin steht)
+// Ort, in dem man steht, oder nächster Punkt auf einer Straße
 function andocken(x, y) {
-  for (const [id, n] of NETZ.knoten) if (n.kanten.length && Math.hypot(n.x - x, n.y - y) < n.r * 1.1) return { ort: id, d: 0 };
+  for (const n of NETZ.liste) if (Math.hypot(n.x - x, n.y - y) < n.r * 1.1) return { ort: n.id, d: 0 };
   let best = null;
   for (const k of NETZ.kanten) for (let i = 0; i < k.pts.length - 1; i++) {
     const [ax, ay] = k.pts[i], [bx, by] = k.pts[i + 1], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
@@ -402,34 +411,41 @@ function andocken(x, y) {
   }
   return best;
 }
-// Kürzester Weg über die Straßen von (x0,y0) nach (x1,y1) – als Punktliste
+// Schnellster Weg von (x0,y0) nach (x1,y1) – als Punktliste
 export function route(x0, y0, x1, y1) {
   const direkt = [[x0, y0], [x1, y1]], D = Math.hypot(x1 - x0, y1 - y0);
-  if (!NETZ || D < 40) return direkt;
-  const key = [x0, y0, x1, y1].map(Math.round).join(','); const alt = ROUTEN.get(key); if (alt) return alt;
-  const s = andocken(x0, y0), e = andocken(x1, y1); let erg = direkt;
-  if (s && e && s.d < 420 && e.d < 420) {
-    // Virtuelle Knoten S und E hängen an den Enden ihrer Straße
-    const nachbarn = (h) => { if (h.ort) return [{ zu: h.ort, pts: [] }]; const p = h.k.pts; return [{ zu: h.k.a, pts: [h.q, ...p.slice(0, h.i + 1).reverse()] }, { zu: h.k.b, pts: [h.q, ...p.slice(h.i + 1)] }]; };
-    const dist = new Map(), vor = new Map(), offen = new Set();
-    for (const n of nachbarn(s)) { const L = plen(n.pts); if (!dist.has(n.zu) || L < dist.get(n.zu)) { dist.set(n.zu, L); vor.set(n.zu, { von: 'S', pts: n.pts }); offen.add(n.zu); } }
-    const ende = new Map(nachbarn(e).map((n) => [n.zu, n.pts.slice().reverse()]));
-    let bestL = Infinity, bestId = null, gleich = null;
-    if (!s.ort && !e.ort && s.k === e.k) { const p = s.k.pts, [i, j] = [s.i, e.i]; const mitte = i <= j ? [s.q, ...p.slice(i + 1, j + 1), e.q] : [s.q, ...p.slice(j + 1, i + 1).reverse(), e.q]; gleich = mitte; bestL = plen(mitte); }
-    while (offen.size) {
-      let id = null, dm = Infinity; for (const k of offen) if (dist.get(k) < dm) { dm = dist.get(k); id = k; }
-      offen.delete(id); if (dm >= bestL) break;
-      if (ende.has(id)) { const L = dm + plen(ende.get(id)); if (L < bestL) { bestL = L; bestId = id; gleich = null; } }
-      for (const k of NETZ.knoten.get(id)?.kanten || []) { const zu = k.a === id ? k.b : k.a, L = dm + k.L; if (L < (dist.get(zu) ?? Infinity)) { dist.set(zu, L); vor.set(zu, { von: id, pts: k.a === id ? k.pts : k.pts.slice().reverse() }); offen.add(zu); } }
+  let erg = direkt;
+  if (NETZ && D >= 40) {
+    const key = [x0, y0, x1, y1].map(Math.round).join(','); const alt = ROUTEN.get(key); if (alt) return alt;
+    // Anschlüsse eines Punkts: der Ort selbst, die Straße darunter (anteilig) und querfeldein zu Orten in Reichweite
+    const anschluesse = (x, y) => {
+      const h = andocken(x, y), out = [];
+      if (h?.ort) { out.push({ zu: h.ort, c: 0, pts: [[x, y]] }); return out; }
+      if (h && h.d < 60) {
+        const p = h.k.pts, vorne = [h.q, ...p.slice(0, h.i + 1).reverse()], hinten = [h.q, ...p.slice(h.i + 1)], f = h.k.c / (h.k.L || 1);
+        out.push({ zu: h.k.a, c: h.d + plen(vorne) * f, pts: [[x, y], ...vorne] }, { zu: h.k.b, c: h.d + plen(hinten) * f, pts: [[x, y], ...hinten] });
+      }
+      for (const n of NETZ.liste) { const d = Math.hypot(n.x - x, n.y - y); if (d <= QUER) out.push({ zu: n.id, c: d, pts: [[x, y], [n.x, n.y]] }); }
+      return out;
+    };
+    const dist = new Map(), vor = new Map(), fertig = new Set();
+    for (const a of anschluesse(x0, y0)) if (a.c < (dist.get(a.zu) ?? Infinity)) { dist.set(a.zu, a.c); vor.set(a.zu, { von: null, pts: a.pts }); }
+    const ziel = new Map(); for (const a of anschluesse(x1, y1)) if (a.c < (ziel.get(a.zu)?.c ?? Infinity)) ziel.set(a.zu, { c: a.c, pts: a.pts.slice().reverse() });
+    let bestC = D <= QUER ? D : Infinity, bestId = null;
+    for (;;) {
+      let id = null, dm = Infinity; for (const [k, v] of dist) if (!fertig.has(k) && v < dm) { dm = v; id = k; }
+      if (id == null || dm >= bestC) break; fertig.add(id);
+      const z = ziel.get(id); if (z && dm + z.c < bestC) { bestC = dm + z.c; bestId = id; }
+      const n = NETZ.knoten.get(id), weiter = (zu, c, pts) => { if (!fertig.has(zu) && dm + c < (dist.get(zu) ?? Infinity)) { dist.set(zu, dm + c); vor.set(zu, { von: id, pts }); } };
+      for (const k of n.kanten) { const zu = k.a === id ? k.b : k.a; weiter(zu, k.c, k.a === id ? k.pts : k.pts.slice().reverse()); }
+      for (const m of NETZ.liste) if (m !== n) { const d = Math.hypot(m.x - n.x, m.y - n.y); if (d <= QUER) weiter(m.id, d, [[n.x, n.y], [m.x, m.y]]); }
     }
-    let weg = null;
-    if (gleich) weg = gleich;
-    else if (bestId) { const teile = [ende.get(bestId)]; let id = bestId; while (id !== 'S') { const v = vor.get(id); teile.unshift(v.pts); id = v.von; } weg = teile.flat(); }
-    // Nur nehmen, wenn die Straße kein absurder Umweg ist
-    if (weg && weg.length > 1 && bestL + s.d + e.d < D * 2.6 + 120) erg = [[x0, y0], ...weg, [x1, y1]].filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 0.5);
+    if (bestId) { const teile = [ziel.get(bestId).pts]; let id = bestId; while (id) { const v = vor.get(id); teile.unshift(v.pts); id = v.von; } erg = [[x0, y0], ...teile.flat(), [x1, y1]]; }
+    erg = erg.filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 0.5);
+    if (ROUTEN.size > 300) ROUTEN.clear(); ROUTEN.set(key, erg);
   }
-  const cum = [0]; for (let i = 1; i < erg.length; i++) cum.push(cum[i - 1] + Math.hypot(erg[i][0] - erg[i - 1][0], erg[i][1] - erg[i - 1][1]));
-  erg.cum = cum; if (ROUTEN.size > 300) ROUTEN.clear(); ROUTEN.set(key, erg); return erg;
+  if (!erg.cum) { const cum = [0]; for (let i = 1; i < erg.length; i++) cum.push(cum[i - 1] + Math.hypot(erg[i][0] - erg[i - 1][0], erg[i][1] - erg[i - 1][1])); erg.cum = cum; }
+  return erg;
 }
 // Punkt bei Anteil t (0…1) entlang der Route, dazu Laufrichtung und der schon gegangene Teil
 function aufRoute(r, t) {
