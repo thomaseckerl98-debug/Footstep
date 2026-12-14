@@ -36,6 +36,8 @@ patch('welt_tick()', [
    "      order by random() limit 1;"),
 ])
 patch('krieg_schlacht(bigint)', [
+  ("    from profiles p where heim_ort(p.id) is not null and reise_minuten(heim_ort(p.id), ziel.id) <= 90;",
+   "    from profiles p where heim_ort(p.id) is not null and reise_minuten(heim_ort(p.id), ziel.id) <= 90 and p.id is distinct from k.erklaert_von;"),
   ("    perform hinweis_neu(k.erklaert_von, 'entscheide', 'Dein Krieg: Kampf um ' || ziel.name, an || ' gegen ' || vn || ' bei ' || ziel.name || '. Kämpfe mit, um den Krieg zu entscheiden. ' || stand || '.', jsonb_build_object('schlacht', sid))",
    "    perform hinweis_neu(k.erklaert_von, 'entscheide',\n"
    "      case when krieg_seite(k, vr) = 'a' then 'Angriff auf ' || ziel.name else 'Dein Krieg: ' || an || ' greift ' || ziel.name || ' an' end,\n"

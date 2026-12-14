@@ -63,15 +63,19 @@ end $p$;
 
 do $p$ declare d text; begin
   d := pg_get_functiondef('public.krieg_schlacht(bigint)'::regprocedure);
-  if position($n0$    perform hinweis_neu(k.erklaert_von, 'entscheide',
+  if position($n0$    from profiles p where heim_ort(p.id) is not null and reise_minuten(heim_ort(p.id), ziel.id) <= 90 and p.id is distinct from k.erklaert_von;$n0$ in d) = 0 then
+    if position($o0$    from profiles p where heim_ort(p.id) is not null and reise_minuten(heim_ort(p.id), ziel.id) <= 90;$o0$ in d) = 0 then raise exception 'Patch krieg_schlacht(bigint): Ziel 0 fehlt'; end if;
+    d := replace(d, $o0$    from profiles p where heim_ort(p.id) is not null and reise_minuten(heim_ort(p.id), ziel.id) <= 90;$o0$, $n0$    from profiles p where heim_ort(p.id) is not null and reise_minuten(heim_ort(p.id), ziel.id) <= 90 and p.id is distinct from k.erklaert_von;$n0$);
+  end if;
+  if position($n1$    perform hinweis_neu(k.erklaert_von, 'entscheide',
       case when krieg_seite(k, vr) = 'a' then 'Angriff auf ' || ziel.name else 'Dein Krieg: ' || an || ' greift ' || ziel.name || ' an' end,
       case when krieg_seite(k, vr) = 'a' then an || ' greift ' || ziel.name || ' an, einen Ort deiner Seite (' || vn || '). Eure Leute verteidigen sich – kämpfe mit, damit der Ort hält. '
-           else 'Euer Verbündeter ' || an || ' zieht gegen ' || ziel.name || ' (' || vn || '). Schließ dich an, um den Krieg zu entscheiden. ' end || 'Kriegsstand: ' || stand || '.', jsonb_build_object('schlacht', sid))$n0$ in d) = 0 then
-    if position($o0$    perform hinweis_neu(k.erklaert_von, 'entscheide', 'Dein Krieg: Kampf um ' || ziel.name, an || ' gegen ' || vn || ' bei ' || ziel.name || '. Kämpfe mit, um den Krieg zu entscheiden. ' || stand || '.', jsonb_build_object('schlacht', sid))$o0$ in d) = 0 then raise exception 'Patch krieg_schlacht(bigint): Ziel 0 fehlt'; end if;
-    d := replace(d, $o0$    perform hinweis_neu(k.erklaert_von, 'entscheide', 'Dein Krieg: Kampf um ' || ziel.name, an || ' gegen ' || vn || ' bei ' || ziel.name || '. Kämpfe mit, um den Krieg zu entscheiden. ' || stand || '.', jsonb_build_object('schlacht', sid))$o0$, $n0$    perform hinweis_neu(k.erklaert_von, 'entscheide',
+           else 'Euer Verbündeter ' || an || ' zieht gegen ' || ziel.name || ' (' || vn || '). Schließ dich an, um den Krieg zu entscheiden. ' end || 'Kriegsstand: ' || stand || '.', jsonb_build_object('schlacht', sid))$n1$ in d) = 0 then
+    if position($o1$    perform hinweis_neu(k.erklaert_von, 'entscheide', 'Dein Krieg: Kampf um ' || ziel.name, an || ' gegen ' || vn || ' bei ' || ziel.name || '. Kämpfe mit, um den Krieg zu entscheiden. ' || stand || '.', jsonb_build_object('schlacht', sid))$o1$ in d) = 0 then raise exception 'Patch krieg_schlacht(bigint): Ziel 1 fehlt'; end if;
+    d := replace(d, $o1$    perform hinweis_neu(k.erklaert_von, 'entscheide', 'Dein Krieg: Kampf um ' || ziel.name, an || ' gegen ' || vn || ' bei ' || ziel.name || '. Kämpfe mit, um den Krieg zu entscheiden. ' || stand || '.', jsonb_build_object('schlacht', sid))$o1$, $n1$    perform hinweis_neu(k.erklaert_von, 'entscheide',
       case when krieg_seite(k, vr) = 'a' then 'Angriff auf ' || ziel.name else 'Dein Krieg: ' || an || ' greift ' || ziel.name || ' an' end,
       case when krieg_seite(k, vr) = 'a' then an || ' greift ' || ziel.name || ' an, einen Ort deiner Seite (' || vn || '). Eure Leute verteidigen sich – kämpfe mit, damit der Ort hält. '
-           else 'Euer Verbündeter ' || an || ' zieht gegen ' || ziel.name || ' (' || vn || '). Schließ dich an, um den Krieg zu entscheiden. ' end || 'Kriegsstand: ' || stand || '.', jsonb_build_object('schlacht', sid))$n0$);
+           else 'Euer Verbündeter ' || an || ' zieht gegen ' || ziel.name || ' (' || vn || '). Schließ dich an, um den Krieg zu entscheiden. ' end || 'Kriegsstand: ' || stand || '.', jsonb_build_object('schlacht', sid))$n1$);
   end if;
   execute d;
 end $p$;
