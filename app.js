@@ -455,8 +455,13 @@ async function renderBauen(box) {
   box.append(h3('Gerade im Bau'));
   if (d.bau) {
     const b = document.createElement('div'); b.className = 'bau-box';
-    b.innerHTML = `<b>${esc(d.bau.art === 'ausbau' ? d.bau.name + ' wird ausgebaut (Stufe ' + d.bau.stufe + ')' : d.bau.name)}</b><div class="bar"><span style="width:${Math.round(d.bau.fortschritt * 100)}%"></span></div><span class="small">Fertig vermutlich ${esc(whenText(d.bau.fertig_etwa))}.</span>`;
-    b.append(row(btn('Mit anpacken', false, mithelfen)));
+    const eta = d.bau.eta || {}, hl = eta.helfer || [], ich = hl.find((x) => x.ich);
+    b.innerHTML = `<b>${esc(d.bau.art === 'ausbau' ? d.bau.name + ' wird ausgebaut (Stufe ' + d.bau.stufe + ')' : d.bau.name)}</b><div class="bar"><span style="width:${Math.round(d.bau.fortschritt * 100)}%"></span></div><span class="small ${hl.length ? 'ok' : ''}">Mit aktueller Arbeitslast fertig ${esc(fertigUm(d.bau.fertig_etwa))}.</span>`;
+    if (hl.length) {
+      b.append(p(`Es packen mit an: ${hl.map((x) => `${x.ich ? 'du' : x.name} bis ${clock(x.bis)} Uhr (+${String(x.pro_h).replace('.', ',')} Bauarbeit pro Stunde)`).join(', ')}. Das Dorf selbst schafft etwa ${String(eta.dorf_pro_h).replace('.', ',')} pro Stunde – ohne weitere Hilfe wäre es erst ${fertigUm(eta.ohne_hilfe)} fertig.`, 'small muted'));
+      if (ich) b.append(p('Deine Arbeit wird alle 30 Minuten gutgeschrieben – der Balken wächst schon während du mitarbeitest.', 'small muted'));
+    }
+    if (!ich) b.append(row(btn('Mit anpacken', false, mithelfen)));
     box.append(b);
   } else box.append(p('Gerade wird nichts gebaut.', 'small muted'));
   // Bauliste
@@ -1456,6 +1461,13 @@ async function loadVillageState() {
   scene.setExtras([...data.extras, ...bau]);
   scene.village?.setTasks(data.auftraege.filter((a) => a.status === 'in_arbeit').map((a) => ({ npc_id: a.npc_id, plot: a.plot, text: `arbeitet an: ${a.titel}` })));
   if (!$('panel').hidden && (active === 'dorf' || active === 'quest')) renderPanel(active);
+}
+function fertigUm(iso) {
+  if (!iso) return 'bald';
+  const d = new Date(iso), now = new Date(); if (d <= now) return 'jetzt gleich';
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), diff = Math.round((day(d) - day(now)) / 86400000);
+  const c = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  return diff === 0 ? `heute gegen ${c} Uhr` : diff === 1 ? `morgen gegen ${c} Uhr` : `am ${d.toLocaleDateString('de-DE', { weekday: 'long' })} gegen ${c} Uhr`;
 }
 const clock = (iso) => { try { return new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
 function aiWhy(st) {
