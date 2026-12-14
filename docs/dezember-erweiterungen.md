@@ -1,4 +1,4 @@
-# Mossheart – Erweiterungen 09.–14.12.2026 (Migrationen 110–153)
+# Mossheart – Erweiterungen 09.–14.12.2026 (Migrationen 110–154)
 
 Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 
@@ -44,6 +44,7 @@ Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 - **Abgaben** (150): Alle KI-Orte ohne Lehnsherrn zahlen, auch Burgen, Städte und besondere Orte (`reich_abgabe2`: besonderer Ort 1 Ware oder die halbe Spezialität, Burg 3 Stein und 2 Nahrung, Stadt ×1,5 plus 2 Waren, Großstadt ×2 plus 3 Waren).
 - **Friedensbitte mit Tribut** (150): Ein KI-Reich, das im Krieg gegen ein Spielerreich hinten liegt, bittet um Frieden (stündlich 25 %, höchstens alle 48 Std., verfällt nach 24 Std.). Voraussetzung: Die Spielerseite ist nicht hoffnungslos unterlegen (Macht mindestens 60 % oder gleiche Stufe). Wer annimmt, gewinnt den Krieg mit Kriegsziel, die Feindschaft „Krieg“ endet, und es gibt +3 Ansehen. Der Tribut kommt täglich, solange Frieden herrscht: Holz 2+P/3, Stein 1+P/6, Waren 1+P/8, Nahrung 3+P/3 (P = Einflusspunkte des Zahlenden). Greift eine Seite die andere an (Schlacht oder Kriegserklärung), endet der Tribut. Bricht das Spielerreich den Frieden, kostet das −10 Ansehen. Tabelle `friedensbitten`.
 - **Sitz** (150): Der Sitz des Bunds der welligen Geselligen ist Tannhöhe (v2).
+- **Lehen gehören ins Reich** (154): Bekommt ein Ort einen neuen Lehnsherrn (Eroberung, Lehenseid, Kriegsziel), wechselt er in dessen Reich (`lehen_ins_reich`, Trigger auf `welt_orte.herr`), mit Welt-Tat und Hinweis. Traubenhang wurde nachgeholt.
 
 ## Politik stimmig (149)
 - Maßgeblich ist die Reichsebene (`reich_beziehungen`). KI-Herrscher schließen Bündnisse und Feindschaften nur noch mit Reichen, zu denen es noch keine offizielle Beziehung gibt, nie ungefragt mit Spielerreichen, und das Ergebnis gilt offiziell. Kriege gegen Verbündete gibt es nicht. Intrigen treffen keine Spielerreiche und zerbrechen keine Bündnisse („Doch der Bund hält“). `krieg_beginnen` startet keinen Krieg zwischen Verbündeten oder mit Spielerreichen.
