@@ -327,7 +327,7 @@ patch('einfluss_tick()', [
 A(r"""
 -- Die Lage – je nachdem, wer fragt
 create or replace function public.politische_lage() returns json language plpgsql stable security definer set search_path = public as $$
-declare uid uuid := auth.uid(); meins text := reich_von(uid); rolle text := politik_rolle(uid);
+declare v_uid uuid := auth.uid(); meins text := reich_von(v_uid); rolle text := politik_rolle(v_uid);
 begin
   return json_build_object(
     'mein_reich', meins, 'mein_name', krieg_reich_name(meins), 'rolle', rolle,
@@ -361,25 +361,25 @@ begin
     'meldungen', (select coalesce(json_agg(m order by m.at desc), '[]'::json) from (
         select t.art, t.at,
           case when t.art in ('krieg', 'frieden', 'buendnis', 'reich', 'aufstand') then 'bekanntmachung'
-               when rolle = 'herrscher' or (rolle = 'vorsteher' and (select reich from welt_orte where id = t.ort) = meins) or t.player_id = uid then 'bericht' else 'gerede' end quelle,
+               when rolle = 'herrscher' or (rolle = 'vorsteher' and (select reich from welt_orte where id = t.ort) = meins) or t.player_id = v_uid then 'bericht' else 'gerede' end quelle,
           t.titel, t.text, t.geruecht
         from (select * from welt_taten where art in ('krieg', 'frieden', 'buendnis', 'intrige', 'herrscher', 'reich', 'aufstand') and at > now() - interval '21 days' order by at desc limit 40) t) m
       where m.quelle <> 'gerede' or m.geruecht is not null),
     -- Geschichten, die gerade laufen – aus der Sicht des Fragenden
     'faeden', (select coalesce(json_agg(x order by x.at desc), '[]'::json) from (
         select pf.id, pf.status, faden_text(pf, fs->>'titel') titel, pf.stufe_seit at,
-          case when pf.uid = uid then 'bericht' when w.ebene = 'amt' then 'amt' when w.ebene is not null then 'geruecht' else 'strasse' end ebene,
-          case when pf.uid = uid then faden_text(pf, fs->>'bericht') when w.ebene = 'amt' then faden_text(pf, fs->>'vorsteher') else faden_text(pf, fs->>'geruecht') end text,
-          case when pf.uid = uid and pf.spaeter is null then (select coalesce(json_agg(json_build_object('id', o->>'id', 'text', faden_text(pf, o->>'text'), 'mission', o ? 'mission_h',
-               'aussicht', case when o ? 'mission_h' then chance_wort(faden_chance(pf.id, uid, o)) end, 'kosten', o->'kosten')), '[]'::json) from jsonb_array_elements(coalesce(fs->'optionen', '[]')) o) end optionen,
-          pf.uid = uid and exists (select 1 from faden_missionen m where m.faden_id = pf.id and m.art = 'entscheidung' and m.status = 'laeuft') unterwegs,
-          w.ebene is not null and pf.uid is distinct from uid and fs ? 'nachgehen'
-            and not exists (select 1 from faden_missionen m where m.faden_id = pf.id and m.player_id = uid and m.stufe = pf.stufe and m.art = 'nachgehen' and (m.status in ('laeuft', 'erfolg') or m.start > now() - interval '6 hours')) kann_nachgehen,
+          case when pf.uid = v_uid then 'bericht' when w.ebene = 'amt' then 'amt' when w.ebene is not null then 'geruecht' else 'strasse' end ebene,
+          case when pf.uid = v_uid then faden_text(pf, fs->>'bericht') when w.ebene = 'amt' then faden_text(pf, fs->>'vorsteher') else faden_text(pf, fs->>'geruecht') end text,
+          case when pf.uid = v_uid and pf.spaeter is null then (select coalesce(json_agg(json_build_object('id', o->>'id', 'text', faden_text(pf, o->>'text'), 'mission', o ? 'mission_h',
+               'aussicht', case when o ? 'mission_h' then chance_wort(faden_chance(pf.id, v_uid, o)) end, 'kosten', o->'kosten')), '[]'::json) from jsonb_array_elements(coalesce(fs->'optionen', '[]')) o) end optionen,
+          pf.uid = v_uid and exists (select 1 from faden_missionen m where m.faden_id = pf.id and m.art = 'entscheidung' and m.status = 'laeuft') unterwegs,
+          w.ebene is not null and pf.uid is distinct from v_uid and fs ? 'nachgehen'
+            and not exists (select 1 from faden_missionen m where m.faden_id = pf.id and m.player_id = v_uid and m.stufe = pf.stufe and m.art = 'nachgehen' and (m.status in ('laeuft', 'erfolg') or m.start > now() - interval '6 hours')) kann_nachgehen,
           (select count(*) from faden_missionen m where m.faden_id = pf.id and m.art = 'nachgehen' and m.status = 'erfolg') spuren,
-          case when pf.uid = uid then pf.verlauf end verlauf
+          case when pf.uid = v_uid then pf.verlauf end verlauf
         from politik_faeden pf cross join lateral (select faden_stufe(pf) fs) s
-        left join faden_wissen w on w.faden_id = pf.id and w.player_id = uid and w.stufe = pf.stufe
-       where pf.status = 'laeuft' or (pf.ende > now() - interval '3 days' and pf.uid = uid)) x));
+        left join faden_wissen w on w.faden_id = pf.id and w.player_id = v_uid and w.stufe = pf.stufe
+       where pf.status = 'laeuft' or (pf.ende > now() - interval '3 days' and pf.uid = v_uid)) x));
 end $$;
 """)
 
