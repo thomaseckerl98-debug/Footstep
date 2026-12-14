@@ -61,6 +61,21 @@ do $p$ declare d text; begin
   execute d;
 end $p$;
 
+do $p$ declare d text; begin
+  d := pg_get_functiondef('public.krieg_schlacht(bigint)'::regprocedure);
+  if position($n0$    perform hinweis_neu(k.erklaert_von, 'entscheide',
+      case when krieg_seite(k, vr) = 'a' then 'Angriff auf ' || ziel.name else 'Dein Krieg: ' || an || ' greift ' || ziel.name || ' an' end,
+      case when krieg_seite(k, vr) = 'a' then an || ' greift ' || ziel.name || ' an, einen Ort deiner Seite (' || vn || '). Eure Leute verteidigen sich – kämpfe mit, damit der Ort hält. '
+           else 'Euer Verbündeter ' || an || ' zieht gegen ' || ziel.name || ' (' || vn || '). Schließ dich an, um den Krieg zu entscheiden. ' end || 'Kriegsstand: ' || stand || '.', jsonb_build_object('schlacht', sid))$n0$ in d) = 0 then
+    if position($o0$    perform hinweis_neu(k.erklaert_von, 'entscheide', 'Dein Krieg: Kampf um ' || ziel.name, an || ' gegen ' || vn || ' bei ' || ziel.name || '. Kämpfe mit, um den Krieg zu entscheiden. ' || stand || '.', jsonb_build_object('schlacht', sid))$o0$ in d) = 0 then raise exception 'Patch krieg_schlacht(bigint): Ziel 0 fehlt'; end if;
+    d := replace(d, $o0$    perform hinweis_neu(k.erklaert_von, 'entscheide', 'Dein Krieg: Kampf um ' || ziel.name, an || ' gegen ' || vn || ' bei ' || ziel.name || '. Kämpfe mit, um den Krieg zu entscheiden. ' || stand || '.', jsonb_build_object('schlacht', sid))$o0$, $n0$    perform hinweis_neu(k.erklaert_von, 'entscheide',
+      case when krieg_seite(k, vr) = 'a' then 'Angriff auf ' || ziel.name else 'Dein Krieg: ' || an || ' greift ' || ziel.name || ' an' end,
+      case when krieg_seite(k, vr) = 'a' then an || ' greift ' || ziel.name || ' an, einen Ort deiner Seite (' || vn || '). Eure Leute verteidigen sich – kämpfe mit, damit der Ort hält. '
+           else 'Euer Verbündeter ' || an || ' zieht gegen ' || ziel.name || ' (' || vn || '). Schließ dich an, um den Krieg zu entscheiden. ' end || 'Kriegsstand: ' || stand || '.', jsonb_build_object('schlacht', sid))$n0$);
+  end if;
+  execute d;
+end $p$;
+
 
 -- Aufräumen: der Angriff auf Weißwacht war nicht befohlen
 update welt_ereignisse set erledigt = true, bis = now(), text = 'Abgeblasen: Der Bund der welligen Geselligen hatte den Zug gegen Weißwacht nie befohlen. Die Leute aus Kalkgrube sind umgekehrt.'

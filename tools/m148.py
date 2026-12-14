@@ -35,6 +35,13 @@ patch('welt_tick()', [
    "        and x.reich is distinct from y.reich and not reich_bez(x.reich, y.reich, 'buendnis') and krieg_zwischen(x.reich, y.reich) is null\n"
    "      order by random() limit 1;"),
 ])
+patch('krieg_schlacht(bigint)', [
+  ("    perform hinweis_neu(k.erklaert_von, 'entscheide', 'Dein Krieg: Kampf um ' || ziel.name, an || ' gegen ' || vn || ' bei ' || ziel.name || '. Kämpfe mit, um den Krieg zu entscheiden. ' || stand || '.', jsonb_build_object('schlacht', sid))",
+   "    perform hinweis_neu(k.erklaert_von, 'entscheide',\n"
+   "      case when krieg_seite(k, vr) = 'a' then 'Angriff auf ' || ziel.name else 'Dein Krieg: ' || an || ' greift ' || ziel.name || ' an' end,\n"
+   "      case when krieg_seite(k, vr) = 'a' then an || ' greift ' || ziel.name || ' an, einen Ort deiner Seite (' || vn || '). Eure Leute verteidigen sich – kämpfe mit, damit der Ort hält. '\n"
+   "           else 'Euer Verbündeter ' || an || ' zieht gegen ' || ziel.name || ' (' || vn || '). Schließ dich an, um den Krieg zu entscheiden. ' end || 'Kriegsstand: ' || stand || '.', jsonb_build_object('schlacht', sid))"),
+])
 A(r"""
 -- Aufräumen: der Angriff auf Weißwacht war nicht befohlen
 update welt_ereignisse set erledigt = true, bis = now(), text = 'Abgeblasen: Der Bund der welligen Geselligen hatte den Zug gegen Weißwacht nie befohlen. Die Leute aus Kalkgrube sind umgekehrt.'
