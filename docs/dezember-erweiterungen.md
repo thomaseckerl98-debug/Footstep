@@ -1,4 +1,4 @@
-# Mossheart – Erweiterungen 09.–13.12.2026 (Migrationen 110–148)
+# Mossheart – Erweiterungen 09.–14.12.2026 (Migrationen 110–150)
 
 Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 
@@ -40,6 +40,16 @@ Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 - **Lehen in der Ferne** (144): Lehenseid bis etwa 100 Min. Fußweg (vorher 42). Nachbarn bis 42 Min.: Schultheiß +1. Ab etwa 66 Min.: Schultheiß −1. Ab 42 Min. braucht es mehr Stärke (×1,3 bis ×1,7), die Gemeinde stimmt seltener zu (bis −20 %), und ferne Lehen und Eroberungen werden schneller unruhig (bis +0,2 Unruhe pro Stunde).
 - **Freie Orte und Reiche** (144): Freie Dörfer zählen „Was ein Reich bietet“ (+1, +2 je Siedlung im Reich, höchstens +9). Bedächtige Dörfer −4, zerstrittene −3.
 - **Reichsvorteile** (139): tägliche Abgaben der KI-Reichsorte ohne Lehnsherrn an den Gründer (Stein 4, Holz 5, Waren 2 oder Nahrung 6 je nach Spezialität, nach Wohlstand); Handel im Reich eher angenommen, bis 6 Std. Weg, keine Wartezeit nach Ablehnung; Beziehungen zu Reichsorten erholen sich täglich bis „Freundlich“; Gäste aus dem Reich +10.
+- **Einflussstufen** (150), für jedes Reich: Punkte aus den Orten (Großstadt 6, Stadt 4, Burg 3, Dorf/Kloster 2, besonderer Ort 1, Spielerdorf +1). Bund unter 12, Herrschaft ab 12, Fürstentum ab 20, Königreich ab 32 (Stand 14.12.: Moosherz 39, Geselligen 18, Rabenfels 17, Salzbund/Ostmark 13, Nebelmoor 6). Je Stufe: Abgaben +25 %, Gewicht in Schlachten 2 Punkte („Gewicht des Reichs“), Beitritt +3. Auf- und Abstieg (`einfluss_tick`, alle 15 Min.) melden sich als Welt-Tat. Steigt ein Spielerreich auf, gibt es einen Hinweis, und verbündete KI-Höfe schicken Geschenke (2 Waren und 4 Nahrung je Stufe). Auf der Karte stehen größere Namen und der Rang darunter.
+- **Abgaben** (150): Alle KI-Orte ohne Lehnsherrn zahlen, auch Burgen, Städte und besondere Orte (`reich_abgabe2`: besonderer Ort 1 Ware oder die halbe Spezialität, Burg 3 Stein und 2 Nahrung, Stadt ×1,5 plus 2 Waren, Großstadt ×2 plus 3 Waren).
+- **Friedensbitte mit Tribut** (150): Ein KI-Reich, das im Krieg gegen ein Spielerreich hinten liegt, bittet um Frieden (stündlich 25 %, höchstens alle 48 Std., verfällt nach 24 Std.). Voraussetzung: Die Spielerseite ist nicht hoffnungslos unterlegen (Macht mindestens 60 % oder gleiche Stufe). Wer annimmt, gewinnt den Krieg mit Kriegsziel, die Feindschaft „Krieg“ endet, und es gibt +3 Ansehen. Der Tribut kommt täglich, solange Frieden herrscht: Holz 2+P/3, Stein 1+P/6, Waren 1+P/8, Nahrung 3+P/3 (P = Einflusspunkte des Zahlenden). Greift eine Seite die andere an (Schlacht oder Kriegserklärung), endet der Tribut. Bricht das Spielerreich den Frieden, kostet das −10 Ansehen. Tabelle `friedensbitten`.
+- **Sitz** (150): Der Sitz des Bunds der welligen Geselligen ist Tannhöhe (v2).
+
+## Politik stimmig (149)
+- Maßgeblich ist die Reichsebene (`reich_beziehungen`). KI-Herrscher schließen Bündnisse und Feindschaften nur noch mit Reichen, zu denen es noch keine offizielle Beziehung gibt, nie ungefragt mit Spielerreichen, und das Ergebnis gilt offiziell. Kriege gegen Verbündete gibt es nicht. Intrigen treffen keine Spielerreiche und zerbrechen keine Bündnisse („Doch der Bund hält“). `krieg_beginnen` startet keinen Krieg zwischen Verbündeten oder mit Spielerreichen.
+- Bereinigt: Fehde Eisgrund–Brandenstein (Rabenfels und Ostmark sind verbündet) beigelegt. Einseitiger „Bund“ des Nebelmoors mit Kalkgrube wird zum Handel. Abspaltungsfeindschaft Kalkgrube–Moosherz wird zum Bündnis. Bund Nebelmoor–Rabenfels gilt offiziell. Das Misstrauen des Salzbunds hat jetzt einen Grund (Handel mit der Ostmark).
+- **Lage der Reiche** (Diplomatie → Reiche, `politische_lage()`): Kriege mit Seiten, Ziel und Stand; Lager; wer zwischen den Fronten steht; Rang, Tribut und Spannungen für das eigene Reich; wer mit wem und warum; wer regiert; Meldungen der letzten drei Wochen (Beitritte zusammengefasst).
+- **Tagebuch statt Glocke**: Die Hinweise stehen im Tagebuch unter „Zu tun“ (Entscheidungen, zu lösen, Infos). Der Zähler am Tagebuch zählt sie mit. Die Farben passen zum hellen Grund.
 
 ## Lebendige Welt
 - **KI-Dörfer** (131): Wesen (fleißig, stolz, bedächtig, träge, zerstritten), Vorhaben mit Baugerüst auf der Karte, Weiler bleiben klein, Armut, Alltag, Schutzsuche und Überlaufen (höchstens einmal in 5 Tagen). Details in `mossheart-welt-im-wandel.md`.
