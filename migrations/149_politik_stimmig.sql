@@ -112,7 +112,7 @@ begin
     'kriege', (select coalesce(json_agg(json_build_object('id', k.id, 'a', k.a_reich, 'b', k.b_reich,
         'a_mit', coalesce(k.a_mit, '{}'), 'b_mit', coalesce(k.b_mit, '{}'), 'grund', k.grund, 'ziel', k.ziel, 'ziel_ort', ort_name(k.ziel_ort),
         'siege_a', k.siege_a, 'siege_b', k.siege_b, 'schlachten', k.schlachten, 'beginn', k.beginn,
-        'erklaert_von', (select name from profiles where id = k.erklaert_von),
+        'erklaert_von', (select character_name from profiles where id = k.erklaert_von),
         'seite', case when meins = k.a_reich or meins = any(coalesce(k.a_mit, '{}')) then 'a' when meins = k.b_reich or meins = any(coalesce(k.b_mit, '{}')) then 'b' end) order by k.beginn), '[]'::json)
       from welt_kriege k where k.status = 'aktiv'),
     'meldungen', (select coalesce(json_agg(json_build_object('art', t.art, 'titel', t.titel, 'text', t.text, 'geruecht', t.geruecht, 'at', t.at) order by t.at desc), '[]'::json)
