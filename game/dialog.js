@@ -384,10 +384,11 @@ export function buildTalk(ctx) {
   // Sichtbarkeit einer Probe: allgemeine immer, besondere nur mit passender Herkunft, Volk oder hoher Eigenschaft
   const visible = (id) => {
     const ch = ctx.CHECKS[id]; if (!ch || checked.has(id)) return null;
-    const fav = ctx.herkunft === ch.fav, race = (RACE_UNLOCK[ctx.race] || []).includes(id), high = (ctx.attrs?.[ch.attr] || 0) >= 4;
+    // seit Migration 151: Fertigkeiten statt Eigenschaften – sichtbar mit Beruf, Volk oder geübter Fertigkeit (ab Stufe 2)
+    const st = ctx.fert?.[id] || 0, fav = (ctx.bfert || []).includes(id), race = (RACE_UNLOCK[ctx.race] || []).includes(id), high = st >= 2;
     if (!CHECK_GENERIC.has(id) && !fav && !race && !high) return null;
-    const tags = [ctx.ATTRS[ch.attr]];
-    if (fav) tags.push(ctx.HERKUNFT[ctx.herkunft].name); else if (race) tags.push(RACE_NAME[ctx.race]);
+    const tags = [ch.name + (st ? ' ' + st : '')];
+    if (fav) tags.push(ctx.beruf || 'Beruf'); else if (race) tags.push(RACE_NAME[ctx.race]);
     return { tags, odds: ctx.odds(id) };
   };
   const checkOpt = (def, extra = {}) => {

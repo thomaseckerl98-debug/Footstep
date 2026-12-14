@@ -35,3 +35,9 @@ export function checkOdds(id, attrs, herkunft) {
   return Math.max(0.05, Math.min(0.95, (21 - need) / 20));
 }
 export const oddsWord = (p) => (p >= 0.75 ? 'leicht' : p >= 0.55 ? 'machbar' : p >= 0.35 ? 'schwer' : 'sehr schwer');
+// Würfe über Fertigkeiten (seit Migration 151): je Stufe +1, im eigenen Beruf +2. Muss zu talk_check / q_mods passen.
+export function fertOdds(id, stufe = 0, beruf = false) {
+  const c = CHECKS[id]; if (!c) return 0;
+  const need = c.dc - stufe - (beruf ? 2 : 0);
+  return Math.max(0.05, Math.min(0.95, (21 - need) / 20));
+}

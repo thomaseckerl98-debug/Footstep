@@ -1,6 +1,6 @@
 // Charaktererstellung: Auswahl von Volk, Gesicht, Haut, Haaren, Bart, Augen und Umhang mit Live-Vorschau.
 import { setMood } from './core.js?v=1';
-import { HERKUNFT, ATTRS, charAttrs } from './rules.js?v=1';
+import { HERKUNFT } from './rules.js?v=2';
 import { RACES, FACES, SKINS, HAIRS, HAIR_STYLES, BEARDS, EYES, CLOAKS, DEFAULT_LOOK, randomLook, planFromLook, portraitSprite, sheetData, SW, SH, PW, PH } from './chars.js?v=7';
 import { heroSprite, HERO_W, gearFromInventory } from './hero.js?v=4';
 
@@ -11,8 +11,10 @@ const ROLE_ICON = { waldlaeufer: 'bogen', krieger: 'kurzschwert', haendler: 'glu
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let raf = 0;
 
-export function openCreator({ root, name, look, first, roleFocus = false, onSave, onCancel, restoreMood }) {
-  let L = { ...DEFAULT_LOOK, herkunft: 'waldlaeufer', ...(look || {}) };
+export function openCreator({ root, name, look, first, roleFocus = false, onSave, onCancel, restoreMood, berufe = [], beruf = null }) {
+  let L = { ...DEFAULT_LOOK, herkunft: 'waldlaeufer', ...(look || {}), beruf: beruf || '' };
+  const FN = { anpacken: 'Anpacken', flink: 'Flink', spuren: 'Spuren lesen', heilkunde: 'Heilkunde', ueberreden: 'Überreden', einschuechtern: 'Einschüchtern', beruhigen: 'Beruhigen', feilschen: 'Feilschen', menschenkenntnis: 'Menschenkenntnis', altes_wissen: 'Altes Wissen' };
+  const RES = { holz: 'Holz', stein: 'Stein', nahrung: 'Nahrung', waren: 'Werkzeug & Waren', stimmung: 'Stimmung', schutz: 'Schutz' };
   root.hidden = false;
   root.innerHTML = `
     <div class="cr-wrap">
@@ -46,8 +48,16 @@ export function openCreator({ root, name, look, first, roleFocus = false, onSave
     }
     g.append(row); opts.append(g);
   };
-  { // Rolle: große Karten mit Beschreibung und Startausrüstung
-    const g = document.createElement('div'); g.className = 'cr-group cr-roles'; const h = document.createElement('h3'); h.textContent = 'Rolle'; g.append(h);
+  if (berufe.length) { // Beruf: frei aus allen Dorfberufen – bestimmt Arbeitsplatz, Würfe (+2) und doppeltes Üben
+    const g = document.createElement('div'); g.className = 'cr-group cr-beruf'; const h = document.createElement('h3'); h.textContent = 'Beruf'; g.append(h);
+    const sel = document.createElement('select'); sel.className = 'beruf-sel'; sel.id = 'cr-beruf-sel';
+    sel.innerHTML = '<option value="">– Beruf wählen –</option>' + Object.entries(RES).map(([res, nm]) => { const js = berufe.filter((b) => b.res === res); return js.length ? `<optgroup label="${esc(nm)}">${js.map((b) => `<option value="${esc(b.job)}">${esc(b.job)}</option>`).join('')}</optgroup>` : ''; }).join('');
+    sel.value = L.beruf || ''; sel.onchange = () => { L.beruf = sel.value; refresh(); };
+    if (beruf && !first) { const hint = document.createElement('p'); hint.className = 'small muted'; hint.textContent = 'Den Beruf kannst du alle 7 Tage wechseln.'; g.append(hint); }
+    g.append(sel); opts.append(g);
+  }
+  { // Herkunft: Hintergrund und Startausrüstung
+    const g = document.createElement('div'); g.className = 'cr-group cr-roles'; const h = document.createElement('h3'); h.textContent = 'Herkunft'; g.append(h);
     const row = document.createElement('div'); row.className = 'cr-rolegrid';
     for (const [k, hk] of Object.entries(HERKUNFT)) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn cr-role'; b.dataset.key = 'herkunft'; b.dataset.val = k;
@@ -76,19 +86,22 @@ export function openCreator({ root, name, look, first, roleFocus = false, onSave
     const hx = hc.getContext('2d'); hx.clearRect(0, 0, 170, 140); hx.drawImage(tmp, 10, 110, 170, 140, 0, 0, 170, 140);
     restoreMood?.();
     root.querySelectorAll('.cr-options .px-btn').forEach((b) => b.classList.toggle('on', String(L[b.dataset.key]) === b.dataset.val));
-    const at = charAttrs(L.race, L.herkunft), hk = HERKUNFT[L.herkunft];
-    root.querySelector('#cr-race').innerHTML = `<b>${esc(hk.name)}</b>: ${esc(hk.desc)}<br><span class="small">Startausrüstung: ${esc(START[L.herkunft] || '')}</span><br><b>${esc(RACES[L.race].name)}</b>: ${esc(RACES[L.race].desc)}<br><span class="attrs">${Object.entries(ATTRS).map(([k, n]) => `<span>${n} ${'●'.repeat(at[k])}${'○'.repeat(6 - at[k])}</span>`).join('')}</span><span class="muted small">Eigenschaften bestimmen, welche Antworten du in Gesprächen hast und wie gut deine Würfe gelingen.</span>`;
+    const hk = HERKUNFT[L.herkunft], bf = berufe.find((b) => b.job === L.beruf);
+    root.querySelector('#cr-race').innerHTML = (bf ? `<b>${esc(bf.job)}</b>: arbeitet ${bf.gebaeude_name ? 'im ' + esc(bf.gebaeude_name) : 'ohne feste Werkstatt'}, bringt dem Dorf ${esc(RES[bf.res] || bf.res)}. Würfe mit ${bf.fert.map((f) => esc(FN[f] || f)).join(' und ')} +2, doppeltes Üben bei ${esc(bf.uebung.join(', ') || '–')}.<br>` : (berufe.length ? '<b>Beruf</b>: noch keiner gewählt.<br>' : ''))
+      + `<b>${esc(hk.name)}</b>: ${esc(hk.desc)}<br><span class="small">Startausrüstung: ${esc(START[L.herkunft] || '')}</span><br><b>${esc(RACES[L.race].name)}</b>: ${esc(RACES[L.race].desc)}<br><span class="muted small">Würfe hängen von deinen Fertigkeiten ab – die steigen durch Üben, Abenteuer und Kämpfe.</span>`;
   }
   const dirs = [0, 2, 1, 3];
   const loop = (t) => { raf = requestAnimationFrame(loop); if (!sheet) return; const c = sc.getContext('2d'); c.clearRect(0, 0, SW, SH); const d = dirs[Math.floor(t / 2400) % 4], f = Math.floor(t / 220) % 4; c.drawImage(sheet, f * SW, d * SH, SW, SH, 0, 0, SW, SH); };
   cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
   refresh();
-  root.querySelector('#cr-random').onclick = () => { L = { ...randomLook(), herkunft: L.herkunft }; refresh(); };
+  root.querySelector('#cr-random').onclick = () => { L = { ...randomLook(), herkunft: L.herkunft, beruf: L.beruf }; refresh(); };
   const close = () => { cancelAnimationFrame(raf); root.hidden = true; root.innerHTML = ''; };
   if (!first) root.querySelector('#cr-cancel').onclick = () => { close(); onCancel?.(); };
   if (roleFocus) root.querySelector('#cr-save').textContent = 'Rolle übernehmen';
   root.querySelector('#cr-save').onclick = async () => {
-    const btn = root.querySelector('#cr-save'), msg = root.querySelector('#cr-msg'); btn.disabled = true; msg.textContent = 'Speichere …'; msg.className = 'msg';
+    const btn = root.querySelector('#cr-save'), msg = root.querySelector('#cr-msg');
+    if (first && berufe.length && !L.beruf) { msg.textContent = 'Wähle noch einen Beruf – er bestimmt, wo du im Dorf arbeitest.'; msg.className = 'msg error'; return; }
+    btn.disabled = true; msg.textContent = 'Speichere …'; msg.className = 'msg';
     try { await onSave({ ...L }); close(); } catch (e) { msg.textContent = 'Fehler: ' + (e.message || e); msg.className = 'msg error'; btn.disabled = false; }
   };
 }

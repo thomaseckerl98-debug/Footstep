@@ -1,9 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene } from './game/scene.js?v=32';
-import { openCreator } from './game/creator.js?v=8';
-import { buildTalk } from './game/dialog.js?v=8';
-import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, oddsWord } from './game/rules.js?v=1';
+import { Scene } from './game/scene.js?v=33';
+import { openCreator } from './game/creator.js?v=9';
+import { buildTalk } from './game/dialog.js?v=9';
+import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, fertOdds, oddsWord } from './game/rules.js?v=2';
 import { planFromLook, portraitSprite, RACES, PW, PH } from './game/chars.js?v=7';
 import { gearFromInventory } from './game/hero.js?v=4';
 import { landFor } from './game/lands.js?v=2';
@@ -12,7 +12,7 @@ import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=8';
 import { drawIcon } from './game/icons.js?v=6';
 import { SW, SH } from './game/chars.js?v=7';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=6';
-import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=27';
+import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=28';
 import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=33';
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
@@ -151,7 +151,7 @@ function openMenu(id) {
   if (same) { closePanel(); return; }
   renderPanel(id);
 }
-function closePanel() { $('panel').hidden = true; if (scene && scene.showPlots) scene.togglePlots(false); }
+function closePanel() { $('panel').hidden = true; document.body.classList.remove('panel-breit'); if (scene && scene.showPlots) scene.togglePlots(false); }
 $('panel-close').onclick = closePanel;
 
 const btn = (label, on, onclick) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'px-btn' + (on ? ' on' : ''); b.textContent = label; b.onclick = onclick; return b; };
@@ -216,6 +216,7 @@ function klappAbschnitte(root) {
 function renderPanel(id) {
   const body = $('panel-body'); body.innerHTML = '';
   $('panel').classList.toggle('breit', id === 'quests');
+  document.body.classList.toggle('panel-breit', id === 'quests');
   $('panel-title').textContent = MENUS.find((m) => m.id === id).name;
   if (id === 'dorf') {
     renderDorf(body);
@@ -239,10 +240,11 @@ function renderPanel(id) {
       setMood('mittag', 'sommer'); cv.getContext('2d').putImageData(new ImageData(portraitSprite(planFromLook(me.look, me.name)).data, PW, PH), 0, 0); scene?.restoreMood();
       const r = RACES[me.look.race];
       const wrap = document.createElement('div'); wrap.className = 'charbox'; const t = document.createElement('div');
-      const hk = HERKUNFT[me.herkunft || me.look.herkunft || 'waldlaeufer'], at = me.attrs || charAttrs(me.look.race, me.herkunft);
-      t.innerHTML = `<b>${esc(me.name)}</b><br>${esc(r.name)} · ${esc(hk.name)}<br><span class="small">${esc(hk.desc)}</span><br><span class="attrs small">${Object.entries(ATTRS).map(([k, n]) => `<span>${n} ${'●'.repeat(at[k])}${'○'.repeat(6 - at[k])}</span>`).join('')}</span>`;
+      const hk = HERKUNFT[me.herkunft || me.look.herkunft || 'waldlaeufer'];
+      t.innerHTML = `<b>${esc(me.name)}</b><br>${esc(r.name)} · ${me.beruf ? `<b>${esc(me.beruf)}</b>` : '<i>noch ohne Beruf</i>'}<br><span class="small muted">Herkunft: ${esc(hk.name)} – ${esc(hk.desc)}</span>`;
       wrap.append(cv, t); body.append(wrap);
-      body.append(p('Eigenschaften entscheiden über Antwortmöglichkeiten und Würfe in Gesprächen. Ausrüstung, Wunden und Narben folgen.', 'muted small'));
+      const bb = document.createElement('div'); bb.className = 'beruf-box'; body.append(bb); berufBox(bb);
+      body.append(p('Würfe in Gesprächen und Abenteuern hängen von deinen Fertigkeiten ab: je Stufe +1, im eigenen Beruf +2. Fertigkeiten steigen durch Üben, Abenteuer, Gilde und Kämpfe.', 'muted small'));
       const fb = document.createElement('div'); body.append(fb);
       const rb = document.createElement('div'); rb.className = 'ruhm-box'; fb.before(rb); ruhmBox(rb);
       const ob = document.createElement('div'); ob.className = 'orden-box'; fb.before(ob); ordenBox(ob);
@@ -259,7 +261,7 @@ function renderPanel(id) {
     renderPostfach(body);
   } else if (id === 'bewohner') {
     const all = scene ? scene.village.info() : [], info = all.filter((r) => !r.person?.namenlos), viele = all.filter((r) => r.person?.namenlos);
-    body.append(p(all.length ? `${all.length} Leute leben in deinem Dorf. ${info.length === 1 ? 'Eine Person kennst' : info.length + ' kennst'} du mit Namen – mit ihnen kannst du reden, Freundschaft schließen und auf Reisen gehen.` : 'Noch wohnt niemand hier.', 'muted small'));
+    body.append(p(all.length ? `${all.length === 1 ? 'Eine Person lebt' : all.length + ' Leute leben'} in deinem Dorf. ${info.length === 1 ? 'Eine Person kennst' : info.length + ' kennst'} du mit Namen – mit ihnen kannst du reden, Freundschaft schließen und auf Reisen gehen.` : 'Noch wohnt niemand hier.', 'muted small'));
     const ul = document.createElement('ul'); ul.className = 'residents'; body.append(ul);
     if (viele.length) {
       const jobs = {}; for (const r of viele) jobs[r.job] = (jobs[r.job] || 0) + 1;
@@ -833,14 +835,18 @@ function refreshHero(reloadInv = false) {
   if (!reloadInv) { scene.setHeroPlan(heroPlan()); return; }
   db.rpc('get_inventory').then(({ data, error }) => { if (!error && data) heroInv = data; scene.setHeroPlan(heroPlan()); });
 }
-function showCreator(first, roleFocus = false) {
+async function showCreator(first, roleFocus = false) {
   hideTip();
-  openCreator({
+  const berufe = await berufeLaden();
+  openCreator({ berufe, beruf: me?.beruf || null,
     root: $('creator'), name: me?.name || 'Du', look: me?.look ? { ...me.look, herkunft: me.rolle_gewaehlt === false ? (me.look.herkunft || 'waldlaeufer') : (me.herkunft || me.look.herkunft) } : null, first, roleFocus,
     restoreMood: () => scene?.restoreMood(),
     onSave: async (look) => {
+      const beruf = look.beruf; delete look.beruf;
       const { data, error } = await db.rpc('save_character', { p_look: look });
       if (error) throw new Error(error.message);
+      if (beruf && beruf !== me?.beruf) { const { data: x, error: e2 } = await db.rpc('beruf_waehlen', { p_job: beruf }); if (e2) toast(esc(e2.message), 8000); else toast(esc(x.text), 9000); }
+      { const { data: m } = await db.rpc('get_my_character'); if (m) Object.assign(data && typeof data === 'object' ? data : {}, { beruf: m.beruf, beruf_ab: m.beruf_ab, fert: m.fert, beruf_fert: m.beruf_fert }); if (m && me) Object.assign(me, { beruf: m.beruf, beruf_ab: m.beruf_ab, fert: m.fert, beruf_fert: m.beruf_fert }); }
       me = data && typeof data === 'object' && data.look ? data : { ...(me || {}), look };
       refreshHero(true);
       if (!$('panel').hidden && active === 'charakter') renderPanel('charakter');
@@ -870,6 +876,22 @@ let schlachtCache = [], schlachtGezeigt = new Set(), schlachtErsterLauf = true;
 async function schlachtLaden() { const { data, error } = await db.rpc('schlacht_status'); if (error) { console.warn('Schlacht:', error.message); return schlachtCache; } schlachtCache = Array.isArray(data) ? data : []; return schlachtCache; }
 const restText = (iso) => { const m = Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)} Std. ${m % 60} Min.` : `${m} Min.`; };
 const aussicht = (p) => (p >= 70 ? 'sehr gut' : p >= 55 ? 'gut' : p >= 45 ? 'ausgeglichen' : p >= 30 ? 'schlecht' : 'sehr schlecht');
+// ───────── Statusleiste oben rechts: Schlacht, Beschäftigung, Reise – untereinander, einzeln ausblendbar ─────────
+const HUD_ZU = (() => { try { return new Set(JSON.parse(localStorage.getItem('mh_hud_zu') || '[]')); } catch { return new Set(); } })();
+const laufend = new Map();
+function hudSpeichern() { try { localStorage.setItem('mh_hud_zu', JSON.stringify([...HUD_ZU].slice(-60))); } catch { /* egal */ } }
+function hudSlot(id) {
+  let st = $('hud-stack'); if (!st) { st = document.createElement('div'); st.id = 'hud-stack'; st.className = 'ui'; document.body.append(st); }
+  let b = $(id); if (!b) { b = document.createElement('div'); b.id = id; b.className = 'ui hud-item'; const reihe = ['schlacht-banner', 'unterwegs-banner', 'besch-banner']; const vor = [...st.children].find((c) => reihe.indexOf(c.id) > reihe.indexOf(id)); vor ? st.insertBefore(b, vor) : st.append(b); }
+  return b;
+}
+function hudFertig(b, key, info) {
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'hud-zu'; x.textContent = '×'; x.title = 'Ausblenden – im Tagebuch unter „Zu tun“ findest du es wieder';
+  x.onclick = (e) => { e.stopPropagation(); HUD_ZU.add(key); hudSpeichern(); b.hidden = true; if (active === 'quest' && !$('panel').hidden && postReiter === 'todo') renderPanel('quest'); };
+  b.append(x); b.hidden = HUD_ZU.has(key); laufend.set(b.id, { ...info, key, el: b });
+}
+function hudWeg(id) { $(id)?.remove(); laufend.delete(id); }
+function hudZeigen(id) { const l = laufend.get(id); if (!l) return; HUD_ZU.delete(l.key); hudSpeichern(); l.el.hidden = false; }
 async function schlachtCheck() {
   const list = await schlachtLaden();
   let b = $('schlacht-banner');
@@ -877,11 +899,12 @@ async function schlachtCheck() {
   document.body.classList.toggle('sch-banner', !!meine);
   // Wird das eigene Dorf belagert, rüstet es sich sichtbar zum Kampf
   scene?.setKrieg?.(list.some((x) => x.betroffen && x.art === 'belagerung' && x.status !== 'vorbei' && x.seite !== 'A'));
-  if (!meine) { b?.remove(); } else {
-    if (!b) { b = document.createElement('div'); b.id = 'schlacht-banner'; b.className = 'ui'; document.body.append(b); }
+  if (!meine) { hudWeg('schlacht-banner'); } else {
+    b = hudSlot('schlacht-banner');
     const wo = meine.ort_name ? ` – ${meine.ort_name}` : '';
     const txt = meine.status === 'angekuendigt' ? `${schArt(meine)}: ${schGegen(meine)}` : meine.status === 'vorbereitung' ? `${schArt(meine)}${wo}! Noch ${restText(meine.prep_bis)} Vorbereitung${meine.hier || meine.unterwegs_hin ? '' : meine.auto ? ' · du gehst ' + clock(meine.los_um) + ' von selbst los' : meine.los_um ? ' · Aufbruch bis ' + clock(meine.los_um) : ''}` : meine.mein_kampf == null ? 'Der Kampf beginnt – du wirst gebraucht!' : 'Der Kampf läuft – warte auf die anderen';
     b.innerHTML = `<span>⚔ ${esc(txt)}</span>`; b.onclick = () => showSchlacht(meine.id);
+    hudFertig(b, 'sch' + meine.id + meine.status, { label: schArt(meine), titel: txt, auf: () => showSchlacht(meine.id) });
   }
   // Beim Login öffnet sich nichts von selbst – laufende Kämpfe stehen im Postfach-Fenster
   const ersterLauf = schlachtErsterLauf; schlachtErsterLauf = false;
@@ -1230,10 +1253,10 @@ async function startTalk(p) {
   }
   box.innerHTML = '';
   const fr = p.fremd ? null : scene.village.people.find((q) => q.id === p.freund);
-  const race = me?.race || me?.look?.race || 'mensch', herk = me?.herkunft || me?.look?.herkunft || 'waldlaeufer', attrs = me?.attrs || charAttrs(race, herk);
+  const race = me?.race || me?.look?.race || 'mensch', herk = me?.herkunft || me?.look?.herkunft || 'waldlaeufer', attrs = me?.attrs || charAttrs(race, herk), fert = me?.fert || {}, bfert = me?.beruf_fert || [];
   const gebaeude = p.fremd ? [] : [...new Set(scene.sprites.map((s) => s.type).filter((x) => x !== 'feld'))].map((g) => ({ nom: withArticle(g), akk: withArticleAkk(g) }));
   const t = buildTalk({ name: p.name, job: p.job, wesen: p.wesen || 'bodenständig', stimmung: p.stimmung || 'fremd', time: scene.mood.time, weather: weatherNow, season: scene.mood.season, freund: fr?.name, gebaeude, du: me?.name || 'du',
-    race, herkunft: herk, attrs, CHECKS, ATTRS, HERKUNFT, odds: (id) => oddsWord(checkOdds(id, attrs, herk)), wissen: brief?.wissen || null, gefragt: brief?.gefragt || [], deals: brief?.auftrag_optionen || [], neuigkeiten: brief?.neuigkeiten || [], abmachung: brief?.abmachung || null, holz: brief?.holz, rivale: brief?.rivale || null, dorf: brief?.dorf || null, whenText });
+    race, herkunft: herk, attrs, CHECKS, ATTRS, HERKUNFT, odds: (id) => oddsWord(fertOdds(id, fert[id] || 0, bfert.includes(id))), fert, beruf: me?.beruf || null, bfert, wissen: brief?.wissen || null, gefragt: brief?.gefragt || [], deals: brief?.auftrag_optionen || [], neuigkeiten: brief?.neuigkeiten || [], abmachung: brief?.abmachung || null, holz: brief?.holz, rivale: brief?.rivale || null, dorf: brief?.dorf || null, whenText });
   const head = document.createElement('div'); head.className = 'dl-head'; const log = document.createElement('div'); log.className = 'dl-log';
   const nameEl = document.createElement('div'); nameEl.innerHTML = `<b>${esc(p.name)}</b> <span class="muted small">· ${esc(p.job)}</span>`;
   const right = document.createElement('div'); right.className = 'dl-right'; right.append(nameEl, log);
@@ -1257,7 +1280,7 @@ async function startTalk(p) {
     if (online) { const { error } = await db.rpc('add_journal', { p_kind: 'geruecht', p_key: j.key, p_title: j.title, p_text: j.text, p_npc: p.id }); if (error) console.warn('Tagebuch:', error.message); }
     note(`Tagebuch: <b>${esc(j.title)}</b>`);
   };
-  const rollLine = (r) => `${esc(ATTRS[r.eigenschaft] || r.eigenschaft)}-Probe · Wurf <b>${r.wurf}</b> ${r.mod >= 0 ? '+' : '−'} ${Math.abs(r.mod)}${r.bonus ? ` + ${r.bonus} (${esc(HERKUNFT[herk].name)})` : ''} = ${r.gesamt} gegen ${r.dc} · <b class="${r.erfolg ? 'ok' : 'bad'}">${r.wurf === 20 ? 'Kritischer Erfolg' : r.wurf === 1 ? 'Patzer' : r.erfolg ? 'Erfolg' : 'Misserfolg'}</b>`;
+  const rollLine = (r) => `${esc(CHECKS[r.eigenschaft]?.name || ATTRS[r.eigenschaft] || r.eigenschaft)}-Probe · Wurf <b>${r.wurf}</b> + ${Math.abs(r.mod)} Übung${r.bonus ? ` + ${r.bonus} (${esc(r.beruf || 'Beruf')})` : ''} = ${r.gesamt} gegen ${r.dc} · <b class="${r.erfolg ? 'ok' : 'bad'}">${r.wurf === 20 ? 'Kritischer Erfolg' : r.wurf === 1 ? 'Patzer' : r.erfolg ? 'Erfolg' : 'Misserfolg'}</b>`;
   const tone = async (tn, topic) => {
     if (online) { const { data, error } = await db.rpc('talk_to_npc', { p_npc: p.id, p_tone: tn, p_topic: topic || 'alltag', p_conv: conv }); if (!error && data) return data; if (error) console.warn('Gespräch:', error.message); }
     return { reaktion: { freundlich: 'freundlich', loben: 'erfreut', scherzen: Math.random() < 0.5 ? 'erfreut' : 'kuehl', helfen: 'erfreut', fragen: 'freundlich', kritisieren: 'kuehl' }[tn] };
@@ -1371,7 +1394,7 @@ async function startTalk(p) {
     if (o.kind === 'check') {
       t.markChecked(o.check); let r = null;
       if (online) { const { data, error } = await db.rpc('talk_check', { p_npc: p.id, p_check: o.check, p_conv: conv }); if (!error && data) r = data; else if (error) console.warn('Probe:', error.message); }
-      if (!r) { const ch = CHECKS[o.check], w = 1 + Math.floor(Math.random() * 20), md = attrs[ch.attr] - 2, bo = herk === ch.fav ? 2 : 0; r = { wurf: w, mod: md, bonus: bo, dc: ch.dc, gesamt: w + md + bo, erfolg: w === 20 || (w !== 1 && w + md + bo >= ch.dc), eigenschaft: ch.attr, reaktion: 'neutral' }; }
+      if (!r) { const ch = CHECKS[o.check], w = 1 + Math.floor(Math.random() * 20), md = (me?.fert || {})[o.check] || 0, bo = (me?.beruf_fert || []).includes(o.check) ? 2 : 0; r = { wurf: w, mod: md, bonus: bo, dc: ch.dc, gesamt: w + md + bo, erfolg: w === 20 || (w !== 1 && w + md + bo >= ch.dc), eigenschaft: o.check, beruf: me?.beruf, reaktion: 'neutral' }; }
       note(rollLine(r)); apply(r); highlights.push(r.erfolg ? `${CHECKS[o.check].name} bei ${p.name}: gelungen.` : `${CHECKS[o.check].name} bei ${p.name}: ging daneben.`);
       setTimeout(async () => {
         if (o.def.personal && r.erfolg) await personal(o.def.personal);
@@ -1595,6 +1618,39 @@ async function postfachPopup() {
   }
   if (d.offen) box.append(p(`${d.offen === 1 ? 'Eine Entscheidung wartet' : d.offen + ' Entscheidungen warten'} auf dich (unter „Du“).`, 'small ok'));
   box.append(row(btn('Lesen', true, () => { close(); postReiter = (POST_KAT.find(([k]) => (k === 'todo' ? hinweise.length : d.zaehler?.[k])) || ['chronik'])[0]; postAuf = null; openMenu('quest'); }), btn('Später', false, close)));
+}
+// Beruf: frei wählbar aus allen Dorfberufen, Wechsel alle 7 Tage
+let berufeCache = null;
+async function berufeLaden() { if (berufeCache) return berufeCache; const { data } = await db.rpc('berufe_liste'); berufeCache = Array.isArray(data) ? data : []; return berufeCache; }
+const BERUF_RES = { holz: 'Holz', stein: 'Stein', nahrung: 'Nahrung', waren: 'Werkzeug & Waren', stimmung: 'Stimmung', schutz: 'Schutz' };
+function berufText(b) {
+  if (!b) return '';
+  return `Arbeitet ${b.gebaeude_name ? 'im ' + b.gebaeude_name : 'ohne feste Werkstatt'} und bringt dem Dorf ${BERUF_RES[b.res] || b.res}. Würfe mit ${b.fert.map(FERT_NAME).join(' und ')} +2. Doppelte Erfahrung und Wirkung beim Üben: ${b.uebung.length ? b.uebung.join(', ') : '–'}.`;
+}
+function berufWahl(liste, wert) {
+  const sel = document.createElement('select'); sel.className = 'beruf-sel';
+  sel.innerHTML = '<option value="">– Beruf wählen –</option>' + Object.entries(BERUF_RES).map(([res, nm]) => {
+    const js = liste.filter((b) => b.res === res); return js.length ? `<optgroup label="${esc(nm)}">${js.map((b) => `<option value="${esc(b.job)}"${b.job === wert ? ' selected' : ''}>${esc(b.job)}</option>`).join('')}</optgroup>` : '';
+  }).join('');
+  return sel;
+}
+async function berufBox(el) {
+  const liste = await berufeLaden(); if (!el.isConnected) return;
+  el.innerHTML = ''; el.append(h3('Beruf'));
+  const mein = liste.find((b) => b.job === me?.beruf);
+  const pb = p('', 'small'); pb.innerHTML = mein ? `<b>${esc(mein.job)}</b>: ${esc(berufText(mein))}` : 'Du hast noch keinen Beruf. Wähle frei aus allen Berufen des Dorfs – du arbeitest dann wie die Bewohner an deinem Arbeitsplatz und wohnst dort.'; el.append(pb);
+  const sel = berufWahl(liste, me?.beruf), info = p('', 'small muted');
+  const zeig = () => { const b = liste.find((x) => x.job === sel.value); info.textContent = b && b.job !== me?.beruf ? berufText(b) : ''; };
+  sel.onchange = zeig;
+  const gesperrt = me?.beruf_ab && new Date(me.beruf_ab) > new Date();
+  const k = btn(me?.beruf ? 'Beruf wechseln' : 'Beruf wählen', true, async () => {
+    if (!sel.value) return; const { data: x, error } = await db.rpc('beruf_waehlen', { p_job: sel.value });
+    toast(esc(error ? error.message : x.text), 9000);
+    if (!error) { const { data: m } = await db.rpc('get_my_character'); if (m) me = { ...me, ...m }; renderPanel('charakter'); loadVillageState?.(); }
+  });
+  if (gesperrt) { sel.disabled = true; k.disabled = true; }
+  el.append(row(sel, k), info);
+  if (gesperrt) el.append(p(`Umlernen braucht Zeit: wechseln kannst du wieder ab ${new Date(me.beruf_ab).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr.`, 'small muted'));
 }
 // Orden und verdiente Titel im Charakterprofil (nur was man sich verdient hat)
 async function ordenBox(el) {
@@ -1913,17 +1969,17 @@ function showFeierabend(r) {
   const { box, close } = amtOverlay(); box.classList.add('abschluss');
   box.innerHTML = `<span class="amt-label">${r.abbruch ? 'Früher aufgehört' : 'Feierabend'}</span><h2>${esc(r.name)}</h2>
     <p>${esc(dauerText(r.stunden * 60))} gearbeitet${r.mit ? ` – zusammen mit ${esc(r.mit)}` : ''}.</p>${r.ertrag ? `<p>${esc(r.ertrag)}</p>` : ''}
-    <h4>Geübt</h4><ul class="abs-ertrag">${(r.fertigkeiten || []).map((f) => `<li>${esc(FERT_NAME(f.id))}: ${esc(FERT_STUFE[f.nachher] || '')}${f.nachher > f.vorher ? ' <b class="ok">– du bist besser geworden!</b>' : ''}</li>`).join('')}</ul>`;
+    ${r.beruf_x2 ? '<p class="small ok">Im eigenen Beruf: doppelte Erfahrung und Wirkung.</p>' : ''}<h4>Geübt</h4><ul class="abs-ertrag">${(r.fertigkeiten || []).map((f) => `<li>${esc(FERT_NAME(f.id))}: ${esc(FERT_STUFE[f.nachher] || '')}${f.nachher > f.vorher ? ' <b class="ok">– du bist besser geworden!</b>' : ''}</li>`).join('')}</ul>`;
   box.append(row(btn('Gut', true, close)));
   setBesch(null);
 }
 // Hinweis oben rechts, solange der Charakter beschäftigt ist
 function setBesch(a) {
-  let b = $('besch-banner');
-  if (!a) { b?.remove(); return; }
-  if (!b) { b = document.createElement('div'); b.id = 'besch-banner'; b.className = 'ui'; document.body.append(b); }
+  if (!a) { hudWeg('besch-banner'); return; }
+  const b = hudSlot('besch-banner');
   b.innerHTML = `<span class="ub-label">Beschäftigt</span><b>${esc(a.name)}</b><span class="small">Du ${esc(a.taetigkeit)} – bis gegen ${clock(a.bis)} Uhr.</span>`;
   b.append(btn('Ansehen', false, () => openMenu('training')));
+  hudFertig(b, 'besch' + a.start, { label: 'Beschäftigt', titel: a.name, text: `bis gegen ${clock(a.bis)} Uhr`, auf: () => openMenu('training') });
 }
 async function beschCheck() {
   const { data, error } = await db.rpc('beschaeftigung_status'); if (error || !data) return;
@@ -1958,7 +2014,7 @@ function renderBeschaeftigung(wrap) {
     b.arten.forEach((a, i) => {
       const z = zettel('besch-art', ROT[(i + 1) % ROT.length]);
       const ert = Object.entries(a.ertrag || {}).map(([k, v]) => k === 'bau' ? `${String(v).replace('.', ',')} Bauarbeit` : `${String(v).replace('.', ',')} ${RES_NAME[k] || k}`).join(' und ');
-      z.innerHTML = `<b>${esc(a.name)}</b><p class="small">${esc(a.text)}</p>${ert ? `<p class="small besch-ertrag">Bringt dem Dorf etwa <b>${esc(ert)}</b> pro Stunde${a.bonus ? ` (inkl. +${a.bonus} % durch deine Übung)` : ''}.</p>` : ''}<p class="small muted">Übt: ${a.fert.map((f) => `${esc(FERT_NAME(f))} (${esc(FERT_STUFE[b.fertigkeiten[f]?.stufe || 0])})`).join(', ')}</p>`;
+      z.innerHTML = `<b>${esc(a.name)}</b>${a.beruf_x2 ? ` <span class="segen-x" title="Dein Beruf (${esc(b.beruf || '')}): doppelte Erfahrung und doppelte Wirkung">×2 Beruf</span>` : ''}<p class="small">${esc(a.text)}</p>${ert ? `<p class="small besch-ertrag">Bringt dem Dorf etwa <b>${esc(ert)}</b> pro Stunde${a.bonus ? ` (inkl. +${a.bonus} % durch deine Übung)` : ''}.</p>` : ''}<p class="small muted">Übt: ${a.fert.map((f) => `${esc(FERT_NAME(f))} (${esc(FERT_STUFE[b.fertigkeiten[f]?.stufe || 0])})`).join(', ')}</p>`;
       if (!b.aktiv && b.frei) {
         const msg = p('', 'small error');
         z.append(row(btn('Loslegen', true, async () => {
@@ -2008,9 +2064,8 @@ function setUnterwegs(neu) {
   unterwegs = neu || null;
   document.body.classList.toggle('unterwegs', !!unterwegs);
   scene?.setAway?.(!!unterwegs);
-  let b = $('unterwegs-banner');
-  if (!unterwegs) { if (b) b.remove(); return; }
-  if (!b) { b = document.createElement('div'); b.id = 'unterwegs-banner'; b.className = 'ui'; document.body.append(b); }
+  if (!unterwegs) { hudWeg('unterwegs-banner'); return; }
+  const b = hudSlot('unterwegs-banner');
   const u = unterwegs;
   if (u.zustand === 'weg') {
     b.innerHTML = `<span class="ub-label">Unterwegs</span><b>Nach ${esc(u.nach_name)}</b><span class="small">Ankunft gegen ${clock(u.bis)} Uhr · noch <span class="ub-rest"></span></span>`;
@@ -2042,11 +2097,12 @@ function setUnterwegs(neu) {
     b.innerHTML = `<span class="ub-label">Unterwegs</span><b>${esc(u.titel)}</b><span class="small">Dein Platz im Dorf ist leer, bis du zurückkehrst.</span>`;
     b.append(btn(u.reist ? 'Zur Reise' : 'Weiterspielen', true, () => resumeQuest(u.run)));
   }
+  hudFertig(b, 'ub' + u.zustand + (u.bis || u.titel || u.ort_name || ''), { label: b.querySelector('.ub-label')?.textContent || 'Unterwegs', titel: b.querySelector('b')?.textContent || '', auf: () => [...b.querySelectorAll('.px-btn')].pop()?.click() });
 }
 const imDorfFilter = (d) => {
   if (!d || !Array.isArray(d.residents)) return d;
   // Mitspieler, die gerade im Dorf sind, laufen als Figur mit herum
-  const sp = (d.spieler || []).filter((x) => x.look).map((x, i) => ({ id: 900000 + i, uid: x.id, name: x.name, job: x.jobs?.[0] || 'Mitspieler', look: planFromLook(x.look, x.name), spieler: true, stimmung: 'freundlich',
+  const sp = (d.spieler || []).filter((x) => x.look).map((x, i) => ({ id: 900000 + i, uid: x.id, name: x.name, job: x.jobs?.[0] || x.beruf || 'Mitspieler', beruf: x.beruf || null, look: planFromLook(x.look, x.name), spieler: true, stimmung: 'freundlich',
     taetig: x.taetig || null, taetigkeit: x.taetigkeit || null,
     rolle: x.taetigkeit ? `${x.taetigkeit}${x.bis ? ' – bis gegen ' + clock(x.bis) + ' Uhr' : ''}` : (x.zuhause ? 'wohnt hier' : 'zu Besuch') }));
   return { ...d, residents: [...d.residents.filter((r) => !r.unterwegs), ...sp] };
@@ -2566,7 +2622,7 @@ function renderInventory(body) {
         const li = document.createElement('li'); li.innerHTML = `<b>${esc(i.name)}</b>${i.menge > 1 ? ` ×${i.menge}` : ''}${eff ? ` <span class="small item-eff">${esc(eff)}</span>` : ''}<br><span class="small muted">${esc(i.beschreibung)}</span>`; ul.append(li);
       }
     }
-    if (data.chronik.length) {
+    if ((data.chronik || []).length) {
       body.append(h3('Chronik')); const ul = document.createElement('ul'); ul.className = 'journal'; body.append(ul);
       for (const c of data.chronik) { const li = document.createElement('li'); li.className = 'small'; li.textContent = c.text; ul.append(li); }
     }
@@ -2686,13 +2742,14 @@ function renderHandel(body) {
     if (d.kasse) {
       const K = d.kasse, k = document.createElement('div'); k.className = 'handel-kasse' + (K.gesperrt ? ' gesperrt' : '');
       const anteil = Math.max(0, Math.min(1, (K.guthaben + K.kredit) / (K.kredit * 2)));
-      k.innerHTML = `<div class="hk-kopf"><b>Handelskasse</b><span>${K.guthaben >= 0 ? '+' : ''}${K.guthaben} Warenwert</span></div>
+      k.innerHTML = `<div class="hk-kopf"><b>Handelskasse</b><span>${K.guthaben >= 0 ? '+' : ''}${String(K.guthaben).replace('.', ',')} Warenwert</span></div>
         <div class="hk-bar" title="links: Kreditrahmen ausgeschöpft · Mitte: 0 · rechts: Guthaben"><i style="width:${Math.round(anteil * 100)}%"></i><b></b></div>
         <span class="small muted">${K.gesperrt ? '<span class="fh-warn">Keine Handelsschulden mehr möglich</span> – erst wenn ihr wieder etwas verkauft, wird wieder eingekauft.' : `Kreditrahmen: bis ${K.kredit} Warenwert ins Minus. Verkäufe füllen die Kasse, Einkäufe leeren sie.`}</span>
         <span class="small muted">Abkommen: <b>${d.anzahl} von ${d.max}</b> (${esc(d.stufe)}${d.kontor ? ' + Handelskontor' : ''}). Mehr Abkommen gibt es mit höherer Siedlungsstufe (Dorf 3, Marktflecken 4, Stadt 5, Großstadt 7)${d.kontor ? '' : ' und +2 mit einem Handelskontor'}.</span>`;
       box.append(k);
     }
-    if (d.profil) box.append(p(`Euer Lager hat übrig: ${(d.profil.bietet_name || []).join(', ') || 'nichts'} · wird knapp: ${(d.profil.braucht_name || []).join(', ') || 'nichts'}`, 'small'));
+    const vn = (l) => (l || []).map((x) => (x === 'Vorräte' ? 'Nahrung' : x)).join(', ');
+    if (d.profil) box.append(p(`Euer Lager hat übrig: ${vn(d.profil.bietet_name) || 'nichts'} · wird knapp: ${vn(d.profil.braucht_name) || 'nichts'}`, 'small'));
     // Packesel unterwegs
     if (d.unterwegs?.length) {
       const u = document.createElement('details'); u.className = 'kat'; u.open = d.unterwegs.length <= 4;
@@ -2706,7 +2763,7 @@ function renderHandel(body) {
       const lage = a.status !== 'aktiv' ? (a.status === 'angefragt' ? (a.eingehend ? (a.angebot ? 'Ein Händler bietet euch ein Abkommen an – Antwort bis ' + clock(a.frist) + ' Uhr' : 'bietet euch ein Abkommen an') : 'Anfrage läuft – Antwort bis ' + clock(a.frist) + ' Uhr') : a.status === 'abgelehnt' ? 'abgelehnt' : 'beendet')
         : `${a.esel ? a.esel + (a.esel === 1 ? ' Packesel' : ' Packesel') + ' unterwegs · ' : ''}Beziehung ${BZ(a.beziehung)}`;
       r.innerHTML = `<div><b>${esc(a.partner_name)}</b> <span class="small muted">· ${esc(ART_ORT[a.partner_art] || '')}${a.ki ? '' : ' · Spieler'}</span><br>
-        <span class="small">${esc(lage)}</span><br><span class="small muted">Hat übrig: ${esc((a.profil?.bietet_name || []).join(', ') || '–')} · sucht: ${esc((a.profil?.braucht_name || []).join(', ') || '–')}</span>
+        <span class="small">${esc(lage)}</span><br><span class="small muted">Hat übrig: ${esc(vn(a.profil?.bietet_name) || '–')} · sucht: ${esc(vn(a.profil?.braucht_name) || '–')}</span>
         ${a.status === 'aktiv' ? `<br><span class="small muted">Gekauft für ${a.bekommen} · verkauft für ${a.gegeben} Warenwert${(a.letzte || []).length ? ' · zuletzt: ' + a.letzte.slice(0, 3).map((l) => `${RES_ICON[l.res] || ''}${l.menge} ${l.an === d.heim ? '→ euch' : '→ ' + esc(a.partner_name)}`).join(', ') : ''}</span>` : ''}</div>`;
       const act = document.createElement('div'); act.className = 'handel-act';
       if (a.darf_antworten) {
@@ -3292,6 +3349,18 @@ function hinweisZeile(h, nachher) {
   r.append(act); return r;
 }
 function renderZuTun(inhalt, neuZeichnen) {
+  if (laufend.size) {
+    const ul = document.createElement('ul'); ul.className = 'post-liste hw-liste'; inhalt.append(ul);
+    const t = document.createElement('li'); t.className = 'post-akt'; t.textContent = 'Läuft gerade'; ul.append(t);
+    for (const [id, l] of laufend) {
+      const li = document.createElement('li'); li.className = 'hw-row hw-laeuft';
+      li.innerHTML = `<div class="hw-kopf"><span class="hw-typ">${esc(l.label || '')}</span>${l.el.hidden ? '<span class="pi-zeit">oben ausgeblendet</span>' : ''}</div><b>${esc(l.titel || '')}</b>${l.text ? `<p class="small">${esc(l.text)}</p>` : ''}`;
+      const act = document.createElement('div'); act.className = 'hw-act';
+      act.append(btn('Öffnen', true, () => l.auf?.()));
+      if (l.el.hidden) act.append(btn('Oben wieder anzeigen', false, () => { hudZeigen(id); neuZeichnen(); }));
+      li.append(act); ul.append(li);
+    }
+  }
   const intro = p('Was gerade auf dich wartet: Entscheidungen, Dinge zum Lösen und Wichtiges zur Info. Erledigtes verschwindet von hier – die Geschichte dazu bleibt in den anderen Reitern.', 'small post-intro'); inhalt.append(intro);
   if (!hinweise.length) { inhalt.append(p('Gerade gibt es nichts, worum du dich kümmern müsstest.', 'muted small')); return; }
   const ordnung = { entscheide: 0, loese: 1, info: 2 };
@@ -3339,7 +3408,7 @@ async function renderGildenbrett(box, meister, fertig) {
   box.append(h3('Nebenaufträge'));
   box.append(p(`Schick deine Leute los: Sie sind ein paar Stunden fort und kommen mit Erfahrung, Beute und ${b.geheim ? 'Furcht' : 'Ansehen'} für die Gilde zurück. Gleichzeitig unterwegs: ${b.belegt} von ${b.slots} Aufträgen${b.slots < 5 ? ' – mehr Ruf bringt mehr Plätze' : ''}.`, 'small muted'));
   // unterwegs
-  for (const m of b.laufend) {
+  for (const m of b.laufend || []) {
     const z = document.createElement('div'); z.className = 'gk-lauf';
     const anteil = Math.max(0, Math.min(1, (Date.now() - Date.parse(m.start)) / (Date.parse(m.ende) - Date.parse(m.start))));
     z.innerHTML = `<b>${esc(m.titel)}</b> <span class="small muted">· ${esc(m.ort_name)} · ${sterne(m.stufe)}</span><div class="bar"><span style="width:${Math.round(anteil * 100)}%"></span></div><span class="small">${esc(m.namen)} · zurück gegen ${clock(m.ende)} Uhr · Chance ${m.chance} %</span>`;

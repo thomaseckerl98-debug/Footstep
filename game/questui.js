@@ -147,8 +147,8 @@ export function openQuest({ db, box, view, heroPlan, companionCv, CHECKS, ATTRS,
   const sofort = () => { if (tipp && tipp.ende) { tipp.ende(); return true; } return false; };
   log.addEventListener('click', sofort);
   const probeLine = (pr) => {
-    const name = CHECKS[pr.id]?.name || pr.id, parts = [`${ATTRS[pr.eigenschaft] || pr.eigenschaft} ${pr.mod >= 0 ? '+' : '−'}${Math.abs(pr.mod)}`];
-    if (pr.herkunft) parts.push(`Herkunft +${pr.herkunft}`); if (pr.items) parts.push(`Ausrüstung ${pr.items > 0 ? '+' : '−'}${Math.abs(pr.items)}`);
+    const name = CHECKS[pr.id]?.name || pr.id, parts = [ATTRS[pr.eigenschaft] ? `${ATTRS[pr.eigenschaft]} ${pr.mod >= 0 ? '+' : '−'}${Math.abs(pr.mod)}` : `Übung +${pr.mod || 0}`];
+    if (pr.herkunft) parts.push(pr.beruf !== undefined ? `Beruf +${pr.herkunft}` : `Herkunft +${pr.herkunft}`); if (pr.items) parts.push(`Ausrüstung ${pr.items > 0 ? '+' : '−'}${Math.abs(pr.items)}`);
     if (pr.begleiter) parts.push(`Begleiter +${pr.begleiter}`); if (pr.gilde) parts.push(pr.gilde >= 99 ? 'Gilde: gelingt sicher' : `Gilde +${pr.gilde}`); if (pr.wunde) parts.push(`Wunde ${pr.wunde}`);
     const res = pr.wurf === 20 ? 'Kritischer Erfolg' : pr.wurf === 1 ? 'Patzer' : pr.erfolg ? 'Erfolg' : 'Misserfolg';
     return `${esc(name)} · Wurf <b>${pr.wurf}</b> (${esc(parts.join(', '))}) = ${pr.gesamt} gegen ${pr.dc} · <b class="${pr.erfolg ? 'ok' : 'bad'}">${res}</b>${pr.xp ? `<br><span class="q-xp">+${String(pr.xp).replace('.', ',')} Erfahrung ${esc(name)}${pr.gruende?.length ? ' · ' + esc(pr.gruende.join(', ')) : ''}</span>` : ''}${pr.hilfe ? `<br><span class="muted">${esc(pr.hilfe)}</span>` : ''}`;

@@ -174,6 +174,8 @@ export class Village {
     const homes = []; for (const s of this.sprites) for (let k = 0; k < (CATALOG[s.type]?.wohnraum || 0); k++) homes.push(s);
     if (!homes.length) for (const s of this.sprites.filter((q) => q.type !== 'feld')) homes.push(s);
     this.people.forEach((p, i) => { p.home = homes[i % Math.max(1, homes.length)] || null; });
+    // Mitspieler mit Beruf wohnen an ihrem Arbeitsplatz (z. B. die Heilerin im Heilerhaus)
+    for (const p of this.people) if (p.spieler && p.beruf) { const s = this.sprites.find((q) => jobsAt(q.type).includes(p.beruf)); if (s) p.home = s; }
   }
   door(s) { const base = s.y + s.h - 1; return this.nav.nearestFree(PLOTS.find((q) => q.id === s.plotId)?.x ?? s.x + s.w / 2, base + 4); }
   workSpot(place, p) {
