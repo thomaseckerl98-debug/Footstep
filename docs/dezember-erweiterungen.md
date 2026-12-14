@@ -105,6 +105,7 @@ Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 
 ## Dorf und Oberfläche
 - **Baustellen-Hilfe** (119): „Auf der Baustelle mitarbeiten“ (Üben) zählt je Stunde wie 3 Std. Dorfarbeit; „Mit anpacken“ führt seit 13.12. dorthin.
+- **Baustellen-Hilfe laufend** (162): Die Mitarbeit wird alle 30 Minuten gutgeschrieben (`baustelle_tick()`, cron `mossheart-baustelle` alle 10 Min., `bau_gutschrift()`, Spalten `beschaeftigung.bau_verrechnet_h/bau_log`), beim Feierabend nur noch der Rest. Gesamtmenge unverändert (Tannhöhe: 28,5 × 1,15 = 32,8 Bauarbeit/Std. für Tommi). Wird ein Bau während der Schicht fertig, geht die weitere Arbeit in den nächsten Bau; der Abschluss nennt, was fertig wurde. „Gerade im Bau“ zeigt „Mit aktueller Arbeitslast fertig heute gegen … Uhr“ (`bau_eta()`: Dorf-Bautempo + alle Mithelfenden bis zu ihrem Feierabend), wer mithilft und „ohne weitere Hilfe erst …“. Beispiel 14.12.: Holzfällerhütte Stufe 4 mit Tommi gegen 20:00 statt morgen 08:28.
 - **Gilde** (119): bis 5 Leute je Auftrag; Gildenbrett zeigt Dauer mit Pferde-Tempo (141).
 - **Gäste** (122): Aushang für gesuchte Berufe (10 Waren, 3 Tage), Chance mit Gründen.
 - **Familien** (159): Jedes belegte Bett ist ein Haushalt: Neben den ansprechbaren Bewohnern leben dort ihre Familien (je Bett Dorf 2,6 Leute, Marktflecken 3,4, Stadt 4,5, Großstadt 6; `einwohner_gesamt`, `familie_je_bett`). Sie versorgen sich selbst, zählen aber für Einwohnerzahl, Karte und Kriegsstärke (0,3 Wehrfähige je Kopf wie in KI-Dörfern). Tannhöhe: 27 Bewohner → 70 Einwohner, Stärke 64,5 → 79,7.
