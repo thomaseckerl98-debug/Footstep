@@ -13,6 +13,15 @@ create or replace function public.beruf_fert(p_job text) returns text[] language
                        when 'waren' then array['feilschen', 'altes_wissen'] when 'schutz' then array['einschuechtern', 'anpacken'] else array['menschenkenntnis', 'beruhigen'] end
        from eco_jobs j where j.job = p_job), '{}'::text[]) end $$;
 
+create or replace function public.beruf_uebungen(p_job text) returns text[] language sql stable security definer set search_path = public as $$
+  select case when p_job is null then '{}'::text[] else coalesce(
+    (select array_agg(a.id order by a.sort) from beschaeftigung_arten a where p_job = any(a.jobs)),
+    (select array[a.id] from beschaeftigung_arten a where a.fert[1] = (beruf_fert(p_job))[1] order by a.sort limit 1), '{}'::text[]) end $$;
+create or replace function public.fert_name(p_id text) returns text language sql immutable as $$
+  select case p_id when 'anpacken' then 'Anpacken' when 'flink' then 'Flink' when 'spuren' then 'Spuren lesen' when 'heilkunde' then 'Heilkunde' when 'ueberreden' then 'Überreden'
+    when 'einschuechtern' then 'Einschüchtern' when 'beruhigen' then 'Beruhigen' when 'feilschen' then 'Feilschen' when 'menschenkenntnis' then 'Menschenkenntnis'
+    when 'altes_wissen' then 'Altes Wissen' when 'kampf' then 'Waffenübung' else p_id end $$;
+
 create or replace function public.fert_stufen(p_uid uuid) returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_object_agg(k, fert_stufe(coalesce((select xp from fertigkeiten where player_id = p_uid and id = k), 0)))
     from unnest(array['anpacken', 'flink', 'spuren', 'heilkunde', 'ueberreden', 'einschuechtern', 'beruhigen', 'feilschen', 'menschenkenntnis', 'altes_wissen', 'kampf']) k $$;
@@ -33,7 +42,7 @@ create or replace function public.fert_mindestens(p_uid uuid, p_id text, p_stufe
 
 create or replace function public.berufe_liste() returns json language sql stable security definer set search_path = public as $$
   select coalesce(json_agg(json_build_object('job', j.job, 'res', j.res, 'gebaeude', j.gebaeude, 'gebaeude_name', (select name from eco_buildings where id = j.gebaeude),
-    'fert', beruf_fert(j.job), 'uebung', (select coalesce(json_agg(a.name order by a.sort), '[]'::json) from beschaeftigung_arten a where j.job = any(a.jobs) or a.fert[1] = any(beruf_fert(j.job)))) order by j.res, j.job), '[]'::json)
+    'fert', beruf_fert(j.job), 'uebung', (select coalesce(json_agg(a.name order by a.sort), '[]'::json) from beschaeftigung_arten a where a.id = any(beruf_uebungen(j.job)))) order by j.res, j.job), '[]'::json)
   from eco_jobs j $$;
 
 create or replace function public.beruf_waehlen(p_job text) returns json language plpgsql security definer set search_path = public as $$
@@ -44,7 +53,7 @@ begin
   select * into p from profiles where id = uid for update;
   if p.beruf = p_job then return json_build_object('text', 'Das ist schon dein Beruf.', 'beruf', p_job); end if;
   if p.beruf is not null and p.beruf_seit is not null and p.beruf_seit > now() - interval '7 days' then
-    raise exception 'Umlernen braucht Zeit – den Beruf kannst du erst wieder ab %s wechseln.', to_char((p.beruf_seit + interval '7 days') at time zone 'Europe/Berlin', 'DD.MM. HH24:MI "Uhr"');
+    raise exception 'Umlernen braucht Zeit – den Beruf kannst du erst wieder ab % Uhr wechseln.', to_char((p.beruf_seit + interval '7 days') at time zone 'Europe/Berlin', 'DD.MM. HH24:MI');
   end if;
   update profiles set beruf = p_job, beruf_seit = now() where id = uid;
   foreach f in array beruf_fert(p_job) loop perform fert_mindestens(uid, f, 1); end loop;
@@ -56,9 +65,10 @@ begin
     case when j.gebaeude is null then 'Dafür braucht es keine Werkstatt.'
          when layout_plot((select layout from villages where id = mein_dorf(uid)), j.gebaeude) is null then 'Euch fehlt noch ' || coalesce((select name from eco_buildings where id = j.gebaeude), 'die Werkstatt') || ' – bis dahin hilfst du mit halber Kraft.'
          else 'Du arbeitest und wohnst im ' || (select name from eco_buildings where id = j.gebaeude) || '.' end
-    || ' Üben im eigenen Beruf bringt doppelte Erfahrung und Wirkung; bei ' || array_to_string(array(select x from unnest(beruf_fert(p_job)) x), ' und ') || ' würfelst du mit +2.', 'beruf', p_job);
+    || ' Üben im eigenen Beruf (' || coalesce((select string_agg(a.name, ', ' order by a.sort) from beschaeftigung_arten a where a.id = any(beruf_uebungen(p_job))), '–') || ') bringt doppelte Erfahrung und Wirkung; bei ' || array_to_string(array(select fert_name(x) from unnest(beruf_fert(p_job)) x), ' und ') || ' würfelst du mit +2.', 'beruf', p_job);
 end $$;
 grant execute on function public.beruf_waehlen(text), public.berufe_liste() to authenticated;
+-- auch im Charakter: welche Übungen zum Beruf gehören
 revoke execute on function public.beruf_waehlen(text), public.berufe_liste() from public, anon;
 revoke execute on function public.fert_mindestens(uuid, text, int) from public, anon, authenticated;
 
@@ -124,9 +134,9 @@ end $p$;
 
 do $p$ declare d text; begin
   d := pg_get_functiondef('public.get_my_character()'::regprocedure);
-  if position($n0$'attrs', fert_werte(p.id), 'fert', fert_stufen(p.id), 'beruf', p.beruf, 'beruf_fert', beruf_fert(p.beruf), 'beruf_ab', case when p.beruf is not null and p.beruf_seit is not null then p.beruf_seit + interval '7 days' end,$n0$ in d) = 0 then
+  if position($n0$'attrs', fert_werte(p.id), 'fert', fert_stufen(p.id), 'beruf', p.beruf, 'beruf_fert', beruf_fert(p.beruf), 'beruf_uebungen', beruf_uebungen(p.beruf), 'beruf_ab', case when p.beruf is not null and p.beruf_seit is not null then p.beruf_seit + interval '7 days' end,$n0$ in d) = 0 then
     if position($o0$'attrs', char_attrs(p.race, coalesce(p.herkunft, 'waldlaeufer')),$o0$ in d) = 0 then raise exception 'Patch get_my_character(): Ziel 0 fehlt'; end if;
-    d := replace(d, $o0$'attrs', char_attrs(p.race, coalesce(p.herkunft, 'waldlaeufer')),$o0$, $n0$'attrs', fert_werte(p.id), 'fert', fert_stufen(p.id), 'beruf', p.beruf, 'beruf_fert', beruf_fert(p.beruf), 'beruf_ab', case when p.beruf is not null and p.beruf_seit is not null then p.beruf_seit + interval '7 days' end,$n0$);
+    d := replace(d, $o0$'attrs', char_attrs(p.race, coalesce(p.herkunft, 'waldlaeufer')),$o0$, $n0$'attrs', fert_werte(p.id), 'fert', fert_stufen(p.id), 'beruf', p.beruf, 'beruf_fert', beruf_fert(p.beruf), 'beruf_uebungen', beruf_uebungen(p.beruf), 'beruf_ab', case when p.beruf is not null and p.beruf_seit is not null then p.beruf_seit + interval '7 days' end,$n0$);
   end if;
   execute d;
 end $p$;
@@ -165,13 +175,13 @@ do $p$ declare d text; begin
     d := replace(d, $o0$pr village_projects; nids bigint[]; nm text; sym int; res jsonb; prof profiles;$o0$, $n0$pr village_projects; nids bigint[]; nm text; sym int; res jsonb; prof profiles; bf numeric := 1;$n0$);
   end if;
   if position($n1$  select * into prof from profiles where id = p_uid;
-  if prof.beruf is not null and (prof.beruf = any(a.jobs) or a.fert[1] = any(beruf_fert(prof.beruf))) then bf := 2; end if;
+  if a.id = any(beruf_uebungen(prof.beruf)) then bf := 2; end if;
 $n1$ in d) = 0 then
     if position($o1$  select * into prof from profiles where id = p_uid;
 $o1$ in d) = 0 then raise exception 'Patch beschaeftigung_abschluss(uuid,boolean): Ziel 1 fehlt'; end if;
     d := replace(d, $o1$  select * into prof from profiles where id = p_uid;
 $o1$, $n1$  select * into prof from profiles where id = p_uid;
-  if prof.beruf is not null and (prof.beruf = any(a.jobs) or a.fert[1] = any(beruf_fert(prof.beruf))) then bf := 2; end if;
+  if a.id = any(beruf_uebungen(prof.beruf)) then bf := 2; end if;
 $n1$);
   end if;
   if position($n2$perform fert_xp_roh(p_uid, f, h * bf * case when i = 1 then 0.6 else 0.3 end);$n2$ in d) = 0 then
@@ -199,9 +209,9 @@ end $p$;
 
 do $p$ declare d text; begin
   d := pg_get_functiondef('public.beschaeftigung_status()'::regprocedure);
-  if position($n0$json_build_object('id', a.id, 'beruf_x2', coalesce((select p.beruf = any(a.jobs) or a.fert[1] = any(beruf_fert(p.beruf)) from profiles p where p.id = uid), false), 'name', a.name, 'text', a.text,$n0$ in d) = 0 then
+  if position($n0$json_build_object('id', a.id, 'beruf_x2', a.id = any(beruf_uebungen((select beruf from profiles where id = uid))), 'name', a.name, 'text', a.text,$n0$ in d) = 0 then
     if position($o0$json_build_object('id', a.id, 'name', a.name, 'text', a.text,$o0$ in d) = 0 then raise exception 'Patch beschaeftigung_status(): Ziel 0 fehlt'; end if;
-    d := replace(d, $o0$json_build_object('id', a.id, 'name', a.name, 'text', a.text,$o0$, $n0$json_build_object('id', a.id, 'beruf_x2', coalesce((select p.beruf = any(a.jobs) or a.fert[1] = any(beruf_fert(p.beruf)) from profiles p where p.id = uid), false), 'name', a.name, 'text', a.text,$n0$);
+    d := replace(d, $o0$json_build_object('id', a.id, 'name', a.name, 'text', a.text,$o0$, $n0$json_build_object('id', a.id, 'beruf_x2', a.id = any(beruf_uebungen((select beruf from profiles where id = uid))), 'name', a.name, 'text', a.text,$n0$);
   end if;
   if position($n1$'segen', fert_segen_liste(uid), 'beruf', (select beruf from profiles where id = uid),$n1$ in d) = 0 then
     if position($o1$'segen', fert_segen_liste(uid),$o1$ in d) = 0 then raise exception 'Patch beschaeftigung_status(): Ziel 1 fehlt'; end if;
