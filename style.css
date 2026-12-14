@@ -776,15 +776,18 @@ body.unterwegs #besch-banner, body.im-dialog #besch-banner { display: none; }
 .herr-lab { display: flex; gap: 4px; align-items: center; }
 .herr-form select { max-width: 230px; font: inherit; font-size: .85rem; }
 b.neg { color: #ff8a6a; }
-/* Hinweise */
-#hinweis-btn { position: relative; margin-right: 6px; }
-#hinweis-btn .hw-zahl { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; border-radius: 9px; background: #8a7a5a; color: #fff; font-size: 11px; line-height: 17px; text-align: center; padding: 0 4px; }
-#hinweis-btn .hw-zahl.dringend { background: #c0402a; box-shadow: 0 0 8px rgba(255,90,50,.7); }
+/* „Zu tun“ im Tagebuch (früher die Glocke) – Farben für hellen Pergamentgrund */
 .top-right { display: flex; align-items: flex-start; }
-.hw-box { max-width: 520px; max-height: 80vh; overflow: auto; }
-.hw-row { padding: 9px 10px; margin: 8px 0; border-left: 3px solid #8a7a5a; background: rgba(90,60,20,.1); }
-.hw-row.hw-entscheide { border-color: #e0a040; } .hw-row.hw-loese { border-color: #d0503a; }
-.hw-typ { display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
+.dock-zahl:not(.dringend) { background: #8a6a3a; box-shadow: none; }
+.pt-zahl.dringend { background: #b0301c; }
+.hw-row { padding: 8px 10px; border-left: 4px solid #7a6a4a; background: rgba(255,248,230,.7); color: #2b1d10; }
+.hw-row.hw-entscheide { border-color: #a8700f; background: rgba(250,232,190,.8); }
+.hw-row.hw-loese { border-color: #a8321e; background: rgba(250,222,205,.75); }
+.hw-row b { color: #2a1a0c; }
+.hw-row p { margin: 3px 0 6px; color: #4a3a28; }
+.hw-kopf { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.hw-typ { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; color: #6a5a40; }
+.hw-entscheide .hw-typ { color: #8a5a08; } .hw-loese .hw-typ { color: #9a2a16; }
 .hw-act { display: flex; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 700px) { body.sch-banner .panel { top: 112px; max-height: calc(100vh - 240px); } body.sch-banner.unterwegs .panel { top: 160px; max-height: calc(100vh - 290px); } body.sch-banner.unterwegs #schlacht-banner { top: 112px; } }
 /* Rangliste: Auf- und Abstieg */
@@ -1389,3 +1392,23 @@ details.kat > summary { user-select: none; }
 .krieg-seite ul { list-style: none; margin: 3px 0; padding: 0; } .krieg-seite li { margin: 2px 0; } .krieg-seite li.ja { font-weight: 600; } .krieg-seite li .small { font-weight: normal; display: block; }
 .krieg-ort { margin: 2px 0 6px; padding: 4px; font: inherit; }
 @media (max-width: 520px) { .krieg-seiten { grid-template-columns: 1fr; } }
+
+/* Politische Lage (Diplomatie → Reiche) */
+.lage-kurz { list-style: none; padding: 0; margin: 4px 0 8px; display: flex; flex-direction: column; gap: 5px; }
+.lage-kurz li { background: rgba(255,248,230,.6); border-left: 3px solid #8a6a3a; padding: 6px 9px; line-height: 1.45; color: #2b1d10; }
+.lage-kurz li.krieg { border-color: #a8321e; background: rgba(250,222,205,.7); }
+.lage-kurz li.du { border-color: #3a6a3a; background: rgba(220,236,205,.7); }
+.lage-ic { display: inline-block; width: 1.4em; }
+.lage-bez { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.lage-bez-kopf { font-family: var(--font-pixel); color: #8a5a1c; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; margin-top: 6px; border-bottom: 1px solid rgba(138,90,28,.35); }
+.lage-zeile { padding: 5px 8px; background: rgba(255,248,230,.5); border-left: 3px solid #a09070; color: #2b1d10; }
+.lage-zeile.lz-buendnis { border-color: #3a7a3a; } .lage-zeile.lz-rivalitaet { border-color: #a8321e; } .lage-zeile.lz-spannung { border-color: #c08a1a; } .lage-zeile.lz-annaeherung { border-color: #6a8aaa; }
+.lage-zeile.mein { background: rgba(250,236,200,.85); }
+.lz-paar { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.lz-paar .wk-dot { margin-right: 1px; }
+.lz-ic { margin: 0 6px; }
+.lz-grund { color: #5a4a36; margin-top: 2px; }
+.lz-geruecht { font-style: italic; color: #7a5a3a; margin-top: 3px; }
+.lage-herrscher { list-style: none; padding: 0; margin: 4px 0 8px; display: flex; flex-direction: column; gap: 4px; }
+.lage-herrscher li { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; color: #2b1d10; }
+.lage-meld .post-item { cursor: default; }

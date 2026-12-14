@@ -1507,34 +1507,37 @@ function renderGeruechte(body) {
 }
 
 /* ───────────── Postfach im Tagebuch: Chronik und Neuigkeiten ───────────── */
-const POST_KAT = [['chronik', 'Chronik', '❦'], ['charakter', 'Du', '☻'], ['dorf', 'Dorf', '⌂'], ['gilde', 'Gilde', '✒'], ['welt', 'Weltgeschehen', '✷'], ['updates', 'Neuerungen', '✦']];
-const POST_LEER = { chronik: 'Die Geschichte des Mooslands hat noch nicht begonnen.', charakter: 'Gerade gibt es nichts Neues über dich.', dorf: 'Im Dorf war es ruhig.', gilde: 'Du bist in keiner Gilde – oder sie hat gerade nichts zu berichten.', welt: 'Aus der Welt ist nichts Neues zu hören.', updates: 'Keine Neuerungen.' };
+const POST_KAT = [['todo', 'Zu tun', '⚑'], ['chronik', 'Chronik', '❦'], ['charakter', 'Du', '☻'], ['dorf', 'Dorf', '⌂'], ['gilde', 'Gilde', '✒'], ['welt', 'Weltgeschehen', '✷'], ['updates', 'Neuerungen', '✦']];
+const POST_LEER = { todo: 'Nichts zu tun.', chronik: 'Die Geschichte des Mooslands hat noch nicht begonnen.', charakter: 'Gerade gibt es nichts Neues über dich.', dorf: 'Im Dorf war es ruhig.', gilde: 'Du bist in keiner Gilde – oder sie hat gerade nichts zu berichten.', welt: 'Aus der Welt ist nichts Neues zu hören.', updates: 'Keine Neuerungen.' };
 const AKT = { 1: 'Erster Akt · Rabenbriefe', 2: 'Zweiter Akt · Der Kronenkrieg', 3: 'Dritter Akt · Wer die Krone trägt' };
 let postCache = null, postReiter = 'chronik', postAuf = null;
 async function postLaden() { const { data, error } = await db.rpc('news_postfach'); if (error || !data) { if (error) console.warn('Postfach:', error.message); return postCache; } postCache = data; postZaehlerSetzen(); return data; }
-function postSumme(d = postCache) { return d ? Object.values(d.zaehler || {}).reduce((a, b) => a + (b || 0), 0) : 0; }
-function postZaehlerSetzen() { const z = $('post-zahl'); if (!z) return; const n = postSumme(); z.hidden = !n; z.textContent = n > 99 ? '99+' : n; }
-async function postZaehler() { await postLaden(); if (active === 'quest' && !$('panel').hidden && postReiter !== 'geruechte') renderPanel('quest'); }
+function postSumme(d = postCache) { return (d ? Object.values(d.zaehler || {}).reduce((a, b) => a + (b || 0), 0) : 0) + hinweise.length; }
+function postZaehlerSetzen() { const z = $('post-zahl'); if (!z) return; const n = postSumme(); z.hidden = !n; z.textContent = n > 99 ? '99+' : n; z.classList.toggle('dringend', hinweise.some((h) => h.typ !== 'info')); }
+async function postZaehler() { await postLaden(); if (active === 'quest' && !$('panel').hidden && !['geruechte', 'todo'].includes(postReiter)) renderPanel('quest'); }
 async function postGelesen(keys) {
   keys = keys.filter(Boolean); if (!keys.length || !postCache) return;
   for (const it of postCache.items) if (keys.includes(it.key) && !it.gelesen) { it.gelesen = true; postCache.zaehler[it.kat] = Math.max(0, (postCache.zaehler[it.kat] || 0) - 1); }
   postZaehlerSetzen(); await db.rpc('news_lesen', { p_keys: keys });
 }
 const absaetze = (t) => String(t || '').split(/\n{2,}/).map((x) => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('');
+let postTodoGezeigt = false;
 function renderPostfach(body) {
+  if (!postTodoGezeigt && hinweise.some((h) => h.typ !== 'info') && postReiter === 'chronik') { postReiter = 'todo'; postTodoGezeigt = true; }
   const tabs = document.createElement('div'); tabs.className = 'post-tabs'; body.append(tabs);
   const inhalt = document.createElement('div'); body.append(inhalt);
   const zeichne = () => {
     tabs.innerHTML = '';
     for (const [k, n, ic] of [...POST_KAT, ['geruechte', 'Gerüchte', '✎']]) {
-      const z = postCache?.zaehler?.[k] || 0;
+      const z = k === 'todo' ? hinweise.length : postCache?.zaehler?.[k] || 0;
       const b = document.createElement('button'); b.type = 'button'; b.className = 'post-tab' + (k === postReiter ? ' an' : '') + (z ? ' neu' : '');
-      b.innerHTML = `<span class="pt-ic">${ic}</span>${esc(n)}${z ? `<span class="pt-zahl">${z}</span>` : ''}`;
+      b.innerHTML = `<span class="pt-ic">${ic}</span>${esc(n)}${z ? `<span class="pt-zahl${k === 'todo' && hinweise.some((h) => h.typ !== 'info') ? ' dringend' : ''}">${z}</span>` : ''}`;
       b.onclick = () => { postReiter = k; postAuf = null; zeichne(); };
       tabs.append(b);
     }
     inhalt.innerHTML = '';
     if (postReiter === 'geruechte') { renderGeruechte(inhalt); return; }
+    if (postReiter === 'todo') { renderZuTun(inhalt, zeichne); return; }
     if (!postCache) { inhalt.append(p('Das Postfach wird geholt …', 'muted small')); return; }
     const items = postCache.items.filter((x) => x.kat === postReiter);
     if (postReiter === 'chronik') {
@@ -1570,7 +1573,7 @@ function renderPostfach(body) {
 }
 // Nach dem Login: ein einziges Fenster mit Zählern je Bereich – lesen oder später
 async function postfachPopup() {
-  const [d, kl] = await Promise.all([postLaden(), schlachtLaden()]); if (!d || questWin || document.querySelector('.post-ov')) return;
+  const [d, kl] = await Promise.all([postLaden(), schlachtLaden(), hinweiseCheck()]); if (!d || questWin || document.querySelector('.post-ov')) return;
   const kaempfe = (kl || []).filter((x) => (x.meine || x.betroffen) && x.status !== 'vorbei');
   const n = postSumme(d); if (!n && !kaempfe.length) return;
   const { box, close } = amtOverlay(); box.classList.add('abschluss', 'post-ov');
@@ -1579,7 +1582,7 @@ async function postfachPopup() {
     (kap ? `<p class="small post-teaser"><b>${esc(kap.titel)}</b><br>${esc(String(kap.text).split(/\n/)[0].slice(0, 170))} …</p>` : '');
   const ul = document.createElement('div'); ul.className = 'post-kats'; box.append(ul);
   for (const [k, name, ic] of POST_KAT) {
-    const z = d.zaehler?.[k] || 0;
+    const z = k === 'todo' ? hinweise.length : d.zaehler?.[k] || 0;
     const r = document.createElement('button'); r.type = 'button'; r.className = 'post-kat' + (z ? ' neu' : '');
     r.innerHTML = `<span class="pt-ic">${ic}</span><span>${esc(name)}</span><span class="pk-zahl">${z || '–'}</span>`;
     r.disabled = !z; r.onclick = () => { close(); postReiter = k; postAuf = null; openMenu('quest'); };
@@ -1591,7 +1594,7 @@ async function postfachPopup() {
     r.onclick = () => { close(); showSchlacht(x.id); }; box.append(r);
   }
   if (d.offen) box.append(p(`${d.offen === 1 ? 'Eine Entscheidung wartet' : d.offen + ' Entscheidungen warten'} auf dich (unter „Du“).`, 'small ok'));
-  box.append(row(btn('Lesen', true, () => { close(); postReiter = (POST_KAT.find(([k]) => d.zaehler?.[k]) || ['chronik'])[0]; postAuf = null; openMenu('quest'); }), btn('Später', false, close)));
+  box.append(row(btn('Lesen', true, () => { close(); postReiter = (POST_KAT.find(([k]) => (k === 'todo' ? hinweise.length : d.zaehler?.[k])) || ['chronik'])[0]; postAuf = null; openMenu('quest'); }), btn('Später', false, close)));
 }
 // Orden und verdiente Titel im Charakterprofil (nur was man sich verdient hat)
 async function ordenBox(el) {
@@ -2930,6 +2933,8 @@ function renderHerrschaft(body) {
 // Reiche: Macht, Bündnisse, und wer ein ganzes Reich übernehmen kann
 function renderReiche(body) {
   body.append(p('Wer im selben Reich lebt, ist sich näher: Streit verfliegt schneller, Freundschaft wächst leichter, und bei Angriffen schicken Orte des Reichs eher Bewaffnete. Ein ganzes Reich fällt, wenn sein Sitz und mehr als die Hälfte seiner Orte erobert sind – dann könnt ihr es ins eigene Reich eingliedern, oder wer selbst die Mehrheit hält, ruft ein eigenes Reich aus. Wird ein Reich zu mächtig, verbünden sich die anderen gegen es, und in großen Reichen spalten sich ferne Orte ab.', 'muted small'));
+  const lage = document.createElement('div'); lage.className = 'lage'; body.append(lage); lageZeichnen(lage);
+  body.append(h3('Die Reiche im Einzelnen'));
   const box = document.createElement('div'); body.append(box); box.append(p('…', 'muted small'));
   Promise.all([db.rpc('reiche_status'), db.rpc('herrscher_info'), reichGruender === null ? db.rpc('mein_gegruendetes_reich') : Promise.resolve({ data: reichGruender })]).then(([{ data: d, error }, { data: hi }, { data: rg }]) => {
     reichGruender = rg || '';
@@ -2977,6 +2982,107 @@ function renderReiche(body) {
       box.append(zeile);
     }
   });
+}
+// Die politische Lage: wer mit wem verbündet oder verfeindet ist, wer im Krieg steht und warum
+const LAGE_ART = { buendnis: ['Bündnis', '🤝'], rivalitaet: ['Feindschaft', '⚔'], spannung: ['Spannung', '⚡'], annaeherung: ['Annäherung', '≈'] };
+async function lageZeichnen(el) {
+  el.append(p('Die Lage wird zusammengetragen …', 'muted small'));
+  const { data: d, error } = await db.rpc('politische_lage');
+  el.innerHTML = '';
+  if (error || !d) { el.append(p(esc(error?.message || 'Konnte die Lage nicht laden.'), 'muted small')); return; }
+  const R = Object.fromEntries(d.reiche.map((r) => [r.id, r]));
+  const nm = (id) => R[id]?.name || (id === d.mein_reich ? d.mein_name : id);
+  const punkt = (id) => `<span class="wk-dot" style="background:${esc(R[id]?.farbe || '#999')}"></span>`;
+  const nameH = (id) => `${punkt(id)}<b>${esc(nm(id))}</b>`;
+  const liste = (ids) => { const n = ids.map(nm); return n.length <= 1 ? n.join('') : n.slice(0, -1).join(', ') + ' und ' + n[n.length - 1]; };
+  const bez = d.beziehungen.filter((b) => R[b.a] && R[b.b]);
+  const hat = (x, y, art) => bez.some((b) => b.art === art && ((b.a === x && b.b === y) || (b.a === y && b.b === x)));
+  const partner = (x, art) => bez.filter((b) => b.art === art && (b.a === x || b.b === x)).map((b) => (b.a === x ? b.b : b.a));
+
+  el.append(h3('Die Lage im Moosland'));
+  const kurz = document.createElement('ul'); kurz.className = 'lage-kurz'; el.append(kurz);
+  const satz = (html, cls = '') => { const li = document.createElement('li'); if (cls) li.className = cls; li.innerHTML = html; kurz.append(li); };
+  // Kriege
+  for (const k of d.kriege) {
+    const a = [k.a, ...(k.a_mit || [])], b = [k.b, ...(k.b_mit || [])];
+    const ziel = k.ziel === 'erobern' && k.ziel_ort ? `${k.ziel_ort} erobern` : k.ziel === 'tribut' ? 'Tribut erzwingen' : k.ziel === 'ehre' ? 'Ehre und Ruhm' : '';
+    satz(`<span class="lage-ic">⚔</span><b>Krieg:</b> ${esc(liste(a))} gegen ${esc(liste(b))}. ${k.erklaert_von ? `Erklärt von ${esc(k.erklaert_von)} – ` : ''}Grund: ${esc(String(k.grund || 'alter Groll').replace(/ – Ziel:.*$/, ''))}.${ziel ? ` Ziel: ${esc(ziel)}.` : ''} Stand ${k.siege_a}:${k.siege_b} nach ${k.schlachten} ${k.schlachten === 1 ? 'Schlacht' : 'Schlachten'}.${k.seite ? ` <i>Du kämpfst auf der Seite von ${esc(nm(k.seite === 'a' ? k.a : k.b))}.</i>` : ''}`, 'krieg');
+  }
+  if (!d.kriege.length) satz('<span class="lage-ic">☮</span>Gerade führt kein Reich Krieg.');
+  // Lager: Läuft ein Krieg, ordnen sich die Reiche nach seinen Seiten. Wer mit beiden Seiten verbündet ist, steht dazwischen.
+  const seiteVon = new Map(), zwischen = new Map();
+  const hk = d.kriege[0];
+  if (hk) {
+    const A = [hk.a, ...(hk.a_mit || [])], B = [hk.b, ...(hk.b_mit || [])];
+    A.forEach((x) => seiteVon.set(x, 'a')); B.forEach((x) => seiteVon.set(x, 'b'));
+    for (const r of d.reiche) {
+      if (seiteVon.has(r.id)) continue;
+      const fr = partner(r.id, 'buendnis'), zuA = fr.filter((x) => A.includes(x)), zuB = fr.filter((x) => B.includes(x));
+      if (zuA.length && zuB.length) zwischen.set(r.id, [zuA[0], zuB[0]]);
+      else if (zuA.length) seiteVon.set(r.id, 'a+'); else if (zuB.length) seiteVon.set(r.id, 'b+');
+    }
+    for (const [s0, wer] of [['a', d.kriege[0].seite === 'b' ? 'Gegenseite' : 'Eure Seite'], ['b', d.kriege[0].seite === 'b' ? 'Eure Seite' : 'Gegenseite']]) {
+      const drin = d.reiche.filter((r) => seiteVon.get(r.id) === s0).map((r) => r.id), nahe = d.reiche.filter((r) => seiteVon.get(r.id) === s0 + '+').map((r) => r.id);
+      satz(`<span class="lage-ic">🤝</span><b>${hk.seite ? wer : s0 === 'a' ? 'Die eine Seite' : 'Die andere Seite'}:</b> ${esc(liste(drin))}${nahe.length ? `. Verbündet, aber nicht im Krieg: ${esc(liste(nahe))}` : ''}.`);
+    }
+  }
+  // Was nicht zum Krieg gehört: weitere Lager über Bündnisse
+  const drin = new Set([...seiteVon.keys(), ...zwischen.keys()]);
+  for (const r of d.reiche) {
+    if (drin.has(r.id)) continue;
+    const g = [r.id]; drin.add(r.id);
+    for (let i = 0; i < g.length; i++) for (const x of partner(g[i], 'buendnis')) if (!drin.has(x)) { drin.add(x); g.push(x); }
+    if (g.length > 1) { const feinde = [...new Set(g.flatMap((x) => partner(x, 'rivalitaet')))].filter((x) => !g.includes(x)); satz(`<span class="lage-ic">🤝</span><b>Lager:</b> ${esc(liste(g))} stehen zusammen${feinde.length ? ` – verfeindet mit ${esc(liste(feinde))}` : ''}.`); }
+  }
+  for (const [id, [x, y]] of zwischen) satz(`<span class="lage-ic">⚖</span><b>Zwischen den Fronten:</b> ${esc(nm(id))} ist mit ${esc(nm(x))} und mit ${esc(nm(y))} verbündet und hält sich aus dem Krieg heraus.`);
+  // Für dich
+  if (d.mein_reich && d.mein_reich !== 'frei') {
+    const fr = partner(d.mein_reich, 'buendnis'), fe = partner(d.mein_reich, 'rivalitaet'), sp = bez.filter((b) => b.art === 'spannung' && (b.a === d.mein_reich || b.b === d.mein_reich));
+    satz(`<span class="lage-ic">☻</span><b>Für ${esc(d.mein_name)}:</b> ${fr.length ? `verbündet mit ${esc(liste(fr))}` : 'keine Verbündeten'} · ${fe.length ? `verfeindet mit ${esc(liste(fe))}` : 'keine erklärten Feinde'}.${sp.map((b) => ` Vorsicht: ${esc(nm(b.a === d.mein_reich ? b.b : b.a))} misstraut euch (${esc(b.grund)}).`).join('')}`, 'du');
+  } else satz('<span class="lage-ic">☻</span>Dein Dorf gehört keinem Reich an. Kriege zwischen den Reichen betreffen dich nur, wenn du dich einer Seite anschließt.', 'du');
+
+  // Wer mit wem
+  el.append(h3('Wer mit wem – und warum'));
+  el.append(p('Bündnisse und Feindschaften gelten für das ganze Reich: Verbündete ziehen im Krieg mit, Feinde greifen eher an. Spannungen sind Misstrauen zwischen Höfen – noch keine erklärte Feindschaft.', 'small muted'));
+  const tab = document.createElement('div'); tab.className = 'lage-bez'; el.append(tab);
+  for (const art of ['buendnis', 'rivalitaet', 'spannung', 'annaeherung']) {
+    const rs = bez.filter((b) => b.art === art); if (!rs.length) continue;
+    const kopf = document.createElement('div'); kopf.className = 'lage-bez-kopf'; kopf.textContent = `${LAGE_ART[art][1]} ${LAGE_ART[art][0]}${rs.length > 1 && art !== 'spannung' && art !== 'annaeherung' ? (art === 'buendnis' ? 'se' : 'en') : ''}`; tab.append(kopf);
+    for (const b of rs) {
+      const z = document.createElement('div'); z.className = 'lage-zeile lz-' + art + (b.a === d.mein_reich || b.b === d.mein_reich ? ' mein' : '');
+      z.innerHTML = `<div class="lz-paar">${nameH(b.a)}<span class="lz-ic">${LAGE_ART[art][1]}</span>${nameH(b.b)}</div><div class="small lz-grund">${esc(b.grund || '')}${b.gegen ? ` · gerichtet gegen ${esc(b.gegen)}` : ''} <span class="pi-zeit">seit ${esc(agoText(b.seit))}</span></div>`;
+      tab.append(z);
+    }
+  }
+  // Herrscher in einem Satz
+  const hs = d.reiche.filter((r) => r.wesen);
+  if (hs.length) {
+    el.append(h3('Wer regiert'));
+    const ul = document.createElement('ul'); ul.className = 'lage-herrscher'; el.append(ul);
+    for (const r of hs) { const li = document.createElement('li'); li.innerHTML = `${nameH(r.id)} <span class="small">– ${esc(r.herrscher)} in ${esc(r.sitz_name || '?')}: ${esc(r.wesen)}</span>`; ul.append(li); }
+  }
+  // Was zuletzt geschah
+  el.append(h3('Was zuletzt geschah'));
+  if (!d.meldungen.length) el.append(p('In den letzten drei Wochen ist politisch nichts Großes geschehen.', 'muted small'));
+  else {
+    const ul = document.createElement('ul'); ul.className = 'post-liste lage-meld'; el.append(ul);
+    const ic = { krieg: '⚔', frieden: '☮', buendnis: '🤝', intrige: '🗝', herrscher: '♛', reich: '⚑', aufstand: '🔥' };
+    // Beitritte zu einem Reich zusammenfassen, doppelte Titel weglassen
+    const meld = [];
+    for (const m of d.meldungen) {
+      const bt = m.art === 'reich' && /^(.+) tritt (.+) bei$/.exec(m.titel || '');
+      const vor = meld[meld.length - 1];
+      if (bt && vor?.beitritt === bt[2]) { vor.orte.push(bt[1]); continue; }
+      meld.push(bt ? { ...m, beitritt: bt[2], orte: [bt[1]] } : m);
+    }
+    for (const m of meld) {
+      if (m.beitritt && m.orte.length > 1) { m.titel = `${m.beitritt} wächst um ${m.orte.length} Orte`; m.text = `Neu dabei: ${liste(m.orte)}.`; }
+      if (m.text === m.titel) m.text = '';
+      const li = document.createElement('li'); li.className = 'post-item';
+      li.innerHTML = `<div class="pi-kopf"><b>${ic[m.art] || '•'} ${esc(m.titel)}</b><span class="pi-zeit">${esc(agoText(m.at))}</span></div>${m.text ? `<div class="pi-kurz small">${esc(m.text)}</div>` : ''}${m.geruecht ? `<div class="small lz-geruecht">Gerücht: ${esc(m.geruecht)}</div>` : ''}`;
+      ul.append(li);
+    }
+  }
 }
 let handelCache = null; // kurz gemerkter Handelsstand fürs Kontextmenü
 let reichGruender = null; // Reich, das der Spieler selbst gegründet hat ('' = keins)
@@ -3149,41 +3255,47 @@ async function startregionAnbieten() {
   document.body.append(ov); requestAnimationFrame(() => ov.classList.add('auf'));
 }
 
-// ───────── Hinweise ─────────
+// ───────── Hinweise (im Tagebuch unter „Zu tun“) ─────────
 let hinweise = [];
 const HW_TYP = { entscheide: ['Entscheide mit', '⚑'], loese: ['Löse', '⚠'], info: ['Zur Info', 'ℹ'] };
 async function hinweiseCheck() {
   const { data } = await db.rpc('hinweise_status'); hinweise = Array.isArray(data) ? data : [];
-  let b = $('hinweis-btn');
-  if (!b) { b = document.createElement('button'); b.id = 'hinweis-btn'; b.type = 'button'; b.className = 'px-btn icon'; b.title = 'Hinweise'; b.onclick = zeigeHinweise; $('gear-btn').before(b); }
-  b.innerHTML = `🔔${hinweise.length ? `<span class="hw-zahl ${hinweise.some((h) => h.typ !== 'info') ? 'dringend' : ''}">${hinweise.length}</span>` : ''}`;
+  postZaehlerSetzen();
+  if (active === 'quest' && !$('panel').hidden && postReiter === 'todo') renderPanel('quest');
 }
-function zeigeHinweise() {
-  const ov = document.createElement('div'); ov.className = 'amt-overlay ui hw-overlay';
-  const box = document.createElement('div'); box.className = 'amt-rolle hw-box'; ov.append(box);
-  const zu = () => ov.remove(); ov.onclick = (e) => { if (e.target === ov) zu(); };
-  box.append(h3('Hinweise'));
-  if (!hinweise.length) box.append(p('Gerade gibt es nichts, worum du dich kümmern müsstest.', 'muted'));
-  for (const h of hinweise) {
-    const r = document.createElement('div'); r.className = 'hw-row hw-' + h.typ;
-    r.innerHTML = `<span class="hw-typ">${HW_TYP[h.typ][1]} ${HW_TYP[h.typ][0]}</span><b>${esc(h.titel)}</b><p class="small">${esc(h.text || '')}</p>`;
-    const act = document.createElement('div'); act.className = 'hw-act';
-    const fertig = async () => { await db.rpc('hinweis_erledigt', { p_id: h.id }); await hinweiseCheck(); r.remove(); };
-    if (h.ref?.schlacht) act.append(btn('Zur Schlacht', true, () => { zu(); showSchlacht(h.ref.schlacht); }));
-    if (h.ref?.handel && h.typ === 'entscheide') for (const ja of [true, false]) act.append(btn(ja ? 'Abkommen annehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('handel_antwort', { p_id: h.ref.handel, p_ja: ja }); toast(esc(error ? error.message : x.text), 7000); fertig(); }));
-    else if (h.ref?.handel || h.ref?.schuld) act.append(btn('Zum Handel', true, () => { zu(); diplReiter = 'handel'; openMenu('diplomatie'); }));
-    if (h.ref?.gilde_angebot || h.ref?.gilde_geheim) act.append(btn('Zur Gilde', true, () => { zu(); openMenu('gilde'); }));
-    if (h.ref?.quest_gefaehrte) for (const ja of [true, false]) act.append(btn(ja ? 'Mitkommen' : 'Diesmal nicht', ja, async () => { const { data: x, error } = await db.rpc('quest_gefaehrte_antwort', { p_id: h.ref.quest_gefaehrte, p_ja: ja }); toast(esc(error ? error.message : x.text), 7000); fertig(); }));
-    if (h.ref?.herrscher) for (const [k, t] of h.ref.optionen || []) act.append(btn(t, k === 'ja', async () => { const { data: x, error } = await db.rpc('herrscher_antwort', { p_id: Number(h.ref.herrscher), p_wahl: k }); toast(esc(error ? error.message : x.text), 9000); await hinweiseCheck(); r.remove(); postZaehler(); loadVillageState?.(); }));
-    if (h.ref?.story_wahl) for (const [k, t] of h.ref.optionen || []) act.append(btn(t, true, async () => { const { data: x, error } = await db.rpc('story_waehlen', { p_kapitel: Number(h.ref.story_wahl), p_wahl: k }); toast(esc(error ? error.message : x.text), 8000); await hinweiseCheck(); r.remove(); postZaehler(); }));
-    if (h.ref?.nebendorf || h.ref?.unruhe) act.append(btn('Zur Herrschaft', true, () => { zu(); diplReiter = 'herrschaft'; openMenu('diplomatie'); }));
-    if (h.ref?.reich_einladung && h.typ === 'entscheide') for (const ja of [true, false]) act.append(btn(ja ? 'Beitreten' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('reich_einladung_antwort', { p_id: Number(h.ref.reich_einladung), p_ja: ja }); toast(esc(error ? error.message : x.text), 9000); await fertig(); if (weltkarte) weltkarte.reicheNeu = true; }));
-    if (h.ref?.umzug) for (const ja of [true, false]) act.append(btn(ja ? 'Aufnehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('umzug_entscheiden', { p_id: h.ref.umzug, p_ja: ja }); toast(esc(error ? error.message : x.text), 6000); fertig(); }));
-    act.append(btn(h.typ === 'info' ? 'Verstanden' : 'Später', false, fertig));
-    r.append(act); box.append(r);
+// eine Zeile „Zu tun“ – nachher(): neu zeichnen, wenn sie erledigt ist
+function hinweisZeile(h, nachher) {
+  const r = document.createElement('li'); r.className = 'hw-row hw-' + h.typ;
+  const [tn, ti] = HW_TYP[h.typ] || HW_TYP.info;
+  r.innerHTML = `<div class="hw-kopf"><span class="hw-typ">${ti} ${tn}</span><span class="pi-zeit">${esc(agoText(h.erstellt))}</span></div><b>${esc(h.titel)}</b><p class="small">${esc(h.text || '')}</p>`;
+  const act = document.createElement('div'); act.className = 'hw-act';
+  const weg = () => { hinweise = hinweise.filter((x) => x.id !== h.id); postZaehlerSetzen(); nachher?.(); };
+  const fertig = async () => { await db.rpc('hinweis_erledigt', { p_id: h.id }); weg(); };
+  if (h.ref?.schlacht) act.append(btn('Zur Schlacht', true, () => showSchlacht(h.ref.schlacht)));
+  if (h.ref?.handel && h.typ === 'entscheide') for (const ja of [true, false]) act.append(btn(ja ? 'Abkommen annehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('handel_antwort', { p_id: h.ref.handel, p_ja: ja }); toast(esc(error ? error.message : x.text), 7000); fertig(); }));
+  else if (h.ref?.handel || h.ref?.schuld) act.append(btn('Zum Handel', true, () => { diplReiter = 'handel'; openMenu('diplomatie'); }));
+  if (h.ref?.gilde_angebot || h.ref?.gilde_geheim) act.append(btn('Zur Gilde', true, () => openMenu('gilde')));
+  if (h.ref?.quest_gefaehrte) for (const ja of [true, false]) act.append(btn(ja ? 'Mitkommen' : 'Diesmal nicht', ja, async () => { const { data: x, error } = await db.rpc('quest_gefaehrte_antwort', { p_id: h.ref.quest_gefaehrte, p_ja: ja }); toast(esc(error ? error.message : x.text), 7000); fertig(); }));
+  if (h.ref?.herrscher) for (const [k, t] of h.ref.optionen || []) act.append(btn(t, k === 'ja', async () => { const { data: x, error } = await db.rpc('herrscher_antwort', { p_id: Number(h.ref.herrscher), p_wahl: k }); toast(esc(error ? error.message : x.text), 9000); await hinweiseCheck(); weg(); postZaehler(); loadVillageState?.(); }));
+  if (h.ref?.story_wahl) for (const [k, t] of h.ref.optionen || []) act.append(btn(t, true, async () => { const { data: x, error } = await db.rpc('story_waehlen', { p_kapitel: Number(h.ref.story_wahl), p_wahl: k }); toast(esc(error ? error.message : x.text), 8000); await hinweiseCheck(); weg(); postZaehler(); }));
+  if (h.ref?.nebendorf || h.ref?.unruhe) act.append(btn('Zur Herrschaft', true, () => { diplReiter = 'herrschaft'; openMenu('diplomatie'); }));
+  if (h.ref?.reich_einladung && h.typ === 'entscheide') for (const ja of [true, false]) act.append(btn(ja ? 'Beitreten' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('reich_einladung_antwort', { p_id: Number(h.ref.reich_einladung), p_ja: ja }); toast(esc(error ? error.message : x.text), 9000); await fertig(); if (weltkarte) weltkarte.reicheNeu = true; }));
+  if (h.ref?.umzug) for (const ja of [true, false]) act.append(btn(ja ? 'Aufnehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('umzug_entscheiden', { p_id: h.ref.umzug, p_ja: ja }); toast(esc(error ? error.message : x.text), 6000); fertig(); }));
+  act.append(btn(h.typ === 'info' ? 'Erledigt' : 'Ausblenden', false, fertig));
+  r.append(act); return r;
+}
+function renderZuTun(inhalt, neuZeichnen) {
+  const intro = p('Was gerade auf dich wartet: Entscheidungen, Dinge zum Lösen und Wichtiges zur Info. Erledigtes verschwindet von hier – die Geschichte dazu bleibt in den anderen Reitern.', 'small post-intro'); inhalt.append(intro);
+  if (!hinweise.length) { inhalt.append(p('Gerade gibt es nichts, worum du dich kümmern müsstest.', 'muted small')); return; }
+  const ordnung = { entscheide: 0, loese: 1, info: 2 };
+  const liste = [...hinweise].sort((a, b) => (ordnung[a.typ] ?? 3) - (ordnung[b.typ] ?? 3) || String(b.erstellt).localeCompare(String(a.erstellt)));
+  const infos = liste.filter((h) => h.typ === 'info');
+  if (infos.length > 1) inhalt.append(row(btn(`Alle ${infos.length} Infos als erledigt markieren`, false, async () => { await Promise.all(infos.map((h) => db.rpc('hinweis_erledigt', { p_id: h.id }))); await hinweiseCheck(); neuZeichnen(); })));
+  let gruppe = null; const ul = document.createElement('ul'); ul.className = 'post-liste hw-liste'; inhalt.append(ul);
+  for (const h of liste) {
+    if (h.typ !== gruppe) { gruppe = h.typ; const t = document.createElement('li'); t.className = 'post-akt'; t.textContent = { entscheide: 'Du entscheidest', loese: 'Zu lösen', info: 'Zur Info' }[h.typ] || ''; ul.append(t); }
+    ul.append(hinweisZeile(h, neuZeichnen));
   }
-  box.append(btn('Schließen', false, zu));
-  document.body.append(ov); requestAnimationFrame(() => ov.classList.add('auf'));
 }
 
 // ───────── Gilde ─────────
