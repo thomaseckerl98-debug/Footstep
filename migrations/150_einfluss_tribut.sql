@@ -65,8 +65,8 @@ begin
   gefallen := k.ziel_ort is not null and (select reich from welt_orte where id = k.ziel_ort) = pr;
   select * into ar from welt_reiche where id = ai;
   txt := ar.herrscher || ' schickt Gesandte nach ' || ort_name((select sitz from welt_reiche where id = pr)) || '. '
-      || case when gefallen then 'Seit ' || ort_name(k.ziel_ort) || ' an euch gefallen ist' else 'Nach ' || ps || case when ps = 1 then ' verlorenen Schlacht' else ' verlorenen Schlachten' end end
-      || ', weiß man in ' || ort_name(ar.sitz) || ', dass ' || krieg_reich_name(pr) || ' stärker wird. ' || krieg_reich_name(ai) || ' bittet um Frieden'
+      || case when gefallen then 'Seit ' || ort_name(k.ziel_ort) || ' an euch gefallen ist, weiß man in ' else 'Nach ' || case when ps = 1 then 'einer verlorenen Schlacht' else ps || ' verlorenen Schlachten' end || ' weiß man in ' end
+      || ort_name(ar.sitz) || ', dass ' || krieg_reich_name(pr) || ' stärker wird. ' || krieg_reich_name(ai) || ' bittet um Frieden'
       || case when k.ziel = 'erobern' and k.ziel_ort is not null and not gefallen then ', überlässt euch ' || ort_name(k.ziel_ort) else '' end
       || ' und zahlt jeden Tag ' || tribut_text(t) || ' – solange Frieden herrscht. Greift dein Reich ' || krieg_reich_name(ai) || ' danach an, endet der Tribut, und euer Wort gilt weniger.';
   insert into friedensbitten (krieg_id, von_reich, an_reich, an_uid, tribut, text) values (k.id, ai, pr, uid, t, txt) returning id into fid;
