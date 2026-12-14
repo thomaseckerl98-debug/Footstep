@@ -1,4 +1,4 @@
-# Mossheart – Erweiterungen 09.–14.12.2026 (Migrationen 110–155)
+# Mossheart – Erweiterungen 09.–14.12.2026 (Migrationen 110–158)
 
 Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 
@@ -27,6 +27,14 @@ Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
   - Karte: Linien kommen vom Server, Verlauf rechnet der Kartenrechner im Hintergrund (A* mit Vorliebe für vorhandene Straßen, Fähren übers Wasser, Zickzack begradigt, ortsfestes Rauschen für einen natürlichen Verlauf). Läuft ein Weg zu mindestens 60 % auf einer schon gezeichneten Straße, werden nur die Zubringer bis zur Einmündung gezeichnet. Pfade und Trampelspuren (Kandidaten ab Nutzung 3) nur ganz dezent.
 
 ## Reisen
+- **Weg = Reisezeit** (Client 14.12.): Die Karte zeichnet genau den Weg, mit dem der Server die Zeit rechnet (`route()` in `weltkarte.js` spiegelt `wege_berechnen`; Kosten je Weg kommen als `k` aus `welt_karte`). Trampelspuren zählen erst als Pfad.
+- **Querfeldein** (156/157): 1,5 × Luftlinie (im Winter 1,725), nur bis 1800. Nie übers Meer, über Seen nur im Winter (`welt_querfeld`, vorgerechnet mit `tools/flusswege.mjs`).
+- **Boote auf Flüssen** (156): `welt_flusswege` zwischen Orten mit Anleger (`game/fluesse.js`): flussab 0,38, flussauf 0,85 je Flusslänge, +120 Einsteigen, Fußweg zum Ufer ×1,5. Figur sitzt auf dem Wasser im Boot („unterwegs im Boot“), Anleger als kleine Boote auf der Karte. Beispiel Sommer: Tannhöhe → Moosherz 60 Min. im Boot (zurück zu Fuß 96).
+- **Jahreszeiten** (156/157): `jahreszeit()` wie im Spiel (Dez–Feb Winter). Winter: Flüsse, Flussfähre Fährhaus–Moosherz und Fähre über den Spiegelsee frieren ein (`welt_wege.friert`), man geht übers Eis; Schnee auf Pfaden +15 %, Landwegen +5 %; Pflaster und Reichsstraßen geräumt. Meeresfähren fahren immer. `wege_tick` rechnet beim Wechsel neu und meldet Eis bzw. Tauwetter (`wege_jahreszeit`, `welt_wege_stand`).
+- **Echte Weglänge** (157): `welt_wege.umweg` = gezeichnete Länge / Luftlinie, normiert je Wegart (Pflaster 1,07, Reichsstraße 1,05, Landweg 1,25, Pfad 1,4, Fähre 1,37). Kurvige Bergwege dauern länger (Kalkgrube → Lauterquell 56 statt 35 Min.).
+- **Haltestellen** (158): Führt eine Straße durch einen Ort, kann man dort auf- und absteigen (`welt_wege.halte`, Teilstrecken anteilig). Beispiel: Reichsstraße Kammwacht–Furtenau durch Rußgrund und Seewinkel (Seewinkel → Rußgrund 24 statt 51 Min.).
+- **Selbstabgleich**: Die Karte meldet geänderte Weglängen und Haltestellen (`wege_umweg_melden`, z. B. neuer Pfad, Pflaster); der Server rechnet dann neu.
+- **Straßenführung** (`game/strassen.js`, Worker und Node gleich): Reihenfolge Pflaster → Reichsstraße → Landweg → Pfad → Trampelspur. Jede Wegart hat ihren Charakter: Hauptstraßen gestreckt und ruhig, Pfade folgen dem Gelände und schlängeln sich. Spätere Wege münden in vorhandene Straßen (echte Kreuzungen) und gehen dann genau auf deren Linie, aber nur, wenn das höchstens 25 % plus ein kurzes Stück länger ist als der eigene Weg. Schleifen werden gekappt. Jeder Weg des Servers bekommt eine Linie.
 - **Umplanen unterwegs** (124): neues Ziel ab der aktuellen Position.
 - **Pferdestall** (126): alles aus dem Dorf reist doppelt so schnell (Pferdeknecht 2,5×): Wege, Quest-Reisen, Heimwege, Anwerbung, Gildenaufträge (nur Hin- und Rückweg), Karren, Handelszüge, Hilfstruppen, Belagerungsmarsch. Reiter in Feldschlachten +4 je Dorf mit Stall (+6 mit Pferdeknecht), höchstens +12; bei Belagerungen nichts. Auf der Karte reitet die Figur.
 - **Alle Orte bereisbar** (138), auch Questorte; Ortsbild je Landschaft (`ort_bild`).
