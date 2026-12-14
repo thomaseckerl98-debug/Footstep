@@ -3,6 +3,8 @@
 // Straßen, Reiche, Beziehungen, Ereignisse (Feuer, Feste, Fehden, Handelszüge) und Spieler unterwegs.
 import { WELT, BESCHRIFTUNG, ORT_ZIEL, WAELDER, MOORE, HEIDEN, GEBIRGE } from './welt_daten.js?v=1';
 import { punkt, hash2, zeichneAusschnitt, jahreszeit } from './welt_gelaende.js?v=3';
+import { flussVerbindung } from './fluesse.js?v=1';
+import { wegPaare } from './strassen.js?v=1';
 
 export const ART_NAME = { dorf: 'Dorf', stadt: 'Stadt', grossstadt: 'Großstadt', burg: 'Burg', kloster: 'Kloster', sonder: 'Ort' };
 // Sonderorte: mit Aktion (einmal pro Woche) oder reine Quest-Orte (nur der Name)
@@ -32,7 +34,7 @@ let worker = null, wid = 0; const wait = new Map();
 function startWorker() {
   if (worker !== null) return;
   try {
-    worker = new Worker(new URL('./welt_worker.js?v=9', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./welt_worker.js?v=10', import.meta.url), { type: 'module' });
     worker.onmessage = (e) => { const r = wait.get(e.data.id); wait.delete(e.data.id); r?.(e.data); };
     worker.onerror = () => { worker = false; for (const [, r] of wait) r({ fehler: 'worker' }); wait.clear(); };
   } catch { worker = false; }
@@ -383,35 +385,53 @@ export function spielerDorfBild(o, reiche, jz = 'sommer') {
 
 /* ───────── Wegnetz: Figuren nehmen denselben Weg, mit dem der Server die Reisezeit rechnet ─────────
    (wege_berechnen/weg_kosten): Straßen kosten je Luftlinie Pflaster 0,76, Reichsstraße ~0,88, Landweg ~0,93,
-   Pfad 0,95, Fähre 0,55 + Anlegen; querfeldein zwischen zwei Orten bis 1800 kostet die volle Luftlinie.
-   Trampelspuren zählen (wie am Server) noch nicht als Weg. So wird nur abgekürzt, wenn es wirklich Zeit spart. */
+   Pfad 0,95, Fähre 0,55 + Anlegen; Boote auf Flüssen flussab schneller als flussauf (welt_flusswege);
+   querfeldein zwischen zwei Orten bis 1800 kostet das 1,5-Fache der Luftlinie (im Schnee 1,725) – nie übers Meer, über Seen nur im Winter.
+   Trampelspuren zählen (wie am Server) noch nicht als Weg; im Winter frieren Flüsse und Seefähren ein. */
 const lerp = (a, b, t) => a + (b - a) * t;
 let NETZ = null; const ROUTEN = new Map();
 const plen = (pts) => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; };
 const FAKTOR = { stein: 0.756, haupt: 0.882, land: 0.934, pfad: 0.945 }, QUER = 1800;
-export function setzeWegnetz(wege, orte) {
+let QF = 1.5; // querfeldein je Luftlinie; im Schnee 1,725
+const stk = (pts, boot) => ({ pts, boot: Array.isArray(boot) ? boot : pts.slice(1).map(() => !!boot) });
+const umgedreht = (t) => ({ pts: t.pts.slice().reverse(), boot: t.boot.slice().reverse() });
+export function setzeWegnetz(wege, orte, extra = {}) {
   if (!wege?.length) return;
   const knoten = new Map(orte.map((o) => [o.id, { id: o.id, x: o.x, y: o.y, r: ortRadius(o), kanten: [] }])), kanten = [];
+  const winter = !!extra.winter, dazu = (A, B, k) => { kanten.push(k); A.kanten.push(k); B.kanten.push(k); };
   for (const w of wege) {
     const A = knoten.get(w.a), B = knoten.get(w.b); if (!A || !B || w.pts.length < 2) continue;
-    const luft = Math.hypot(A.x - B.x, A.y - B.y), c = w.typ === 'faehre' ? luft * 0.55 + 400 : FAKTOR[w.typ] ? luft * FAKTOR[w.typ] : null;
-    if (c == null) continue; // Trampelspur: noch kein Weg
-    const k = { a: w.a, b: w.b, pts: w.pts, L: plen(w.pts), c, typ: w.typ }; kanten.push(k); A.kanten.push(k); B.kanten.push(k);
+    if (winter && w.friert) continue; // Fähre liegt im Eis
+    if (!FAKTOR[w.typ] && w.typ !== 'faehre') continue; // Trampelspur: noch kein Weg
+    // Kosten genau wie am Server (weg_kosten: Wegart, Länge, Schnee); ohne Angabe die Grundformel
+    const luft = Math.hypot(A.x - B.x, A.y - B.y), c = w.k != null ? +w.k : w.typ === 'faehre' ? luft * 0.55 + 400 : luft * FAKTOR[w.typ];
+    dazu(A, B, { a: w.a, b: w.b, ...stk(w.pts, w.typ === 'faehre'), L: plen(w.pts), cab: c, cba: c, typ: w.typ });
   }
-  NETZ = { knoten, kanten, liste: [...knoten.values()] }; ROUTEN.clear();
+  for (const f of extra.fluesse || []) {
+    const A = knoten.get(f.a), B = knoten.get(f.b); if (!A || !B || !f.pts) continue;
+    dazu(A, B, { a: f.a, b: f.b, pts: f.pts, boot: f.boot, L: plen(f.pts), cab: +f.kab, cba: +f.kba, typ: 'fluss' });
+  }
+  NETZ = { knoten, kanten, liste: [...knoten.values()], sperr: extra.sperr || new Set(), winter }; QF = winter ? 1.725 : 1.5; ROUTEN.clear();
 }
-// Ort, in dem man steht, oder nächster Punkt auf einer Straße
+const gesperrt = (a, b) => NETZ.sperr.has(a < b ? a + '|' + b : b + '|' + a);
+// Querfeldein von einem freien Punkt aus: nicht übers Meer, über Seen nur im Winter
+function querOk(x0, y0, x1, y1) {
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 12); let meer = 0, see = 0;
+  for (let k = 1; k < n; k++) { const p = punkt(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n); if (p.wasser === 1) meer++; else if (p.wasser === 3) see++; if (meer > 2 || (!NETZ.winter && see > 2)) return false; }
+  return true;
+}
+// Ort, in dem man steht, oder nächster Punkt auf einer Straße (nicht auf dem Wasser)
 function andocken(x, y) {
   for (const n of NETZ.liste) if (Math.hypot(n.x - x, n.y - y) < n.r * 1.1) return { ort: n.id, d: 0 };
   let best = null;
-  for (const k of NETZ.kanten) for (let i = 0; i < k.pts.length - 1; i++) {
+  for (const k of NETZ.kanten) { if (k.typ === 'fluss' || k.typ === 'faehre') continue; for (let i = 0; i < k.pts.length - 1; i++) {
     const [ax, ay] = k.pts[i], [bx, by] = k.pts[i + 1], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
     const qx = ax + dx * u, qy = ay + dy * u, d = Math.hypot(qx - x, qy - y);
     if (!best || d < best.d) best = { k, i, q: [qx, qy], d };
-  }
+  } }
   return best;
 }
-// Schnellster Weg von (x0,y0) nach (x1,y1) – als Punktliste
+// Schnellster Weg von (x0,y0) nach (x1,y1) – als Punktliste; route.boot[i] = Stück i→i+1 im Boot
 export function route(x0, y0, x1, y1) {
   const direkt = [[x0, y0], [x1, y1]], D = Math.hypot(x1 - x0, y1 - y0);
   let erg = direkt;
@@ -420,28 +440,33 @@ export function route(x0, y0, x1, y1) {
     // Anschlüsse eines Punkts: der Ort selbst, die Straße darunter (anteilig) und querfeldein zu Orten in Reichweite
     const anschluesse = (x, y) => {
       const h = andocken(x, y), out = [];
-      if (h?.ort) { out.push({ zu: h.ort, c: 0, pts: [[x, y]] }); return out; }
+      if (h?.ort) { out.push({ zu: h.ort, c: 0, t: stk([[x, y]], false) }); return out; }
       if (h && h.d < 60) {
-        const p = h.k.pts, vorne = [h.q, ...p.slice(0, h.i + 1).reverse()], hinten = [h.q, ...p.slice(h.i + 1)], f = h.k.c / (h.k.L || 1);
-        out.push({ zu: h.k.a, c: h.d + plen(vorne) * f, pts: [[x, y], ...vorne] }, { zu: h.k.b, c: h.d + plen(hinten) * f, pts: [[x, y], ...hinten] });
+        const p = h.k.pts, vorne = [h.q, ...p.slice(0, h.i + 1).reverse()], hinten = [h.q, ...p.slice(h.i + 1)], f = h.k.cab / (h.k.L || 1);
+        out.push({ zu: h.k.a, c: h.d * QF + plen(vorne) * f, t: stk([[x, y], ...vorne], false) }, { zu: h.k.b, c: h.d * QF + plen(hinten) * f, t: stk([[x, y], ...hinten], false) });
       }
-      for (const n of NETZ.liste) { const d = Math.hypot(n.x - x, n.y - y); if (d <= QUER) out.push({ zu: n.id, c: d, pts: [[x, y], [n.x, n.y]] }); }
+      for (const n of NETZ.liste) { const d = Math.hypot(n.x - x, n.y - y); if (d <= QUER && querOk(x, y, n.x, n.y)) out.push({ zu: n.id, c: d * QF, t: stk([[x, y], [n.x, n.y]], false) }); }
       return out;
     };
     const dist = new Map(), vor = new Map(), fertig = new Set();
-    for (const a of anschluesse(x0, y0)) if (a.c < (dist.get(a.zu) ?? Infinity)) { dist.set(a.zu, a.c); vor.set(a.zu, { von: null, pts: a.pts }); }
-    const ziel = new Map(); for (const a of anschluesse(x1, y1)) if (a.c < (ziel.get(a.zu)?.c ?? Infinity)) ziel.set(a.zu, { c: a.c, pts: a.pts.slice().reverse() });
-    let bestC = D <= QUER ? D : Infinity, bestId = null;
+    for (const a of anschluesse(x0, y0)) if (a.c < (dist.get(a.zu) ?? Infinity)) { dist.set(a.zu, a.c); vor.set(a.zu, { von: null, t: a.t }); }
+    const ziel = new Map(); for (const a of anschluesse(x1, y1)) if (a.c < (ziel.get(a.zu)?.c ?? Infinity)) ziel.set(a.zu, { c: a.c, t: umgedreht(a.t) });
+    let bestC = D <= QUER && querOk(x0, y0, x1, y1) ? D * QF : Infinity, bestId = null;
     for (;;) {
       let id = null, dm = Infinity; for (const [k, v] of dist) if (!fertig.has(k) && v < dm) { dm = v; id = k; }
       if (id == null || dm >= bestC) break; fertig.add(id);
       const z = ziel.get(id); if (z && dm + z.c < bestC) { bestC = dm + z.c; bestId = id; }
-      const n = NETZ.knoten.get(id), weiter = (zu, c, pts) => { if (!fertig.has(zu) && dm + c < (dist.get(zu) ?? Infinity)) { dist.set(zu, dm + c); vor.set(zu, { von: id, pts }); } };
-      for (const k of n.kanten) { const zu = k.a === id ? k.b : k.a; weiter(zu, k.c, k.a === id ? k.pts : k.pts.slice().reverse()); }
-      for (const m of NETZ.liste) if (m !== n) { const d = Math.hypot(m.x - n.x, m.y - n.y); if (d <= QUER) weiter(m.id, d, [[n.x, n.y], [m.x, m.y]]); }
+      const n = NETZ.knoten.get(id), weiter = (zu, c, t) => { if (!fertig.has(zu) && dm + c < (dist.get(zu) ?? Infinity)) { dist.set(zu, dm + c); vor.set(zu, { von: id, t }); } };
+      for (const k of n.kanten) { if (k.a === id) weiter(k.b, k.cab, k); else weiter(k.a, k.cba, umgedreht(k)); }
+      for (const m of NETZ.liste) if (m !== n && !gesperrt(n.id, m.id)) { const d = Math.hypot(m.x - n.x, m.y - n.y); if (d <= QUER) weiter(m.id, d * QF, stk([[n.x, n.y], [m.x, m.y]], false)); }
     }
-    if (bestId) { const teile = [ziel.get(bestId).pts]; let id = bestId; while (id) { const v = vor.get(id); teile.unshift(v.pts); id = v.von; } erg = [[x0, y0], ...teile.flat(), [x1, y1]]; }
-    erg = erg.filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 0.5);
+    const teile = [stk([[x0, y0]], false)];
+    if (bestId) { const kette = [ziel.get(bestId).t]; let id = bestId; while (id) { const v = vor.get(id); kette.unshift(v.t); id = v.von; } teile.push(...kette); }
+    teile.push(stk([[x1, y1]], false));
+    // Stücke aneinanderhängen: jede Strecke behält, ob sie im Boot gefahren wird
+    const pts = [], boot = [];
+    for (const t of teile) t.pts.forEach((p, i) => { const l = pts[pts.length - 1]; if (l && Math.hypot(p[0] - l[0], p[1] - l[1]) <= 0.5) return; if (l) boot.push(i > 0 ? !!t.boot[i - 1] : false); pts.push(p); });
+    erg = pts.length > 1 ? pts : direkt; erg.boot = pts.length > 1 ? boot : [false];
     if (ROUTEN.size > 300) ROUTEN.clear(); ROUTEN.set(key, erg);
   }
   if (!erg.cum) { const cum = [0]; for (let i = 1; i < erg.length; i++) cum.push(cum[i - 1] + Math.hypot(erg[i][0] - erg[i - 1][0], erg[i][1] - erg[i - 1][1])); erg.cum = cum; }
@@ -460,34 +485,19 @@ let wegeLaeuft = null;
 export function wegeBerechnen(daten) {
   if (wegeLaeuft) return wegeLaeuft;
   wegeLaeuft = (async () => {
-    // Straßennetz in drei Stufen: Reichsstraßen zwischen Städten und Burgen, Landwege zwischen Siedlungen
-    // (nur Nachbarn ohne näheren Ort dazwischen – keine doppelten Parallelwege), Pfade zu Questorten.
-    const orte = daten.orte, D = (i, j) => Math.hypot(orte[i].x - orte[j].x, orte[i].y - orte[j].y);
-    const GROSS = new Set(['grossstadt', 'stadt', 'burg']), SIED = new Set(['grossstadt', 'stadt', 'burg', 'dorf', 'kloster']);
-    const gr = [], si = [], so = []; orte.forEach((o, i) => { if (GROSS.has(o.art)) gr.push(i); if (SIED.has(o.art)) si.push(i); else so.push(i); });
-    const kanten = new Map(), add = (i, j, typ) => { const k = Math.min(i, j) + ',' + Math.max(i, j), alt = kanten.get(k); const rang = { haupt: 3, land: 2, pfad: 1 }; if (!alt || rang[typ] > rang[alt]) kanten.set(k, typ); };
-    // Reichsstraßen: minimaler Spannbaum der großen Orte, dazu je Ort die nächste große Stadt
-    { const drin = new Set([gr[0]]); while (drin.size < gr.length) { let best = null; for (const i of drin) for (const j of gr) if (!drin.has(j) && (!best || D(i, j) < best[2])) best = [i, j, D(i, j)]; if (!best) break; add(best[0], best[1], 'haupt'); drin.add(best[1]); } }
-    // Landwege: Nachbarschaftsgraph (kein dritter Ort näher an beiden), höchstens etwa 2 Std. Fußweg
-    for (let a = 0; a < si.length; a++) for (let b = a + 1; b < si.length; b++) {
-      const i = si[a], j = si[b], d = D(i, j); if (d > 1500) continue;
-      if (si.some((k) => k !== i && k !== j && Math.max(D(i, k), D(j, k)) < d)) continue;
-      add(i, j, 'land');
-    }
-    // Pfade: jeder Questort zum nächsten Ort (Siedlung oder Questort mit Weg), höchstens 2
-    for (const i of so) { const near = orte.map((_, j) => j).filter((j) => j !== i).sort((x, y) => D(i, x) - D(i, y)); const sied = near.filter((j) => SIED.has(orte[j].art))[0]; if (sied !== undefined) add(i, sied, 'pfad'); const n2 = near[0]; if (n2 !== sied && D(i, n2) < D(i, sied) * 0.7) add(i, n2, 'pfad'); }
-    const rangOf = { stein: 0, haupt: 1, land: 2, pfad: 3, trampel: 4, faehre: 5 };
-    // Das Netz kommt vom Server (welt_wege: wächst mit der Nutzung); die Rechnung oben bleibt nur als Notlösung
-    if (daten.wege?.length) {
-      kanten.clear(); const idx = new Map(orte.map((o, i) => [o.id, i]));
-      for (const w of daten.wege) { const i = idx.get(w.a), j = idx.get(w.b); if (i == null || j == null) continue; kanten.set(Math.min(i, j) + ',' + Math.max(i, j), w.typ === 'kandidat' ? 'trampel' : w.typ); }
-    }
-    const list = [...kanten.entries()].map(([k, typ]) => { const [i, j] = k.split(',').map(Number); return [i, j, typ]; })
-      .sort((x, y) => rangOf[x[2]] - rangOf[y[2]] || D(x[0], x[1]) - D(y[0], y[1]));
+    // Straßennetz vom Server (welt_wege: wächst mit der Nutzung); Reihenfolge und Verlauf wie in game/strassen.js
+    const orte = daten.orte, list = wegPaare(orte, daten.wege || []);
     startWorker(); if (!worker) return null;
     const r = await job({ typ: 'wege', orte: orte.map((o) => ({ id: o.id, x: o.x, y: o.y })), paare: list, w: WELT.w, h: WELT.h });
     if (r.fehler || !r.wege) { console.warn('Wege:', r.fehler); wegeLaeuft = null; return null; }
-    setzeWegnetz(r.wege, orte); return r.wege;
+    const friert = new Set((daten.wege || []).filter((w) => w.friert).map((w) => w.a + '|' + w.b)), winter = daten.jz === 'winter';
+    const vomServer = new Map((daten.wege || []).map((w) => [w.a < w.b ? w.a + '|' + w.b : w.b + '|' + w.a, w]));
+    for (const w of r.wege) { const sv = vomServer.get(w.a < w.b ? w.a + '|' + w.b : w.b + '|' + w.a); w.friert = !!sv?.friert; w.k = sv?.k; w.umwegServer = sv?.umweg; }
+    const fluesse = (daten.fluesse || []).map((f) => { const l = flussVerbindung(orte, f.a, f.b); return l && { ...f, ...l }; }).filter(Boolean);
+    const sperr = new Set((daten.quer_gesperrt || []).map(([a, b]) => (a < b ? a + '|' + b : b + '|' + a)));
+    setzeWegnetz(r.wege, orte, { fluesse, sperr, winter });
+    r.wege.anleger = []; { const gesehen = new Set(); for (const f of fluesse) for (const p of [f.pts[1], f.pts[f.pts.length - 2]]) { const k = p.map(Math.round).join(','); if (!gesehen.has(k)) { gesehen.add(k); r.wege.anleger.push(p); } } }
+    return r.wege;
   })();
   return wegeLaeuft;
 }
@@ -500,7 +510,7 @@ export function spielerPos(sp, orte, jetzt = Date.now()) {
   if (u.von_pos && u.nach_pos && u.ab && u.bis) {
     const ab = Date.parse(u.ab), bis = Date.parse(u.bis), t = bis > ab ? Math.max(0, Math.min(1, (jetzt - ab) / (bis - ab))) : 1;
     const r = route(u.von_pos.x, u.von_pos.y, u.nach_pos.x, u.nach_pos.y), a = aufRoute(r, t);
-    return { x: a.x, y: a.y, richtung: a.dx < -0.01 ? -1 : 1, home, ziel: [u.nach_pos.x, u.nach_pos.y], von: [u.von_pos.x, u.von_pos.y], t, live: t < 1, bis, route: r, gegangen: a.gegangen, rest: a.rest, pfad: a.gegangen, unterwegs: true, gegend: gegend(a.x, a.y, orte) };
+    return { x: a.x, y: a.y, richtung: a.dx < -0.01 ? -1 : 1, boot: !!r.boot?.[a.i] && t < 1, home, ziel: [u.nach_pos.x, u.nach_pos.y], von: [u.von_pos.x, u.von_pos.y], t, live: t < 1, bis, route: r, gegangen: a.gegangen, rest: a.rest, pfad: a.gegangen, unterwegs: true, gegend: r.boot?.[a.i] && t < 1 ? 'im Boot' : gegend(a.x, a.y, orte) };
   }
   if (u.pos) { const x = u.pos.x, y = u.pos.y; return { x, y, home, ziel: [x, y], t: 1, pfad: [[x, y]], unterwegs: true, gegend: gegend(x, y, orte) }; }
   const seed = u.seed || 0.5, a = seed * Math.PI * 2, dist = u.dist || 150;
@@ -828,6 +838,9 @@ export class Weltkarte {
   }
   async berechneWege() {
     const w = await wegeBerechnen(this.daten); if (!w) return;
+    // Weicht die echte Länge eines Wegs vom Stand am Server ab (neuer Pfad, gepflastert …), bekommt der Server sie mit
+    const neu = w.filter((x) => x.typ !== 'trampel' && x.umweg && (x.umwegServer == null || Math.abs(x.umweg - x.umwegServer) > 0.02)).map((x) => ({ a: x.a, b: x.b, typ: x.typ, umweg: x.umweg }));
+    if (neu.length && this.db) this.db.rpc('wege_umweg_melden', { p: neu }).then(() => {}, () => {});
     this.wege = w; this.wegIndex = new Map(); for (const x of w) { this.wegIndex.set(x.a + '>' + x.b, x.pts); this.wegIndex.set(x.b + '>' + x.a, x.pts.slice().reverse()); }
   }
 
@@ -896,7 +909,7 @@ export class Weltkarte {
     const pfad = (w) => { c.beginPath(); for (const t of w.teile || [w.pts]) t.forEach(([x, y], i) => i ? c.lineTo(this.sx(x), this.sy(y)) : c.moveTo(this.sx(x), this.sy(y))); };
     // zuerst Pfade, dann Landwege, oben die Reichsstraßen
     for (const typ of ['trampel', 'pfad', 'land', 'haupt', 'stein', 'faehre']) for (const w of this.wege) {
-      if ((w.typ || 'land') !== typ) continue; pfad(w);
+      if ((w.typ || 'land') !== typ) continue; if (typ === 'faehre' && w.friert && this.daten?.jz === 'winter') continue; pfad(w);
       if (typ === 'trampel') { c.setLineDash([]); c.strokeStyle = 'rgba(105,80,50,.2)'; c.lineWidth = Math.max(0.6, 1.1 * s); c.stroke(); continue; }
       if (typ === 'faehre') {
         c.strokeStyle = 'rgba(240,248,252,.75)'; c.lineWidth = Math.max(3.4, 5 * s); c.setLineDash([]); c.stroke();
@@ -922,6 +935,8 @@ export class Weltkarte {
       }
       if (s > 0.6) for (const [bx, by, a] of w.bruecken) { const g = typ === 'haupt' ? 1.4 : 1; c.save(); c.translate(this.sx(bx), this.sy(by)); c.rotate(a); c.fillStyle = typ === 'haupt' ? '#8a8478' : '#7a5a36'; c.fillRect(-7 * s * g, -3 * s * g, 14 * s * g, 6 * s * g); c.fillStyle = typ === 'haupt' ? '#b8b0a0' : '#a07a4a'; c.fillRect(-7 * s * g, -2 * s * g, 14 * s * g, 4 * s * g); c.restore(); }
     }
+    // Anleger: hier steigt man ins Boot (nur ohne Eis)
+    if (s > 0.55 && this.wege.anleger?.length) for (const [ax, ay] of this.wege.anleger) this.boot(c, this.sx(ax), this.sy(ay), Math.max(0.8, s * 1.1));
     c.setLineDash([]);
   }
   boot(c, x, y, k) {
@@ -1214,7 +1229,8 @@ export class Weltkarte {
       const x = this.sx(pos.x) + off[0] * k / 3, y = this.sy(pos.y) + off[1] * k / 3;
       if (p.ich) { c.strokeStyle = `rgba(255,214,90,${0.5 + 0.4 * Math.sin(t / 300)})`; c.lineWidth = 2; c.beginPath(); c.arc(x, y - 2, 9 * k / 2 + 3, 0, 7); c.stroke(); }
       // Figur (läuft nur, wenn sie wirklich unterwegs ist)
-      c.save(); c.translate(Math.round(x), Math.round(y)); c.scale((k / 2) * (pos.richtung || 1), k / 2); if (p.beritten && pos.live) reiter(c, 0, -2, t, p.ich ? '#3f6a3a' : '#4a5a8a'); else figur(c, 0, -2, pos.live ? t : 0, p.ich ? '#3f6a3a' : '#4a5a8a'); c.restore();
+      if (pos.boot) { c.save(); c.translate(Math.round(x), Math.round(y)); c.scale((k / 2) * (pos.richtung || 1) * 0.85, (k / 2) * 0.85); figur(c, -3, -1, 0, p.ich ? '#3f6a3a' : '#4a5a8a'); c.restore(); this.boot(c, Math.round(x) + 2 * (pos.richtung || 1), Math.round(y) + k * 0.9, k / 2.4); }
+      else { c.save(); c.translate(Math.round(x), Math.round(y)); c.scale((k / 2) * (pos.richtung || 1), k / 2); if (p.beritten && pos.live) reiter(c, 0, -2, t, p.ich ? '#3f6a3a' : '#4a5a8a'); else figur(c, 0, -2, pos.live ? t : 0, p.ich ? '#3f6a3a' : '#4a5a8a'); c.restore(); }
       if (s >= 0.45 || p.ich) this.schild(c, p.name + (p.ich ? ' (du)' : ''), x, y - 12 * k / 2 - 6, s < 0.8 ? 10 : 12, p.ich ? '#ffe9a8' : '#e8ecf8');
     }
   }
