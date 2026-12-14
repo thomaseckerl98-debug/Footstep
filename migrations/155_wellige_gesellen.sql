@@ -27,6 +27,6 @@ update ansehen_log set grund = wg_umbenennen(grund) where grund ilike '%Gesellig
 update hinweise set titel = wg_umbenennen(titel), text = wg_umbenennen(text)
   where titel ilike '%Geselligen%' or text ilike '%Geselligen%';
 update schlachten set a_name = wg_umbenennen(a_name), v_name = wg_umbenennen(v_name),
-  grund = wg_umbenennen(grund), ergebnis = wg_umbenennen(ergebnis)
-  where a_name ilike '%Geselligen%' or v_name ilike '%Geselligen%' or grund ilike '%Geselligen%' or ergebnis ilike '%Geselligen%';
+  grund = wg_umbenennen(grund), ergebnis = wg_umbenennen(ergebnis::text)::jsonb
+  where a_name ilike '%Geselligen%' or v_name ilike '%Geselligen%' or grund ilike '%Geselligen%' or ergebnis::text ilike '%Geselligen%';
 update politik_faeden set ph = wg_umbenennen(ph::text)::jsonb where ph::text ilike '%Geselligen%';
