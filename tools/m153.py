@@ -227,7 +227,7 @@ begin
       perform faden_melden(fid); n := n + 1;
     end if;
     -- Ein Reich im Moor, das mit der Gegenseite verbündet ist, aber selbst nicht kämpft
-    select w.* into m from welt_reiche w where w.gruender is null and w.aufgeloest is null and w.id not in (pr, ai, verb, freund, 'frei')
+    select w.* into m from welt_reiche w where w.gruender is null and w.aufgeloest is null and w.id not in (pr, ai, verb, freund, 'frei') and (w.name ilike '%moor%' or w.herrscher ilike '%moor%')
       and (reich_bez(w.id, verb, 'buendnis') or reich_bez(w.id, ai, 'buendnis')) and not coalesce(krieg_reich_im_krieg(w.id), false) limit 1;
     grab := (select o.id from welt_orte o where o.reich = pr and o.art = 'sonder' order by (o.name ilike '%grab%') desc, random() limit 1);
     if m.id is not null and grab is not null and not exists (select 1 from politik_faeden where vorlage = 'moor' and reich = pr and start > now() - interval '14 days')
