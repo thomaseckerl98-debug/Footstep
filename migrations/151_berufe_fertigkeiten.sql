@@ -17,11 +17,6 @@ create or replace function public.beruf_uebungen(p_job text) returns text[] lang
   select case when p_job is null then '{}'::text[] else coalesce(
     (select array_agg(a.id order by a.sort) from beschaeftigung_arten a where p_job = any(a.jobs)),
     (select array[a.id] from beschaeftigung_arten a where a.fert[1] = (beruf_fert(p_job))[1] order by a.sort limit 1), '{}'::text[]) end $$;
-create or replace function public.fert_name(p_id text) returns text language sql immutable as $$
-  select case p_id when 'anpacken' then 'Anpacken' when 'flink' then 'Flink' when 'spuren' then 'Spuren lesen' when 'heilkunde' then 'Heilkunde' when 'ueberreden' then 'Überreden'
-    when 'einschuechtern' then 'Einschüchtern' when 'beruhigen' then 'Beruhigen' when 'feilschen' then 'Feilschen' when 'menschenkenntnis' then 'Menschenkenntnis'
-    when 'altes_wissen' then 'Altes Wissen' when 'kampf' then 'Waffenübung' else p_id end $$;
-
 create or replace function public.fert_stufen(p_uid uuid) returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_object_agg(k, fert_stufe(coalesce((select xp from fertigkeiten where player_id = p_uid and id = k), 0)))
     from unnest(array['anpacken', 'flink', 'spuren', 'heilkunde', 'ueberreden', 'einschuechtern', 'beruhigen', 'feilschen', 'menschenkenntnis', 'altes_wissen', 'kampf']) k $$;
