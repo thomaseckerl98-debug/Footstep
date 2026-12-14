@@ -997,7 +997,7 @@ async function showSchlacht(id) {
       if (!data?.length || !bs.isConnected) return;
       bs.append(h3('Beistand verbündeter Höfe'), p('Als Herrscher kannst du jeden Verbündeten in diesem Krieg einmal je Schlacht um Truppen bitten. Ob er zusagt, hängt von seiner Gunst ab – und eine Zusage kostet Gunst. Bekommst du Hilfe, ruft auch die Gegenseite ihre Verbündeten.', 'small muted'));
       for (const h of data) {
-        const t = h.gefragt ? (h.ja ? `${h.herrscher} hat Truppen geschickt.` : `${h.herrscher} hat abgelehnt.`) : h.zu_spaet ? `Von dort ca. ${dauerText(h.minuten)} – die Truppen kämen zu spät.` : `${h.gunst}. Aussicht: ${h.aussicht}. Anmarsch ca. ${dauerText(h.minuten)}.`;
+        const t = h.gefragt ? (h.ja ? `${h.herrscher} hat Truppen geschickt.` : `${h.herrscher} hat abgelehnt.`) : h.zu_spaet ? `Von dort ca. ${dauerText(h.minuten).replace(/\.$/, '')} – die Truppen kämen zu spät.` : `${h.gunst}. Aussicht: ${h.aussicht}. Anmarsch ca. ${dauerText(h.minuten).replace(/\.$/, '')}.`;
         const b3 = btn(`👑 ${h.name} um Beistand bitten`, false, async () => { b3.disabled = true; const r = await rpc('krieg_beistand_bitten', { p_id: s.id, p_reich: h.reich }); if (r) { toast(r.text, 12000); neu(); } else b3.disabled = false; });
         b3.disabled = !!h.gefragt || !!h.zu_spaet;
         bs.append(p(t, 'small'), row(b3));
