@@ -1,4 +1,4 @@
-# Mossheart – Erweiterungen 09.–14.12.2026 (Migrationen 110–150)
+# Mossheart – Erweiterungen 09.–14.12.2026 (Migrationen 110–151)
 
 Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 
@@ -50,6 +50,17 @@ Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 - Bereinigt: Fehde Eisgrund–Brandenstein (Rabenfels und Ostmark sind verbündet) beigelegt. Einseitiger „Bund“ des Nebelmoors mit Kalkgrube wird zum Handel. Abspaltungsfeindschaft Kalkgrube–Moosherz wird zum Bündnis. Bund Nebelmoor–Rabenfels gilt offiziell. Das Misstrauen des Salzbunds hat jetzt einen Grund (Handel mit der Ostmark).
 - **Lage der Reiche** (Diplomatie → Reiche, `politische_lage()`): Kriege mit Seiten, Ziel und Stand; Lager; wer zwischen den Fronten steht; Rang, Tribut und Spannungen für das eigene Reich; wer mit wem und warum; wer regiert; Meldungen der letzten drei Wochen (Beitritte zusammengefasst).
 - **Tagebuch statt Glocke**: Die Hinweise stehen im Tagebuch unter „Zu tun“ (Entscheidungen, zu lösen, Infos). Der Zähler am Tagebuch zählt sie mit. Die Farben passen zum hellen Grund.
+
+## Beruf statt Klasse (151)
+- Jeder Spieler wählt frei einen Dorfberuf aus allen Berufen (`eco_jobs`, 88 Stück). Das geht im Charakter-Editor, bei der ersten Erschaffung als Pflicht, und im Charakter-Reiter. Wechsel alle 7 Tage (`beruf_waehlen`, `profiles.beruf`/`beruf_seit`). Die Herkunft bleibt als Hintergrund und Startausrüstung.
+- **Wirkung im Dorf**: Ein Spieler mit Beruf zählt in `eco_rates` wie ein Bewohner mit diesem Beruf: volle Kraft mit eigenem Arbeitsplatz (+15 % je Ausbaustufe), sonst halbe Kraft, ohne Werkstatt 0,8 (`spieler_berufe`). Im Dorfbild arbeitet und wohnt er dort (z. B. Emmi als Heilerin im Heilerhaus: Stimmung aus Berufen 5,7 → 8,7).
+- **Üben im eigenen Beruf** (`beruf_uebungen`: die Übungen mit dem Beruf, sonst eine mit seiner Hauptfertigkeit): doppelte Erfahrung und doppelte Wirkung (Ertrag, Bau, Heilen, Stimmung). Im Üben-Reiter mit „×2 Beruf“ markiert.
+- **Eigenschaften abgeschafft**: Würfe in Gesprächen (`talk_check`) und Quests (`q_mods`) = W20 + Fertigkeitsstufe (0–6) + 2, wenn die Fertigkeit zum Beruf gehört (`beruf_fert`, zwei je Beruf) + Ausrüstung/Begleiter/Wunde. Der alte Zusatz „Übung“ (+1 bis +3) ist darin aufgegangen. Quest-Bedingungen `attr`, Kampfboni und Erzähler-Kontext nutzen `fert_werte()` (2 + beste passende Stufe, höchstens 6).
+- Umstellung ohne Verlust: Wer eine Eigenschaft über 2 hatte, bekam die passenden Fertigkeiten auf Stufe (Eigenschaft − 2, höchstens 4). Emmi ist Heilerin (Heilkunde, Spuren lesen); ihr erster Wechsel bleibt frei.
+
+## Oberfläche
+- **Statusleiste oben rechts**: Schlacht, Reise und Beschäftigung stehen untereinander, jeweils mit × ausblendbar (gemerkt im Browser). Im Tagebuch unter „Zu tun → Läuft gerade“ stehen sie mit „Öffnen“ und „Oben wieder anzeigen“. Beim breiten Quest-Brett rutscht die Leiste nach unten rechts.
+- Kachel-Titel im Dorf brechen um statt abgeschnitten zu werden. „Vorräte“ heißt auch im Handel „Nahrung“.
 
 ## Lebendige Welt
 - **KI-Dörfer** (131): Wesen (fleißig, stolz, bedächtig, träge, zerstritten), Vorhaben mit Baugerüst auf der Karte, Weiler bleiben klein, Armut, Alltag, Schutzsuche und Überlaufen (höchstens einmal in 5 Tagen). Details in `mossheart-welt-im-wandel.md`.
