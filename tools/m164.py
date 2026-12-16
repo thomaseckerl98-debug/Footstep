@@ -2,7 +2,7 @@
 #  • Mehr Platz im Dorf: Die Dorfwelt reicht links und rechts je 240 Pixel weiter (Umland, weiter herauszoomen).
 #  • Neue Bauplätze 48–72 für Marktflecken, Stadt und Großstadt: je Vorstadtreihe zwei links und zwei rechts
 #    im Umland (außen groß, innen mittel) und eine fünfte Vorstadtreihe 64–68 für die Großstadt.
-#  • Umland 73–80 neben dem Dorf (Lage je Gegend aus dem Gelände): Dorf 23 → 27, Marktflecken 29 → 37, Stadt 37 → 49, Großstadt 47 → 80 Bauplätze (dazu Mauer 90/91).
+#  • Umland 73–80 neben dem Dorf (Lage je Gegend aus dem Gelände): Dorf 23 → 27, Marktflecken 29 → 41, Stadt 37 → 53, Großstadt 47 → 80 Bauplätze (dazu Mauer 90/91).
 import pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from m036 import A, parts as _p
