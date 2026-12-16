@@ -1,7 +1,7 @@
 // Landschaft über und unter der eigentlichen Dorfwelt: Himmel oben, Boden mit Wegen, Steinen und Büschen unten.
 // Beides schließt farblich nahtlos an die Weltbilder an (Farben werden aus der obersten bzw. untersten Zeile gelesen).
-import { TIMES, K } from './core.js?v=1';
-export const OBEN_H = 360, UNTEN_H = 300;
+import { TIMES, K } from './core.js?v=2';
+export const OBEN_H = 360, UNTEN_H = 380;
 // So viele Zeilen reicht der Himmel unter den Rand der Welt; dort blendet das Weltbild weich ein (CSS-Maske)
 export const OBEN_UEBER = 28;
 
@@ -18,7 +18,7 @@ function pixel(layers, W, x, y) {
 
 // Der Sonnenhof im Weltbild besteht wegen der Pixel-Palette aus harten Ringen. Hier werden nur die
 // kontrastarmen Stufen rund um die Sonne weich gezeichnet; Wolken- und Bergkanten bleiben scharf.
-export function sonneWeich(data, W, H, time) { return hofWeich(himmelWeich(data, W, H), W, H, time); }
+export function sonneWeich(data, W, H, time, ox = 0) { return hofWeich(himmelWeich(data, W, H), W, H, time, ox); }
 // Der Himmelsverlauf hat harte Stufen (Bänder). Waagerecht einfarbige Stellen werden senkrecht weich ineinander geblendet;
 // Wolken, Berge und Bäume (waagerecht nicht einfarbig) bleiben unverändert.
 function himmelWeich(data, W, H) {
@@ -38,9 +38,9 @@ function himmelWeich(data, W, H) {
   }
   return out;
 }
-function hofWeich(data, W, H, time) {
+function hofWeich(data, W, H, time, ox = 0) {
   const TT = TIMES[time] || TIMES.mittag; if (TT.body !== 'sun') return data;
-  const sx = TT.sun[0] * K, sy = TT.sun[1] * K, RR = 210, r = 7;
+  const sx = TT.sun[0] * K + ox, sy = TT.sun[1] * K, RR = 210, r = 7;
   const x0 = Math.max(0, Math.floor(sx - RR)), x1 = Math.min(W - 1, Math.ceil(sx + RR)), y0 = 0, y1 = Math.min(H - 1, Math.ceil(sy + RR));
   const bw = x1 - x0 + 1, bh = y1 - y0 + 1, A = new Float32Array(bw * bh * 3), B = new Float32Array(bw * bh * 3);
   for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const i = ((y + y0) * W + x + x0) * 4, j = (y * bw + x) * 3; A[j] = data[i]; A[j + 1] = data[i + 1]; A[j + 2] = data[i + 2]; }
@@ -60,11 +60,11 @@ function hofWeich(data, W, H, time) {
   return out;
 }
 
-export function zeichneOben(cv, back, W, { time = 'mittag', weather = 'klar', land = '' } = {}) {
+export function zeichneOben(cv, back, W, { time = 'mittag', weather = 'klar', land = '', ox = 0 } = {}) {
   const c = cv.getContext('2d'), R = rng(hstr('oben' + land + time)), H = OBEN_H, OV = OBEN_UEBER, HT = H + OV;
   const img = c.createImageData(W, HT), d = img.data, nacht = time === 'nacht', abend = time === 'abend' || time === 'morgen';
   // Sonnenhof wie im Weltbild (drawSky), damit er oben weiterläuft statt am Rand abzubrechen
-  const TT = TIMES[time] || TIMES.mittag, sx = TT.sun[0] * K, sy = TT.sun[1] * K, L = TT.light;
+  const TT = TIMES[time] || TIMES.mittag, sx = TT.sun[0] * K + ox, sy = TT.sun[1] * K, L = TT.light;
   const hof = (x, y) => { if (TT.body !== 'sun') return 0; const dd = Math.hypot(x - sx, (y - sy) * 1.2); return Math.max(0, 1 - dd / (110 * K)) ** 2 * 0.28 * 255; };
   // Weltzeilen geglättet; einzelne Ausreißer (Sterne, Lichtpunkte) zählen nicht mit
   const zeile = (y) => { const roh = []; for (let x = 0; x < W; x++) roh.push(pixel([back], W, x, y) || [120, 150, 190]);
@@ -120,7 +120,9 @@ export function zeichneOben(cv, back, W, { time = 'mittag', weather = 'klar', la
   }
 }
 
-export function zeichneUnten(cv, layers, W, H, { season = 'sommer', land = '', roads = [] } = {}) {
+export function zeichneUnten(cv, layers, W, H, { season = 'sommer', land = '', roads = [], ox = 0, frei = [] } = {}) {
+  // Bauplätze der Vorstadt bleiben frei von Büschen, Tannen und Steinen
+  const frei0 = (x, y, pad = 6) => !frei.some((p) => Math.hypot((p.x + ox - x) / (p.rad * 1.25 + pad), (p.y - H - y) / (p.rad * 0.6 + pad)) < 1);
   const c = cv.getContext('2d'), R = rng(hstr('unten' + land + season)), UH = UNTEN_H;
   const winter = season === 'winter', herbst = season === 'herbst', fruehling = season === 'fruehling';
   // Bodenfarbe je Spalte aus der untersten Weltzeile (Vordergrund vor Mittelgrund), geglättet
@@ -149,10 +151,11 @@ export function zeichneUnten(cv, layers, W, H, { season = 'sommer', land = '', r
     const [a, b] = pts[0][1] > pts[pts.length - 1][1] ? [pts[0], pts[1]] : [pts[pts.length - 1], pts[pts.length - 2]];
     if (a[1] < H - 25) continue;
     const dx = (a[0] - b[0]) / Math.max(1, Math.abs(a[1] - b[1])) * 0.6;
-    for (let y = 0; y < UH; y++) { const x = a[0] + dx * (y + (H - a[1])), w = 8 + y * 0.12; c.fillStyle = css(mix(wegFarbe, [wegFarbe[0] * 0.7, wegFarbe[1] * 0.7, wegFarbe[2] * 0.7], y / UH)); c.fillRect(Math.round(x - w / 2), y, Math.round(w), 1); if (y % 9 === 0) { c.fillStyle = css(wegFarbe, 0.5); c.fillRect(Math.round(x - w / 3 + R() * w * 0.6), y, 2, 1); } }
+    for (let y = 0; y < UH; y++) { const x = a[0] + ox + dx * (y + (H - a[1])), w = 8 + y * 0.12; c.fillStyle = css(mix(wegFarbe, [wegFarbe[0] * 0.7, wegFarbe[1] * 0.7, wegFarbe[2] * 0.7], y / UH)); c.fillRect(Math.round(x - w / 2), y, Math.round(w), 1); if (y % 9 === 0) { c.fillStyle = css(wegFarbe, 0.5); c.fillRect(Math.round(x - w / 3 + R() * w * 0.6), y, 2, 1); } }
   }
   // Grasbüschel / Schneehügel
-  for (let k = 0; k < 260; k++) {
+  const breit = W / 960;
+  for (let k = 0; k < 260 * breit; k++) {
     const x = R() * W, y = 4 + R() * (UH - 8), s = 1 + y / UH * 2;
     if (winter) { c.fillStyle = 'rgba(245,248,252,.85)'; c.beginPath(); c.ellipse(x, y, 3 * s, 1.2 * s, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(170,185,205,.5)'; c.fillRect(x - 2 * s, y + s, 4 * s, 1); }
     else { const g = herbst ? ['#8a6a32', '#a8803a', '#6a5a2a'] : ['#3f6a2c', '#4f7c36', '#2f5424']; for (let j = 0; j < 3; j++) { c.fillStyle = g[j]; c.fillRect(Math.round(x + j - 1), Math.round(y - s * (2 + j % 2)), 1, Math.round(s * (2 + j % 2))); } }
@@ -160,8 +163,9 @@ export function zeichneUnten(cv, layers, W, H, { season = 'sommer', land = '', r
   // Blumen im Frühling und Sommer
   if (!winter && !herbst) for (let k = 0; k < (fruehling ? 90 : 50); k++) { c.fillStyle = ['#e85a7a', '#f0d040', '#f4f0e8', '#9a6ad8'][k % 4]; const s = 1 + (k % 3 === 0 ? 1 : 0); c.fillRect((R() * W) | 0, (6 + R() * (UH - 10)) | 0, s, s); }
   // Steine
-  for (let k = 0; k < 26; k++) {
+  for (let k = 0; k < 26 * breit; k++) {
     const x = R() * W, y = 10 + R() * (UH - 20), s = 2 + y / UH * 6 + R() * 3;
+    if (!frei0(x, y)) continue;
     c.fillStyle = 'rgba(20,24,16,.3)'; c.beginPath(); c.ellipse(x + 1, y + s * 0.5, s * 1.2, s * 0.45, 0, 0, 7); c.fill();
     c.fillStyle = '#7f8288'; c.beginPath(); c.ellipse(x, y, s * 1.1, s * 0.7, 0, 0, 7); c.fill();
     c.fillStyle = '#a2a5aa'; c.beginPath(); c.ellipse(x - s * 0.3, y - s * 0.25, s * 0.6, s * 0.3, 0, 0, 7); c.fill();
@@ -178,10 +182,10 @@ export function zeichneUnten(cv, layers, W, H, { season = 'sommer', land = '', r
     const w = h * 0.38; c.fillStyle = '#3a2a1a'; c.fillRect(Math.round(x - 1), Math.round(y - h * 0.12), 3, Math.round(h * 0.12));
     for (let j = 0; j < h * 0.9; j++) { const ww = (j / (h * 0.9)) * w; c.fillStyle = j % 4 === 0 ? '#1a3220' : '#24422a'; c.fillRect(Math.round(x - ww), Math.round(y - h + j), Math.round(ww * 2) || 1, 1); if (winter && j % 7 === 2) { c.fillStyle = '#e8eef4'; c.fillRect(Math.round(x - ww), Math.round(y - h + j), Math.round(ww * 1.2) || 1, 1); } }
   };
-  for (let k = 0; k < 18; k++) { const y = 20 + R() * (UH - 30), x = R() < 0.5 ? R() * W * 0.22 : W - R() * W * 0.22; busch(x, y, 6 + y / UH * 10); }
-  for (let k = 0; k < 10; k++) { const y = 30 + R() * (UH - 40); busch(R() * W, y, 4 + y / UH * 7); }
-  for (let k = 0; k < 8; k++) { const y = 60 + R() * (UH - 60), x = R() < 0.5 ? R() * W * 0.15 : W - R() * W * 0.15; tanne(x, y, 30 + y / UH * 50); }
+  for (let k = 0; k < 18 * breit; k++) { const y = 20 + R() * (UH - 30), x = R() < 0.5 ? R() * W * 0.22 : W - R() * W * 0.22; if (frei0(x, y, 10)) busch(x, y, 6 + y / UH * 10); }
+  for (let k = 0; k < 10 * breit; k++) { const y = 30 + R() * (UH - 40), x = R() * W; if (frei0(x, y, 8)) busch(x, y, 4 + y / UH * 7); }
+  for (let k = 0; k < 8 * breit; k++) { const y = 60 + R() * (UH - 60), x = R() < 0.5 ? R() * W * 0.15 : W - R() * W * 0.15; if (frei0(x, y, 14)) tanne(x, y, 30 + y / UH * 50); }
   // ein alter Zaun und ein umgestürzter Stamm
-  { const fx = W * (0.3 + R() * 0.4), fy = 40 + R() * 30; for (let k = 0; k < 6; k++) { c.fillStyle = '#5a3e24'; c.fillRect(Math.round(fx + k * 9), Math.round(fy - 9), 2, 10); } c.fillStyle = '#7a5634'; c.fillRect(Math.round(fx), Math.round(fy - 7), 47, 2); c.fillRect(Math.round(fx), Math.round(fy - 3), 47, 2); if (winter) { c.fillStyle = '#eef3f8'; c.fillRect(Math.round(fx), Math.round(fy - 8), 47, 1); } }
-  { const lx = W * (0.1 + R() * 0.8), ly = 120 + R() * 100; c.fillStyle = '#5a3e24'; c.fillRect(Math.round(lx), Math.round(ly), 46, 7); c.fillStyle = '#7a5634'; c.fillRect(Math.round(lx), Math.round(ly), 46, 2); c.fillStyle = '#c8a878'; c.beginPath(); c.ellipse(lx + 46, ly + 3.5, 3, 3.5, 0, 0, 7); c.fill(); if (winter) { c.fillStyle = '#eef3f8'; c.fillRect(Math.round(lx), Math.round(ly - 1), 46, 2); } }
+  { const fx = W * (0.3 + R() * 0.4), fy = 40 + R() * 30; if (frei0(fx + 23, fy, 30)) { for (let k = 0; k < 6; k++) { c.fillStyle = '#5a3e24'; c.fillRect(Math.round(fx + k * 9), Math.round(fy - 9), 2, 10); } c.fillStyle = '#7a5634'; c.fillRect(Math.round(fx), Math.round(fy - 7), 47, 2); c.fillRect(Math.round(fx), Math.round(fy - 3), 47, 2); if (winter) { c.fillStyle = '#eef3f8'; c.fillRect(Math.round(fx), Math.round(fy - 8), 47, 1); } } }
+  { const lx = W * (0.1 + R() * 0.8), ly = 120 + R() * 100; if (frei0(lx + 23, ly, 30)) { c.fillStyle = '#5a3e24'; c.fillRect(Math.round(lx), Math.round(ly), 46, 7); c.fillStyle = '#7a5634'; c.fillRect(Math.round(lx), Math.round(ly), 46, 2); c.fillStyle = '#c8a878'; c.beginPath(); c.ellipse(lx + 46, ly + 3.5, 3, 3.5, 0, 0, 7); c.fill(); if (winter) { c.fillStyle = '#eef3f8'; c.fillRect(Math.round(lx), Math.round(ly - 1), 46, 2); } } }
 }

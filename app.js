@@ -1,13 +1,13 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene } from './game/scene.js?v=33';
+import { Scene } from './game/scene.js?v=34';
 import { openCreator } from './game/creator.js?v=9';
 import { buildTalk } from './game/dialog.js?v=9';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, fertOdds, oddsWord } from './game/rules.js?v=2';
 import { planFromLook, portraitSprite, RACES, PW, PH } from './game/chars.js?v=7';
 import { gearFromInventory } from './game/hero.js?v=4';
-import { landFor } from './game/lands.js?v=2';
-import { setMood } from './game/core.js?v=1';
+import { landFor } from './game/lands.js?v=3';
+import { setMood } from './game/core.js?v=2';
 import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=8';
 import { drawIcon } from './game/icons.js?v=6';
 import { SW, SH } from './game/chars.js?v=7';
@@ -823,7 +823,7 @@ function renderDorfUebersicht(body) {
   if ((D.chronik || []).length > 5) { const mb = btn('Ältere Einträge zeigen', false, () => { cl.querySelectorAll('li[hidden]').forEach((li) => { li.hidden = false; }); mb.remove(); }); body.append(row(mb)); }
   // Ansicht: Ausschnitt und Namen (Tageszeit, Jahreszeit und Wetter laufen immer echt mit)
   body.append(h3zu('Ansicht'));
-  body.append(row(...[['dorf', 'Dorf'], ['grossdorf', 'Großes Dorf'], ['stadt', 'Stadt']].map(([z, n]) => btn(n, scene.zoom === z, () => { scene.setZoom(z); renderPanel('dorf'); })),
+  body.append(row(...[['dorf', 'Dorf'], ['grossdorf', 'Großes Dorf'], ['stadt', 'Stadt'], ['umland', 'Mit Umland']].map(([z, n]) => btn(n, scene.zoom === z, () => { scene.setZoom(z); renderPanel('dorf'); })),
     btn(scene.showNames ? 'Namen ausblenden' : 'Namen anzeigen', scene.showNames, () => { scene.toggleNames(); renderPanel('dorf'); })));
 }
 // Gebäude in Worten: Stufe, wer dort arbeitet, was es bewirkt

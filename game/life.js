@@ -1,7 +1,7 @@
 // Dorfleben: Wegfindung (Häuser blockieren, Wege werden bevorzugt), Tagesablauf, Berufe, Gespräche, Namen.
-import { PLOTS, PLAZA, ROADS, TREES, STREAMS, BRIDGES, LAND, horizonY } from './world.js?v=9';
-import { distPoly } from './lands.js?v=2';
-import * as CORE from './core.js?v=1';
+import { PLOTS, PLAZA, ROADS, TREES, STREAMS, BRIDGES, LAND, horizonY, WX0, WX1 } from './world.js?v=10';
+import { distPoly } from './lands.js?v=3';
+import * as CORE from './core.js?v=2';
 import { sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=7';
 import { CATALOG, jobsAt } from './buildings.js?v=8';
 import { umfassungPunkte } from './umfassung.js?v=5';
@@ -17,11 +17,11 @@ function hash(n) { let x = (n * 2654435761) >>> 0; x ^= x >>> 13; x = Math.imul(
    Wegfindung auf einem Raster (3×3 Weltpixel pro Zelle)
    ====================================================================== */
 export class Nav {
-  constructor() { this.c = 3; this.x0 = 60; this.setup(); }
+  constructor() { this.c = 3; this.x0 = WX0 + 40; this.x1 = WX1 - 54; this.setup(); }
   setup() {
-    // Raster an die Gegend anpassen: oben bis zur höchsten Horizontlinie
-    let top = 540; for (let x = this.x0; x < 906; x += 4) top = Math.min(top, horizonY(x));
-    this.y0 = Math.floor(top); this.cols = Math.ceil((906 - this.x0) / this.c); this.rows = Math.ceil((540 - this.y0) / this.c);
+    // Raster an die Gegend anpassen: oben bis zur höchsten Horizontlinie (auch im Umland links und rechts)
+    let top = 540; for (let x = this.x0; x < this.x1; x += 4) top = Math.min(top, horizonY(x));
+    this.y0 = Math.floor(top); this.cols = Math.ceil((this.x1 - this.x0) / this.c); this.rows = Math.ceil((540 - this.y0) / this.c);
     this.cost = new Float32Array(this.cols * this.rows); this.land = LAND;
   }
   center(cx, cy) { return [this.x0 + (cx + 0.5) * this.c, this.y0 + (cy + 0.5) * this.c]; }
@@ -254,7 +254,7 @@ export class Village {
     if (!this.wanderer && t > this.nextWanderer && this.wanderPool.length && phaseOf(hour) !== 'schlaf') {
       const w = this.wanderPool[Math.floor(Math.random() * this.wanderPool.length)], west = Math.random() < 0.5;
       const wr = ROADS.find((q) => q.id === 'west'), er = ROADS.find((q) => q.id === 'ost'), wp = wr ? wr.pts[wr.pts.length - 1] : [112, 432], ep = er ? er.pts[er.pts.length - 1] : [902, 470];
-      const W0 = [Math.max(70, wp[0]), wp[1]], E0 = [Math.min(900, ep[0]), ep[1]];
+      const W0 = [Math.max(this.nav.x0 + 10, wp[0]), wp[1]], E0 = [Math.min(this.nav.x1 - 10, ep[0]), ep[1]];
       const from = this.nav.nearestFree(...(west ? W0 : E0)), to = this.nav.nearestFree(...(west ? E0 : W0));
       this.wanderer = { ...w, x: from[0], y: from[1], path: this.nav.path(from[0], from[1], PLAZA.x + 12, PLAZA.y + 6), dest: to, dir: 'right', dist: 0, ph: 0, alpha: 0, rest: 18, state: 'walk', activity: 'zieht durchs Dorf', wanderer: true };
       this.refreshSheets();

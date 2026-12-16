@@ -1,9 +1,9 @@
 // Mossheart Hintergründe: für jede Gegend Ferne (Himmel, Berge, Wasser, Riesenbäume …), Waldsaum am Horizont und Vordergrund.
 import {
   W, H, K, rng, makeNoise, N1, N2, N3, N4, clamp, mix, mul, add, sc, hex, step, lit, fog,
-  drawSky, mountain, conifer, blobTree, mtnTop, PEAK,
-} from './core.js?v=1';
-import * as CORE from './core.js?v=1';
+  drawSky, mountain, conifer, blobTree, mtnTop, PEAK, WX0, WX1, WW, RAND,
+} from './core.js?v=2';
+import * as CORE from './core.js?v=2';
 
 const S = () => CORE.S, T = () => CORE.T;
 const flat = (base, k = 0.75) => mul(base, add(CORE.AMB, sc(CORE.LIGHT, k)));
@@ -66,7 +66,7 @@ function fern(L, x, y, s, fogT = 0, col = null) {
 // sanfte Hügelkette
 function hills(L, topFn, opts) {
   const { yEnd = H, cols, fogT = 0, seed = 1, heather = 0 } = opts, nz = makeNoise(seed);
-  for (let x = 0; x < W; x++) {
+  for (let x = WX0; x < WX1; x++) {
     const top = topFn(x), top2 = topFn(x + 2);
     for (let y = Math.max(0, Math.floor(top)); y < yEnd; y++) {
       const slope = (top2 - top) * 0.4, n = [slope, -0.6 - clamp((y - top) / 60) * 0.3, 0.7], l = Math.hypot(...n);
@@ -88,7 +88,7 @@ function waterBand(L, y0, y1, xFrom, xTo, opts = {}) {
     const t = (y - y0) / Math.max(1, y1 - y0), row = [];
     for (let x = xFrom; x < xTo; x++) {
       const wob = Math.round(Math.sin(y * 0.9 + x * 0.05) * (0.6 + t * 1.6) + N4.noise(x * 0.15, y * 0.8) * 1.2 - 0.6);
-      const my = Math.round(y0 - (y - y0) * 1.05 - 1), refl = src(clamp(x + wob, 0, W - 1), clamp(my, 0, H - 1));
+      const my = Math.round(y0 - (y - y0) * 1.05 - 1), refl = src(clamp(x + wob, WX0, WX1 - 1), clamp(my, 0, H - 1));
       let c = mix(mul(refl, [0.78, 0.86, 0.95]), mix(shallow, deep, t), 0.32 + t * 0.35);
       if (Math.abs(N4.noise(x * 0.06, y * 0.9) - 0.5) < 0.03) c = mix(c, add(c, sc(CORE.LIGHT, 0.25)), 0.7); // Wellenlinien
       if (T().body === 'sun' && Math.abs(x - sx) < 18 + t * 40 && N3.noise(x * 0.4, y * 1.3) > 0.62) c = add(c, sc(CORE.LIGHT, 0.35)); // Sonnenglitzern
@@ -109,11 +109,13 @@ function reflectRegion(L, x0, x1, ySrc0, yLine, yMax, tint = [0.72, 0.8, 0.9]) {
 }
 function hazeBand(L, yA, yB, yMid, half, gain = 0.8) {
   const HZc = HZ();
-  for (let y = yA; y < yB; y++) for (let x = 0; x < W; x++) { const n = N1.fbm(x * 0.008, y * 0.033, 4); const t = clamp(1 - Math.abs(y - yMid) / half) * (n > 0.45 ? 1 : 0.55); if (t > 0.35) L.set(x, y, mix(L.has(x, y) ? L.get(x, y) : HZc, HZc, step(t * gain, 3))); }
+  for (let y = yA; y < yB; y++) for (let x = WX0; x < WX1; x++) { const n = N1.fbm(x * 0.008, y * 0.033, 4); const t = clamp(1 - Math.abs(y - yMid) / half) * (n > 0.45 ? 1 : 0.55); if (t > 0.35) L.set(x, y, mix(L.has(x, y) ? L.get(x, y) : HZc, HZc, step(t * gain, 3))); }
 }
-function conBelt(L, r, belts, xFrom = 0, xTo = W, opts = {}) {
-  for (const [y0, y1, n, hh, fogT] of belts) {
-    const list = []; for (let i = 0; i < n; i++) list.push([xFrom + r() * (xTo - xFrom), y0 + r() * (y1 - y0)]); list.sort((a, b) => a[1] - b[1]);
+function conBelt(L, r, belts, xFrom = WX0, xTo = WX1, opts = {}) {
+  // Anzahl gilt für die alte Breite: in den Rändern gleich dicht
+  const fak = xFrom === WX0 && xTo === WX1 ? WW / W : 1;
+  for (const [y0, y1, n0, hh, fogT] of belts) {
+    const n = Math.round(n0 * fak), list = []; for (let i = 0; i < n; i++) list.push([xFrom + r() * (xTo - xFrom), y0 + r() * (y1 - y0)]); list.sort((a, b) => a[1] - b[1]);
     for (const [x, y] of list) conifer(L, x, y, hh * (0.7 + r() * 0.6), hh * 0.22 * (0.8 + r() * 0.4), { fogT, ...opts });
   }
 }
@@ -121,7 +123,7 @@ function conBelt(L, r, belts, xFrom = 0, xTo = W, opts = {}) {
 function cliffWall(L, topFn, opts) {
   const { yEnd, faceSign = 1, cols = ['#9a5a3c', '#b4704a', '#8a5038', '#c08a5a'], fogBase = 0.05, fogGain = 0.35, seed = 5, strata = 0.6 } = opts, nz = makeNoise(seed);
   const lx = Math.sign(CORE.LDIR[0] || 1);
-  for (let x = 0; x < W; x++) {
+  for (let x = WX0; x < WX1; x++) {
     const top = topFn(x); if (top >= yEnd) continue;
     for (let y = Math.max(0, Math.floor(top)); y < yEnd; y++) {
       // Facetten: gestreckt in der Senkrechten (Klüfte), Kanten über Quantisierung
@@ -155,7 +157,7 @@ function giantTrunk(L, x, by, w, fogT, mossy = true) {
 }
 function canopy(L, bottomFn, fogT = 0) {
   const leaf = S().leaf ? ['#1f3a22', '#2e5230', '#4b7243'] : ['#3a3a3e', '#4a4a50', '#5a5a62'];
-  for (let x = 0; x < W; x++) {
+  for (let x = WX0; x < WX1; x++) {
     const b = bottomFn(x);
     for (let y = 0; y < b; y++) {
       const n = N2.fbm(x * 0.03, y * 0.05, 4), hole = N1.fbm(x * 0.012 + 3, y * 0.02, 3) > 0.66 && y < b - 12;
@@ -182,10 +184,10 @@ export const BACKDROP = {
     mountain(back, (x) => 268 - N3.ridged(x * 0.006 + 4, 1.7, 5) * 70 - Math.pow(Math.max(0, 1 - Math.abs(x - 300) / 260), 1.4) * 60, { seed: 21, fogBase: 0.55, fogGain: 0.25, rock: '#7a86a0', snow: '#eef0f4', yEnd: 330, faceX: 320 });
     // bewaldete Uferberge links und rechts
     hills(back, (x) => 300 + Math.min(Math.abs(x - 470) * 0.0, 0) - Math.max(0, 1 - x / 300) * 70 - Math.max(0, (x - 660) / 300) * 80 + N2.fbm(x * 0.02, 3, 3) * 8, { yEnd: 330, cols: ['#2c4632', '#36553a', '#46684a'], fogT: 0.32, seed: 4 });
-    conBelt(back, r, [[300, 322, 500, 14, 0.42]], 0, 320); conBelt(back, r, [[296, 322, 520, 15, 0.42]], 640, W);
+    conBelt(back, r, [[300, 322, 875, 14, 0.42]], WX0, 320); conBelt(back, r, [[296, 322, 910, 15, 0.42]], 640, WX1);
     conBelt(back, r, [[314, 322, 600, 9, 0.5]]);
     const { y0, y1 } = L.lake;
-    waterBand(back, y0, y1 + 30, 0, W, { deep: '#25485e', shallow: '#4f7f98' });
+    waterBand(back, y0, y1 + 30, WX0, WX1, { deep: '#25485e', shallow: '#4f7f98' });
     // kleine Insel mit Nadelbäumen
     const ix = 640, iy = 334;
     for (let y = iy - 6; y <= iy + 1; y++) for (let x = ix - 26; x <= ix + 26; x++) { const dx = (x - ix) / 26, dy = (y - iy) / 7; if (dx * dx + dy * dy > 1 - N3.noise(x * 0.3, y) * 0.3) continue; back.set(x, y, fog(lit(hex('#6f7a6a'), dx, -0.6, 0.7, 3), 0.25)); }
@@ -198,12 +200,13 @@ export const BACKDROP = {
     mountain(back, (x) => 250 - N3.ridged(x * 0.008 + 9, 1.7, 5) * 60 - Math.pow(Math.max(0, 1 - Math.abs(x - 480) / 160), 1.3) * 70, { seed: 33, fogBase: 0.6, fogGain: 0.25, rock: '#7a86a0', snow: '#eef0f4', yEnd: 350, faceX: 480 });
     hazeBand(back, 300, 360, 336, 26);
     conBelt(back, r, [[336, 352, 260, 16, 0.5], [346, 366, 200, 24, 0.36]], 320, 650);
-    const lw = (x) => (x > 400 ? 999 : 58 + Math.pow(x / 400, 2.2) * 250 + N2.ridged(x * 0.03, 3, 4) * 34 - Math.max(0, Math.sin(x * 0.07)) * 10);
-    const rw = (x) => (x < 570 ? 999 : 64 + Math.pow((W - x) / 390, 2.2) * 245 + N2.ridged(x * 0.03 + 7, 3, 4) * 34);
+    const lw = (x) => (x > 400 ? 999 : 58 + Math.pow(Math.max(0, x) / 400, 2.2) * 250 + N2.ridged(x * 0.03, 3, 4) * 34 - Math.max(0, Math.sin(x * 0.07)) * 10);
+    const rw = (x) => (x < 570 ? 999 : 64 + Math.pow(Math.max(0, W - x) / 390, 2.2) * 245 + N2.ridged(x * 0.03 + 7, 3, 4) * 34);
     cliffWall(back, lw, { yEnd: 392, faceSign: 1, seed: 7, fogBase: 0.04 });
     cliffWall(back, rw, { yEnd: 392, faceSign: -1, seed: 8, fogBase: 0.04 });
     // Kiefern auf den Felsbändern
     for (let i = 0; i < 26; i++) { const left = i % 2 === 0, x = left ? r() * 330 : 600 + r() * 360, top = left ? lw(x) : rw(x); if (top > 360) continue; const y = top + 20 + r() * 140; if (y > 380) continue; conifer(back, x, y, 10 + r() * 12, 3, { fogT: 0.12 + (y - top) / 900 }); }
+    { const rr = rng(61); for (let i = 0; i < 24; i++) { const left = i % 2 === 0, x = left ? WX0 + rr() * RAND : W + rr() * RAND, top = left ? lw(x) : rw(x); if (top > 360) continue; const y = top + 20 + rr() * 140; if (y > 380) continue; conifer(back, x, y, 10 + rr() * 12, 3, { fogT: 0.12 + (y - top) / 900 }); } }
   },
   heide(back, L, r) {
     drawSky(back);
@@ -223,34 +226,39 @@ export const BACKDROP = {
   urwald(back, L, r) {
     drawSky(back);
     const GH = mul(hex('#9cb894'), add(CORE.AMB, sc(CORE.LIGHT, 0.8)));
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) back.set(x, y, mix(back.get(x, y), GH, step(clamp((y - 40) / 230), 6) * 0.85));
+    for (let y = 0; y < H; y++) for (let x = WX0; x < WX1; x++) back.set(x, y, mix(back.get(x, y), GH, step(clamp((y - 40) / 230), 6) * 0.85));
     // ferne Baumriesen im Dunst
     for (let i = 0; i < 12; i++) giantTrunk(back, 30 + i * 82 + r() * 40, 330 + r() * 10, 14 + r() * 10, 0.58);
+    const ru = rng(63); for (const i of [-3, -2, -1, 12, 13, 14]) giantTrunk(back, 30 + i * 82 + ru() * 40, 330 + ru() * 10, 14 + ru() * 10, 0.58);
     hazeBand(back, 250, 360, 320, 50, 0.7);
     conBelt(back, r, [[318, 340, 300, 20, 0.14]], 0, W, { dark: '#1e3a26', mid: '#2c5234', litC: '#4a7444', snow: false });
     for (let i = 0; i < 7; i++) giantTrunk(back, 60 + i * 140 + r() * 60, 352 + r() * 8, 26 + r() * 14, 0.3);
+    for (const i of [-2, -1, 7, 8]) giantTrunk(back, 60 + i * 140 + ru() * 60, 352 + ru() * 8, 26 + ru() * 14, 0.3);
     canopy(back, (x) => 70 + N2.fbm(x * 0.008, 3, 3) * 70 + Math.sin(x * 0.02) * 10, 0.15);
     for (let i = 0; i < 4; i++) giantTrunk(back, [40, 300, 640, 900][i] + r() * 30, 372, 44 + r() * 18, 0.1);
+    for (const x of [-170, 1110]) giantTrunk(back, x + ru() * 30, 372, 44 + ru() * 18, 0.1);
     for (let i = 0; i < 40; i++) bush(back, r() * W, 352 + r() * 22, 6 + r() * 10, 5 + r() * 6, ['#24432a', '#33583a', '#4b7244'], 0.2);
+    for (let i = 0; i < 20; i++) bush(back, i % 2 ? WX0 + ru() * RAND : W + ru() * RAND, 352 + ru() * 22, 6 + r() * 10, 5 + r() * 6, ['#24432a', '#33583a', '#4b7244'], 0.2);
     // Dunst grün färben
     const HZc = CORE.HAZE;
-    for (let i = 0; i < W * H; i++) { if (!back.a[i]) continue; const c = [back.c[i * 3], back.c[i * 3 + 1], back.c[i * 3 + 2]], d = Math.hypot(c[0] - HZc[0], c[1] - HZc[1], c[2] - HZc[2]), w = clamp(1 - d * 2.2); if (w > 0) { const m = mix(c, mix(c, GH, 0.7), w); back.c[i * 3] = m[0]; back.c[i * 3 + 1] = m[1]; back.c[i * 3 + 2] = m[2]; } }
+    for (let i = 0; i < WW * H; i++) { if (!back.a[i]) continue; const c = [back.c[i * 3], back.c[i * 3 + 1], back.c[i * 3 + 2]], d = Math.hypot(c[0] - HZc[0], c[1] - HZc[1], c[2] - HZc[2]), w = clamp(1 - d * 2.2); if (w > 0) { const m = mix(c, mix(c, GH, 0.7), w); back.c[i * 3] = m[0]; back.c[i * 3 + 1] = m[1]; back.c[i * 3 + 2] = m[2]; } }
   },
   fjord(back, L, r) {
     drawSky(back);
     // Meer bis zum Horizont
     const seaY = 300;
-    for (let y = seaY; y < H; y++) for (let x = 0; x < W; x++) back.set(x, y, HZ());
+    for (let y = seaY; y < H; y++) for (let x = WX0; x < WX1; x++) back.set(x, y, HZ());
     // ferne Inseln am Horizont
     for (const [ix, iw, ih] of [[180, 60, 7], [520, 40, 5], [760, 90, 9]]) for (let x = ix - iw; x <= ix + iw; x++) { const t = 1 - Math.abs(x - ix) / iw, h = Math.pow(t, 0.6) * ih * (0.8 + N2.noise(x * 0.1, 3) * 0.4); for (let y = seaY - h; y <= seaY; y++) back.set(x, y, fog(hex('#55627a'), 0.7)); }
-    waterBand(back, seaY, H, 0, W, { deep: '#1e4660', shallow: '#3f7290' });
+    waterBand(back, seaY, H, WX0, WX1, { deep: '#1e4660', shallow: '#3f7290' });
     // steile Fjordwände links und rechts, die ins Wasser fallen
-    const lw = (x) => (x > 360 ? 999 : 60 + Math.pow(x / 360, 1.8) * 260 + N2.ridged(x * 0.025, 3, 4) * 30);
-    const rw = (x) => (x < 640 ? 999 : 50 + Math.pow((W - x) / 320, 1.9) * 280 + N2.ridged(x * 0.025 + 5, 3, 4) * 30);
+    const lw = (x) => (x > 360 ? 999 : 60 + Math.pow(Math.max(0, x) / 360, 1.8) * 260 + N2.ridged(x * 0.025, 3, 4) * 30);
+    const rw = (x) => (x < 640 ? 999 : 50 + Math.pow(Math.max(0, W - x) / 320, 1.9) * 280 + N2.ridged(x * 0.025 + 5, 3, 4) * 30);
     mountain(back, (x) => (x > 480 ? 999 : 160 + Math.pow(Math.max(0, x - 120) / 360, 1.6) * 170 - N3.ridged(x * 0.01, 1.7, 4) * 30), { seed: 51, fogBase: 0.5, fogGain: 0.2, rock: '#6a7690', snow: '#eef0f4', yEnd: seaY + 2, faceX: 200 });
     cliffWall(back, lw, { yEnd: 380, faceSign: 1, seed: 11, cols: ['#6a7480', '#7a848e', '#5e6874', '#848c96'], fogBase: 0.1, fogGain: 0.25, strata: 0.25 });
     cliffWall(back, rw, { yEnd: 380, faceSign: -1, seed: 12, cols: ['#6a7480', '#7a848e', '#5e6874', '#848c96'], fogBase: 0.08, fogGain: 0.25, strata: 0.25 });
     for (let i = 0; i < 40; i++) { const left = i % 2 === 0, x = left ? r() * 320 : 650 + r() * 300, top = left ? lw(x) : rw(x); if (top > 330) continue; const y = top + 16 + r() * 160; if (y > 360) continue; conifer(back, x, y, 8 + r() * 10, 2.6, { fogT: 0.18 + (y - top) / 1000 }); }
+    { const rr = rng(67); for (let i = 0; i < 36; i++) { const left = i % 2 === 0, x = left ? WX0 + rr() * RAND : W + rr() * RAND, top = left ? lw(x) : rw(x); if (top > 330) continue; const y = top + 16 + rr() * 160; if (y > 360) continue; conifer(back, x, y, 8 + rr() * 10, 2.6, { fogT: 0.18 + (y - top) / 1000 }); } }
   },
 };
 
@@ -261,9 +269,9 @@ export const FRINGE = {
   hochtal(mid, L, r) { forestFringe(mid, L, r, 'nadel'); },
   seeufer(mid, L, r) {
     const sea = S(), winter = sea.groundSnow;
-    for (let x = 0; x < W; x++) { const hy = L.horizon(x); for (let k = 0; k < 3; k++) mid.set(x, hy + k, flat(hex(winter ? '#d8dde6' : k === 0 ? '#b8a87a' : '#9a8a60'), 0.8)); }
+    for (let x = WX0; x < WX1; x++) { const hy = L.horizon(x); for (let k = 0; k < 3; k++) mid.set(x, hy + k, flat(hex(winter ? '#d8dde6' : k === 0 ? '#b8a87a' : '#9a8a60'), 0.8)); }
     const items = [];
-    for (let x = -6; x < W + 6; x += 3 + r() * 7) { const hy = L.horizon(x), k = r(); if (k < 0.3) items.push(['reed', x, hy + 3 + r() * 4]); else if (k < 0.5) items.push(['bush', x, hy + 4 + r() * 4]); else if (k < 0.58) items.push(['tree', x, hy + 6 + r() * 4]); }
+    for (let x = WX0 - 6; x < WX1 + 6; x += 3 + r() * 7) { const hy = L.horizon(x), k = r(); if (k < 0.3) items.push(['reed', x, hy + 3 + r() * 4]); else if (k < 0.5) items.push(['bush', x, hy + 4 + r() * 4]); else if (k < 0.58) items.push(['tree', x, hy + 6 + r() * 4]); }
     items.sort((a, b) => a[2] - b[2]);
     for (const [kind, x, y] of items) {
       if (kind === 'reed') for (let b = 0; b < 4; b++) { const hh = 4 + r() * 6; for (let k = 0; k < hh; k++) mid.set(x + b - 2 + (k / hh) * (b - 1.5) * 0.6, y - k, flat(hex(winter ? '#a89878' : k > hh - 2 ? '#c9a95a' : '#6a8a42'), k > hh * 0.6 ? 0.9 : 0.6)); }
@@ -274,7 +282,7 @@ export const FRINGE = {
   },
   klamm(mid, L, r) {
     const items = [];
-    for (let x = -6; x < W + 6; x += 4 + r() * 8) { const hy = L.horizon(x), k = r(); if (k < 0.35) items.push(['rock', x, hy + 3 + r() * 5]); else if (k < 0.6) items.push(['bush', x, hy + 3 + r() * 4]); else if (k < 0.72) items.push(['tree', x, hy + 4 + r() * 5]); }
+    for (let x = WX0 - 6; x < WX1 + 6; x += 4 + r() * 8) { const hy = L.horizon(x), k = r(); if (k < 0.35) items.push(['rock', x, hy + 3 + r() * 5]); else if (k < 0.6) items.push(['bush', x, hy + 3 + r() * 4]); else if (k < 0.72) items.push(['tree', x, hy + 4 + r() * 5]); }
     items.sort((a, b) => a[2] - b[2]);
     for (const [kind, x, y] of items) {
       if (kind === 'rock') boulder(mid, x, y, 4 + r() * 7, 3 + r() * 4, '#8a6a58', 0.08);
@@ -285,7 +293,7 @@ export const FRINGE = {
   },
   heide(mid, L, r) {
     const items = [];
-    for (let x = -6; x < W + 6; x += 3 + r() * 6) { const hy = L.horizon(x), k = r(); if (k < 0.45) items.push(['heather', x, hy + 3 + r() * 5]); else if (k < 0.6) items.push(['birch', x, hy + 5 + r() * 5]); else if (k < 0.75) items.push(['gorse', x, hy + 3 + r() * 4]); }
+    for (let x = WX0 - 6; x < WX1 + 6; x += 3 + r() * 6) { const hy = L.horizon(x), k = r(); if (k < 0.45) items.push(['heather', x, hy + 3 + r() * 5]); else if (k < 0.6) items.push(['birch', x, hy + 5 + r() * 5]); else if (k < 0.75) items.push(['gorse', x, hy + 3 + r() * 4]); }
     items.sort((a, b) => a[2] - b[2]);
     const winter = S().groundSnow, spring = S().particles === 'petals';
     for (const [kind, x, y] of items) {
@@ -297,7 +305,7 @@ export const FRINGE = {
   },
   urwald(mid, L, r) {
     const items = [];
-    for (let x = -6; x < W + 6; x += 3 + r() * 6) { const hy = L.horizon(x), k = r(); if (k < 0.35) items.push(['fern', x, hy + 3 + r() * 6]); else if (k < 0.6) items.push(['bush', x, hy + 3 + r() * 5]); else if (k < 0.7) items.push(['rock', x, hy + 4 + r() * 5]); else if (k < 0.8) items.push(['tree', x, hy + 5 + r() * 5]); }
+    for (let x = WX0 - 6; x < WX1 + 6; x += 3 + r() * 6) { const hy = L.horizon(x), k = r(); if (k < 0.35) items.push(['fern', x, hy + 3 + r() * 6]); else if (k < 0.6) items.push(['bush', x, hy + 3 + r() * 5]); else if (k < 0.7) items.push(['rock', x, hy + 4 + r() * 5]); else if (k < 0.8) items.push(['tree', x, hy + 5 + r() * 5]); }
     items.sort((a, b) => a[2] - b[2]);
     for (const [kind, x, y] of items) {
       if (kind === 'fern') fern(mid, x, y, 1.3, 0.04);
@@ -309,7 +317,7 @@ export const FRINGE = {
   },
   fjord(mid, L, r) {
     const items = [];
-    for (let x = -6; x < W + 6; x += 4 + r() * 8) { const hy = L.horizon(x), k = r(); if (k < 0.4) items.push(['rock', x, hy + 2 + r() * 4]); else if (k < 0.55) items.push(['tree', x, hy + 4 + r() * 5]); else if (k < 0.8) items.push(['bush', x, hy + 3 + r() * 3]); }
+    for (let x = WX0 - 6; x < WX1 + 6; x += 4 + r() * 8) { const hy = L.horizon(x), k = r(); if (k < 0.4) items.push(['rock', x, hy + 2 + r() * 4]); else if (k < 0.55) items.push(['tree', x, hy + 4 + r() * 5]); else if (k < 0.8) items.push(['bush', x, hy + 3 + r() * 3]); }
     items.sort((a, b) => a[2] - b[2]);
     for (const [kind, x, y] of items) {
       if (kind === 'rock') boulder(mid, x, y, 4 + r() * 8, 3 + r() * 4, '#7a8290', 0.06);
@@ -322,14 +330,14 @@ export const FRINGE = {
 function birchOr(mid, L, x, y, h) { if (S().leaf) blobTree(mid, x, y, h * 0.9, 0.04); else birch(mid, x, y, h, 0.04); }
 function grassHalme(mid, L, r) {
   const g = S().grass.map(hex);
-  for (let x = 0; x < W; x++) if (r() < 0.55) { const my = Math.floor(L.horizon(x)), hgt = 1 + Math.floor(r() * 3); for (let k = 1; k <= hgt; k++) mid.set(x, my - k + 1, flat(g[k === hgt ? 2 : 1], 0.8)); }
+  for (let x = WX0; x < WX1; x++) if (r() < 0.55) { const my = Math.floor(L.horizon(x)), hgt = 1 + Math.floor(r() * 3); for (let k = 1; k <= hgt; k++) mid.set(x, my - k + 1, flat(g[k === hgt ? 2 : 1], 0.8)); }
 }
 function forestFringe(L, land, r) {
   const sea = S(), winter = sea.groundSnow, spring = sea.particles === 'petals';
   const cols = winter ? ['#24382c', '#34503e', '#4a6650'] : spring ? ['#335a30', '#4f7c3c', '#7ea64e'] : sea.leaf.slice();
   const dark = winter ? ['#22362a', '#2f4a36', '#3e5a44'] : ['#26432a', '#33583a', '#4b7244'];
   const items = [];
-  for (let x = -6; x < W + 6; x += 2 + r() * 5) {
+  for (let x = WX0 - 6; x < WX1 + 6; x += 2 + r() * 5) {
     const my = land.horizon(x), k = r();
     if (k < 0.3) items.push(['tree', x, my + 3 + r() * 7, 14 + r() * 24]);
     else if (k < 0.75) items.push(['bush', x, my + 2 + r() * 5, 3 + r() * 5, 2.5 + r() * 4, r() < 0.35 ? cols : dark]);

@@ -1,8 +1,8 @@
 // Ökosystem: Tiere mit eigenem Verhalten, Pfützen, Fußspuren im Schnee, Wasser in Bewegung.
 // Alles reagiert aufeinander: Tiere fliehen vor Bewohnern, Krähen gehen aufs Feld, Wetter verändert Wege.
-import * as CORE from './core.js?v=1';
-import { PLAZA, STREAMS, CASCADES, ROADS, LAND, horizonY } from './world.js?v=9';
-import { roadPoint } from './lands.js?v=2';
+import * as CORE from './core.js?v=2';
+import { PLAZA, STREAMS, CASCADES, ROADS, LAND, horizonY } from './world.js?v=10';
+import { roadPoint } from './lands.js?v=3';
 const meadowY = (x) => horizonY(x);
 const freeY = (x, y0, span) => { for (let i = 0; i < 12; i++) { const y = y0 + Math.random() * span; if (!LAND.inFace(x, y, 4) && !LAND.onStream(x, y, 3)) return y; } return y0; };
 
@@ -25,9 +25,9 @@ export class Nature {
     const day = hour >= 7 && hour < 18, dusk = (hour >= 5 && hour < 8.5) || (hour >= 17.5 && hour < 21.5), night = hour >= 21 || hour < 5;
     const count = (k) => this.animals.filter((a) => a.kind === k).length, rain = weather === 'regen';
     // Rehe in der Dämmerung am Waldrand
-    if (dusk && !rain && count('reh') < 3 && t > this.next.reh) { const x = 260 + R() * 460; this.spawn('reh', x, meadowY(x) + 4, { a: 0 }); this.next.reh = t + 25000 + R() * 40000; }
+    if (dusk && !rain && count('reh') < 3 && t > this.next.reh) { const x = R() < 0.5 ? 260 + R() * 460 : (R() < 0.5 ? -170 + R() * 180 : 970 + R() * 180); this.spawn('reh', x, meadowY(x) + 4, { a: 0 }); this.next.reh = t + 25000 + R() * 40000; }
     // Fuchs nachts
-    if (night && count('fuchs') < 1 && t > this.next.fuchs) { const west = R() < 0.5; this.spawn('fuchs', west ? 120 : 890, 526 + R() * 8, { dir: west ? 1 : -1, tx: west ? 890 : 120 }); this.next.fuchs = t + 60000 + R() * 90000; }
+    if (night && count('fuchs') < 1 && t > this.next.fuchs) { const west = R() < 0.5; this.spawn('fuchs', west ? -180 : 1140, 526 + R() * 8, { dir: west ? 1 : -1, tx: west ? 1140 : -180 }); this.next.fuchs = t + 60000 + R() * 90000; }
     // Hasen tagsüber
     if (day && !rain && season !== 'winter' && count('hase') < 2 && t > this.next.hase) { const x = 220 + R() * 560; this.spawn('hase', x, freeY(x, meadowY(x) + 12, 30)); this.next.hase = t + 20000 + R() * 30000; }
     // Krähen auf dem Feld
@@ -47,7 +47,7 @@ export class Nature {
       } else if (a.kind === 'fuchs') {
         if (scared) a.state = 'flee';
         const sp = a.state === 'flee' ? 30 : (Math.floor(a.t / 3) % 3 === 2 ? 0 : 9); a.x += a.dir * sp * dt; a.y += Math.sin(a.t * 0.7) * 2 * dt; a.frame = sp ? Math.floor(a.t * 7) % 2 : 0;
-        if (a.x < 100 || a.x > 910) a.life = -1;
+        if (a.x < -200 || a.x > 1160) a.life = -1;
       } else if (a.kind === 'hase') {
         if (scared) { a.state = 'flee'; a.dir = Math.sign(a.x - PLAZA.x) || 1; }
         if (a.state === 'flee') { a.x += a.dir * 30 * dt; a.hop = Math.abs(Math.sin(a.t * 12)) * 2; if (a.life > 4) a.life = 4; }

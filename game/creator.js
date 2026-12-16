@@ -1,5 +1,5 @@
 // Charaktererstellung: Auswahl von Volk, Gesicht, Haut, Haaren, Bart, Augen und Umhang mit Live-Vorschau.
-import { setMood } from './core.js?v=1';
+import { setMood } from './core.js?v=2';
 import { HERKUNFT } from './rules.js?v=2';
 import { RACES, FACES, SKINS, HAIRS, HAIR_STYLES, BEARDS, EYES, CLOAKS, DEFAULT_LOOK, randomLook, planFromLook, portraitSprite, sheetData, SW, SH, PW, PH } from './chars.js?v=7';
 import { heroSprite, HERO_W, gearFromInventory } from './hero.js?v=4';

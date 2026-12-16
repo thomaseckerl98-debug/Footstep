@@ -1,27 +1,37 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
-import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY } from './world.js?v=9';
-import { Nature } from './nature.js?v=6';
+import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND } from './world.js?v=10';
+import { Nature } from './nature.js?v=7';
 import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=7';
 import { heroSprite, HERO_W, HERO_H, poseOfDay } from './hero.js?v=4';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=19';
+import { Village, fieldSprite } from './life.js?v=20';
 import './buildings.js?v=8'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=5'; // die 50 Gebäude aus Migration 077
-import * as CORE from './core.js?v=1';
+import * as CORE from './core.js?v=2';
 import { drawExtra, drawScaffold } from './extras.js?v=2';
 import { zeichneUmfassung, umfassungPunkte } from './umfassung.js?v=5';
-import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=3';
+import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=4';
 
-const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 } };
+const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 }, umland: { w: 1440, cx: 480, cy: 330 } };
 const LAYOUT_KEY = 'mossheart_test_layout_v2';
 const DEFAULT_LAYOUT = [['langhaus', 1], ['wohnhaus', 3], ['schmiede', 4], ['scheune', 6], ['wachturm', 9], ['feld', 13]];
 const MOOD_HOUR = { morgen: 8.5, mittag: 14, abend: 18.5, nacht: 23.5 };
-// Vorstadt unterhalb des Dorfes: Bauplätze 24–47 in vier Reihen (Marktflecken, Stadt, Großstadt)
+// Vorstadt unterhalb des Dorfes: Bauplätze 24–47 und 64–68 in fünf Reihen, dazu 48–63 und 69–72 links und rechts im Umland (Marktflecken, Stadt, Großstadt)
 const VH = UNTEN_H, VS_SIZES = ['M', 'S', 'M', 'S', 'M', 'L', 'M', 'S', 'M', 'L', 'S', 'M', 'S', 'M', 'L', 'M', 'S', 'M', 'L', 'S', 'M', 'S', 'M', 'L'];
-const VS_REIHEN = [{ y: 62, ids: [24, 29], ab: 1 }, { y: 134, ids: [30, 37], ab: 2 }, { y: 206, ids: [38, 42], ab: 3 }, { y: 272, ids: [43, 47], ab: 3 }];
+const VS_GROESSE = (id) => (id <= 47 ? VS_SIZES[id - 24] : ['M', 'S', 'L', 'M', 'S'][id - 64]);
+const VS_REIHEN = [{ y: 62, ids: [24, 29], ab: 1 }, { y: 134, ids: [30, 37], ab: 2 }, { y: 206, ids: [38, 42], ab: 3 }, { y: 272, ids: [43, 47], ab: 3 }, { y: 342, ids: [64, 68], ab: 3 }];
 const VS_RAD = { L: 34, M: 28, S: 24 }, VS_GASSE = 480, VS_TIEFE = [0, 100, 172, VH];
+// Seitenplätze links und rechts der Reihen (im verbreiterten Umland): je Reihe außen groß, innen mittel
+const VS_SEITE = [48, 52, 56, 60, 69], VS_SEITE_X = { links: [-160, -48], rechts: [1120, 1008] }, VS_SEITE_GR = ['L', 'M'];
 function vorstadtPlaetze() {
   const out = [];
+  VS_REIHEN.forEach((r, ri) => {
+    const sc = depthScale(H) * 0.92;
+    ['links', 'rechts'].forEach((seite, si) => VS_SEITE_X[seite].forEach((x0, k) => {
+      const id = VS_SEITE[ri] + si * 2 + k, size = VS_SEITE_GR[k];
+      out.push({ id, x: x0 + ((id * 37) % 13) - 6, y: H + r.y + ((id * 17) % 7) - 3, s: sc, size, rad: VS_RAD[size] * sc, road: 'vorstadt', shadow: 0, ab: r.ab, seite: true });
+    }));
+  });
   for (const r of VS_REIHEN) {
     const ids = []; for (let i = r.ids[0]; i <= r.ids[1]; i++) ids.push(i);
     const nl = Math.ceil(ids.length / 2), nr = ids.length - nl;
@@ -29,7 +39,7 @@ function vorstadtPlaetze() {
       const links = k < nl, j = links ? k : k - nl, n = links ? nl : nr;
       const x0 = links ? 70 : VS_GASSE + 70, x1 = links ? VS_GASSE - 70 : W - 70;
       const x = Math.round(n === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * j / (n - 1) + ((id * 37) % 13) - 6);
-      const size = VS_SIZES[id - 24], sc = depthScale(H) * 0.92;
+      const size = VS_GROESSE(id), sc = depthScale(H) * 0.92;
       out.push({ id, x, y: H + r.y + ((id * 17) % 7) - 3, s: sc, size, rad: VS_RAD[size] * sc, road: 'vorstadt', shadow: 0, ab: r.ab });
     });
   }
@@ -66,7 +76,7 @@ export class Scene {
     { let l0 = 'hochtal'; try { l0 = localStorage.getItem('mossheart_land') || l0; } catch { /* */ } this.land = LAND_IDS.includes(l0) ? l0 : 'hochtal'; setLand(this.land); }
     this.village = new Village(); this.nature = new Nature(); this.showNames = false; this.residentsSet = false; this.selection = null; this.camTarget = null;
     this.build();
-    this.worker = new Worker(new URL('./worker.js?v=4', import.meta.url), { type: 'module' });
+    this.worker = new Worker(new URL('./worker.js?v=5', import.meta.url), { type: 'module' });
     this.worker.onmessage = (e) => this.onWorld(e.data);
     this.loadMood(this.mood.time, this.mood.season);
     window.addEventListener('resize', () => this.applyCamera(true));
@@ -104,15 +114,17 @@ export class Scene {
     this.root.innerHTML = '';
     this.world = document.createElement('div'); this.world.className = 'world'; this.root.appendChild(this.world);
     // Landschaft über und unter der Welt (Himmel bzw. Boden), damit hohe Bildschirme und der Platz hinter dem Menü gefüllt sind
-    const oben = mk('lyr oben', this.world, W, OBEN_H + OBEN_UEBER); oben.style.top = `${-OBEN_H}px`; oben.style.height = `${OBEN_H + OBEN_UEBER}px`;
+    const oben = mk('lyr oben', this.world, WW, OBEN_H + OBEN_UEBER); oben.style.top = `${-OBEN_H}px`; oben.style.height = `${OBEN_H + OBEN_UEBER}px`;
     this.cv = {
-      oben, back: mk('lyr back', this.world, W, H), mid: mk('lyr mid', this.world, W, H), roads: mk('lyr roads', this.world, W, H),
-      village: mk('lyr village', this.world, W, H + VH), anim: mk('lyr anim', this.world, W, H + VH), front: mk('lyr front', this.world, W, H),
-      glow: mk('lyr glow', this.world, W * 2, (H + OBEN_H) * 2), marks: mk('lyr marks', this.world, W * 2, (H + VH) * 2), lbl: mk('lyr marks', this.world, W * 2, (H + VH) * 2),
+      oben, back: mk('lyr back', this.world, WW, H), mid: mk('lyr mid', this.world, WW, H), roads: mk('lyr roads', this.world, WW, H),
+      village: mk('lyr village', this.world, WW, H + VH), anim: mk('lyr anim', this.world, WW, H + VH), front: mk('lyr front', this.world, WW, H),
+      glow: mk('lyr glow', this.world, WW * 2, (H + OBEN_H) * 2), marks: mk('lyr marks', this.world, WW * 2, (H + VH) * 2), lbl: mk('lyr marks', this.world, WW * 2, (H + VH) * 2),
     };
     // Licht (Sonnenschein) reicht auch über den oberen Rand in den Himmel, sonst bricht es dort hart ab
     this.cv.glow.style.top = `${-OBEN_H}px`; this.cv.glow.style.height = `${H + OBEN_H}px`;
-    this.cv.unten = mk('lyr unten', this.world, W, UNTEN_H); this.cv.unten.style.top = `${H}px`; this.cv.unten.style.height = `${UNTEN_H}px`;
+    this.cv.unten = mk('lyr unten', this.world, WW, UNTEN_H); this.cv.unten.style.top = `${H}px`; this.cv.unten.style.height = `${UNTEN_H}px`;
+    // alle Weltebenen reichen links und rechts um RAND über das alte 960er-Bild hinaus (Koordinaten bleiben gleich)
+    for (const cv of Object.values(this.cv)) { cv.style.left = `${-RAND}px`; cv.style.width = `${WW}px`; }
     this.world.insertBefore(this.cv.unten, this.cv.mid); // Boden der Vorstadt liegt unter den Gebäuden
     for (const k of ['village', 'anim', 'marks', 'lbl']) this.cv[k].style.height = `${H + VH}px`;
     this.cv.roads.style.opacity = 0;
@@ -158,13 +170,13 @@ export class Scene {
   applyWorld(v, time, season) {
     setMood(time, season);
     this.pal = v.pal;
-    const put = (cv, data) => cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), W, H), 0, 0);
+    const put = (cv, data) => cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), WW, H), 0, 0);
     { const d = v.back; this.root.style.background = `rgb(${d[0]},${d[1]},${d[2]})`; }
-    let back = v.back; try { back = sonneWeich(new Uint8ClampedArray(v.back), W, H, time); } catch (e) { console.warn('Sonnenhof', e); }
+    let back = v.back; try { back = sonneWeich(new Uint8ClampedArray(v.back), WW, H, time, RAND); } catch (e) { console.warn('Sonnenhof', e); }
     put(this.cv.back, back); put(this.cv.mid, v.mid); put(this.cv.roads, v.roads); put(this.cv.front, v.front);
-    try { zeichneOben(this.cv.oben, new Uint8ClampedArray(back), W, { time, weather: this.weather?.kind, land: this.land }); } catch (e) { console.warn('Himmel oben', e); }
+    try { zeichneOben(this.cv.oben, new Uint8ClampedArray(back), WW, { time, weather: this.weather?.kind, land: this.land, ox: RAND }); } catch (e) { console.warn('Himmel oben', e); }
     try {
-      zeichneUnten(this.cv.unten, [new Uint8ClampedArray(v.front), new Uint8ClampedArray(v.mid), new Uint8ClampedArray(v.back)], W, H, { season, land: this.land, roads: ROADS });
+      zeichneUnten(this.cv.unten, [new Uint8ClampedArray(v.front), new Uint8ClampedArray(v.mid), new Uint8ClampedArray(v.back)], WW, H, { season, land: this.land, roads: ROADS, ox: RAND, frei: VORSTADT });
     } catch (e) { console.warn('Rand-Landschaft', e); }
     this.rebuildSprites();
     this.makeHeroFrames();
@@ -177,8 +189,8 @@ export class Scene {
     this.hooks.onReady?.();
   }
   setSiedlung(st) { st = Math.max(0, Math.min(3, Number(st) || 0)); if (st === this.siedlung) return; this.siedlung = st; this.rebuildSprites(); this.applyCamera(); }
-  vorstadtStufe() { let st = this.siedlung || 0; for (const [, pid] of this.layout) { const v = VORSTADT.find((p) => p.id === pid); if (v) st = Math.max(st, v.ab); } return st; }
-  ensureVorstadt() { const st = this.vorstadtStufe(); for (const v of VORSTADT) { const i = PLOTS.findIndex((p) => p.id === v.id); if (v.ab <= st && i < 0) PLOTS.push(v); else if (v.ab > st && i >= 0) PLOTS.splice(i, 1); } return st; }
+  vorstadtStufe() { let st = this.siedlung || 0; for (const [, pid] of this.layout) { const v = VORSTADT.find((p) => p.id === pid) || LAND.SEITE?.find((p) => p.id === pid); if (v) st = Math.max(st, v.ab); } return st; }
+  ensureVorstadt() { const st = this.vorstadtStufe(); for (const v of [...VORSTADT, ...(LAND.SEITE || [])]) { const i = PLOTS.findIndex((p) => p.id === v.id); if (v.ab <= st && i < 0) PLOTS.push(v); else if (v.ab > st && i >= 0) PLOTS.splice(i, 1); } return st; }
   // Gassen und Hofflächen der Vorstadt (unter den Gebäuden)
   zeichneVorstadt(c, st) {
     if (!st) return;
@@ -200,8 +212,8 @@ export class Scene {
     setMood(this.mood.time, this.mood.season);
     this.mauer = this.layout.some((l) => l[0] === 'steinmauer') ? 'steinmauer' : this.layout.some((l) => l[0] === 'palisade') ? 'palisade' : null;
     if (this.village) { this.village.mauer = this.mauer; this.village._kp = null; }
-    this.sprites = this.layout.filter(([, plotId]) => plotId < 90).map(([type, plotId]) => { const plot = PLOTS.find((p) => p.id === plotId); return type === 'feld' ? fieldSprite(plot) : buildingSprite(type, plot, this.pal); }).sort((a, b) => (a.type === 'feld' ? -1 : 0) - (b.type === 'feld' ? -1 : 0) || tiefeVon(a) - tiefeVon(b));
-    const c = this.cv.village.getContext('2d'); c.clearRect(0, 0, W, H + VH);
+    this.sprites = this.layout.filter(([, plotId]) => plotId < 90 && PLOTS.some((p) => p.id === plotId)).map(([type, plotId]) => { const plot = PLOTS.find((p) => p.id === plotId); return type === 'feld' ? fieldSprite(plot) : buildingSprite(type, plot, this.pal); }).sort((a, b) => (a.type === 'feld' ? -1 : 0) - (b.type === 'feld' ? -1 : 0) || tiefeVon(a) - tiefeVon(b));
+    const c = this.cv.village.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, WW, H + VH); c.setTransform(1, 0, 0, 1, RAND, 0);
     this.zeichneVorstadt(c, vst);
     // Baustelle eines neuen Gebäudes: wächst mit dem Fortschritt von unten nach oben (kein echtes Gebäude, nur Bild)
     const B = this.baustelle, bplot = B && PLOTS.find((p) => p.id === B.plot);
@@ -262,15 +274,18 @@ export class Scene {
     const v = this.view; let scale, vx, vy;
     if (portrait) {
       // Hochformat (Handy): mehr Breite zeigen; unten bis über das Menü schiebbar, oben geht der Himmel weiter
+      // so weit herauszoomen, bis Welt, Vorstadt und etwas Himmel den Bildschirm füllen (nicht weiter, sonst nur Himmel)
+      v.w = Math.min(v.w, Math.max(680, rw * (H + this.unterH() + 320) / Math.max(1, rh - inset) / 0.46));
       const pw = v.w * 0.46; scale = rw / pw;
-      vx = Math.max(0, Math.min(W - pw, v.cx - pw / 2));
+      vx = Math.max(WX0, Math.min(WX1 - pw, v.cx - pw / 2));
       const sichtH = (rh - inset) / scale, vyMax = H + this.unterH() - sichtH, vyMin = Math.min(0, vyMax);
       vy = Math.min(vyMax, Math.max(vyMin, v.cy - sichtH / 2));
       v.cx = vx + pw / 2;
     } else {
       scale = Math.max(rw / v.w, rh / (v.w * 9 / 16));
       const vw = rw / scale, vh = rh / scale, sichtH = vh - inset / scale;
-      vx = Math.max(0, Math.min(W - vw, v.cx - vw / 2)); vy = Math.max(0, Math.min(H + this.unterH() - sichtH, v.cy - sichtH / 2));
+      // ist die Ansicht höher als Welt + Vorstadt (weit herausgezoomt), darf oben der Himmel mit ins Bild
+      vx = Math.max(WX0, Math.min(WX1 - vw, v.cx - vw / 2)); vy = Math.max(Math.min(0, H + this.unterH() - sichtH), Math.min(H + this.unterH() - sichtH, v.cy - sichtH / 2));
       v.cx = vx + vw / 2; v.cy = vy + sichtH / 2;
     }
     return { scale, vx, vy, rw, rh, portrait, inset };
@@ -295,7 +310,7 @@ export class Scene {
   zoomAt(clientX, clientY, newW) {
     const r = this.root.getBoundingClientRect(), sx = clientX - r.left, sy = clientY - r.top, c = this.cam;
     const wx = c.vx + sx / c.scale, wy = c.vy + sy / c.scale;
-    this.view.w = Math.max(360, Math.min(960, newW));
+    this.view.w = Math.max(360, Math.min(WW, newW));
     const n = this.computeCam();
     this.view.cx = wx - (sx - n.rw / 2) / n.scale; this.view.cy = wy - (sy - (n.rh - n.inset) / 2) / n.scale;
     this.zoom = null; this.applyCamera(true); this.hooks.onZoom?.();
@@ -389,7 +404,7 @@ export class Scene {
   togglePlots(v) { this.showPlots = v ?? !this.showPlots; this.selected = null; this.selPlot = null; this.drawMarks(); this.hooks.onPlots?.(this.showPlots); }
   toggleRoads(v) { this.showRoads = v ?? !this.showRoads; this.cv.roads.style.opacity = this.showRoads ? 1 : 0; }
   drawMarks() {
-    const c = this.cv.marks.getContext('2d'); c.clearRect(0, 0, W * 2, (H + VH) * 2);
+    const c = this.cv.marks.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, WW * 2, (H + VH) * 2); c.setTransform(1, 0, 0, 1, RAND * 2, 0);
     if (!this.showPlots) return;
     c.imageSmoothingEnabled = false;
     for (const p of PLOTS) {
@@ -483,8 +498,8 @@ export class Scene {
       this.grassVariants.push(frames);
     }
     const rnd = CORE.rng(5); this.grass = [];
-    for (let i = 0; i < 700; i++) {
-      const x = rnd() * W, y = 300 + rnd() * 240;
+    for (let i = 0; i < 1050; i++) {
+      const x = WX0 + rnd() * WW, y = 300 + rnd() * 240;
       if (PLOTS.some((p) => Math.hypot((p.x - x) / (p.rad * 0.9), (p.y - y) / (p.rad * 0.45)) < 1)) continue;
       if (Math.hypot(x - PLAZA.x, (y - PLAZA.y) * 2) < 34) continue;
       if (y < horizonY(x) + 8 || LAND.inFace(x, y, 2) || LAND.onStream(x, y, 3)) continue;
@@ -579,11 +594,11 @@ export class Scene {
     }
   }
   drawAnim(t, dt) {
-    const c = this.cv.anim.getContext('2d'); c.clearRect(0, 0, W, H + VH);
+    const c = this.cv.anim.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, WW, H + VH); c.setTransform(1, 0, 0, 1, RAND, 0);
     // Wolkenschatten bei bewölktem Himmel
     if (this.weather.kind === 'wolkig' || this.weather.kind === 'regen') {
       c.fillStyle = `rgba(20,25,40,${(0.12 * this.weather.mix).toFixed(3)})`;
-      for (let i = 0; i < 4; i++) { const x = ((t / 900 + i * 260) % (W + 400)) - 200, y = 400 + i * 30; c.beginPath(); c.ellipse(x, y, 140, 26, 0, 0, Math.PI * 2); c.fill(); }
+      for (let i = 0; i < 6; i++) { const x = ((t / 900 + i * 260) % (WW + 400)) - 200 + WX0, y = 400 + i * 30; c.beginPath(); c.ellipse(x, y, 140, 26, 0, 0, Math.PI * 2); c.fill(); }
     }
     // Gras im Wind (ruhig)
     const wind = this.wind || 1;
@@ -603,7 +618,7 @@ export class Scene {
     if (this.krieg) this.drawKrieg(c, t, dt);
     for (const sp of this.sprites) if (sp.info.sails) this.drawSails(c, sp.info.sails, t);
     const lc = this.cv.lbl.getContext('2d'), selName = this.selection?.kind === 'villager' && vis.includes(this.selection.person);
-    if (this.showNames || selName || this._lblDirty) { lc.clearRect(0, 0, W * 2, (H + VH) * 2); this._lblDirty = false; }
+    if (this.showNames || selName || this._lblDirty) { lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, WW * 2, (H + VH) * 2); lc.setTransform(1, 0, 0, 1, RAND * 2, 0); this._lblDirty = false; }
     if (this.showNames) { this.village.drawNames(lc, vis, 2); this._lblDirty = true; }
     else if (selName) { this.village.drawNames(lc, [this.selection.person], 2); this._lblDirty = true; }
     // Rauch aus Schornsteinen und Esse
@@ -629,7 +644,7 @@ export class Scene {
       const b = this.birds, ph = (t - b.t0) / b.dur;
       if (ph > 1) { this.birds = null; this.nextBirds = t + (this.krieg ? 9000 + Math.random() * 12000 : 40000 + Math.random() * 80000); }
       else for (let i = 0; i < b.n; i++) {
-        const x = b.dir > 0 ? -30 + ph * (W + 60) - i * 9 : W + 30 - ph * (W + 60) + i * 9, y = b.y + (i % 2) * 5 + Math.sin(ph * 14 + i) * 2, f = Math.floor(t / 420 + i) % 2;
+        const x = b.dir > 0 ? WX0 - 30 + ph * (WW + 60) - i * 9 : WX1 + 30 - ph * (WW + 60) + i * 9, y = b.y + (i % 2) * 5 + Math.sin(ph * 14 + i) * 2, f = Math.floor(t / 420 + i) % 2;
         c.fillStyle = 'rgba(35,35,48,.75)'; c.fillRect(x | 0, y | 0, 1, 1); c.fillRect((x - 1) | 0, (y - f) | 0, 1, 1); c.fillRect((x + 1) | 0, (y - f) | 0, 1, 1); c.fillRect((x - 2) | 0, (y - 1 + f) | 0, 1, 1); c.fillRect((x + 2) | 0, (y - 1 + f) | 0, 1, 1);
       }
     }
@@ -654,8 +669,8 @@ export class Scene {
         umfassungPunkte().forEach((q, i) => {
           if (q.tor || i % 13 !== 5) return;
           const sc = depthScale(q[1]), h = Math.round((stein ? 12 : 11 + (i % 3)) * sc), x = Math.round(q[0]) + 1, y = Math.round(q[1]) - h;
-          if (x < 2 || x > W - 2 || y < 2 || y > H + VH - 2) return;
-          let da = 0; try { da = vc.getImageData(x, y + 1, 1, 1).data[3]; } catch { /* */ }
+          if (x < WX0 + 2 || x > WX1 - 2 || y < 2 || y > H + VH - 2) return;
+          let da = 0; try { da = vc.getImageData(x + RAND, y + 1, 1, 1).data[3]; } catch { /* */ }
           if (!da) return;
           if (this.sprites.some((sp) => x >= sp.x && x <= sp.x + sp.w && y - 9 >= sp.y && y - 9 <= sp.y + sp.h && sp.y + sp.h > q[1])) return;
           this._schuetzen.push({ x, y, i, hinten: q.hinten });
@@ -699,7 +714,7 @@ export class Scene {
     }
   }
   drawGlow(t) {
-    const c = this.cv.glow.getContext('2d'), S2 = 2; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W * 2, (H + OBEN_H) * 2); c.setTransform(1, 0, 0, 1, 0, OBEN_H * S2);
+    const c = this.cv.glow.getContext('2d'), S2 = 2; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, WW * 2, (H + OBEN_H) * 2); c.setTransform(1, 0, 0, 1, RAND * S2, OBEN_H * S2);
     const glow = (x, y, r, col, a) => { const g = c.createRadialGradient(x * S2, y * S2, 0, x * S2, y * S2, r * S2); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect((x - r) * S2, (y - r) * S2, r * 2 * S2, r * 2 * S2); };
     const T = CORE.TIMES[this.mood.time], [sx, sy] = T.sun.map((v) => v * CORE.K);
     const wf = 1 - ({ klar: 0, wolkig: 0.5, regen: 0.85, nebel: 0.6, schnee: 0.6 }[this.weather.kind] || 0) * this.weather.mix;

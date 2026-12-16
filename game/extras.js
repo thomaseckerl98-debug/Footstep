@@ -1,7 +1,7 @@
 // Zusätze an Gebäuden, die Bewohner im Auftrag des Spielers bauen (Tor, Zaun, Bank, Laterne …).
 // Werden direkt nach dem jeweiligen Gebäude in die Dorf-Ebene gezeichnet und im Tageslicht eingefärbt.
 // status 'bau' = Baustelle (halb fertig, Bretterstapel), 'fertig' = steht.
-import * as CORE from './core.js?v=1';
+import * as CORE from './core.js?v=2';
 
 const tone = (hx, k = 0.75) => { const m = CORE.mul(CORE.hex(hx), CORE.add(CORE.AMB, CORE.sc(CORE.LIGHT, k))); return `rgb(${Math.min(255, m[0] * 255) | 0},${Math.min(255, m[1] * 255) | 0},${Math.min(255, m[2] * 255) | 0})`; };
 

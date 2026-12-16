@@ -1,7 +1,7 @@
 // Mossheart Landschaften: jedes Dorf liegt in einer eigenen Gegend mit Höhenstufen (Terrassen), Wegen und Bächen.
 // Nur Geometrie (keine Pixel): wird vom Zeichner (Worker) und vom Dorfleben (Seite) gleich berechnet.
 // Bauplätze: immer 23 Stück mit festen Größen je Nummer (1–8 groß, 9–19 mittel, 20–23 klein), passend zum Server.
-import { N1, N2, N3, clamp } from './core.js?v=1';
+import { N1, N2, N3, clamp, WX0, WX1 } from './core.js?v=2';
 
 export const LAND_IDS = ['hochtal', 'seeufer', 'klamm', 'heide', 'urwald', 'fjord'];
 export const LAND_NAMES = { hochtal: 'Hochtal', seeufer: 'Seeufer', klamm: 'Felsklamm', heide: 'Heidehügel', urwald: 'Moosurwald', fjord: 'Fjordküste' };
@@ -197,12 +197,42 @@ export const roadPoint = roadPointAt;
 export function distSeg(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? clamp(((px - ax) * dx + (py - ay) * dy) / l) : 0; return Math.hypot(px - ax - dx * t, py - ay - dy * t); }
 export function distPoly(x, y, pts) { let d = 1e9; for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, distSeg(x, y, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])); return d; }
 
+// Bauplätze im Umland links und rechts des Dorfes (73–80): je Seite zwei mittlere (schon im Dorf) und zwei kleine (ab Marktflecken).
+// Nummern und Größen sind fest (passend zum Server), die Lage ergibt sich aus dem Gelände der Gegend.
+const SEITE_PLAETZE = { links: [[73, 'M', 0], [74, 'M', 0], [75, 'S', 1], [76, 'S', 1]], rechts: [[77, 'M', 0], [78, 'M', 0], [79, 'S', 1], [80, 'S', 1]] };
+function makeSidePlots(L) {
+  const out = [];
+  const ok = (x, y, rad) => {
+    if (y > 530 || y < L.horizon(x) + 18) return false;
+    for (const xx of [x - rad * 0.9, x - rad * 0.4, x, x + rad * 0.5, x + rad * 1.2]) for (const f of L.face(xx)) { if (y > f.top - 6 && y - rad * 0.32 < f.bot + 4) return false; if (y <= f.top - 6 && y > f.top - 10) return false; }
+    if (L.inForest(x, y) || L.inForest(x, y - 20)) return false;
+    for (const st of L.STREAMS) if (distPoly(x, y, st.pts) < rad * 0.8 + 6) return false;
+    for (const [tx, ty, ts] of L.TREES) if (Math.hypot(x - tx, (y - ty) * 1.5) < rad + ts * 0.25) return false;
+    for (const r of L.ROADS) if (distPoly(x, y, r.pts) < rad * 0.45 + 4) return false;
+    return [...L.PLOTS, ...out].every((p) => Math.hypot((p.x - x) * 0.8, (p.y - y) * 1.6) > p.rad + rad + 4);
+  };
+  for (const seite of ['links', 'rechts']) {
+    const road = L.ROADS.find((r) => r.id === (seite === 'links' ? 'west' : 'ost')), cands = [];
+    for (let y = 380; y < 530; y += 6) for (let x = seite === 'links' ? WX0 + 55 : 970; x < (seite === 'links' ? -15 : WX1 - 55); x += 6) cands.push({ x, y, d: (road ? distPoly(x, y, road.pts) : 0) + Math.abs(x - 480) * 0.15 });
+    cands.sort((a, b) => a.d - b.d);
+    let k = 0;
+    for (const c of cands) {
+      const def = SEITE_PLAETZE[seite][k]; if (!def) break;
+      const [id, size, ab] = def, s = L.depthScale(c.y + L.lift(c.x, c.y) * 0.5), rad = PLOT_RAD[size] * s;
+      if (!ok(c.x, c.y, rad)) continue;
+      out.push({ id, x: c.x, y: c.y, s, size, rad, road: seite === 'links' ? 'west' : 'ost', shadow: 0, ab, umland: true }); k++;
+    }
+  }
+  return out;
+}
+
 export function buildLand(id) {
   const D = DEFS[id] || DEFS.hochtal;
   const L = { id: DEFS[id] ? id : 'hochtal', ...D };
   L.PLAZA = { x: D.plaza[0], y: D.plaza[1] };
   L.ROADS = D.roads.map((r) => ({ ...r, built: !!r.built }));
-  L.STEPS = D.steps;
+  // Stufen und Wälder, die am Rand des alten 960er-Bildes enden, laufen in die Ränder links und rechts weiter
+  L.STEPS = D.steps.map((st) => ({ ...st, x0: st.x0 <= 5 ? WX0 : st.x0, x1: st.x1 >= 955 ? WX1 : st.x1 }));
   // Stirnseite einer Stufe an Stelle x: [oben, unten] oder null
   L.face = (x) => { const out = []; for (const s of D.steps) { if (x < s.x0 || x > s.x1) continue; const h = s.h(x); if (h < 0.8) continue; const e = s.edge(x); out.push({ s, top: e, bot: e + h, h }); } return out; };
   L.inFace = (x, y, pad = 0) => { for (const f of L.face(x)) if (y >= f.top - pad && y <= f.bot + pad) return f; return null; };
@@ -228,11 +258,21 @@ export function buildLand(id) {
   }
   L.TREES = D.trees;
   L.LANTERNS = D.lanterns;
-  L.FORESTS = D.forests || [];
+  L.FORESTS = (D.forests || []).map((f) => ({ ...f, ox0: f.x0, ox1: f.x1, x0: f.x0 <= 5 ? WX0 : f.x0, x1: f.x1 >= 955 ? WX1 : f.x1 }));
   L.inForest = (x, y) => L.FORESTS.some((f) => x >= f.x0 && x <= f.x1 && y >= f.top(x) && y <= f.bottom(x));
   L.onStream = (x, y, pad = 2) => { for (const st of L.STREAMS) { const n = st.pts.length - 1; for (let i = 0; i < n; i++) { const [ax, ay] = st.pts[i], [bx, by] = st.pts[i + 1]; if (Math.abs(ay - y) > 14 && Math.abs(by - y) > 14) continue; if (distSeg(x, y, ax, ay, bx, by) < st.w(i / n) / 2 + pad) return true; } } return false; };
   L.depthScale = (y) => 0.72 + clamp((y - 370) / 170) * 0.55;
   L.PLOTS = makePlots(L);
+  // Wege nach Westen und Osten führen weiter ins Umland (erst nach den Bauplätzen, damit deren Lage gleich bleibt)
+  for (const r of L.ROADS) {
+    const a = r.pts[r.pts.length - 1], b = r.pts[r.pts.length - 2];
+    if (!b || (a[0] > 120 && a[0] < 840)) continue;
+    const dir = a[0] <= 120 ? -1 : 1, sl = (a[1] - b[1]) / Math.max(1, Math.abs(a[0] - b[0])), ext = r.pts.slice();
+    let [x, y] = a;
+    while (dir < 0 ? x > WX0 + 8 : x < WX1 - 8) { x += dir * 36; y = clamp(y + sl * 36 * 0.45 + Math.sin(x * 0.02) * 1.5, L.horizon(x) + 16, 528); ext.push([Math.round(x), Math.round(y)]); }
+    r.pts = ext;
+  }
+  L.SEITE = makeSidePlots(L);
   return L;
 }
 

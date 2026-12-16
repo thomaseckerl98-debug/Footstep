@@ -1,14 +1,14 @@
 // Mossheart Welt: große Landschaft (960×540) je Gegend, Höhenstufen, Bäche, Bauplätze, Wegenetz, Gebäude-Bausätze.
 import {
-  W, H, K, rng, makeNoise, N1, N2, N3, N4, clamp, mix, mul, add, sc, hex, step, Layer, setMood, lit, fog,
+  W, H, K, rng, makeNoise, N1, N2, N3, N4, clamp, mix, mul, add, sc, hex, step, Layer, setMood, lit, fog, WX0, WX1, WW, RAND,
   conifer, blobTree, buildPalette, toImage,
-} from './core.js?v=1';
-import * as CORE from './core.js?v=1';
-import { buildLand, roadPoint, distPoly, LAND_IDS } from './lands.js?v=2';
-import { BACKDROP, FRINGE, FRONT, bush, birch, boulder } from './backdrops.js?v=1';
-export { W, H, setMood, LAND_IDS };
+} from './core.js?v=2';
+import * as CORE from './core.js?v=2';
+import { buildLand, roadPoint, distPoly, LAND_IDS } from './lands.js?v=3';
+import { BACKDROP, FRINGE, FRONT, bush, birch, boulder } from './backdrops.js?v=2';
+export { W, H, setMood, LAND_IDS, WX0, WX1, WW, RAND };
 
-export const WORLD_VERSION = 5;
+export const WORLD_VERSION = 6;
 const S = () => CORE.S, T = () => CORE.T;
 const flat = (base, k = 0.75) => mul(base, add(CORE.AMB, sc(CORE.LIGHT, k)));
 
@@ -50,7 +50,7 @@ function groundCol(L, x, y) {
   return col;
 }
 function drawGround(mid, L) {
-  for (let x = 0; x < W; x++) {
+  for (let x = WX0; x < WX1; x++) {
     const hz = L.horizon(x);
     for (let y = Math.floor(hz); y < H; y++) {
       let col = groundCol(L, x, y);
@@ -65,7 +65,7 @@ function drawFaces(mid, L) {
   const steps = L.STEPS.slice().sort((a, b) => a.edge((a.x0 + a.x1) / 2) - b.edge((b.x0 + b.x1) / 2));
   for (const s of steps) {
     const nz = makeNoise(Math.round(s.x0 * 7 + s.x1));
-    for (let x = Math.max(0, Math.floor(s.x0)); x <= Math.min(W - 1, s.x1); x++) {
+    for (let x = Math.max(WX0, Math.floor(s.x0)); x <= Math.min(WX1 - 1, s.x1); x++) {
       const h = s.h(x); if (h < 0.8) continue;
       const e = s.edge(x), slope = (s.edge(x + 2) - s.edge(x - 2)) * 0.25;
       const top = Math.round(e), bot = Math.round(e + h);
@@ -174,7 +174,8 @@ function drawStreams(mid, L, r) {
   }
 }
 function drawRoad(Ly, L, road, alpha = 1, path = false) {
-  const n = 500;
+  let len = 0; for (let i = 1; i < road.pts.length; i++) len += Math.hypot(road.pts[i][0] - road.pts[i - 1][0], road.pts[i][1] - road.pts[i - 1][1]);
+  const n = Math.max(500, Math.ceil(len * 1.1));
   for (let i = 0; i <= n; i++) {
     const p = roadPoint(road.pts, i / n), s = depthScale(p.y), w = (path ? 2.5 + 2 * s : 5 + 4 * s) * road.w, face = L.inFace(p.x, p.y, 1);
     for (let k = -w; k <= w; k++) {
@@ -197,7 +198,7 @@ function drawRoad(Ly, L, road, alpha = 1, path = false) {
 }
 function okDetail(L, x, y, pad = 6) {
   if (y < L.horizon(x) + 6) return false;
-  if (PLOTS.some((p) => Math.hypot(p.x - x, (p.y - y) * 1.6) < p.rad + pad)) return false;
+  if (PLOTS.some((p) => Math.hypot(p.x - x, (p.y - y) * 1.6) < p.rad + pad) || (L.SEITE || []).some((p) => Math.hypot(p.x - x, (p.y - y) * 1.6) < p.rad + pad)) return false;
   if (L.inFace(x, y, 3)) return false;
   if (L.onStream(x, y, 4)) return false;
   if (ROADS.some((r) => distPoly(x, y, r.pts) < 12)) return false;
@@ -214,12 +215,21 @@ export function renderWorld(time, season, landId) {
   (FRINGE[L.id] || FRINGE.hochtal)(mid, L, r);
   drawFaces(mid, L);
   // Waldflächen (nicht begehbar)
-  for (const f of L.FORESTS) { const list = []; for (let i = 0; i < 420 * f.dense; i++) { const x = f.x0 + r() * (f.x1 - f.x0), y = Math.max(f.top(x), L.horizon(x) + 2) + r() * 90; if (y < f.bottom(x) - 2) list.push([x, y]); } list.sort((a, b) => a[1] - b[1]); for (const [x, y] of list) conifer(mid, x, y, 22 + r() * 30, 6 + r() * 4, { fogT: 0.06 }); }
+  for (const f of L.FORESTS) {
+    const list = [], rf = rng(91), ow = (f.ox1 ?? f.x1) - (f.ox0 ?? f.x0);
+    for (let i = 0; i < 420 * f.dense; i++) { const x = (f.ox0 ?? f.x0) + r() * ow, y = Math.max(f.top(x), L.horizon(x) + 2) + r() * 90; if (y < f.bottom(x) - 2) list.push([x, y, 22 + r() * 30, 6 + r() * 4]); }
+    // Verlängerung in die Ränder (eigener Zufall, damit das Dorf selbst gleich bleibt)
+    for (const [a, b] of [[f.x0, f.ox0 ?? f.x0], [f.ox1 ?? f.x1, f.x1]]) for (let i = 0; i < 420 * f.dense * (b - a) / Math.max(1, ow); i++) { const x = a + rf() * (b - a), y = Math.max(f.top(x), L.horizon(x) + 2) + rf() * 90; if (y < f.bottom(x) - 2) list.push([x, y, 22 + rf() * 30, 6 + rf() * 4]); }
+    list.sort((a, b) => a[1] - b[1]); for (const [x, y, hh, ww] of list) conifer(mid, x, y, hh, ww, { fogT: 0.06 });
+  }
   drawStreams(mid, L, r);
   for (const [lx, ly] of L.LANTERNS) { for (let k = 0; k < 11; k++) mid.set(lx, ly - k, lit(hex('#3a2a1e'), 0.5, 0, 0.8, 2)); mid.set(lx + 1, ly - 10, lit(hex('#3a2a1e'), 0.5, -0.5, 0.7, 2)); for (let yy = -13; yy <= -11; yy++) for (let xx = 1; xx <= 3; xx++) mid.set(lx + xx, ly + yy, xx === 2 && yy === -12 ? hex('#e8c87a') : lit(hex('#2a2420'), 0.4, 0, 0.8, 2)); }
   // kleine Felsen, Büsche, junge Bäume als Detail
   const details = [];
   for (let i = 0; i < 110; i++) { const x = r() * W, y = 370 + r() * 170; if (!okDetail(L, x, y)) continue; details.push([x, y, r()]); }
+  // Umland links und rechts: etwas dichter bewachsen als das Dorf
+  const rr = rng(77);
+  for (let i = 0; i < 150; i++) { const links = i % 2 === 0, x = links ? WX0 + rr() * RAND : W + rr() * RAND, y = 360 + rr() * 180; if (!okDetail(L, x, y)) continue; details.push([x, y, rr()]); }
   details.sort((a, b) => a[1] - b[1]);
   for (const [x, y, k] of details) {
     const s = depthScale(y);
@@ -237,7 +247,10 @@ export function renderWorld(time, season, landId) {
   for (let k = 0; k < 10; k++) { mid.set(PLAZA.x - 6, PLAZA.y - 4 - k, lit(hex('#5a3e28'), -0.5, 0, 0.7, 2)); mid.set(PLAZA.x + 6, PLAZA.y - 4 - k, lit(hex('#5a3e28'), 0.6, 0, 0.7, 2)); }
   for (let xx = -8; xx <= 8; xx++) mid.set(PLAZA.x + xx, PLAZA.y - 14 - Math.round((8 - Math.abs(xx)) * 0.5), lit(hex('#6b4b2e'), xx / 8, -0.8, 0.5, 2));
   for (const road of ROADS.slice(1)) drawRoad(roads, L, road);
-  (FRONT[L.id] || FRONT.hochtal)(front, L, r);
+  // Vordergrund-Rahmen (große Tanne, Felsen) sitzt am äußeren Rand der verbreiterten Welt
+  const randX = (x) => (x < W / 2 ? x - RAND : x + RAND);
+  const frontR = { set: (x, y, c) => front.set(randX(x), y, c), has: (x, y) => front.has(randX(x), y), get: (x, y) => front.get(randX(x), y) };
+  (FRONT[L.id] || FRONT.hochtal)(frontR, L, r);
   CORE.lightBands([back, mid]);
   const pal = buildPalette([back, mid, front], 52);
   // feste Zusatzfarben für Bausätze und Held

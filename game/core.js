@@ -1,6 +1,8 @@
 // Mossheart Grafik-Kern: Pixel-Maler, Licht in Stufen, Stimmungen (4 Tageszeiten x 4 Jahreszeiten).
 // Stil: gestuftes Licht (keine weichen Verläufe), bläuliche Schatten, warme Lichter, Nebelschichten.
 export let W = 960, H = 540;
+// Rand links und rechts der Dorfwelt (weiter herauszoomen, Platz für die Vorstadt): gezeichnet wird x = WX0 … WX1-1
+export const RAND = 240, WX0 = -RAND, WX1 = W + RAND, WW = W + 2 * RAND;
 export const K = 1.5; // Weltmaßstab relativ zum 640er-Entwurf
 
 /* ---------- Werkzeuge ---------- */
@@ -26,10 +28,10 @@ export const hex = (h) => { const n = parseInt(h.slice(1), 16); return [((n >> 1
 export const step = (v, n) => Math.round(clamp(v) * n) / n; // Licht in Stufen
 
 export class Layer {
-  constructor() { this.c = new Float32Array(W * H * 3); this.a = new Uint8Array(W * H); }
-  set(x, y, col) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const i = y * W + x; this.c[i * 3] = col[0]; this.c[i * 3 + 1] = col[1]; this.c[i * 3 + 2] = col[2]; this.a[i] = 1; }
-  get(x, y) { const i = y * W + x; return [this.c[i * 3], this.c[i * 3 + 1], this.c[i * 3 + 2]]; }
-  has(x, y) { return x >= 0 && y >= 0 && x < W && y < H && this.a[y * W + x] === 1; }
+  constructor() { this.c = new Float32Array(WW * H * 3); this.a = new Uint8Array(WW * H); }
+  set(x, y, col) { x = Math.round(x) + RAND; y = Math.round(y); if (x < 0 || y < 0 || x >= WW || y >= H) return; const i = y * WW + x; this.c[i * 3] = col[0]; this.c[i * 3 + 1] = col[1]; this.c[i * 3 + 2] = col[2]; this.a[i] = 1; }
+  get(x, y) { const i = y * WW + Math.round(x) + RAND; return [this.c[i * 3], this.c[i * 3 + 1], this.c[i * 3 + 2]]; }
+  has(x, y) { x = Math.round(x) + RAND; return x >= 0 && y >= 0 && x < WW && y < H && this.a[y * WW + x] === 1; }
 }
 
 /* ---------- Tageszeiten & Jahreszeiten ---------- */
@@ -63,7 +65,7 @@ export const fog = (col, t) => mix(col, HAZE, step(clamp(t), 6));
 /* ---------- Himmel, Wolken, Sterne, Lichtbänder ---------- */
 export function drawSky(L) {
   const [c0, c1, c2] = T.sky.map(hex), [sx, sy] = T.sun.map((v) => v * K);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  for (let y = 0; y < H; y++) for (let x = WX0; x < WX1; x++) {
     const t = step(y / (250 * K), 9);
     let col = t < 0.5 ? mix(c0, c1, t / 0.5) : mix(c1, c2, clamp((t - 0.5) / 0.5));
     const d = Math.hypot(x - sx, (y - sy) * 1.2);
@@ -85,8 +87,8 @@ export function drawSky(L) {
 export function lightBands(layers) {
   if (!T.rays) return;
   const [sx, sy] = T.sun.map((v) => v * K);
-  for (const L of layers) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x; if (!L.a[i]) continue;
+  for (const L of layers) for (let y = 0; y < H; y++) for (let x = WX0; x < WX1; x++) {
+    const i = y * WW + x + RAND; if (!L.a[i]) continue;
     const ang = Math.atan2(y - sy, x - sx);
     const band = Math.sin(ang * 11 + 0.9) > 0.86 || Math.sin(ang * 7 + 2.3) > 0.93;
     if (!band) continue;
@@ -104,7 +106,7 @@ export function mountain(L, topFn, opts) {
   const { seed, fogBase, fogGain, rock, snow, yEnd, faceX } = opts;
   const nz = makeNoise(seed);
   const h = (x, y) => { const u = (x - faceX) * 0.55 + y * 0.8, v = y * 0.5 - (x - faceX) * 0.35 * Math.sign(x - faceX || 1); return nz.ridged(u * 0.018, v * 0.034, 5); };
-  for (let x = 0; x < W; x++) {
+  for (let x = WX0; x < WX1; x++) {
     const top = topFn(x);
     for (let y = Math.max(0, Math.floor(top)); y < yEnd; y++) {
       const dx = (h(x + 1, y) - h(x - 1, y)) * 9, dy = (h(x, y + 1) - h(x, y - 1)) * 7;
@@ -180,7 +182,7 @@ export function rock(L, cx, cy, rx, ry, fogT = 0) {
 }
 
 /* ---------- Farbvorrat (aus dem Grund-Layer, damit Bausätze ihn nicht verschieben) ---------- */
-export function buildPalette(layers, k = 44, size = W * H) {
+export function buildPalette(layers, k = 44, size = WW * H) {
   const r = rng(5), samples = [];
   for (const L of layers) for (let i = 0; i < 12000; i++) { const p = Math.floor(r() * L.a.length); if (L.a[p]) samples.push([clamp(L.c[p * 3]), clamp(L.c[p * 3 + 1]), clamp(L.c[p * 3 + 2])]); }
   let cent = Array.from({ length: k }, (_, i) => samples[Math.floor((i / k) * samples.length)].slice());
@@ -197,8 +199,8 @@ export function buildPalette(layers, k = 44, size = W * H) {
   return cent;
 }
 export function toImage(L, pal, passes = 2) {
-  let idx = new Int16Array(W * H).fill(-1);
-  for (let i = 0; i < W * H; i++) {
+  let idx = new Int16Array(WW * H).fill(-1);
+  for (let i = 0; i < WW * H; i++) {
     if (!L.a[i]) continue;
     const c = [L.c[i * 3], L.c[i * 3 + 1], L.c[i * 3 + 2]];
     let best = 0, bd = 9;
@@ -207,16 +209,16 @@ export function toImage(L, pal, passes = 2) {
   }
   for (let p = 0; p < passes; p++) {
     const nx = idx.slice();
-    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-      const i = y * W + x, me = idx[i]; if (me < 0) continue;
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < WW - 1; x++) {
+      const i = y * WW + x, me = idx[i]; if (me < 0) continue;
       const cnt = new Map(); let same = 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const v = idx[i + dy * W + dx]; if (v < 0) continue; if (v === me) same++; cnt.set(v, (cnt.get(v) || 0) + 1); }
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const v = idx[i + dy * WW + dx]; if (v < 0) continue; if (v === me) same++; cnt.set(v, (cnt.get(v) || 0) + 1); }
       if (same <= 1) { let bv = me, bc = 0; for (const [v, c] of cnt) if (c > bc) { bc = c; bv = v; } if (bc >= 4) nx[i] = bv; }
     }
     idx = nx;
   }
-  const out = new Uint8ClampedArray(W * H * 4);
-  for (let i = 0; i < W * H; i++) { const j = idx[i]; if (j < 0) continue; const q = pal[j]; out[i * 4] = clamp(q[0]) * 255; out[i * 4 + 1] = clamp(q[1]) * 255; out[i * 4 + 2] = clamp(q[2]) * 255; out[i * 4 + 3] = 255; }
+  const out = new Uint8ClampedArray(WW * H * 4);
+  for (let i = 0; i < WW * H; i++) { const j = idx[i]; if (j < 0) continue; const q = pal[j]; out[i * 4] = clamp(q[0]) * 255; out[i * 4 + 1] = clamp(q[1]) * 255; out[i * 4 + 2] = clamp(q[2]) * 255; out[i * 4 + 3] = 255; }
   return out;
 }
 
