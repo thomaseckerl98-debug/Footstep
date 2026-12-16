@@ -1,10 +1,10 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
 import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND } from './world.js?v=11';
 import { Nature } from './nature.js?v=8';
-import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=11';
-import { heroSprite, HERO_W, HERO_H, poseOfDay } from './hero.js?v=8';
+import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=12';
+import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=9';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=23';
+import { Village, fieldSprite } from './life.js?v=24';
 import './buildings.js?v=10'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=7'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=3';
@@ -129,7 +129,7 @@ export class Scene {
     for (const k of ['village', 'anim', 'marks', 'lbl']) this.cv[k].style.height = `${H + VH}px`;
     this.cv.roads.style.opacity = 0;
     this.heroWrap = document.createElement('div'); this.heroWrap.className = 'herowrap'; this.root.appendChild(this.heroWrap);
-    this.cv.hero = mk('hero held', this.heroWrap, HERO_W, HERO_H); this.cv.heroFx = mk('hero', this.heroWrap, HERO_W, HERO_H);
+    this.cv.hero = mk('hero held', this.heroWrap, HERO_TW, HERO_TH); this.cv.heroFx = mk('hero', this.heroWrap, HERO_TW, HERO_TH);
     this.cv.weather = mk('screen weather', this.root, 480, 270);
     this.fogEl = document.createElement('div'); this.fogEl.className = 'screen fog'; this.root.appendChild(this.fogEl);
     this.dimEl = document.createElement('div'); this.dimEl.className = 'screen dimm'; this.root.appendChild(this.dimEl);
@@ -299,10 +299,9 @@ export class Scene {
     // Held im selben Pixelmaßstab wie die Welt (ein Heldenpixel = ein Weltpixel); beim starken Hineinzoomen gedeckelt
     const hs = Math.min(scale, Math.max(rw / HERO_W, rh / HERO_H));
     this.heroWrap.style.transition = instant ? 'none' : `width 3.2s ${ease}, height 3.2s ${ease}, left 3.2s ${ease}, top 3.2s ${ease}`;
-    this.heroWrap.style.width = `${HERO_W * hs}px`; this.heroWrap.style.height = `${HERO_H * hs}px`;
+    this.heroWrap.style.width = `${HERO_TW * hs}px`; this.heroWrap.style.height = `${HERO_TH * hs}px`;
     // Held gehört zum Vordergrund unten links in der Welt: wandert beim Verschieben/Zoomen mit
-    this.heroWrap.classList.toggle('unten-frei', vy + rh / scale > H + 2);
-    this.heroWrap.style.left = `${Math.round((120 - vx) * scale)}px`; this.heroWrap.style.top = `${Math.round((H - vy) * scale - HERO_H * hs)}px`;
+    this.heroWrap.style.left = `${Math.round((120 - vx) * scale - HERO_OXL * hs)}px`; this.heroWrap.style.top = `${Math.round((H - vy) * scale - HERO_H * hs)}px`;
     // Tiefenunschärfe: Berge weich, Vordergrund am Weltrand leicht weich
     this.cv.back.style.filter = this.cv.oben.style.filter = this.spar ? '' : `blur(${(0.9 / scale) * (this.view.w > 900 ? 1.2 : 1.6)}px)`;
     this.cv.front.style.filter = this.spar ? '' : `blur(${0.8 / scale}px)`;
@@ -470,12 +469,12 @@ export class Scene {
   // Pose des Tages (wechselt um Mitternacht); im Testmodus fest einstellbar
   heroPose() { const p = this.heroPlan || HERO_PLAN; if (this.forcedPose) return this.forcedPose; let h = 0; for (const ch of String(p.name || '')) h = (h * 31 + ch.charCodeAt(0)) | 0; return poseOfDay(h); }
   setPose(pose) { this.forcedPose = pose || null; if (this.pal) { setMood(this.mood.time, this.mood.season); this.makeHeroFrames(); this.drawHero(this.heroFrame || 0, true); } }
-  makeHeroFrames() { const plan = this.heroPlan || HERO_PLAN, pose = this.heroPose(); this.poseDay = new Date().toDateString(); this.heroFrames = [heroSprite(plan, 0, pose), heroSprite(plan, 1, pose)]; }
+  makeHeroFrames() { const plan = this.heroPlan || HERO_PLAN, pose = this.heroPose(); this.poseDay = new Date().toDateString(); this.heroFrames = [heroSprite(plan, 0, pose, true), heroSprite(plan, 1, pose, true)]; }
   restoreMood() { setMood(this.mood.time, this.mood.season); }
   drawHero(frame, force = false) {
     if (!this.heroFrames || (!force && frame === this.heroFrame)) return;
     this.heroFrame = frame;
-    this.cv.hero.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(this.heroFrames[frame].data), HERO_W, HERO_H), 0, 0);
+    this.cv.hero.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(this.heroFrames[frame].data), HERO_TW, HERO_TH), 0, 0);
   }
 
   /* ---------- Gras im Wind: vorgezeichnete Büschel in 5 Neigungen ---------- */
@@ -734,7 +733,7 @@ export class Scene {
     const cyc = 6400, ph = (t % cyc) / cyc, frame = ph > 0.08 && ph < 0.45 ? 1 : 0;
     if (this.poseDay && this.poseDay !== new Date().toDateString() && this.pal) { setMood(this.mood.time, this.mood.season); this.makeHeroFrames(); this.drawHero(frame, true); }
     this.drawHero(frame);
-    const c = this.cv.heroFx.getContext('2d'); c.clearRect(0, 0, HERO_W, HERO_H);
+    const c = this.cv.heroFx.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, HERO_TW, HERO_TH); c.setTransform(1, 0, 0, 1, HERO_OXL, 0);
     if (!this.heroFrames) return;
     const F = this.heroFrames[frame];
     if (F.pipe) {

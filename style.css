@@ -54,11 +54,9 @@ input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold); }
 .lyr.marks { image-rendering: auto; }
 .lyr.roads { transition: opacity .8s; }
 .herowrap { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
-/* herausgezoomt liegt unter dem Helden die Vorstadt: Hügel läuft unten weich aus statt hart abzubrechen */
-.herowrap.unten-frei { -webkit-mask-image: linear-gradient(to bottom, #000 89%, transparent 100%); mask-image: linear-gradient(to bottom, #000 89%, transparent 100%); }
 .hero { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 /* Held hebt sich vom Dorf ab: weicher dunkler Hof hinter der Figur, knapper Schatten an der Kontur */
-.herowrap::before { content: ''; position: absolute; left: 2%; top: 22%; width: 44%; height: 82%; background: radial-gradient(ellipse 50% 50% at 50% 55%, rgba(12, 8, 6, .34), rgba(12, 8, 6, .14) 55%, rgba(12, 8, 6, 0) 100%); pointer-events: none; }
+.herowrap::before { content: ''; position: absolute; left: 41.07%; top: 8.6%; width: 23.47%; height: 32.1%; background: radial-gradient(ellipse 50% 50% at 50% 55%, rgba(12, 8, 6, .34), rgba(12, 8, 6, .14) 55%, rgba(12, 8, 6, 0) 100%); pointer-events: none; }
 .hero.held { filter: drop-shadow(0 0 1.5px rgba(8, 5, 4, .6)) contrast(1.06) saturate(1.08); }
 .gfx-spar .hero.held { filter: none; }
 .screen { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -645,7 +643,7 @@ body.im-dialog #dock, body.im-dialog #panel, body.im-dialog #unterwegs-banner, b
 .fert-segen p { margin: 2px 0 0; }
 .segen-x { display: inline-block; padding: 0 5px; background: #b8913a; color: #2a1f17; font-weight: 700; font-size: .75rem; line-height: 1.35; }
 .fert-liste li.hat-segen .fert-bar i { background: linear-gradient(90deg, var(--gold-d), #f2d27a); }
-.hero-busy { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); white-space: nowrap; background: rgba(42,31,23,.9); color: var(--gold); font-size: .8rem; padding: 2px 8px; border: 2px solid var(--wood-d); font-family: var(--font-pixel); }
+.hero-busy { position: absolute; left: 66.67%; bottom: 100%; transform: translateX(-50%); white-space: nowrap; background: rgba(42,31,23,.9); color: var(--gold); font-size: .8rem; padding: 2px 8px; border: 2px solid var(--wood-d); font-family: var(--font-pixel); }
 body.im-dialog #unterwegs-banner { opacity: 0; pointer-events: none; }
 body.im-dialog .toast, body.im-dialog #toast { z-index: 1; }
 #besch-banner { position: fixed; top: 64px; right: 12px; z-index: 29; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: min(420px, 94vw); padding: 7px 14px;

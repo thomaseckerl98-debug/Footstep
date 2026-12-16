@@ -3,9 +3,11 @@
 import { clamp, mul, add, sc, hex, rng, makeNoise, N1, N4 } from './core.js?v=3';
 import * as CORE from './core.js?v=3';
 import { Sprite } from './world.js?v=11';
-import { shade, toRGBA, HERO_PLAN } from './chars.js?v=11';
+import { shade, toRGBA, HERO_PLAN } from './chars.js?v=12';
 
 export const HERO_W = 480, HERO_H = 270;
+// große Fassung für das Dorf: Hügel läuft links, rechts und unten weit weiter, damit er auf jedem Gerät bis zum Bildrand reicht
+export const HERO_OXL = 360, HERO_UNTEN = 420, HERO_TW = HERO_W + HERO_OXL + 60, HERO_TH = HERO_H + HERO_UNTEN;
 export const POSES = ['rast', 'ausblick', 'wache', 'lagerfeuer', 'pflege'];
 export const POSE_NAMES = { rast: 'Rast mit Pfeife', ausblick: 'Blick ins Tal', wache: 'Auf Wache', lagerfeuer: 'Am Lagerfeuer', pflege: 'Ausrüstung pflegen' };
 const C3 = (c) => (typeof c === 'string' ? hex(c) : c);
@@ -77,7 +79,7 @@ const P = {
     armB: [[88, 181], [96, 202], [106, 214]], armF: [[112, 181], [124, 199], [127, 212]], prop: 'pflege', weaponAt: 'schoss' },
 };
 
-export function heroSprite(plan = HERO_PLAN, breath = 0, poseName = null) {
+export function heroSprite(plan = HERO_PLAN, breath = 0, poseName = null, gross = false) {
   const pose = P[poseName || plan.pose || 'rast'] || P.rast;
   const L = new Sprite(HERO_W, HERO_H, 0, 0), S = CORE.S, b = breath;
   const role = plan.herkunft || 'waldlaeufer', G = plan.gear || gearFromInventory(role, null), race = plan.race || 'mensch';
@@ -122,22 +124,26 @@ export function heroSprite(plan = HERO_PLAN, breath = 0, poseName = null) {
   const LF0x = () => LF[2][0] + 2;
   // Eigener kleiner Hügel unter dem Helden: Er sitzt auf festem Boden im Vordergrund statt vor dem Dorf zu schweben
   const HX = 132, HB = 128, huegel = (x) => 210 + ((x - HX) / HB) ** 2 * 66;
-  { const nz = makeNoise(31), snow = S.groundSnow, gA = snow ? hex('#bcc8d8') : hex(S.grass[1]), gB = snow ? hex('#93a3bb') : hex(S.grass[0]), dry = hex(S.dry), erde = hex('#5a4632');
-    for (let x = HX - HB + 2; x <= HX + HB - 2; x++) {
-      const top = Math.round(huegel(x) + (nz.noise(x * 0.09, 1.7) - 0.5) * 5), sl = (x - HX) / HB;
-      L.set(x, top - 1, [0.1, 0.085, 0.08]);   // dunkle Kante oben: trennt den Hügel vom Dorf dahinter
-      for (let y = top; y < HERO_H; y++) {
+  const huegelMalen = (set, x0, x1, y1) => { const nz = makeNoise(31), snow = S.groundSnow, gA = snow ? hex('#bcc8d8') : hex(S.grass[1]), gB = snow ? hex('#93a3bb') : hex(S.grass[0]), dry = hex(S.dry), erde = hex('#5a4632');
+    for (let x = x0; x <= x1; x++) {
+      const top = Math.round(huegel(x) + (nz.noise(x * 0.09, 1.7) - 0.5) * 5), s0 = (x - HX) / HB, sl = Math.abs(s0) <= 1 ? s0 : Math.sign(s0) * Math.max(0.35, 1 - (Math.abs(s0) - 1) * 0.9);   // weiter draußen läuft der Hügel flach in den Boden aus
+      if (top - 1 >= y1) continue;
+      set(x, top - 1, [0.1, 0.085, 0.08]);   // dunkle Kante oben: trennt den Hügel vom Dorf dahinter
+      for (let y = top; y < y1; y++) {
         const d = y - top, n = nz.noise(x * 0.18, y * 0.22), n2 = nz.noise(x * 0.05 + 9, y * 0.07);
         let base = snow ? (n > 0.68 ? gB : gA) : n2 > 0.74 ? dry : n > 0.62 ? gB : gA;
-        if (!snow && d > 14 && n2 < 0.3) base = erde;               // Erdflecken an der Flanke
-        const nx = sl * 0.8 + (n - 0.5) * 0.3, ny = -0.9 + Math.min(1.2, d / 45), nzz = 0.65, l = Math.hypot(nx, ny, nzz);
+        if (!snow && d > 14 && d < 80 && n2 < 0.3 - d / 400) base = erde;               // Erdflecken an der Flanke
+        const tief = Math.max(0.2, 1 - d / 110), nx = sl * 0.8 * tief + (n - 0.5) * 0.3, ny = -0.9 + Math.min(0.55, d / 50), nzz = 0.65, l = Math.hypot(nx, ny, nzz);
         let col = CORE.lit(base, nx / l, ny / l, nzz / l, 3);
-        col = sc(col, 0.9 - Math.min(0.3, d / 100));                  // Vordergrund etwas dunkler als das Dorf, nach unten noch mehr: Tiefe
-        if (d < 2) col = sc(col, snow ? 1.3 : 1.28);
-        if (snow && sl * Math.sign(CORE.LDIR[0] || 1) < -0.25) col = mul(col, [0.88, 0.92, 1.04]);   // Schattenseite bläulich                  // heller Grat im Licht
-        L.set(x, y, col);
+        col = sc(col, 0.95 - Math.min(0.1, d / 160));                  // Vordergrund etwas dunkler als das Dorf, nach unten noch mehr: Tiefe
+        if (d < 2) col = sc(col, snow ? 1.3 : 1.28);                  // heller Grat im Licht
+        if (snow && sl * tief * Math.sign(CORE.LDIR[0] || 1) < -0.25) col = mul(col, [0.88, 0.92, 1.04]);   // Schattenseite bläulich
+        set(x, y, col);
       }
     }
+  };
+  { const snow = S.groundSnow;
+    huegelMalen(L.set.bind(L), HX - HB + 2, HX + HB - 2, HERO_H);
     // Halme bzw. Schneegras auf dem Grat
     const r2 = rng(13);
     for (let i = 0; i < 70; i++) { const x = HX - HB + 14 + r2() * (HB * 2 - 28), y = huegel(x) + 1, hh = 3 + r2() * 6, base = snow ? hex(r2() < 0.5 ? S.dry : '#8a7a60') : hex(r2() < 0.35 ? S.dry : S.grass[r2() < 0.5 ? 0 : 1]); for (let k = 0; k < hh; k++) L.set(x + (k / hh) * (r2() * 2 - 1), y - k, flat(base, k > hh * 0.6 ? 0.9 : 0.55)); }
@@ -156,7 +162,7 @@ export function heroSprite(plan = HERO_PLAN, breath = 0, poseName = null) {
     for (let x = fxp - 8; x <= fxp + 8; x++) L.set(x, fyp, flat(hex('#2a2420'), 0.8));
   }
   { const r = rng(7), g = S.grass.map(hex);
-    for (let i = 0; i < 170; i++) { const x = 16 + r() * 228, y = HERO_H - r() * 26, hh = 5 + r() * 9, base = r() < 0.4 && !S.groundSnow ? hex(S.dry) : g[1]; for (let k = 0; k < hh; k++) L.set(x + (k / hh) * (r() * 3 - 1.5), y - k, flat(S.groundSnow && k < hh * 0.4 ? hex('#dfe5ee') : base, k > hh * 0.6 ? 0.85 : 0.5)); } }
+    for (let i = 0; i < 170; i++) { const x = 16 + r() * 228, y = huegel(x) + 8 + r() * Math.max(4, HERO_H - huegel(x) - 14), hh = 5 + r() * 9, base = r() < 0.4 && !S.groundSnow ? hex(S.dry) : g[1]; for (let k = 0; k < hh; k++) L.set(x + (k / hh) * (r() * 3 - 1.5), y - k, flat(S.groundSnow && k < hh * 0.4 ? hex('#dfe5ee') : base, k > hh * 0.6 ? 0.85 : 0.5)); } }
 
   // Fels und Gras am linken Bildrand nicht senkrecht abschneiden: dort folgt alles der Hügelkante
   for (let x = 0; x < 64; x++) { const lim = x < HX - HB + 4 ? HERO_H : huegel(x) - 10 - Math.max(0, x - 30) * 0.4; for (let y = 0; y < HERO_H; y++) if (y < lim || x < HX - HB + 4) L.a[y * HERO_W + x] = 0; }
@@ -371,5 +377,14 @@ export function heroSprite(plan = HERO_PLAN, breath = 0, poseName = null) {
     for (let k = 0; k < 3; k++) L.c[i * 3 + k] = L.a[i] ? L.c[i * 3 + k] * (1 - m) + dunkel[k] * m : dunkel[k];
     L.a[i] = 1;
   }
-  return { data: toRGBA(L), pipe, fire: pose.fire ? [pose.fire[0], pose.fire[1]] : null, pose: Object.keys(P).find((k) => P[k] === pose) };
+  let data = toRGBA(L);
+  if (gross) {
+    // Hügel in der großen Fassung weiterzeichnen (gleiche Formel, nahtlos), darüber die Figur
+    const B = new Sprite(HERO_TW, HERO_TH, -HERO_OXL, 0);
+    huegelMalen(B.set.bind(B), -HERO_OXL, HERO_W + 59, HERO_TH);
+    const big = toRGBA(B);
+    for (let y = 0; y < HERO_H; y++) for (let x = 0; x < HERO_W; x++) { const s0 = (y * HERO_W + x) * 4; if (!data[s0 + 3]) continue; const t0 = (y * HERO_TW + x + HERO_OXL) * 4; big[t0] = data[s0]; big[t0 + 1] = data[s0 + 1]; big[t0 + 2] = data[s0 + 2]; big[t0 + 3] = 255; }
+    data = big;
+  }
+  return { data, pipe, fire: pose.fire ? [pose.fire[0], pose.fire[1]] : null, pose: Object.keys(P).find((k) => P[k] === pose) };
 }

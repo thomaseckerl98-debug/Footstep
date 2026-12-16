@@ -2,7 +2,7 @@
 import { PLOTS, PLAZA, ROADS, TREES, STREAMS, BRIDGES, LAND, horizonY, WX0, WX1 } from './world.js?v=11';
 import { distPoly } from './lands.js?v=4';
 import * as CORE from './core.js?v=3';
-import { sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=11';
+import { sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=12';
 import { CATALOG, jobsAt } from './buildings.js?v=10';
 import { umfassungPunkte } from './umfassung.js?v=7';
 const FEM = new Set(['huette', 'muehle', 'baeckerei', 'brauerei', 'imkerei', 'jagdhuette', 'holzfaeller', 'steinmetz', 'koehlerei', 'schmiede', 'gerberei', 'weberei', 'toepferei', 'scheune', 'kaserne', 'schreibstube']);
