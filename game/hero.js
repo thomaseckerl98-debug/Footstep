@@ -3,7 +3,7 @@
 import { clamp, mul, add, sc, hex, rng, makeNoise, N1, N4 } from './core.js?v=2';
 import * as CORE from './core.js?v=2';
 import { Sprite } from './world.js?v=10';
-import { shade, toRGBA, HERO_PLAN } from './chars.js?v=7';
+import { shade, toRGBA, HERO_PLAN } from './chars.js?v=8';
 
 export const HERO_W = 480, HERO_H = 270;
 export const POSES = ['rast', 'ausblick', 'wache', 'lagerfeuer', 'pflege'];
