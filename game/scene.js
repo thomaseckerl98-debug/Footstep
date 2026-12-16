@@ -1,10 +1,10 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
 import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND } from './world.js?v=11';
 import { Nature } from './nature.js?v=8';
-import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=12';
-import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=9';
+import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=13';
+import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=10';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=24';
+import { Village, fieldSprite } from './life.js?v=25';
 import './buildings.js?v=10'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=7'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=3';
@@ -46,6 +46,19 @@ function vorstadtPlaetze() {
   return out;
 }
 const VORSTADT = vorstadtPlaetze();
+// Wolkenschatten: ausgefranster Fleck aus Rauschen, wenige Deckungsstufen, wird vierfach vergrößert (Pixel-Stil)
+function wolkenFleck(k) {
+  const w = 110, h = 34, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const c = cv.getContext('2d'), img = c.createImageData(w, h), nz = CORE.makeNoise(71 + k * 13);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ex = (x - w / 2) / (w / 2), ey = (y - h / 2) / (h / 2), e = 1 - ex * ex - ey * ey;
+    let v = e * 0.95 + (nz.fbm(x * 0.06, y * 0.12, 4) - 0.5) * 1.5;
+    v = Math.max(0, Math.min(1, v * 1.4));
+    const a = Math.round(v * 3) / 3 * 0.11, i = (y * w + x) * 4;   // höchstens 11 % dunkler, drei Stufen
+    img.data[i] = 20; img.data[i + 1] = 25; img.data[i + 2] = 40; img.data[i + 3] = Math.round(a * 255);
+  }
+  c.putImageData(img, 0, 0); return cv;
+}
 
 export function realMood(date = new Date()) {
   const h = date.getHours(), m = date.getMonth();
@@ -597,8 +610,11 @@ export class Scene {
     const c = this.cv.anim.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, WW, H + VH); c.setTransform(1, 0, 0, 1, RAND, 0);
     // Wolkenschatten bei bewölktem Himmel
     if (this.weather.kind === 'wolkig' || this.weather.kind === 'regen') {
-      c.fillStyle = `rgba(20,25,40,${(0.12 * this.weather.mix).toFixed(3)})`;
-      for (let i = 0; i < 6; i++) { const x = ((t / 900 + i * 260) % (WW + 400)) - 200 + WX0, y = 400 + i * 30; c.beginPath(); c.ellipse(x, y, 140, 26, 0, 0, Math.PI * 2); c.fill(); }
+      // weiche, unregelmäßige Flecken in groben Pixeln (vorher harte Ellipsen, die wie runde Schatten aussahen)
+      if (!this.wolkenFlecken) this.wolkenFlecken = [0, 1, 2].map((k) => wolkenFleck(k));
+      c.save(); c.globalAlpha = Math.min(1, 0.85 * this.weather.mix); c.imageSmoothingEnabled = false;
+      for (let i = 0; i < 4; i++) { const f = this.wolkenFlecken[i % 3], x = ((t / 1100 + i * 470) % (WW + 900)) - 450 + WX0, y = 330 + ((i * 97) % 220); c.drawImage(f, Math.round(x), Math.round(y), f.width * 4, f.height * 4); }
+      c.restore();
     }
     // Gras im Wind (ruhig)
     const wind = this.wind || 1;

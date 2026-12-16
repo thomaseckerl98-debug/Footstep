@@ -290,7 +290,7 @@ export function sheetData(plan) {
   return { w: SW * cols, h: SH * 4, data: out };
 }
 
-export { HERO_W, HERO_H, heroSprite } from './hero.js?v=9';
+export { HERO_W, HERO_H, heroSprite } from './hero.js?v=10';
 
 /* ======================================================================
    Charaktererstellung: Auswahl -> Bauplan; Portrait (Vorderansicht) für Erstellung und spätere Gespräche

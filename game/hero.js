@@ -3,7 +3,7 @@
 import { clamp, mul, add, sc, hex, rng, makeNoise, N1, N4 } from './core.js?v=3';
 import * as CORE from './core.js?v=3';
 import { Sprite } from './world.js?v=11';
-import { shade, toRGBA, HERO_PLAN } from './chars.js?v=12';
+import { shade, toRGBA, HERO_PLAN } from './chars.js?v=13';
 
 export const HERO_W = 480, HERO_H = 270;
 // große Fassung für das Dorf: Hügel läuft links, rechts und unten weit weiter, damit er auf jedem Gerät bis zum Bildrand reicht
@@ -123,10 +123,14 @@ export function heroSprite(plan = HERO_PLAN, breath = 0, poseName = null, gross 
   };
   const LF0x = () => LF[2][0] + 2;
   // Eigener kleiner Hügel unter dem Helden: Er sitzt auf festem Boden im Vordergrund statt vor dem Dorf zu schweben
-  const HX = 132, HB = 128, huegel = (x) => 210 + ((x - HX) / HB) ** 2 * 66;
+  // runde Kuppe am Hang: links läuft sie als breiter Hang ins Umland weiter, rechts fällt sie sanft zum Dorf ab;
+  // beide Seiten gehen weit draußen unter den Bildrand (große Fassung), damit nirgends eine Kante zu sehen ist
+  const HX = 132, HB = 128, huegel = (x) => { const d = x - HX;
+    if (d >= 0) return 212 + 58 * (1 - Math.exp(-((d / 140) ** 2))) + Math.max(0, d - 170) ** 2 * 0.008;
+    const a = -d; return 212 + 34 * (1 - Math.exp(-((a / 160) ** 2))) + Math.max(0, a - 200) * 0.12 + Math.max(0, a - 330) ** 2 * 0.02; };
   const huegelMalen = (set, x0, x1, y1) => { const nz = makeNoise(31), snow = S.groundSnow, gA = snow ? hex('#bcc8d8') : hex(S.grass[1]), gB = snow ? hex('#93a3bb') : hex(S.grass[0]), dry = hex(S.dry), erde = hex('#5a4632');
     for (let x = x0; x <= x1; x++) {
-      const top = Math.round(huegel(x) + (nz.noise(x * 0.09, 1.7) - 0.5) * 5), s0 = (x - HX) / HB, sl = Math.abs(s0) <= 1 ? s0 : Math.sign(s0) * Math.max(0.35, 1 - (Math.abs(s0) - 1) * 0.9);   // weiter draußen läuft der Hügel flach in den Boden aus
+      const top = Math.round(huegel(x) + (nz.noise(x * 0.09, 1.7) - 0.5) * 5), sl = Math.max(-1, Math.min(1, (huegel(x + 1) - huegel(x - 1)) * 0.75));   // Neigung aus der echten Hangsteigung: oben flach, Flanken schräg
       if (top - 1 >= y1) continue;
       set(x, top - 1, [0.1, 0.085, 0.08]);   // dunkle Kante oben: trennt den Hügel vom Dorf dahinter
       for (let y = top; y < y1; y++) {
@@ -143,10 +147,10 @@ export function heroSprite(plan = HERO_PLAN, breath = 0, poseName = null, gross 
     }
   };
   { const snow = S.groundSnow;
-    huegelMalen(L.set.bind(L), HX - HB + 2, HX + HB - 2, HERO_H);
+    huegelMalen(L.set.bind(L), 0, HERO_W - 1, HERO_H);
     // Halme bzw. Schneegras auf dem Grat
     const r2 = rng(13);
-    for (let i = 0; i < 70; i++) { const x = HX - HB + 14 + r2() * (HB * 2 - 28), y = huegel(x) + 1, hh = 3 + r2() * 6, base = snow ? hex(r2() < 0.5 ? S.dry : '#8a7a60') : hex(r2() < 0.35 ? S.dry : S.grass[r2() < 0.5 ? 0 : 1]); for (let k = 0; k < hh; k++) L.set(x + (k / hh) * (r2() * 2 - 1), y - k, flat(base, k > hh * 0.6 ? 0.9 : 0.55)); }
+    for (let i = 0; i < 110; i++) { const x = HX - 190 + r2() * 380, y = huegel(x) + 1, hh = 3 + r2() * 6, base = snow ? hex(r2() < 0.5 ? S.dry : '#8a7a60') : hex(r2() < 0.35 ? S.dry : S.grass[r2() < 0.5 ? 0 : 1]); for (let k = 0; k < hh; k++) L.set(x + (k / hh) * (r2() * 2 - 1), y - k, flat(base, k > hh * 0.6 ? 0.9 : 0.55)); }
   }
   if (pose.seat === 'fels') { facetRock(86, 258, 104, 34); facetRock(186, 274, 40, 18); }
   else if (pose.seat === 'stand') { if (pose === P.ausblick) facetRock(LF0x(), 236, 20, 18); facetRock(92, 268, 110, 32); facetRock(190, 280, 46, 20); }
