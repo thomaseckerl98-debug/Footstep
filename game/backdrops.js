@@ -2,8 +2,8 @@
 import {
   W, H, K, rng, makeNoise, N1, N2, N3, N4, clamp, mix, mul, add, sc, hex, step, lit, fog,
   drawSky, mountain, conifer, blobTree, mtnTop, PEAK, WX0, WX1, WW, RAND,
-} from './core.js?v=2';
-import * as CORE from './core.js?v=2';
+} from './core.js?v=3';
+import * as CORE from './core.js?v=3';
 
 const S = () => CORE.S, T = () => CORE.T;
 const flat = (base, k = 0.75) => mul(base, add(CORE.AMB, sc(CORE.LIGHT, k)));

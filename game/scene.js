@@ -1,16 +1,16 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
-import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND } from './world.js?v=10';
-import { Nature } from './nature.js?v=7';
-import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=10';
-import { heroSprite, HERO_W, HERO_H, poseOfDay } from './hero.js?v=7';
+import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND } from './world.js?v=11';
+import { Nature } from './nature.js?v=8';
+import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=11';
+import { heroSprite, HERO_W, HERO_H, poseOfDay } from './hero.js?v=8';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=22';
-import './buildings.js?v=9'; // meldet die zusätzlichen Bausätze an
-import './gebaeude_neu.js?v=6'; // die 50 Gebäude aus Migration 077
-import * as CORE from './core.js?v=2';
-import { drawExtra, drawScaffold } from './extras.js?v=3';
-import { zeichneUmfassung, umfassungPunkte } from './umfassung.js?v=6';
-import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=4';
+import { Village, fieldSprite } from './life.js?v=23';
+import './buildings.js?v=10'; // meldet die zusätzlichen Bausätze an
+import './gebaeude_neu.js?v=7'; // die 50 Gebäude aus Migration 077
+import * as CORE from './core.js?v=3';
+import { drawExtra, drawScaffold } from './extras.js?v=4';
+import { zeichneUmfassung, umfassungPunkte } from './umfassung.js?v=7';
+import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=5';
 
 const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 }, umland: { w: 1440, cx: 480, cy: 330 } };
 const LAYOUT_KEY = 'mossheart_test_layout_v2';
@@ -76,7 +76,7 @@ export class Scene {
     { let l0 = 'hochtal'; try { l0 = localStorage.getItem('mossheart_land') || l0; } catch { /* */ } this.land = LAND_IDS.includes(l0) ? l0 : 'hochtal'; setLand(this.land); }
     this.village = new Village(); this.nature = new Nature(); this.showNames = false; this.residentsSet = false; this.selection = null; this.camTarget = null;
     this.build();
-    this.worker = new Worker(new URL('./worker.js?v=5', import.meta.url), { type: 'module' });
+    this.worker = new Worker(new URL('./worker.js?v=11', import.meta.url), { type: 'module' });
     this.worker.onmessage = (e) => this.onWorld(e.data);
     this.loadMood(this.mood.time, this.mood.season);
     window.addEventListener('resize', () => this.applyCamera(true));
@@ -301,6 +301,7 @@ export class Scene {
     this.heroWrap.style.transition = instant ? 'none' : `width 3.2s ${ease}, height 3.2s ${ease}, left 3.2s ${ease}, top 3.2s ${ease}`;
     this.heroWrap.style.width = `${HERO_W * hs}px`; this.heroWrap.style.height = `${HERO_H * hs}px`;
     // Held gehört zum Vordergrund unten links in der Welt: wandert beim Verschieben/Zoomen mit
+    this.heroWrap.classList.toggle('unten-frei', vy + rh / scale > H + 2);
     this.heroWrap.style.left = `${Math.round((120 - vx) * scale)}px`; this.heroWrap.style.top = `${Math.round((H - vy) * scale - HERO_H * hs)}px`;
     // Tiefenunschärfe: Berge weich, Vordergrund am Weltrand leicht weich
     this.cv.back.style.filter = this.cv.oben.style.filter = this.spar ? '' : `blur(${(0.9 / scale) * (this.view.w > 900 ? 1.2 : 1.6)}px)`;

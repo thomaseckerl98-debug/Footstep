@@ -1,7 +1,7 @@
 // Mossheart Landschaften: jedes Dorf liegt in einer eigenen Gegend mit Höhenstufen (Terrassen), Wegen und Bächen.
 // Nur Geometrie (keine Pixel): wird vom Zeichner (Worker) und vom Dorfleben (Seite) gleich berechnet.
 // Bauplätze: immer 23 Stück mit festen Größen je Nummer (1–8 groß, 9–19 mittel, 20–23 klein), passend zum Server.
-import { N1, N2, N3, clamp, WX0, WX1 } from './core.js?v=2';
+import { N1, N2, N3, clamp, WX0, WX1 } from './core.js?v=3';
 
 export const LAND_IDS = ['hochtal', 'seeufer', 'klamm', 'heide', 'urwald', 'fjord'];
 export const LAND_NAMES = { hochtal: 'Hochtal', seeufer: 'Seeufer', klamm: 'Felsklamm', heide: 'Heidehügel', urwald: 'Moosurwald', fjord: 'Fjordküste' };

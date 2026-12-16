@@ -1,6 +1,6 @@
 // Landschaft über und unter der eigentlichen Dorfwelt: Himmel oben, Boden mit Wegen, Steinen und Büschen unten.
 // Beides schließt farblich nahtlos an die Weltbilder an (Farben werden aus der obersten bzw. untersten Zeile gelesen).
-import { TIMES, K } from './core.js?v=2';
+import { TIMES, K } from './core.js?v=3';
 export const OBEN_H = 360, UNTEN_H = 380;
 // So viele Zeilen reicht der Himmel unter den Rand der Welt; dort blendet das Weltbild weich ein (CSS-Maske)
 export const OBEN_UEBER = 28;

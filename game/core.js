@@ -105,7 +105,8 @@ export const mtnTop = (x) => 250 - (Math.pow(Math.max(0, 1 - Math.abs(x - PEAK) 
 export function mountain(L, topFn, opts) {
   const { seed, fogBase, fogGain, rock, snow, yEnd, faceX } = opts;
   const nz = makeNoise(seed);
-  const h = (x, y) => { const u = (x - faceX) * 0.55 + y * 0.8, v = y * 0.5 - (x - faceX) * 0.35 * Math.sign(x - faceX || 1); return nz.ridged(u * 0.018, v * 0.034, 5); };
+  // beide Flanken gespiegelt mit eigenem Versatz (vorher liefen u und v links fast parallel → lange Streifen)
+  const h = (x, y) => { const d = x - faceX, ax = Math.abs(d), off = clamp(-d / 420) * 137, u = ax * 0.55 + y * 0.8 + off, v = y * 0.5 - ax * 0.35 + off * 0.6; return nz.ridged(u * 0.018, v * 0.034, 5); };
   for (let x = WX0; x < WX1; x++) {
     const top = topFn(x);
     for (let y = Math.max(0, Math.floor(top)); y < yEnd; y++) {

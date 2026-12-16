@@ -2,10 +2,10 @@
 import {
   W, H, K, rng, makeNoise, N1, N2, N3, N4, clamp, mix, mul, add, sc, hex, step, Layer, setMood, lit, fog, WX0, WX1, WW, RAND,
   conifer, blobTree, buildPalette, toImage,
-} from './core.js?v=2';
-import * as CORE from './core.js?v=2';
-import { buildLand, roadPoint, distPoly, LAND_IDS } from './lands.js?v=3';
-import { BACKDROP, FRINGE, FRONT, bush, birch, boulder } from './backdrops.js?v=2';
+} from './core.js?v=3';
+import * as CORE from './core.js?v=3';
+import { buildLand, roadPoint, distPoly, LAND_IDS } from './lands.js?v=4';
+import { BACKDROP, FRINGE, FRONT, bush, birch, boulder } from './backdrops.js?v=3';
 export { W, H, setMood, LAND_IDS, WX0, WX1, WW, RAND };
 
 export const WORLD_VERSION = 6;
