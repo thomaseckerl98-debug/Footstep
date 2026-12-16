@@ -3,7 +3,7 @@
 import { clamp, mul, add, sc, hex, rng, makeNoise, N1, N4 } from './core.js?v=2';
 import * as CORE from './core.js?v=2';
 import { Sprite } from './world.js?v=10';
-import { shade, toRGBA, HERO_PLAN } from './chars.js?v=9';
+import { shade, toRGBA, HERO_PLAN } from './chars.js?v=10';
 
 export const HERO_W = 480, HERO_H = 270;
 export const POSES = ['rast', 'ausblick', 'wache', 'lagerfeuer', 'pflege'];
@@ -120,6 +120,28 @@ export function heroSprite(plan = HERO_PLAN, breath = 0, poseName = null) {
     }
   };
   const LF0x = () => LF[2][0] + 2;
+  // Eigener kleiner Hügel unter dem Helden: Er sitzt auf festem Boden im Vordergrund statt vor dem Dorf zu schweben
+  const HX = 132, HB = 128, huegel = (x) => 210 + ((x - HX) / HB) ** 2 * 66;
+  { const nz = makeNoise(31), snow = S.groundSnow, gA = snow ? hex('#bcc8d8') : hex(S.grass[1]), gB = snow ? hex('#93a3bb') : hex(S.grass[0]), dry = hex(S.dry), erde = hex('#5a4632');
+    for (let x = HX - HB + 2; x <= HX + HB - 2; x++) {
+      const top = Math.round(huegel(x) + (nz.noise(x * 0.09, 1.7) - 0.5) * 5), sl = (x - HX) / HB;
+      L.set(x, top - 1, [0.1, 0.085, 0.08]);   // dunkle Kante oben: trennt den Hügel vom Dorf dahinter
+      for (let y = top; y < HERO_H; y++) {
+        const d = y - top, n = nz.noise(x * 0.18, y * 0.22), n2 = nz.noise(x * 0.05 + 9, y * 0.07);
+        let base = snow ? (n > 0.68 ? gB : gA) : n2 > 0.74 ? dry : n > 0.62 ? gB : gA;
+        if (!snow && d > 14 && n2 < 0.3) base = erde;               // Erdflecken an der Flanke
+        const nx = sl * 0.8 + (n - 0.5) * 0.3, ny = -0.9 + Math.min(1.2, d / 45), nzz = 0.65, l = Math.hypot(nx, ny, nzz);
+        let col = CORE.lit(base, nx / l, ny / l, nzz / l, 3);
+        col = sc(col, 0.9 - Math.min(0.3, d / 100));                  // Vordergrund etwas dunkler als das Dorf, nach unten noch mehr: Tiefe
+        if (d < 2) col = sc(col, snow ? 1.3 : 1.28);
+        if (snow && sl * Math.sign(CORE.LDIR[0] || 1) < -0.25) col = mul(col, [0.88, 0.92, 1.04]);   // Schattenseite bläulich                  // heller Grat im Licht
+        L.set(x, y, col);
+      }
+    }
+    // Halme bzw. Schneegras auf dem Grat
+    const r2 = rng(13);
+    for (let i = 0; i < 70; i++) { const x = HX - HB + 14 + r2() * (HB * 2 - 28), y = huegel(x) + 1, hh = 3 + r2() * 6, base = snow ? hex(r2() < 0.5 ? S.dry : '#8a7a60') : hex(r2() < 0.35 ? S.dry : S.grass[r2() < 0.5 ? 0 : 1]); for (let k = 0; k < hh; k++) L.set(x + (k / hh) * (r2() * 2 - 1), y - k, flat(base, k > hh * 0.6 ? 0.9 : 0.55)); }
+  }
   if (pose.seat === 'fels') { facetRock(86, 258, 104, 34); facetRock(186, 274, 40, 18); }
   else if (pose.seat === 'stand') { if (pose === P.ausblick) facetRock(LF0x(), 236, 20, 18); facetRock(92, 268, 110, 32); facetRock(190, 280, 46, 20); }
   else {
@@ -134,7 +156,10 @@ export function heroSprite(plan = HERO_PLAN, breath = 0, poseName = null) {
     for (let x = fxp - 8; x <= fxp + 8; x++) L.set(x, fyp, flat(hex('#2a2420'), 0.8));
   }
   { const r = rng(7), g = S.grass.map(hex);
-    for (let i = 0; i < 170; i++) { const x = r() * 230 - 20, y = HERO_H - r() * 26, hh = 5 + r() * 9, base = r() < 0.4 && !S.groundSnow ? hex(S.dry) : g[1]; for (let k = 0; k < hh; k++) L.set(x + (k / hh) * (r() * 3 - 1.5), y - k, flat(S.groundSnow && k < hh * 0.4 ? hex('#dfe5ee') : base, k > hh * 0.6 ? 0.85 : 0.5)); } }
+    for (let i = 0; i < 170; i++) { const x = 16 + r() * 228, y = HERO_H - r() * 26, hh = 5 + r() * 9, base = r() < 0.4 && !S.groundSnow ? hex(S.dry) : g[1]; for (let k = 0; k < hh; k++) L.set(x + (k / hh) * (r() * 3 - 1.5), y - k, flat(S.groundSnow && k < hh * 0.4 ? hex('#dfe5ee') : base, k > hh * 0.6 ? 0.85 : 0.5)); } }
+
+  // Fels und Gras am linken Bildrand nicht senkrecht abschneiden: dort folgt alles der Hügelkante
+  for (let x = 0; x < 64; x++) { const lim = x < HX - HB + 4 ? HERO_H : huegel(x) - 10 - Math.max(0, x - 30) * 0.4; for (let y = 0; y < HERO_H; y++) if (y < lim || x < HX - HB + 4) L.a[y * HERO_W + x] = 0; }
 
   // Ab hier zeichnen wir die Figur selbst (mit Ausrüstung): Pixel merken, damit sie eine klare Kontur bekommt
   const fig = new Uint8Array(HERO_W * HERO_H), setEnv = L.set.bind(L);
