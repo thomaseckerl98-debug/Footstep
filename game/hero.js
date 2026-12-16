@@ -3,7 +3,7 @@
 import { clamp, mul, add, sc, hex, rng, makeNoise, N1, N4 } from './core.js?v=2';
 import * as CORE from './core.js?v=2';
 import { Sprite } from './world.js?v=10';
-import { shade, toRGBA, HERO_PLAN } from './chars.js?v=8';
+import { shade, toRGBA, HERO_PLAN } from './chars.js?v=9';
 
 export const HERO_W = 480, HERO_H = 270;
 export const POSES = ['rast', 'ausblick', 'wache', 'lagerfeuer', 'pflege'];
@@ -135,6 +135,10 @@ export function heroSprite(plan = HERO_PLAN, breath = 0, poseName = null) {
   }
   { const r = rng(7), g = S.grass.map(hex);
     for (let i = 0; i < 170; i++) { const x = r() * 230 - 20, y = HERO_H - r() * 26, hh = 5 + r() * 9, base = r() < 0.4 && !S.groundSnow ? hex(S.dry) : g[1]; for (let k = 0; k < hh; k++) L.set(x + (k / hh) * (r() * 3 - 1.5), y - k, flat(S.groundSnow && k < hh * 0.4 ? hex('#dfe5ee') : base, k > hh * 0.6 ? 0.85 : 0.5)); } }
+
+  // Ab hier zeichnen wir die Figur selbst (mit Ausrüstung): Pixel merken, damit sie eine klare Kontur bekommt
+  const fig = new Uint8Array(HERO_W * HERO_H), setEnv = L.set.bind(L);
+  L.set = (x, y, col) => { setEnv(x, y, col); const xi = Math.round(x), yi = Math.round(y); if (xi >= 0 && yi >= 0 && xi < HERO_W && yi < HERO_H) fig[yi * HERO_W + xi] = 1; };
 
   /* ---------- Waffen ---------- */
   const W = {
@@ -327,9 +331,20 @@ export function heroSprite(plan = HERO_PLAN, breath = 0, poseName = null) {
     ell(px0 + 6.5, py0 - 1, 1.8, 2.3, hex('#5e3a20'));
     pipe = [px0 + 6.5, py0 - 3]; L.set(pipe[0], pipe[1], [1.3, 0.6, 0.2]);
   }
-  // Kontur auf der Schattenseite der Figur
-  const out = [], dir = Math.sign(CORE.LDIR[0] || 1);
-  for (let y = 100; y < 252; y++) for (let x = 20; x < 200; x++) { const i = y * HERO_W + x; if (L.a[i] && !L.a[i - dir] && y < 246) out.push([x - dir, y]); }
-  for (const [x, y] of out) L.set(x, y, [0.1, 0.1, 0.14]);
+  // Klare Figur vor dem Dorf: dunkle Pixel-Kontur rundherum, Streiflicht auf der Lichtseite und oben
+  L.set = setEnv;
+  const dir = Math.sign(CORE.LDIR[0] || 1), WW = HERO_W, dunkel = [0.07, 0.055, 0.05], kontur = [], rim = [];
+  for (let y = 1; y < HERO_H - 1; y++) for (let x = 1; x < WW - 1; x++) {
+    const i = y * WW + x;
+    if (!fig[i]) { if (fig[i - 1] || fig[i + 1] || fig[i - WW] || fig[i + WW]) kontur.push(i); }
+    else if (!fig[i + dir] || !fig[i - WW]) rim.push(i);
+  }
+  for (const i of rim) { const k = !fig[i - WW] && !fig[i + dir] ? 1.22 : 1.14; L.c[i * 3] = L.c[i * 3] * k + 0.025; L.c[i * 3 + 1] = L.c[i * 3 + 1] * k + 0.015; L.c[i * 3 + 2] *= k; }
+  for (const i of kontur) {
+    // vor Fels, Stamm und Gras etwas weicher, vor dem Dorf (leer) ganz dunkel
+    const m = L.a[i] ? 0.62 : 1;
+    for (let k = 0; k < 3; k++) L.c[i * 3 + k] = L.a[i] ? L.c[i * 3 + k] * (1 - m) + dunkel[k] * m : dunkel[k];
+    L.a[i] = 1;
+  }
   return { data: toRGBA(L), pipe, fire: pose.fire ? [pose.fire[0], pose.fire[1]] : null, pose: Object.keys(P).find((k) => P[k] === pose) };
 }

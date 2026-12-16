@@ -1,10 +1,10 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
 import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND } from './world.js?v=10';
 import { Nature } from './nature.js?v=7';
-import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=8';
-import { heroSprite, HERO_W, HERO_H, poseOfDay } from './hero.js?v=5';
+import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=9';
+import { heroSprite, HERO_W, HERO_H, poseOfDay } from './hero.js?v=6';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=20';
+import { Village, fieldSprite } from './life.js?v=21';
 import './buildings.js?v=9'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=6'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=2';
@@ -129,7 +129,7 @@ export class Scene {
     for (const k of ['village', 'anim', 'marks', 'lbl']) this.cv[k].style.height = `${H + VH}px`;
     this.cv.roads.style.opacity = 0;
     this.heroWrap = document.createElement('div'); this.heroWrap.className = 'herowrap'; this.root.appendChild(this.heroWrap);
-    this.cv.hero = mk('hero', this.heroWrap, HERO_W, HERO_H); this.cv.heroFx = mk('hero', this.heroWrap, HERO_W, HERO_H);
+    this.cv.hero = mk('hero held', this.heroWrap, HERO_W, HERO_H); this.cv.heroFx = mk('hero', this.heroWrap, HERO_W, HERO_H);
     this.cv.weather = mk('screen weather', this.root, 480, 270);
     this.fogEl = document.createElement('div'); this.fogEl.className = 'screen fog'; this.root.appendChild(this.fogEl);
     this.dimEl = document.createElement('div'); this.dimEl.className = 'screen dimm'; this.root.appendChild(this.dimEl);
