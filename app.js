@@ -9,7 +9,8 @@ import { gearFromInventory } from './game/hero.js?v=10';
 import { landFor } from './game/lands.js?v=4';
 import { setMood } from './game/core.js?v=3';
 import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=10';
-import { drawIcon } from './game/icons.js?v=6';
+import { drawIcon } from './game/icons.js?v=7';
+import { lehenBild } from './game/lehenbild.js?v=1';
 import { SW, SH } from './game/chars.js?v=13';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=12';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=34';
@@ -370,7 +371,7 @@ function renderFuehrung(body) {
   body.append(box);
 }
 // Dorfverwaltung: Reiter Übersicht · Bauen · Bewohner · Rat
-let dorfReiter = 'uebersicht', dorfZeig = () => {}, dorfLagerBox = null;
+let dorfReiter = 'uebersicht', dorfZeig = () => {}, dorfLagerBox = null, lehenBekannt = false;
 const dorfLagerNeu = (d) => { if (dorfLagerBox?.isConnected) dorfLagerBox.replaceChildren(resLager(d)); };
 function renderDorf(body) {
   const meister = !!amt?.amt?.ich;
@@ -388,14 +389,20 @@ function renderDorf(body) {
     ['rat', meister ? 'Rat' : 'Führung', 'rat', meister ? 'Schwerpunkt, Arbeitstag und Aushänge – deine Werkzeuge als Dorfmeister.' : 'Wer das Dorf führt und wie du selbst Dorfmeister wirst.']];
   dorfZeig = (id) => {
     dorfReiter = id; tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.r === id)); inhalt.innerHTML = '';
-    if (id === 'bauen') renderBauen(inhalt); else if (id === 'bewohner') renderBewohner(inhalt); else if (id === 'rat') renderRat(inhalt); else renderDorfUebersicht(inhalt);
+    if (id === 'bauen') renderBauen(inhalt); else if (id === 'bewohner') renderBewohner(inhalt); else if (id === 'rat') renderRat(inhalt); else if (id === 'lehen') renderLehenReiter(inhalt); else renderDorfUebersicht(inhalt);
   };
-  for (const [id, name, ic, tip] of R) {
+  const reiterKnopf = ([id, name, ic, tip]) => {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.r = id; b.className = 'dorf-tab'; b.title = tip;
     const cv = document.createElement('canvas'); drawIcon(cv, ic, false, 2); b.append(cv, Object.assign(document.createElement('span'), { textContent: name }));
-    b.onclick = () => dorfZeig(id); tabs.append(b);
-  }
+    b.onclick = () => dorfZeig(id); tabs.append(b); return b;
+  };
+  for (const r of R) reiterKnopf(r);
+  // Reiter „Lehen“ nur für Lehnsherren
+  const lehenTab = (an) => { if (an && !tabs.querySelector('[data-r="lehen"]')) reiterKnopf(['lehen', 'Lehen', 'lehen', 'Deine Lehen: wie es ihnen geht, Leitlinie und Statthalter, Anliegen.']).classList.toggle('on', dorfReiter === 'lehen'); };
+  lehenTab(lehenBekannt);
+  if (dorfReiter === 'lehen' && !lehenBekannt) dorfReiter = 'uebersicht';
   dorfZeig(dorfReiter);
+  db.rpc('lehen_uebersicht').then(({ data }) => { lehenBekannt = !!data?.lehen?.length; if (tabs.isConnected) lehenTab(lehenBekannt); });
 }
 const RES_NAME = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Nahrung' };
 const RES_ICON = { nahrung: '🌾', holz: '🌲', stein: '🪨', waren: '🛠️' };
@@ -2983,9 +2990,98 @@ function hilfeDialog(f, d) {
   });
   box.append(zettel, msg, row(los, btn('Abbrechen', false, close)));
 }
+// Reiter „Lehen“ im Dorf: jedes Lehen mit Bild, Lage, Statthalter und Leitlinie; Anliegen zum Entscheiden
+const LEITLINIE = {
+  ausgewogen: ['Ausgewogen', 'Von allem etwas.'],
+  wachstum: ['Wachstum', 'Vor allem neue Häuser: mehr Leute, mit der Zeit mehr Abgaben.'],
+  wohlstand: ['Wohlstand', 'Brunnen, Scheune, Mühle, Markt. Der Wohlstand steigt langsam, die Leute sind zufriedener.'],
+  wehr: ['Wehr', 'Palisade und Wachtürme zuerst.'],
+  abgaben: ['Abgaben eintreiben', '+25 % Abgaben, aber es wird langsamer gebaut, und die Unruhe steigt.'],
+  spezial: ['Spezialität', 'Ausbauen, wovon der Ort lebt.'],
+};
+const fuehrungWort = (f) => f >= 1 ? 'sehr gut' : f >= 0.95 ? 'gut' : f >= 0.85 ? 'ordentlich' : 'schwach (nur der Dorfrat)';
+const wohlWort = (w) => w < 32 ? 'arm' : w < 50 ? 'bescheiden' : w < 70 ? 'gut' : 'wohlhabend';
+const unruheWort = (u) => u >= 85 ? 'Aufruhr droht' : u >= 60 ? 'es gärt' : u >= 30 ? 'Murren' : 'ruhig';
+function renderLehenReiter(inhalt) {
+  inhalt.append(p('Jedes Lehen führt ein Statthalter. Er baut nach deiner Leitlinie, und wie gut er das macht, hängt davon ab, wie sehr er dir vertraut. Etwa alle zwei bis drei Tage kommt ein Anliegen. Antwortest du nicht, entscheidet er nach 24 Std. selbst.', 'small muted'));
+  const box = document.createElement('div'); box.className = 'lehen-reiter'; inhalt.append(box); box.append(p('…', 'muted small'));
+  Promise.all([db.rpc('lehen_uebersicht'), db.rpc('herrschaft_status')]).then(([{ data: d, error }, { data: hs }]) => {
+    box.innerHTML = '';
+    if (error || !d) { box.append(p(esc(error?.message || 'Konnte die Lehen nicht laden.'), 'muted small')); return; }
+    if (!d.lehen.length) { box.append(p('Du hast noch keine Lehen. Nachbarorte gewinnst du per Lehenseid oder Eroberung (Rechtsklick auf der Karte).', 'muted small')); return; }
+    const nameVon = Object.fromEntries(d.lehen.map((l) => [l.id, l.name]));
+    // Anliegen
+    box.append(h3('Anliegen'));
+    if (!d.offen.length) box.append(p('Gerade liegt nichts an. Das nächste Anliegen kommt in ein paar Tagen.', 'small muted'));
+    for (const a of d.offen) {
+      const k = document.createElement('div'); k.className = 'la-karte';
+      const sth = d.lehen.find((l) => l.id === a.orte[0])?.statthalter || 'Der Statthalter';
+      const bis = new Date(a.frist).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', hour: '2-digit', minute: '2-digit' });
+      k.innerHTML = `<div class="la-kopf"><span class="amt-label">${a.orte.map((o) => esc(nameVon[o] || o)).join(' · ')}</span><b>${esc(a.titel)}</b></div><p class="small">${esc(a.text)}</p>
+        <p class="small muted">Ohne Antwort entscheidet ${esc(sth)} ${esc(bis)} Uhr, vermutlich: „${esc(a.optionen[a.auto]?.t || '')}“</p>`;
+      const akt = document.createElement('div'); akt.className = 'la-akt';
+      a.optionen.forEach((o, i) => akt.append(btn(o.t, i === 0, async () => {
+        akt.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+        const { data: x, error: e } = await db.rpc('lehen_anliegen_antwort', { p_id: a.id, p_wahl: i });
+        toast(esc(e ? e.message : x.text), 9000);
+        if (e) { akt.querySelectorAll('button').forEach((b) => { b.disabled = false; }); return; }
+        hinweiseCheck?.(); loadVillageState?.(); inhalt.innerHTML = ''; renderLehenReiter(inhalt);
+      })));
+      k.append(akt); box.append(k);
+    }
+    // Die Lehen
+    box.append(h3('Deine Lehen'));
+    for (const l of d.lehen) {
+      const k = document.createElement('div'); k.className = 'lehen-karte';
+      k.insertAdjacentHTML('beforeend', `<div class="lk-kopf"><b>${esc(l.name)}</b><span class="small muted">${esc(ART_ORT[l.art] || '')}${l.spielerdorf ? ' · Spielerdorf' : ''} · ${l.geadelt ? 'durch Lehenseid' : 'erobert'}${l.wesen_wort ? ' · ' + esc(l.wesen_wort) : ''}</span></div>`);
+      if (!l.spielerdorf) k.append(lehenBild(l, d.jahreszeit));
+      const tag = Object.entries(l.tag || {}).filter(([, v]) => v > 0).map(([r, v]) => `${RES_ICON[r] || r} +${String(v).replace('.', ',')}`).join(' ');
+      const vh = l.vorhaben, pr = vh ? Math.round(Math.min(1, +vh.fortschritt || 0) * 100) : 0;
+      k.insertAdjacentHTML('beforeend', `<div class="lk-zahlen small">
+          <span>🏠 <b>${l.haeuser}</b> Häuser</span><span>👪 <b>${l.einwohner}</b> Leute</span>
+          <span>Wohlstand: <b>${wohlWort(l.wohlstand)}</b> (${l.wohlstand})</span><span>Unruhe: <b class="${l.unruhe >= 60 ? 'neg' : ''}">${unruheWort(l.unruhe)}</b> (${l.unruhe}/100)</span></div>
+        <p class="small">Statthalter: <b>${esc(l.statthalter)}</b> · Führung ${fuehrungWort(+l.fuehrung)}${l.spielerdorf ? '' : ' · Leitlinie: <b>' + esc((LEITLINIE[l.leitlinie] || LEITLINIE.ausgewogen)[0]) + '</b>'}</p>
+        ${l.spielerdorf ? '' : vh ? `<div class="lk-bau small"><span>Im Bau: <b>${esc(vh.name)}</b>${vh.stockt ? ' · ruht gerade' : ''}</span><span class="lk-balken"><i style="width:${pr}%"></i></span><span>${pr} %</span></div>` : '<p class="small muted">Gerade wird nichts gebaut.</p>'}
+        <p class="small">Abgaben ${l.abgaben} %${l.abgaben_pause ? ' · ausgesetzt bis ' + new Date(l.abgaben_pause).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : tag ? ' · am Tag ' + tag : ''}</p>`);
+      // Führung festlegen
+      const f = document.createElement('div'); f.className = 'herr-form';
+      const lab = (t, el) => { const x = document.createElement('label'); x.className = 'small herr-lab'; x.append(t, el); return x; };
+      const ll = document.createElement('select'); ll.innerHTML = Object.entries(LEITLINIE).map(([key, v]) => `<option value="${key}" ${l.leitlinie === key ? 'selected' : ''}>${v[0]}</option>`).join('');
+      const llText = document.createElement('span'); llText.className = 'small muted lk-ll'; const llZeig = () => { llText.textContent = LEITLINIE[ll.value][1]; }; ll.onchange = llZeig; llZeig();
+      const st = document.createElement('select');
+      st.innerHTML = '<option value="">– kein Statthalter –</option>' + (hs?.kandidaten || []).map((x) => `<option value="n${x.id}" ${l.statthalter_npc === x.id ? 'selected' : ''}>${esc(x.name)} (${esc(x.beruf || '')}, +${x.stufe})</option>`).join('')
+        + (hs?.spieler || []).map((x) => `<option value="s${x.id}" ${l.statthalter_spieler === x.id ? 'selected' : ''}>Spieler: ${esc(x.name)}</option>`).join('');
+      if (l.statthalter_npc && !(hs?.kandidaten || []).some((x) => x.id === l.statthalter_npc)) st.insertAdjacentHTML('beforeend', `<option value="n${l.statthalter_npc}" selected>${esc(l.statthalter)}</option>`);
+      const ha = document.createElement('select'); ha.innerHTML = Object.entries(HALTUNG).map(([key, v]) => `<option value="${key}" ${l.haltung === key ? 'selected' : ''}>${v[0]}</option>`).join('');
+      const ab = document.createElement('input'); ab.type = 'range'; ab.min = 0; ab.max = 30; ab.step = 5; ab.value = l.abgaben;
+      const abl = document.createElement('span'); abl.className = 'small'; abl.textContent = `Abgaben ${l.abgaben} %`; ab.oninput = () => { abl.textContent = `Abgaben ${ab.value} %`; };
+      if (!l.spielerdorf) f.append(lab('Leitlinie ', ll), llText);
+      f.append(lab('Statthalter ', st), lab('Haltung ', ha), lab('', ab), abl);
+      f.append(btn('Festlegen', true, async () => {
+        const v = st.value;
+        const { data: x, error: e } = await db.rpc('nebendorf_setzen', { p_ort: l.id, p_npc: v.startsWith('n') ? +v.slice(1) : null, p_spieler: v.startsWith('s') ? v.slice(1) : null, p_haltung: ha.value, p_abgaben: +ab.value });
+        if (!e && !l.spielerdorf && ll.value !== l.leitlinie) { const { error: e2 } = await db.rpc('lehen_leitlinie_setzen', { p_ort: l.id, p_leitlinie: ll.value }); if (e2) { toast(esc(e2.message)); return; } }
+        toast(esc(e ? e.message : x.text)); if (!e) { inhalt.innerHTML = ''; renderLehenReiter(inhalt); }
+      }));
+      const ein = document.createElement('details'); ein.className = 'lk-einst'; ein.innerHTML = '<summary class="small">Leitlinie, Statthalter, Haltung und Abgaben</summary>'; ein.append(f); k.append(ein);
+      if (l.ereignisse?.length) {
+        const ev = document.createElement('details'); ev.className = 'lk-ev'; ev.innerHTML = `<summary class="small">Zuletzt in ${esc(l.name)}</summary>` + l.ereignisse.map((x) => `<p class="small"><span class="muted">${esc(agoText(x.von))}:</span> ${esc(x.text)}</p>`).join('');
+        k.append(ev);
+      }
+      box.append(k);
+    }
+    if (d.entschieden.length) {
+      box.append(h3('Zuletzt entschieden'));
+      const ul = document.createElement('ul'); ul.className = 'small lk-entsch';
+      ul.innerHTML = d.entschieden.map((x) => `<li><b>${esc(x.titel)}</b>: „${esc(x.wahl || '')}“${x.durch === 'statthalter' ? ' <span class="muted">(Statthalter)</span>' : ''}<br><span class="muted">${esc(x.ergebnis || '')}</span></li>`).join('');
+      box.append(ul);
+    }
+  });
+}
 function renderHerrschaft(body) {
   body.append(p('Eroberte Orte werden zu Nebendörfern. Dort entscheidest du nur Grundsätzliches: wer als Statthalter herrscht, welche Haltung gilt und wie hoch die Abgaben an dein Dorf sind. Hohe Abgaben und kein Statthalter lassen die Unruhe wachsen – bei 100 erheben sich die Leute.', 'muted small'));
   const lb = document.createElement('div'); body.prepend(lb); renderLehen(lb);
+  body.append(row(btn('Deine Lehen im Dorf-Tab ansehen', false, () => { lehenBekannt = true; dorfReiter = 'lehen'; openMenu('dorf'); })));
   const box = document.createElement('div'); body.append(box); box.append(p('…', 'muted small'));
   db.rpc('herrschaft_status').then(({ data: d }) => {
     box.innerHTML = ''; if (!d) return;
@@ -3398,6 +3494,8 @@ function hinweisZeile(h, nachher) {
   if (h.ref?.quest_gefaehrte) for (const ja of [true, false]) act.append(btn(ja ? 'Mitkommen' : 'Diesmal nicht', ja, async () => { const { data: x, error } = await db.rpc('quest_gefaehrte_antwort', { p_id: h.ref.quest_gefaehrte, p_ja: ja }); toast(esc(error ? error.message : x.text), 7000); fertig(); }));
   if (h.ref?.herrscher) for (const [k, t] of h.ref.optionen || []) act.append(btn(t, k === 'ja', async () => { const { data: x, error } = await db.rpc('herrscher_antwort', { p_id: Number(h.ref.herrscher), p_wahl: k }); toast(esc(error ? error.message : x.text), 9000); await hinweiseCheck(); weg(); postZaehler(); loadVillageState?.(); }));
   if (h.ref?.story_wahl) for (const [k, t] of h.ref.optionen || []) act.append(btn(t, true, async () => { const { data: x, error } = await db.rpc('story_waehlen', { p_kapitel: Number(h.ref.story_wahl), p_wahl: k }); toast(esc(error ? error.message : x.text), 8000); await hinweiseCheck(); weg(); postZaehler(); }));
+  if (h.ref?.lehen_anliegen && h.typ === 'entscheide') for (const [k, t] of h.ref.optionen || []) act.append(btn(t, k === 0, async () => { const { data: x, error } = await db.rpc('lehen_anliegen_antwort', { p_id: Number(h.ref.lehen_anliegen), p_wahl: k }); toast(esc(error ? error.message : x.text), 9000); if (!error) { await hinweiseCheck(); weg(); } }));
+  if (h.ref?.lehen_anliegen || h.ref?.lehen_ergebnis) act.append(btn('Zu den Lehen', false, () => { lehenBekannt = true; dorfReiter = 'lehen'; openMenu('dorf'); }));
   if (h.ref?.nebendorf || h.ref?.unruhe) act.append(btn('Zur Herrschaft', true, () => { diplReiter = 'herrschaft'; openMenu('diplomatie'); }));
   if (h.ref?.reich_einladung && h.typ === 'entscheide') for (const ja of [true, false]) act.append(btn(ja ? 'Beitreten' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('reich_einladung_antwort', { p_id: Number(h.ref.reich_einladung), p_ja: ja }); toast(esc(error ? error.message : x.text), 9000); await fertig(); if (weltkarte) weltkarte.reicheNeu = true; }));
   if (h.ref?.friedensbitte && h.typ === 'entscheide') for (const [k, t] of h.ref.optionen || [['ja', 'Frieden annehmen'], ['nein', 'Weiterkämpfen']]) act.append(btn(t, k === 'ja', async () => { const { data: x, error } = await db.rpc('friedensbitte_antwort', { p_id: Number(h.ref.friedensbitte), p_ja: k === 'ja' }); toast(esc(error ? error.message : x.text), 10000); await hinweiseCheck(); weg(); if (weltkarte) weltkarte.reicheNeu = true; }));

@@ -14,6 +14,10 @@ export const ICONS = {
     '................', '.......oo.......', '......oggo......', '.....ogGGgo.....', '....oxxxxxxo....', '....oxXxxXxo....',
     '....oxxxxxxo....', '....oxXxxXxo....', '....oxxxxxxo....', '.....oxxxxo.....', '......oxxo......', '.......oo.......',
     '.......ot.......', '.......ot.......', '.....oooooo.....', '................'],
+  lehen: [
+    '................', '.o..............', '.ooooooooo......', '.otxxxxxxxo.....', '.otxxgggxxxo....', '.otxxxgxxxo.....',
+    '.otxxxxxxxxo....', '.otoooooooo.....', '.ot......oo.....', '.ot.....orro....', '.ot....orrRro...', '.ot...oooooooo..',
+    '.ot....owwddwo..', '.ot....owwddwo..', '.oo....oooooo...', '................'],
   lager: [
     '................', '................', '...oooooooooo...', '..obbbbbbbbbbo..', '..obBbbbbbbBbo..', '..oooooooooooo..',
     '..obbbbbbbbbbo..', '..obBbbbbbbBbo..', '..oooooooooooo..', '..obbbbbbbbbbo..', '..obBbbbbbbBbo..', '..oooooooooooo..',

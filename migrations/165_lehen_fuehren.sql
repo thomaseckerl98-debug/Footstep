@@ -83,9 +83,9 @@ do $p$ declare d text; begin
       start_p := start_p * (0.6 + lehen_fuehrung(o) * 0.6);
     end if;$n1$);
   end if;
-  if position($n2$      if o.wesen = 'zerstritten' and random() < 0.25 * dt * case when o.herr is not null then 1.6 - lehen_fuehrung(o) else 1 end then$n2$ in d) = 0 then
+  if position($n2$      if o.wesen = 'zerstritten' and random() < 0.25 * dt * (case when o.herr is not null then 1.6 - lehen_fuehrung(o) else 1 end) then$n2$ in d) = 0 then
     if position($o2$      if o.wesen = 'zerstritten' and random() < 0.25 * dt then$o2$ in d) = 0 then raise exception 'Patch ki_doerfer_leben(): Ziel 2 fehlt'; end if;
-    d := replace(d, $o2$      if o.wesen = 'zerstritten' and random() < 0.25 * dt then$o2$, $n2$      if o.wesen = 'zerstritten' and random() < 0.25 * dt * case when o.herr is not null then 1.6 - lehen_fuehrung(o) else 1 end then$n2$);
+    d := replace(d, $o2$      if o.wesen = 'zerstritten' and random() < 0.25 * dt then$o2$, $n2$      if o.wesen = 'zerstritten' and random() < 0.25 * dt * (case when o.herr is not null then 1.6 - lehen_fuehrung(o) else 1 end) then$n2$);
   end if;
   if position($n3$          elsif v->>'art' = 'palisade' then update welt_orte set mauer = greatest(mauer, 1) where id = o.id; txt := o.name || ' hat sich mit einer Palisade umgeben.';
           elsif v->>'art' = 'wachturm' then update welt_orte set tuerme = least(2, coalesce(tuerme, 0) + 1) where id = o.id; txt := 'Über ' || o.name || ' wacht ein neuer Turm.';$n3$ in d) = 0 then
