@@ -1886,6 +1886,11 @@ function karteAktion(o, box) {
 }
 async function kartenKampf(k) {
   if (questWin) return;
+  // Fehde gegen einen Ort, mit dessen Reich Frieden herrscht: erst nachfragen
+  if (k.fehde) {
+    const { data: fr } = await db.rpc('fehde_friede_pruefen', { p_ereignis: k.id });
+    if (fr?.bricht && !(await bestaetige({ titel: `Den Frieden mit ${fr.reich} brechen?`, text: fr.text, ja: 'Trotzdem kämpfen', nein: 'Lieber raushalten' }))) return;
+  }
   const { data: kw } = await db.rpc('kampf_werte');
   weltkarte?.schliessen?.();
   const res = await playBattle({ titel: k.fehde ? `Für ${k.fuer} gegen ${k.gegen}` : k.text, text: k.fehde ? `Die Leute von ${k.fuer} verlassen sich auf dich.` : 'Die Leute verlassen sich auf dich.', dauer: 180, schwer: 2, gegner: k.gegner, ort: 'wald', heroPlan: heroPlan(), meta: kw || {} });
