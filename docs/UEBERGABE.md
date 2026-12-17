@@ -1,6 +1,6 @@
 # Mossheart – Übergabe (für jeden neuen Chat oder eine neue Person)
 
-Stand: 16.12.2026 · Migration 164 · app.js?v=138 · style.css?v=91 · scene.js?v=40 · core.js?v=3 · world.js?v=10 · core.js?v=2 · style.css?v=88 (Änderungen seit 145: `docs/dezember-erweiterungen.md`)
+Stand: 17.12.2026 · Migration 166 · app.js?v=140 · style.css?v=94 · scene.js?v=40 · core.js?v=3 · world.js?v=11 · lehenbild.js?v=1 · icons.js?v=7 (Änderungen seit 145: `docs/dezember-erweiterungen.md`)
 
 Dieses Dokument reicht, um ohne Vorwissen am Spiel weiterzuarbeiten. Ausführliche Regeln je Bereich stehen in den Projekt-Dokumenten des Claude-Projekts „Mossheart“ (`claude/mossheart-*.md`). Bei Widerspruch gilt der Code.
 

@@ -1482,4 +1482,4 @@ body.panel-breit #hud-stack { top: auto; bottom: 112px; }
 .lk-ll { flex-basis: 100%; margin-top: -2px; }
 .lk-entsch { padding-left: 18px; }
 .lk-entsch li { margin-bottom: 6px; }
-.lage-kurz li.lage-mein { color: #ffe3a0; }
+.lage-kurz li.lage-mein { box-shadow: inset 3px 0 0 #b8862a; }
