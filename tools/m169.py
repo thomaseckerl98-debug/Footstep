@@ -268,6 +268,10 @@ begin
 end $$;
 
 -- Ersatz: Vorlage mit den Namen und Orten aus dem Logbuch anbieten
+create or replace function public.echo_slot(p_uid uuid) returns text language sql stable security definer set search_path = public as $$
+  select x from unnest(array['mittel2', 'mittel', 'einfach2', 'einfach', 'schwer']) with ordinality u(x, n)
+   where not exists (select 1 from quest_offers o where o.player_id = p_uid and o.tag = berlin_day() and o.slot = u.x) order by n limit 1 $$;
+
 create or replace function public.echo_vorlage(p_echo bigint) returns boolean language plpgsql security definer set search_path = public as $$
 declare e logbuch_echo; l spieler_logbuch; v_tid text; rol jsonb := '{}'; n npcs; o text; b jsonb; oid bigint; h text;
 begin
@@ -298,7 +302,7 @@ begin
     rol := rol || b;
   end if;
   rol := rol || jsonb_build_object('H', jsonb_build_object('name', h));
-  insert into quest_offers (player_id, tag, slot, template_id, rollen) values (e.player_id, berlin_day(), 'mittel_e', v_tid, rol)
+  insert into quest_offers (player_id, tag, slot, template_id, rollen) values (e.player_id, berlin_day(), echo_slot(e.player_id), v_tid, rol)
     on conflict (player_id, tag, slot) do nothing returning id into oid;
   if oid is null then return false; end if;
   update logbuch_echo set weg = 'vorlage', status = 'angeboten', tid = v_tid, angebot_id = oid where id = e.id;
@@ -377,9 +381,8 @@ begin
   end loop;
   update quest_templates set titel = left(coalesce(nullif(p_titel, ''), 'Eine neue Geschichte'), 80), art = 'brett', schwierigkeit = 2,
     rollen = coalesce(p_rollen_namen, '{}'::jsonb), def = p_def || jsonb_build_object('echo', coalesce(l.bereich, 'menschen')) where id = p_tid;
-  insert into quest_offers (player_id, tag, slot, template_id, rollen) values (p_uid, berlin_day(), 'mittel_e', p_tid, rol)
+  insert into quest_offers (player_id, tag, slot, template_id, rollen) values (p_uid, berlin_day(), echo_slot(p_uid), p_tid, rol)
     on conflict (player_id, tag, slot) do nothing returning id into oid;
-  if oid is null then insert into quest_offers (player_id, tag, slot, template_id, rollen) values (p_uid, berlin_day(), 'mittel_e2', p_tid, rol) on conflict do nothing returning id into oid; end if;
   update logbuch_echo set status = 'angeboten', angebot_id = oid where id = e.id;
   return json_build_object('ok', true, 'id', p_tid);
 end $$;
@@ -450,6 +453,10 @@ begin
   for st in select s from (values (1, 2), (2, 2), (3, 1)) v(s, ziel)
       order by ziel - (select count(*) from quest_offers o join quest_templates q on q.id = o.template_id where o.player_id = p_uid and o.status in ('offen', 'angenommen')
                         and o.slot <> 'individuell' and (o.slot like 'folge%' or o.tag >= d - 6) and coalesce(q.schwierigkeit, 2) = v.s) desc, random() loop
+    -- erlaubte Namen je Stufe und Tag (Tabellenregel): leicht 2, mittel 2, schwer 1
+    sl := (select x from unnest(case st when 1 then array['einfach', 'einfach2'] when 2 then array['mittel', 'mittel2'] else array['schwer'] end) x
+            where not exists (select 1 from quest_offers o where o.player_id = p_uid and o.tag = d and o.slot = x) limit 1);
+    continue when sl is null;
     for runde in 1..3 loop
       for t in select q.* from quest_templates q
           where q.art = 'brett' and q.schwierigkeit = st and not (q.def ? 'voraus') and not (q.def ? 'echo') and q.owner_id is null and q_welt_ok(q.voraussetzung)
@@ -458,7 +465,6 @@ begin
           order by (select max(o.tag) from quest_offers o where o.player_id = p_uid and o.template_id = q.id) nulls first, random() loop
         rol := q_cast(p_uid, t.rollen);
         continue when rol is null;
-        sl := (array['einfach', 'mittel', 'schwer'])[st] || '_' || to_char(clock_timestamp() at time zone 'Europe/Berlin', 'HH24MISSMS');
         insert into quest_offers (player_id, tag, slot, template_id, rollen) values (p_uid, d, sl, t.id, rol) on conflict do nothing;
         if found then return true; end if;
       end loop;
