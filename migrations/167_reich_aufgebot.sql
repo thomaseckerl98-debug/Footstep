@@ -142,7 +142,7 @@ begin
     marsch := coalesce(reise_minuten(o.id, s.ort), 120); an := now() + make_interval(mins => marsch);
     if an > aufgebot_frist(s) then update reich_aufgebot set status = 'absage', grund = 'Sie kämen zu spät.' where id = a.id; n := n + 1; continue; end if;
     herr_ort := coalesce(heim_ort(a.von), a.sender_ort);
-    if random() >= aufgebot_bereit(o, herr_ort) * case when a.gegenruf then 0.7 else 1 end then
+    if random() >= aufgebot_bereit(o, herr_ort) * (case when a.gegenruf then 0.7 else 1 end) then
       update reich_aufgebot set status = 'absage', grund = (array['Der Rat ist dagegen.', 'Man will sich da nicht hineinziehen lassen.', 'Die Ernte geht vor.', 'Sie zögern zu lange.'])[1 + floor(random() * 4)::int] where id = a.id;
       n := n + 1; continue;
     end if;
