@@ -1483,3 +1483,9 @@ body.panel-breit #hud-stack { top: auto; bottom: 112px; }
 .lk-entsch { padding-left: 18px; }
 .lk-entsch li { margin-bottom: 6px; }
 .lage-kurz li.lage-mein { box-shadow: inset 3px 0 0 #b8862a; }
+/* Reichsaufgebot im Schlachtfenster */
+.aufgebot .ag-liste { padding-left: 18px; margin: 4px 0 8px; }
+.aufgebot .ag-zusage { color: #2f6a2a; }
+.aufgebot .ag-absage, .aufgebot .ag-vorbei { opacity: .75; }
+.aufgebot .ag-schieber { color: inherit; display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.aufgebot .ag-schieber input { flex: 1; max-width: 260px; }

@@ -14,7 +14,7 @@ import { lehenBild } from './game/lehenbild.js?v=1';
 import { SW, SH } from './game/chars.js?v=13';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=12';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=34';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=37';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=38';
 let weltkarte = null;
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
 import { playBattle } from './game/horde.js?v=22';
@@ -1021,6 +1021,42 @@ async function showSchlacht(id) {
       if (!data?.length || !sp.isConnected) return;
       const sel = document.createElement('select'); sel.innerHTML = data.map((x) => `<option value="${x.id}">${esc(x.name)} (${esc(x.wohnort || '?')})</option>`).join('');
       sp.append(p('Mitspieler per Brieftaube um Hilfe bitten:', 'small'), row(sel, btn('Brieftaube schicken', false, () => rpc('schlacht_hilfe_rufen', { p_id: s.id, p_an: sel.value }))));
+    });
+  }
+  // Das Reich zusammentrommeln (für wen ein Reich führt, auch ohne selbst mitzukämpfen)
+  if (['angekuendigt', 'vorbereitung'].includes(s.status) && s.art !== 'zweikampf') {
+    const ag = document.createElement('div'); ag.className = 'aufgebot'; box.append(ag);
+    db.rpc('reich_aufgebot_info', { p_id: s.id }).then(({ data: d }) => {
+      if (!d?.darf || !ag.isConnected) return;
+      const uhr = (t) => new Date(t).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+      ag.append(h3('Das Reich zusammentrommeln'), p(`Schick Brieftauben von ${d.sender} an die Orte von ${d.reich_name}, die nächsten zuerst. Jeder Ort berät selbst, ob und wie viele Leute er schickt: Lehen fast immer, Dörfer je nach Beziehung, Wohlstand und Wesen, kleine Orte ein, zwei Leute. Wer zusagt, marschiert los und zählt, wenn er vor dem Kampf ankommt. Insgesamt kommen höchstens etwa ${String(d.obergrenze).replace('.', ',')} an Stärke dazu (die Hälfte des Gegners, jetzt ${String(d.gegner).replace('.', ',')} gegen eure ${String(d.eigen).replace('.', ',')}).`, 'small muted'));
+      if (d.gerufen.length) {
+        const jetzt = Date.now(), ul = document.createElement('ul'); ul.className = 'small ag-liste';
+        const zus = d.gerufen.filter((g) => g.status === 'zusage'), leute = zus.reduce((a, g) => a + (g.mann || 0), 0);
+        ul.innerHTML = d.gerufen.map((g) => {
+          const t = Date.parse(g.taube_an) > jetzt ? `🕊 Taube unterwegs, kommt gegen ${uhr(g.taube_an)} Uhr an`
+            : g.status === 'offen' ? '… berät sich'
+            : g.status === 'zusage' ? `⚔ schickt ${g.mann} ${g.mann === 1 ? 'Mann' : 'Leute'}${g.ankunft ? (Date.parse(g.ankunft) > jetzt ? `, Ankunft ${uhr(g.ankunft)} Uhr` : ', angekommen') : ''}`
+            : g.status === 'vorbei' ? 'zu spät, der Kampf läuft' : `✗ ${g.grund || 'abgesagt'}`;
+          return `<li class="ag-${g.status}"><b>${esc(g.name)}</b>: ${esc(t)}</li>`;
+        }).join('');
+        ag.append(p(`${d.gerufen.length} ${d.gerufen.length === 1 ? 'Ort' : 'Orte'} gefragt · ${zus.length} Zusagen, zusammen ${leute} Leute.${d.gegenruf ? ` Auch die Gegenseite hat Boten ausgeschickt: ${d.gegenruf} ${d.gegenruf === 1 ? 'Ort folgt' : 'Orte folgen'} ihr.` : ''}`, 'small'), ul);
+      }
+      const K = d.kandidaten || [];
+      if (!d.offen || !K.length) { if (!d.gerufen.length) ag.append(p('In deinem Reich gibt es keinen Ort, den du fragen könntest.', 'small muted')); return; }
+      const sl = document.createElement('input'); sl.type = 'range'; sl.min = 1; sl.max = K.length; sl.value = Math.min(K.length, d.gerufen.length ? K.length : 8);
+      const info = document.createElement('p'); info.className = 'small';
+      const zeig = () => {
+        const n = +sl.value, w = K.slice(0, n), spaet = w.filter((k) => !k.rechtzeitig).length, lehen = w.filter((k) => k.lehen).length, klein = w.filter((k) => k.klein).length;
+        info.innerHTML = `<b>${n} ${n === 1 ? 'Brieftaube' : 'Brieftauben'}</b> an ${esc(w.slice(0, 4).map((k) => k.name).join(', '))}${n > 4 ? ` und ${n - 4} weitere` : ''}. Die erste kommt nach etwa ${Math.min(...w.map((k) => k.taube))} Min. an, die letzte nach ${Math.max(...w.map((k) => k.taube))} Min.${lehen ? ` Darunter ${lehen} ${lehen === 1 ? 'Lehen' : 'Lehen'}.` : ''}${klein ? ` ${klein} kleine Orte schicken höchstens ein, zwei Leute.` : ''}${spaet ? ` <span class="neg">${spaet} kämen vermutlich zu spät.</span>` : ''}`;
+      };
+      sl.oninput = zeig; zeig();
+      const b = btn(d.gerufen.length ? '🕊 Weitere Brieftauben schicken' : '🕊 Das Reich um Unterstützung rufen', true, async () => {
+        b.disabled = true; const r = await rpc('reich_aufgebot_rufen', { p_id: s.id, p_anzahl: +sl.value });
+        if (r) { toast(esc(r.text), 10000); neu(); } else b.disabled = false;
+      });
+      const lab = document.createElement('label'); lab.className = 'small ag-schieber'; lab.append('Wie viele Orte fragen? ', sl);
+      ag.append(lab, info, row(b));
     });
   }
   // Die Gilde rufen

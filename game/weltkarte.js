@@ -1214,6 +1214,22 @@ export class Weltkarte {
       if (s >= 0.45 || h.ich) this.schild(c, `⚔ ${h.anzahl} ${h.anzahl === 1 ? 'Bewaffneter' : 'Bewaffnete'} → ${h.ziel_name}`, x, y - 9 * k / 2 - 8, s < 0.8 ? 10 : 11, h.ich ? '#ffe9a8' : h.seite === 'A' ? '#ffc8b8' : '#f4e4c8', false);
       this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>${ESC(h.name)}</b> <span class="small">· ${h.anzahl} Bewaffnete von ${ESC(h.von_name)} nach ${ESC(h.ziel_name)}${h.seite === 'A' ? ' (Angreifer)' : ''} · ${ESC(pos.gegend || '')} · Ankunft in ${rest(bis)}</span>` });
     }
+    // Brieftauben des Reichsaufgebots: fliegen auf direktem Weg, im Bogen, mit Flügelschlag
+    for (const tb of U.tauben || []) {
+      const ab = Date.parse(tb.ab), bis = Date.parse(tb.bis); if (jetzt > bis || jetzt < ab) continue;
+      const f = Math.max(0, Math.min(1, (jetzt - ab) / Math.max(1, bis - ab))), dx = tb.nach_pos.x - tb.von_pos.x, dy = tb.nach_pos.y - tb.von_pos.y;
+      const wx = tb.von_pos.x + dx * f, wy = tb.von_pos.y + dy * f, hoch = Math.sin(f * Math.PI) * Math.min(60, Math.hypot(dx, dy) * 0.15);
+      const x = this.sx(wx), y = this.sy(wy) - hoch * s, m = Math.max(1.2, Math.min(3, s * 1.9)), dir = dx < 0 ? -1 : 1, fl = Math.sin(t / 70 + tb.id);
+      c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(this.sx(wx), this.sy(wy), 3 * m, 1.2 * m, 0, 0, 7); c.fill();
+      c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(dir * m, m);
+      c.fillStyle = '#f2efe8'; c.beginPath(); c.ellipse(0, 0, 3.2, 1.6, 0, 0, 7); c.fill();
+      c.fillStyle = '#d8d2c6'; c.beginPath(); c.moveTo(-0.5, -0.3); c.lineTo(-2.5, -0.3 - 3.2 * fl); c.lineTo(1.2, -0.3); c.fill();
+      c.fillStyle = '#c8c0b2'; c.fillRect(-4.2, -0.5, 1.4, 1);
+      c.fillStyle = '#8a8a96'; c.beginPath(); c.arc(2.8, -0.6, 1.1, 0, 7); c.fill(); c.fillStyle = '#e0a040'; c.fillRect(3.7, -0.6, 0.9, 0.5);
+      c.restore();
+      if (s >= 0.6 || tb.ich) this.schild(c, `🕊 → ${tb.ziel_name}`, x, y - 7 * m, 10, '#f4ecd8', false);
+      this.uwTreffer.push({ wx, wy: wy - hoch, html: `<b>Brieftaube</b> <span class="small">· unterwegs nach ${ESC(tb.ziel_name)} · Ankunft in ${rest(bis)}</span>` });
+    }
     // Reisende: Händler, Pilger, Jäger, Gaukler, Boten, Ritter, NPCs, Banden und Verstärkung im Krieg
     const STIL = { haendler: ['#7a5a3a', '#8a6a4a'], pilger: ['#8a8070', '#6e665a'], jaeger: ['#3f5a2c', '#4a6a34'], gaukler: ['#b8402a', '#d8a020', '#3a6ab0'], bote: ['#5a4a3a'], ritter: ['#9aa0aa', '#b8bcc4'], npc: ['#6a5a8a'], bande: ['#2a2420', '#3a302a'], heer: ['#5a4a3a', '#6a5a4a'] };
     const NAME_AB = { bande: 0.6, heer: 0.5, ritter: 0.8, haendler: 1.0, npc: 0.9 };
