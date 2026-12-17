@@ -225,11 +225,12 @@ begin
   o := coalesce(ort_name(l.ort), lb_npc_ort(l.npc_id));
   h := (select name from villages where id = mein_dorf(l.player_id));
   tf := lb_tier_form(l.tier);
+  if o = h then o := null; end if;
   if l.bereich = 'tiere' and tf is not null then
     art := 'denken';
     th := case when l.wertung >= 0 then
         (array['Seit ein paar Tagen zeigt sich ' || (tf->>'T') || ' am Rand von ' || h || ', jeden Abend ein Stück näher. Die Leute werden unruhig, und einer schärft schon den Speer.',
-               'Ein Kind aus ' || h || ' schwört, ' || (tf->>'T') || ' habe es bis an den Bach geführt. Dort liegt etwas im Schilf, das jemand verstecken wollte.'])[z + 1]
+               'Ein Kind aus ' || h || ' schwört, ' || (tf->>'T') || ' habe es bis an den Bach geführt. Dort liegt etwas im Schilf, das jemand verstecken wollte.'])[case when l.tier in ('hund', 'katze', 'ziege', 'pferd', 'fohlen', 'esel', 'gans', 'schaf') then z + 1 else 1 end]
       else 'Im Wald um ' || h || ' wird ' || (tf->>'T') || ' gesehen, mager und scheu. Manche sagen, man habe es sich mit den Tieren dort verdorben, und jetzt fehlt nachts etwas aus den Ställen.' end;
   elsif nn is not null and l.bereich in ('menschen', 'tiere', 'zeitvertreib', 'selbst') then
     th := case when l.wertung >= 0 then
@@ -248,7 +249,7 @@ begin
                else 'Händler aus ' || o || ' machen neuerdings einen Bogen um ' || h || '. Am Markt heißt es, das habe mit dir zu tun.' end;
   elsif l.bereich = 'zeitvertreib' then
     art := 'denken';
-    th := 'Man kennt dich in ' || h || ' dafür: ' || lower(coalesce(l.daten->>'name', 'deine Arbeit')) || '. Genau deshalb kommt heute jemand zu dir, der etwas gesehen hat, was sonst keiner sieht.';
+    th := 'In ' || h || ' weiß jeder, womit du deine Zeit verbringst: „' || coalesce(l.daten->>'name', 'deine Arbeit') || '“. Genau deshalb kommt heute jemand zu dir, der dabei etwas gesehen hat, was sonst keiner sieht.';
   else
     th := 'In ' || h || ' fragt jemand nach dir. Es geht um etwas, das du getan hast, und es ist noch nicht ausgestanden.';
   end if;
@@ -290,6 +291,7 @@ begin
     rol := rol || b;
   end if;
   rol := rol || jsonb_build_object('H', jsonb_build_object('name', h));
+  if echo_slot(e.player_id) is null then return false; end if;
   insert into quest_offers (player_id, tag, slot, template_id, rollen) values (e.player_id, berlin_day(), echo_slot(e.player_id), v_tid, rol)
     on conflict (player_id, tag, slot) do nothing returning id into oid;
   if oid is null then return false; end if;
