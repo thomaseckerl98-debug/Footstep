@@ -163,9 +163,9 @@ begin
   if n >= 2 then
     loop b := L[1 + floor(random() * n)::int]; exit when b.id <> a.id; end loop;
   end if;
-  if a.haeuser < 22 then kand := kand || 'fluechtlinge'; end if;
-  if a.wohlstand >= 40 and a.haeuser >= 6 and not ('markt' = any(a.spezial)) then kand := kand || 'kaufmann'; end if;
-  if a.statthalter_npc is not null or a.statthalter_spieler is not null then kand := kand || 'bittet'; end if;
+  if a.haeuser < 22 then kand := array_append(kand, 'fluechtlinge'); end if;
+  if a.wohlstand >= 40 and a.haeuser >= 6 and not ('markt' = any(a.spezial)) then kand := array_append(kand, 'kaufmann'); end if;
+  if a.statthalter_npc is not null or a.statthalter_spieler is not null then kand := array_append(kand, 'bittet'); end if;
   if n >= 2 then kand := kand || array['weide', 'fest', 'weg', 'weide', 'fest', 'weg']; end if;
   letzte := (select x.art from lehen_anliegen x where x.herr = p_herr order by x.erstellt desc limit 1);
   for i in 1..3 loop
