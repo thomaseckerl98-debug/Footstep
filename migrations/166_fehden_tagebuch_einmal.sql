@@ -22,8 +22,8 @@ begin
     b := fehde_bezug(p.id, e.ort, e.ziel);
     continue when b is null;
     perform hinweis_neu(p.id, 'info', 'Fehde: ' || ort_name(e.ort) || ' gegen ' || ort_name(e.ziel),
-      e.text || ' ' || b || ' Eine Fehde ist kein Krieg: ein paar Tage Kämpfe, erobert wird nichts. Auf der Karte kannst du dich einer Seite anschließen. Sie endet spätestens '
-        || to_char(e.bis at time zone 'Europe/Berlin', 'DD.MM.') || '.', jsonb_build_object('fehde_start', e.id));
+      e.text || ' ' || b || ' Eine Fehde ist kein Krieg: ein paar Tage Kämpfe, erobert wird nichts. Auf der Karte kannst du dich einer Seite anschließen. Sie endet spätestens am '
+        || to_char(e.bis at time zone 'Europe/Berlin', 'FMDD.FMMM.'), jsonb_build_object('fehde_start', e.id));
     n := n + 1;
   end loop;
   return n;
