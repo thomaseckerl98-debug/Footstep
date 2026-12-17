@@ -2469,14 +2469,17 @@ function renderQuests(body) {
     rechts.append(schild('Aufträge am Brett'));
     rechts.append(p(`Am Brett hängen höchstens ${board.max || 5} Aufträge, bunt gemischt. Ist ein Platz frei, kommt alle drei bis fünf Stunden ein neuer dazu${board.neu_ab ? ` (der nächste gegen ${clock(board.neu_ab)} Uhr)` : ''}. Was eine Woche niemand nimmt, wird abgenommen.`, 'brett-hinweis small'));
     if (board.nachladen) brettNachladen();
-    const g = document.createElement('div'); g.className = 'zettel-grid brett-grid'; rechts.append(g);
+    // Das Brett aus dunklem Holz, die Zettel daran angenagelt; Erledigtes wird abgenommen
+    const holz = document.createElement('div'); holz.className = 'brett-holz';
+    const g = document.createElement('div'); g.className = 'zettel-grid brett-grid'; holz.append(g); rechts.append(holz);
     let i = 0;
     for (const sc of (sch || []).filter((x) => x.status !== 'vorbei' && x.art !== 'zweikampf')) g.append(taubeZettel(sc, i++));
-    for (const o of board.angebote.filter((x) => x.slot !== 'individuell')) g.append(auftragZettel(o, i++, list));
+    for (const o of board.angebote.filter((x) => x.slot !== 'individuell' && x.status !== 'erledigt')) g.append(auftragZettel(o, i++, list));
     // Eigenes Abenteuer (KI) als Zettel im selben Brett
     const ind = board.angebote.find((x) => x.slot === 'individuell');
     const ic = zettel('indiv', ROT[(i++ + 3) % ROT.length]);
-    if (ind && ind.status !== 'fehlgeschlagen') {
+    if (ind?.status === 'erledigt') ic.hidden = true;
+    else if (ind && ind.status !== 'fehlgeschlagen') {
       ic.innerHTML = `<div class="auf-kopf"><span class="q-slot">Eigenes Abenteuer</span></div><b class="auf-titel">${esc(ind.titel)}</b><p class="small">Ziel: ${esc(ind.ziel || '')}</p><p class="muted small">${ind.status === 'erledigt' ? 'Heute schon erlebt. Morgen kannst du ein neues Ziel setzen.' : ind.status === 'wird_geschrieben' ? 'Die Geschichte wird gerade geschrieben …' : 'Läuft.'}</p>`;
     } else {
       ic.innerHTML = `<div class="auf-kopf"><span class="q-slot">Eigenes Abenteuer</span></div><b class="auf-titel">Ein Ziel, eine Geschichte</b><p class="small auf-kurz">Setz dir ein Ziel – daraus wird eine Geschichte mit Wendungen und Folgen. Einmal am Tag.</p>`;

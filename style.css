@@ -1489,3 +1489,26 @@ body.panel-breit #hud-stack { top: auto; bottom: 112px; }
 .aufgebot .ag-absage, .aufgebot .ag-vorbei { opacity: .75; }
 .aufgebot .ag-schieber { color: inherit; display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .aufgebot .ag-schieber input { flex: 1; max-width: 260px; }
+
+/* ───── Auftragsbrett aus Holz (angenagelte Zettel) ───── */
+.brett-holz { position: relative; padding: 30px 20px 26px; border: 10px solid #2c1a0c; border-radius: 3px; outline: 2px solid #150c05;
+  background:
+    repeating-linear-gradient(180deg, rgba(0,0,0,0) 0 62px, rgba(0,0,0,.5) 62px 64px, rgba(255,220,160,.06) 64px 65px),
+    repeating-linear-gradient(90deg, rgba(255,235,200,.035) 0 2px, rgba(0,0,0,.05) 2px 5px, rgba(0,0,0,0) 5px 9px),
+    radial-gradient(ellipse at 20% 30%, rgba(0,0,0,.25), rgba(0,0,0,0) 40%), radial-gradient(ellipse at 80% 75%, rgba(0,0,0,.22), rgba(0,0,0,0) 45%),
+    linear-gradient(180deg, #5c3d22, #4b311b 55%, #3c2614);
+  box-shadow: inset 0 0 40px rgba(0,0,0,.65), inset 0 0 0 1px rgba(255,220,160,.08), 0 8px 16px rgba(0,0,0,.55); }
+.brett-holz::before { content: ''; position: absolute; inset: 6px; pointer-events: none;
+  background: radial-gradient(circle, #8d8a84 0 2px, #3b3833 3px, rgba(0,0,0,0) 4px) top left / 14px 14px no-repeat,
+              radial-gradient(circle, #8d8a84 0 2px, #3b3833 3px, rgba(0,0,0,0) 4px) top right / 14px 14px no-repeat,
+              radial-gradient(circle, #8d8a84 0 2px, #3b3833 3px, rgba(0,0,0,0) 4px) bottom left / 14px 14px no-repeat,
+              radial-gradient(circle, #8d8a84 0 2px, #3b3833 3px, rgba(0,0,0,0) 4px) bottom right / 14px 14px no-repeat; }
+.brett-holz .brett-grid { gap: 22px 18px; align-items: start; }
+.brett-holz .zettel { box-shadow: 0 2px 0 rgba(0,0,0,.4), 3px 8px 14px rgba(0,0,0,.55); }
+.brett-holz .zettel::before { top: 5px; width: 9px; height: 9px; margin-left: -4.5px; background: radial-gradient(circle at 35% 35%, #c9c5bc, #6d6a63 55%, #26231f); box-shadow: 0 2px 2px rgba(0,0,0,.6), 1px 3px 0 rgba(0,0,0,.25); }
+.brett-holz .zettel:nth-child(3n+2) { margin-top: 14px; }
+.brett-holz .zettel:nth-child(4n+3) { margin-top: 6px; background: radial-gradient(ellipse at 70% 15%, rgba(255,255,255,.3), rgba(255,255,255,0) 55%), linear-gradient(180deg, #e8d3a6, #d4b981); }
+.brett-holz .zettel:nth-child(5n+4) { background: radial-gradient(ellipse at 30% 80%, rgba(120,80,30,.15), rgba(0,0,0,0) 50%), linear-gradient(180deg, #f1e4c6, #e0cba0); }
+.brett-holz .zettel:hover { transform: rotate(0deg) translateY(-2px) scale(1.01); z-index: 2; }
+.brett-holz .zettel.indiv { background: linear-gradient(180deg, #ece0c8, #d9c7a2); }
+@media (max-width: 640px) { .brett-holz { padding: 24px 10px 20px; border-width: 7px; } .brett-holz .zettel:nth-child(n) { margin-top: 0; } }
