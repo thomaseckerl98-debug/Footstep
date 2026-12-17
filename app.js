@@ -2120,6 +2120,17 @@ function nachschub(n) {
   });
 }
 
+// Ein Aushang wird im Hintergrund geschrieben (still, ohne Hinweis); danach das Brett neu zeichnen
+let brettLaedt = false;
+function brettNachladen() {
+  if (brettLaedt) return; brettLaedt = true;
+  db.functions.invoke('quest-weaver', { body: { nachschub: true } }).then(({ data, error }) => {
+    brettLaedt = false;
+    if (error || !data?.ok) console.warn('Brett:', error?.message || data?.grund);
+    if (active === 'quests' && !$('panel').hidden) renderPanel('quests');
+  });
+}
+
 /* ───────────── Schwarzes Brett: Hauptquest, Aushänge, Bitten, Aufträge ───────────── */
 let amt = null, unterwegs = null;
 function imDorf(p) {
@@ -2390,7 +2401,7 @@ function renderUnterwegs(wrap, h, imBrett = false) {
   g.append(ec);
 }
 const SLOT = { einfach: ['Leicht', 'q-leicht'], einfach2: ['Leicht', 'q-leicht'], mittel: ['Mittel', 'q-mittel'], mittel2: ['Mittel', 'q-mittel'], schwer: ['Schwer', 'q-schwer'], individuell: ['Individuell', 'q-indiv'], folge: ['Folgeauftrag', 'q-folge'] };
-const slotInfo = (s) => SLOT[s] || (String(s).startsWith('folge') ? SLOT.folge : ['Auftrag', '']);
+const slotInfo = (s) => SLOT[s] || (String(s).startsWith('folge') ? SLOT.folge : SLOT[String(s).split('_')[0]] || ['Auftrag', '']);
 // Gesamtdauer eines Auftrags grob schätzen: Wege (Mitte zwischen kürzestem und längstem), Heimweg und Lesen
 function auftragDauer(o) {
   const d = o.dauer || {}, weg = ((d.min || 0) + (d.max || 0)) / 2 + (d.heimweg || 0), lesen = Math.min(45, Math.max(6, (o.szenen || 8) * 0.7));
@@ -2456,7 +2467,8 @@ function renderQuests(body) {
     if (hh.data) renderHeute(links, hh.data); else if (hh.error) console.warn('Heute:', hh.error.message);
     // Das große Brett
     rechts.append(schild('Aufträge am Brett'));
-    rechts.append(p('Am Brett hängt je Stufe nur ein Auftrag. Einen neuen gibt es erst am Tag, nachdem du einen erledigt hast – was eine Woche niemand nimmt, wird abgenommen. Dieselbe Geschichte kommt frühestens nach einem Monat wieder.', 'brett-hinweis small'));
+    rechts.append(p(`Am Brett hängen höchstens ${board.max || 5} Aufträge, bunt gemischt. Ist ein Platz frei, kommt alle drei bis fünf Stunden ein neuer dazu${board.neu_ab ? ` (der nächste gegen ${clock(board.neu_ab)} Uhr)` : ''}. Was eine Woche niemand nimmt, wird abgenommen.`, 'brett-hinweis small'));
+    if (board.nachladen) brettNachladen();
     const g = document.createElement('div'); g.className = 'zettel-grid brett-grid'; rechts.append(g);
     let i = 0;
     for (const sc of (sch || []).filter((x) => x.status !== 'vorbei' && x.art !== 'zweikampf')) g.append(taubeZettel(sc, i++));
