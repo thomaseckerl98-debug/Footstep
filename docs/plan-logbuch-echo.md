@@ -1,4 +1,4 @@
-# Plan: Verborgenes Logbuch und wöchentliche Echo-Quest (noch NICHT gebaut, Stand 17.12.2026)
+# Plan: Verborgenes Logbuch und wöchentliche Echo-Quest (gebaut als Migration 169 am 17.12.2026, siehe dezember-erweiterungen.md)
 
 Wunsch von Thomas: Für jeden Spieler ein für ihn unsichtbares Logbuch aller Taten (Menschen, Orte, Tiere, Politik, er selbst, Zeitvertreib). Einmal pro Woche kommt eine Quest, die normal wirkt, aber auf einen Eintrag daraus eingeht, damit man spürt: Meine Taten haben Folgen.
 
