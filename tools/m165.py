@@ -4,7 +4,7 @@
 #  • Leitlinie je Lehen (ausgewogen, wachstum, wohlstand, wehr, abgaben, spezial) gewichtet, was gebaut wird,
 #    und wirkt auf Abgaben und Unruhe.
 #  • Anliegen: etwa alle 2–3 Tage eine politische Entscheidung für ein Lehen oder mehrere; ohne Antwort
-#    entscheidet nach 24 Std. der Statthalter nach Leitlinie.
+#    entscheidet nach 24 Std. der Statthalter nach Leitlinie (nur Antworten, die nichts aus deinem Lager kosten).
 import pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from m036 import A, patch, parts as _p
@@ -238,16 +238,17 @@ begin
   return nid;
 end $$;
 
--- Welche Antwort der Statthalter wählt: passend zur Leitlinie und bezahlbar, sonst die vorsichtige, sonst die erste bezahlbare
+-- Welche Antwort der Statthalter wählt: kostenlos und passend zur Leitlinie, sonst die vorsichtige, sonst die erste kostenlose
 create or replace function public.lehen_anliegen_auto(p_id bigint) returns int language plpgsql stable security definer set search_path = public as $$
 declare a lehen_anliegen; ll text; res jsonb; i int; e jsonb;
 begin
   select * into a from lehen_anliegen where id = p_id;
   ll := (select leitlinie from welt_orte where id = a.orte[1]);
   res := coalesce((select v.res from village_eco v where v.village_id = mein_dorf(a.herr)), '{}');
-  for i in 0 .. jsonb_array_length(a.optionen) - 1 loop e := a.optionen->i; if (e->'ll') ? ll and lehen_bezahlbar(res, e->'k') then return i; end if; end loop;
-  for i in 0 .. jsonb_array_length(a.optionen) - 1 loop e := a.optionen->i; if coalesce((e->>'std')::boolean, false) and lehen_bezahlbar(res, e->'k') then return i; end if; end loop;
-  for i in 0 .. jsonb_array_length(a.optionen) - 1 loop e := a.optionen->i; if lehen_bezahlbar(res, e->'k') then return i; end if; end loop;
+  -- Der Statthalter greift nicht in dein Lager: er wählt nur, was nichts kostet
+  for i in 0 .. jsonb_array_length(a.optionen) - 1 loop e := a.optionen->i; if (e->'ll') ? ll and coalesce(e->'k', '{}') = '{}' then return i; end if; end loop;
+  for i in 0 .. jsonb_array_length(a.optionen) - 1 loop e := a.optionen->i; if coalesce((e->>'std')::boolean, false) and coalesce(e->'k', '{}') = '{}' then return i; end if; end loop;
+  for i in 0 .. jsonb_array_length(a.optionen) - 1 loop e := a.optionen->i; if coalesce(e->'k', '{}') = '{}' then return i; end if; end loop;
   return 0;
 end $$;
 

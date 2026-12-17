@@ -3166,7 +3166,7 @@ function renderReiche(body) {
 const LAGE_ART = { buendnis: ['Bündnis', '🤝'], rivalitaet: ['Feindschaft', '⚔'], spannung: ['Spannung', '⚡'], annaeherung: ['Annäherung', '≈'] };
 async function lageZeichnen(el) {
   el.append(p('Die Lage wird zusammengetragen …', 'muted small'));
-  const { data: d, error } = await db.rpc('politische_lage');
+  const [{ data: d, error }, { data: fehden }] = await Promise.all([db.rpc('politische_lage'), db.rpc('fehden_aktiv')]);
   el.innerHTML = '';
   if (error || !d) { el.append(p(esc(error?.message || 'Konnte die Lage nicht laden.'), 'muted small')); return; }
   const R = Object.fromEntries(d.reiche.map((r) => [r.id, r]));
@@ -3217,7 +3217,12 @@ async function lageZeichnen(el) {
     const ziel = k.ziel === 'erobern' && k.ziel_ort ? `${k.ziel_ort} erobern` : k.ziel === 'tribut' ? 'Tribut erzwingen' : k.ziel === 'ehre' ? 'Ehre und Ruhm' : '';
     satz(`<span class="lage-ic">⚔</span><b>Krieg:</b> ${esc(liste(a))} gegen ${esc(liste(b))}. ${k.erklaert_von ? `Erklärt von ${esc(k.erklaert_von)} – ` : ''}Grund: ${esc(String(k.grund || 'alter Groll').replace(/ – Ziel:.*$/, ''))}.${ziel ? ` Ziel: ${esc(ziel)}.` : ''} Stand ${k.siege_a}:${k.siege_b} nach ${k.schlachten} ${k.schlachten === 1 ? 'Schlacht' : 'Schlachten'}.${k.seite ? ` <i>Du kämpfst auf der Seite von ${esc(nm(k.seite === 'a' ? k.a : k.b))}.</i>` : ''}`, 'krieg');
   }
-  if (!d.kriege.length) satz('<span class="lage-ic">☮</span>Gerade führt kein Reich Krieg.');
+  if (!d.kriege.length) satz(`<span class="lage-ic">☮</span>Gerade führt kein Reich Krieg.${(fehden || []).length ? ' Aber es gibt Fehden zwischen einzelnen Orten:' : ''}`);
+  // Fehden: Kämpfe zwischen zwei Orten, ein paar Tage, ohne Eroberung (auf der Karte als rote Linie mit Schwertern)
+  for (const f of fehden || []) {
+    const bis = new Date(f.bis).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+    satz(`<span class="lage-ic">⚔</span><b>Fehde:</b> ${esc(f.a_name)} (${esc(nm(f.a_reich))}) gegen ${esc(f.b_name)} (${esc(nm(f.b_reich))}). ${esc(String(f.text || '').replace(/^Fehde zwischen [^:]+: */, 'Grund: '))} Endet spätestens ${esc(bis)} Uhr. Erobert wird dabei nichts. Auf der Karte kannst du dich einer Seite anschließen.${f.bezug ? ` <b>${esc(f.bezug)}</b>` : ''}`, f.bezug ? 'lage-mein' : '');
+  }
   for (const t of d.tribute || []) if (t.an !== d.mein_reich && t.von !== d.mein_reich) satz(`<span class="lage-ic">⚖</span>Man sagt, ${esc(nm(t.von))} zahle ${esc(nm(t.an))} Tribut, um den Frieden zu halten.`);
   // Lager: Läuft ein Krieg, ordnen sich die Reiche nach seinen Seiten. Wer mit beiden Seiten verbündet ist, steht dazwischen.
   const seiteVon = new Map(), zwischen = new Map();
@@ -3494,6 +3499,7 @@ function hinweisZeile(h, nachher) {
   if (h.ref?.quest_gefaehrte) for (const ja of [true, false]) act.append(btn(ja ? 'Mitkommen' : 'Diesmal nicht', ja, async () => { const { data: x, error } = await db.rpc('quest_gefaehrte_antwort', { p_id: h.ref.quest_gefaehrte, p_ja: ja }); toast(esc(error ? error.message : x.text), 7000); fertig(); }));
   if (h.ref?.herrscher) for (const [k, t] of h.ref.optionen || []) act.append(btn(t, k === 'ja', async () => { const { data: x, error } = await db.rpc('herrscher_antwort', { p_id: Number(h.ref.herrscher), p_wahl: k }); toast(esc(error ? error.message : x.text), 9000); await hinweiseCheck(); weg(); postZaehler(); loadVillageState?.(); }));
   if (h.ref?.story_wahl) for (const [k, t] of h.ref.optionen || []) act.append(btn(t, true, async () => { const { data: x, error } = await db.rpc('story_waehlen', { p_kapitel: Number(h.ref.story_wahl), p_wahl: k }); toast(esc(error ? error.message : x.text), 8000); await hinweiseCheck(); weg(); postZaehler(); }));
+  if (h.ref?.fehde_start) act.append(btn('Zur Karte', true, () => openMenu('karte')));
   if (h.ref?.lehen_anliegen && h.typ === 'entscheide') for (const [k, t] of h.ref.optionen || []) act.append(btn(t, k === 0, async () => { const { data: x, error } = await db.rpc('lehen_anliegen_antwort', { p_id: Number(h.ref.lehen_anliegen), p_wahl: k }); toast(esc(error ? error.message : x.text), 9000); if (!error) { await hinweiseCheck(); weg(); } }));
   if (h.ref?.lehen_anliegen || h.ref?.lehen_ergebnis) act.append(btn('Zu den Lehen', false, () => { lehenBekannt = true; dorfReiter = 'lehen'; openMenu('dorf'); }));
   if (h.ref?.nebendorf || h.ref?.unruhe) act.append(btn('Zur Herrschaft', true, () => { diplReiter = 'herrschaft'; openMenu('diplomatie'); }));
