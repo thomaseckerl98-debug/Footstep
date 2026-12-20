@@ -471,6 +471,12 @@ async function renderBauen(box) {
     if (!ich) b.append(row(btn('Mit anpacken', false, mithelfen)));
     box.append(b);
   } else box.append(p('Gerade wird nichts gebaut.', 'small muted'));
+  if (meister) {
+    const plBox = document.createElement('div'); plBox.className = 'bauplatz-box';
+    plBox.append(h3('Lage der Gebäude'), p('Stell Gebäude auf andere Plätze: erst ein Gebäude anklicken, dann den Platz. Die Lage wird sofort gespeichert.', 'small muted'));
+    plBox.append(btn(scene?.showPlots ? 'Umstellen beenden' : 'Plätze umstellen', true, () => { $('panel').hidden = true; document.body.classList.remove('panel-breit'); scene.togglePlots(!scene.showPlots); }));
+    box.append(plBox);
+  }
   // Bauliste
   box.append(h3('Bauliste'));
   box.append(p(d.meister ? 'Was hier steht, wird der Reihe nach gebaut, sobald das Material da ist. Bis zu sieben Aufträge – umsortieren und streichen jederzeit.' : 'Was der Dorfrat als Nächstes bauen will. Bestimmen kann das nur ein Dorfmeister – du kannst etwas vorschlagen.', 'small muted'));
@@ -1488,6 +1494,15 @@ function whenText(iso) {
   if (diff === 0) return `heute ${part} (ca. ${clock} Uhr)`;
   if (diff === 1) return `morgen ${part} (ca. ${clock} Uhr)`;
   return `am ${d.toLocaleDateString('de-DE', { weekday: 'long' })} (ca. ${clock} Uhr)`;
+}
+// Lage der Gebäude speichern (nur im Umstell-Modus, kurz verzögert, damit nicht bei jedem Klick ein Aufruf geht)
+let layoutTimer = null;
+function layoutSpeichernLater(l) {
+  clearTimeout(layoutTimer);
+  layoutTimer = setTimeout(async () => {
+    const { error } = await db.rpc('dorf_layout_speichern', { p_layout: l });
+    if (error) toast(esc(error.message), 7000);
+  }, 800);
 }
 async function loadVillageState() {
   const { data, error } = await db.rpc('get_village_state');
@@ -3998,7 +4013,7 @@ async function startGame() {
       onSelect: () => { if (!$('panel').hidden && active === 'dorf') renderPanel('dorf'); },
       onBrett: () => brettWahl(),
       onKontext: (h) => szeneKontext(h),
-      onLayout: () => {},
+      onLayout: (l) => { if (scene?.showPlots && layoutSynced) layoutSpeichernLater(l); },
     });
     window.mossheart = scene; // für Tests in der Konsole
   }
