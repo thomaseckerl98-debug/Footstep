@@ -154,6 +154,11 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - **Notversorgung** `dorf_notversorgung()` (stündlich aus `schlachten_pruefen`): Spielerdörfer mit einem Gut unter 10 bekommen 1 je Stunde dazu (höchstens bis etwa 10, also bis 24 am Tag).
 - **Fehler behoben**: `schlachten_pruefen` „o.id ist mehrdeutig“ bei Feldschlachten (Alias `wo`).
 
+## Fähre nur im Winter, späte Gebäude im Bauplan (171, 20.12.2026)
+- **Spiegelsee**: Die Fähre Seewinkel–Rußgrund gibt es außerhalb des Winters nicht mehr (`welt_wege.nur_winter`; `wege_berechnen` und `welt_karte` lassen sie dann weg). Im Winter bleibt der Weg übers Eis wie bisher. Die Reichsstraße durch beide Orte (24 Min.) bleibt die Verbindung.
+- **Bauplan Phase 5** (`eco_bauplan` 61–64): Viehstall, Zimmerei, Pferdestall, Belagerungswerkstatt. Bisher hatte sie kein Dorf, weil sie nur auf Vorschlag entstanden.
+- Tannhöhes hohe Einnahmen (Tribut + 3 Lehen) bleiben auf Wunsch unverändert; bei der Prüfung am 27.12. wieder anschauen, ebenso die Seuchen (8 in der Woche bis 20.12.).
+
 ## Überwachung
 - **KI** (141): `ki_protokoll` (Limit, Gesprächsfehler, gescheiterte eigene Geschichten), `ki_status()`, Hinweis an Tommi bei Sperre oder 3+ Fehlern in 24 Std. (höchstens alle 12 Std.).
 - **Abläufe**: Fehler in `tick_fehler`.
