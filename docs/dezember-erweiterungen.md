@@ -159,6 +159,13 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - **Bauplan Phase 5** (`eco_bauplan` 61–64): Viehstall, Zimmerei, Pferdestall, Belagerungswerkstatt. Bisher hatte sie kein Dorf, weil sie nur auf Vorschlag entstanden.
 - Tannhöhes hohe Einnahmen (Tribut + 3 Lehen) bleiben auf Wunsch unverändert; bei der Prüfung am 27.12. wieder anschauen, ebenso die Seuchen (8 in der Woche bis 20.12.).
 
+## Neue Gegenden, Städte zum Einziehen, Funkenkap (172, 20.12.2026)
+- **10 neue Gegenden** (Client `lands.js`, `backdrops.js`, `world.js`; je Gelände mit 23 Bauplätzen, Ferne, Waldsaum, Vordergrund, alle Jahreszeiten): Moor, Dünenküste (`kueste`), Flussaue (`aue`), Weinhang, Kalkbruch (`kalk`), Birkenhain (`birken`), Alm, Stadt am Fluss (`flussstadt`: Fluss, Stadtmauer, Türme, Dom, Steinbrücke), Hafenstadt (`hafen`: Molen, Schiffe, Leuchtturm), Stadt am See (`seestadt`: vier Bau-Ebenen übereinander, türkiser See, steile grüne Hänge, Terrassenfestung auf einer Landzunge mit Rauch aus den Essen, bunte Dächer).
+- **Zuordnung** (`welt_orte.landschaft`): alle 20 KI-Dörfer und alle Städte haben jetzt eine passende Gegend (vorher bekam jeder Einzug „Hochtal“). `villages.gegend` speichert die neue Gegend (die alte Spalte `landschaft` hat eine feste Liste und bekommt die nächstähnliche alte Gegend), `get_my_village` liefert `coalesce(gegend, landschaft)`.
+- **Einziehen in Städte und Großstädte** (`dorf_einziehen`, `dorf_einzug_info`): `dorf_anlegen` legt für Städte gleich 11 Grundgebäude an (Langhaus, 2 Wohnhäuser, Schmiede, Lagerhaus, Scheune, Wachturm, Gasthaus, Feld, Markt, Holzfäller), Siedlungsstufe Stadt (2) bzw. Großstadt (3), Stadtrecht König im Reich Moosherz, sonst frei; 4 statt 2 benannte Bewohner, bis 14 Namenlose. Probe Funkenkap: 18 Bewohner, Stufe 2.
+- **Funkenkap** (`welt_orte` 'funkenkap', Stadt, frei, x 2486 y 1416, Gegend `seestadt`): Schmiedestadt am Nordufer des Spiegelsees, Landwege nach Seewinkel (13 Min.) und zur Versunkenen Kapelle; von Tannhöhe 47 Min. Auf der Karte neue Erhebung „Funkenhöhen“ hinter dem Nordufer (`GEBIRGE` in `welt_daten.js`).
+- **Zugewachsene Bauplätze** (`zeichneHindernisse` in `scene.js`): Alle Bauplätze bis zur Großstadt gibt es in jedem Dorf von Anfang an. Noch gesperrte (Vorstadt-Reihen und Umland, `ab` > Siedlungsstufe) sind mit Tannen, Büschen und Felsen zugewachsen; mit der nächsten Stufe sind sie gerodet. Man sieht immer die nächste, noch zugewachsene Vorstadtreihe (`unterH`).
+
 ## Überwachung
 - **KI** (141): `ki_protokoll` (Limit, Gesprächsfehler, gescheiterte eigene Geschichten), `ki_status()`, Hinweis an Tommi bei Sperre oder 3+ Fehlern in 24 Std. (höchstens alle 12 Std.).
 - **Abläufe**: Fehler in `tick_fehler`.
