@@ -4,7 +4,7 @@ import {
   conifer, blobTree, buildPalette, toImage,
 } from './core.js?v=3';
 import * as CORE from './core.js?v=3';
-import { buildLand, roadPoint, distPoly, LAND_IDS } from './lands.js?v=10';
+import { buildLand, roadPoint, distPoly, LAND_IDS } from './lands.js?v=11';
 import { BACKDROP, FRINGE, FRONT, bush, birch, boulder } from './backdrops.js?v=9';
 export { W, H, setMood, LAND_IDS, WX0, WX1, WW, RAND };
 

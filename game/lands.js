@@ -47,8 +47,6 @@ export function spline(pts, per = 10) {
    kind: mauer (Trockenmauer), fels (Felsabbruch), gras (steile Böschung).
    ====================================================================== */
 const sm = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
-// verwinkelte Kanten: Dreieckswelle (-1 … 1) mit Periode p, dazu ein leichtes Rauschen
-const zz = (x, p, ph = 0) => Math.abs(((((x / p + ph) % 2) + 2) % 2) - 1) * 2 - 1;
 const DEFS = {
   hochtal: {
     // Talboden links mit Bach, das Dorf steigt nach rechts über eine Mauerterrasse zu einem Felsrücken an
@@ -265,10 +263,9 @@ const DEFS = {
     horizon: (x) => 362 + N1.fbm(x * 0.013, 4, 3) * 6 - sm((x - 480) / 420) * 84,
     plaza: [452, 472],
     steps: [
-      { x0: 520, x1: 965, kind: 'mauer', edge: (x) => 482 - sm((x - 520) / 445) * 54 + zz(x, 60) * 6, h: (x) => 20 * tap(x, 520, 1600, 40) },
-      { x0: 600, x1: 965, kind: 'mauer', edge: (x) => 430 - sm((x - 600) / 365) * 56 + zz(x, 50, 0.5) * 6, h: (x) => 20 * tap(x, 600, 1600, 40) },
-      { x0: 300, x1: 560, kind: 'mauer', edge: (x) => 430 + zz(x, 44, 0.2) * 5, h: (x) => 16 * tap(x, 300, 560, 30) },
-      { x0: 0, x1: 260, kind: 'gras', edge: (x) => 424 - (260 - x) * 0.05, h: (x) => 12 * tap(x, -400, 260, 50) },
+      { x0: 520, x1: 965, kind: 'mauer', edge: (x) => 480 - sm((x - 520) / 445) * 54, h: (x) => 16 * tap(x, 520, 1600, 40) },
+      { x0: 620, x1: 965, kind: 'mauer', edge: (x) => 426 - sm((x - 620) / 345) * 56, h: (x) => 16 * tap(x, 620, 1600, 40) },
+      { x0: 0, x1: 260, kind: 'gras', edge: (x) => 422 - (260 - x) * 0.05, h: (x) => 12 * tap(x, -400, 260, 50) },
     ],
     streams: [{ pts: [[160, 372], [176, 398], [152, 426], [176, 456], [150, 488], [172, 520], [150, 548]], w0: 3, w1: 8 }],
     roads: [
@@ -288,10 +285,9 @@ const DEFS = {
     horizon: (x) => 360 + N3.fbm(x * 0.02, 4, 3) * 6 - sm((360 - x) / 360) * 44 - sm((x - 600) / 360) * 44,
     plaza: [482, 474],
     steps: [
-      { x0: 0, x1: 410, kind: 'fels', edge: (x) => 456 - sm((410 - x) / 410) * 50 + zz(x, 52) * 6 + N2.fbm(x * 0.04, 3, 2) * 3, h: (x) => 32 * tap(x, -600, 410, 60) },
-      { x0: 590, x1: 965, kind: 'fels', edge: (x) => 456 - sm((x - 590) / 375) * 52 + zz(x, 48, 0.5) * 6 + N2.fbm(x * 0.04 + 5, 3, 2) * 3, h: (x) => 32 * tap(x, 590, 1600, 60) },
-      { x0: 0, x1: 300, kind: 'fels', edge: (x) => 400 - sm((300 - x) / 300) * 30 + zz(x, 40, 0.3) * 5, h: (x) => 22 * tap(x, -600, 300, 40) },
-      { x0: 650, x1: 965, kind: 'mauer', edge: (x) => 392 - sm((x - 650) / 315) * 36 + zz(x, 44) * 5, h: (x) => 18 * tap(x, 650, 1600, 40) },
+      { x0: 0, x1: 410, kind: 'fels', edge: (x) => 456 - sm((410 - x) / 410) * 50 + N2.fbm(x * 0.04, 3, 2) * 3, h: (x) => 30 * tap(x, -600, 410, 60) },
+      { x0: 590, x1: 965, kind: 'fels', edge: (x) => 456 - sm((x - 590) / 375) * 52 + N2.fbm(x * 0.04 + 5, 3, 2) * 3, h: (x) => 30 * tap(x, 590, 1600, 60) },
+      { x0: 650, x1: 965, kind: 'mauer', edge: (x) => 388 - sm((x - 650) / 315) * 36, h: (x) => 14 * tap(x, 650, 1600, 40) },
     ],
     streams: [{ pts: [[500, 372], [512, 396], [492, 420], [470, 444], [444, 466], [420, 490], [432, 518], [412, 548]], w0: 4, w1: 10 }],
     roads: [
@@ -354,10 +350,9 @@ const DEFS = {
     horizon: (x) => 370 + Math.sin(x * 0.004) * 2,
     plaza: [470, 478],
     steps: [
-      { x0: 160, x1: 820, kind: 'mauer', edge: (x) => 446 + zz(x, 80, 0.3) * 7 + Math.sin(x * 0.012) * 3, h: (x) => 20 * tap(x, 160, 820, 40) },
-      { x0: 560, x1: 860, kind: 'mauer', edge: (x) => 410 + zz(x, 55) * 5, h: (x) => 14 * tap(x, 560, 860, 30) },
-      { x0: 0, x1: 280, kind: 'mauer', edge: (x) => 476 - (280 - x) * 0.06 + zz(x, 60) * 4, h: (x) => 14 * tap(x, -600, 280, 50) },
-      { x0: 660, x1: 965, kind: 'mauer', edge: (x) => 482 - sm((x - 660) / 305) * 30 + zz(x, 64, 0.5) * 5, h: (x) => 16 * tap(x, 660, 1600, 40) },
+      { x0: 200, x1: 780, kind: 'mauer', edge: (x) => 442 + Math.sin(x * 0.01) * 2, h: (x) => 16 * tap(x, 200, 780, 40) },
+      { x0: 0, x1: 300, kind: 'mauer', edge: (x) => 472 - (300 - x) * 0.06, h: (x) => 14 * tap(x, -600, 300, 50) },
+      { x0: 640, x1: 965, kind: 'mauer', edge: (x) => 478 - sm((x - 640) / 325) * 30, h: (x) => 14 * tap(x, 640, 1600, 40) },
     ],
     streams: [{ pts: [[640, 548], [652, 516], [632, 488], [650, 460], [630, 432], [644, 406], [636, 374]], w0: 7, w1: 4, toLake: true }],
     roads: [
@@ -378,9 +373,9 @@ const DEFS = {
     horizon: (x) => 362 + Math.sin(x * 0.006) * 2,
     plaza: [470, 476],
     steps: [
-      { x0: 0, x1: 965, kind: 'mauer', edge: (x) => 414 + zz(x, 90) * 6 + Math.sin(x * 0.008) * 3, h: (x) => 20 * tap(x, -600, 1600, 60) },
-      { x0: 0, x1: 340, kind: 'mauer', edge: (x) => 474 - sm((340 - x) / 340) * 28 + zz(x, 62, 0.4) * 5, h: (x) => 18 * tap(x, -600, 340, 50) },
-      { x0: 560, x1: 965, kind: 'mauer', edge: (x) => 466 - sm((x - 560) / 405) * 30 + zz(x, 70, 0.7) * 6, h: (x) => 20 * tap(x, 560, 1600, 60) },
+      { x0: 0, x1: 965, kind: 'mauer', edge: (x) => 412 + Math.sin(x * 0.008) * 3, h: (x) => 16 * tap(x, -600, 1600, 60) },
+      { x0: 0, x1: 340, kind: 'mauer', edge: (x) => 472 - sm((340 - x) / 340) * 28, h: (x) => 14 * tap(x, -600, 340, 50) },
+      { x0: 620, x1: 965, kind: 'gras', edge: (x) => 486 - sm((x - 620) / 345) * 38, h: (x) => 18 * tap(x, 620, 1600, 70) },
     ],
     streams: [{ pts: [[180, 548], [192, 516], [172, 488], [190, 460], [170, 434], [184, 404], [176, 366]], w0: 6, w1: 3, toLake: true }],
     roads: [
@@ -401,11 +396,10 @@ const DEFS = {
     horizon: (x) => 352 + Math.sin(x * 0.006) * 2,
     plaza: [470, 480],
     steps: [
-      { x0: 70, x1: 910, kind: 'mauer', edge: (x) => 506 + zz(x, 95) * 6 + Math.sin(x * 0.013) * 3, h: (x) => 18 * tap(x, 70, 910, 40) },
-      { x0: 110, x1: 540, kind: 'mauer', edge: (x) => 452 + zz(x, 70, 0.4) * 7 + Math.sin(x * 0.021) * 3, h: (x) => 22 * tap(x, 110, 540, 36) },
-      { x0: 520, x1: 880, kind: 'fels', edge: (x) => 436 + zz(x, 62, 1.1) * 7 + N2.fbm(x * 0.04, 3, 2) * 3, h: (x) => 24 * tap(x, 520, 880, 36) },
-      { x0: 300, x1: 660, kind: 'fels', edge: (x) => 396 + zz(x, 50, 0.2) * 5 + Math.sin(x * 0.03) * 2, h: (x) => 18 * tap(x, 300, 660, 34) },
-      { x0: 0, x1: 230, kind: 'gras', edge: (x) => 472 - (230 - x) * 0.08, h: (x) => 14 * tap(x, -600, 230, 50) },
+      { x0: 110, x1: 870, kind: 'mauer', edge: (x) => 502 + Math.sin(x * 0.012) * 2, h: (x) => 14 * tap(x, 110, 870, 40) },
+      { x0: 170, x1: 810, kind: 'mauer', edge: (x) => 456 + Math.sin(x * 0.01 + 1) * 2, h: (x) => 16 * tap(x, 170, 810, 40) },
+      { x0: 250, x1: 730, kind: 'fels', edge: (x) => 414 + Math.sin(x * 0.014) * 3 + N2.fbm(x * 0.04, 3, 2) * 2, h: (x) => 18 * tap(x, 250, 730, 40) },
+      { x0: 0, x1: 230, kind: 'gras', edge: (x) => 470 - (230 - x) * 0.08, h: (x) => 14 * tap(x, -600, 230, 50) },
     ],
     streams: [{ pts: [[880, 548], [892, 516], [872, 488], [888, 460], [870, 430], [882, 400], [876, 354]], w0: 6, w1: 3, toLake: true }],
     roads: [
