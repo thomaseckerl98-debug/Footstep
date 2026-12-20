@@ -166,6 +166,8 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - **Funkenkap** (`welt_orte` 'funkenkap', Stadt, frei, x 2486 y 1416, Gegend `seestadt`): Schmiedestadt am Nordufer des Spiegelsees, Landwege nach Seewinkel (13 Min.) und zur Versunkenen Kapelle; von Tannhöhe 47 Min. Auf der Karte neue Erhebung „Funkenhöhen“ hinter dem Nordufer (`GEBIRGE` in `welt_daten.js`).
 - **Zugewachsene Bauplätze** (`zeichneHindernisse` in `scene.js`): Alle Bauplätze bis zur Großstadt gibt es in jedem Dorf von Anfang an. Noch gesperrte (Vorstadt-Reihen und Umland, `ab` > Siedlungsstufe) sind mit Tannen, Büschen und Felsen zugewachsen; mit der nächsten Stufe sind sie gerodet. Man sieht immer die nächste, noch zugewachsene Vorstadtreihe (`unterH`).
 
+- **Echte Bauebenen** (Client 20.12. mittags): Stadt am See, Stadt am Fluss, Hafenstadt, Kalkbruch und Weinhang haben verwinkelte Stufen (Dreieckswelle `zz()` in `lands.js` plus Rauschen, Mauer- und Felskanten 14–24 px hoch, teils links und rechts versetzt) statt glatter Linien; die 23 Bauplätze verteilen sich dadurch auf viele Höhen (Stadt am See auf 9 Höhenstufen, Wege bekommen Treppen). Die Terrassenfestung im Hintergrund der Stadt am See ist entfernt – gebaut wird im Dorf selbst. Harte senkrechte Abbrüche im Hintergrund (Weinhang-Hügel, Landzunge der Hafenstadt, Kalkwände, Hänge am See) laufen jetzt weich aus; Kalkfelsen gedämpfter.
+
 ## Überwachung
 - **KI** (141): `ki_protokoll` (Limit, Gesprächsfehler, gescheiterte eigene Geschichten), `ki_status()`, Hinweis an Tommi bei Sperre oder 3+ Fehlern in 24 Std. (höchstens alle 12 Std.).
 - **Abläufe**: Fehler in `tick_fehler`.
