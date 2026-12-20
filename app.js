@@ -2452,7 +2452,7 @@ function renderQuests(body) {
     // Links: das Dorf (Hauptquest, laufend, Aushänge, Bitten). Rechts: das große Brett mit allen Aufträgen.
     const links = document.createElement('div'); links.className = 'brett-links';
     const rechts = document.createElement('div'); rechts.className = 'brett-rechts';
-    wrap.append(links, rechts);
+    // (beide Spalten werden erst gefüllt und am Ende auf ein Brett sortiert: Hauptquest in der Mitte, darunter höchstens 4 Zettel)
     renderHaupt(links, list);
     if (list.laufend) {
       const run = (board.angebote || []).find((o) => o.run === list.laufend.run);
@@ -2532,7 +2532,45 @@ function renderQuests(body) {
         g2.append(z);
       });
     }
+    brettOrdnen(wrap, links, rechts, board);
   });
+}
+// Ein aufgeräumtes Brett: Hauptquest mittig oben, darunter links und rechts die (höchstens) 4 wichtigsten Zettel, der Rest eingeklappt
+function brettWert(z) {
+  const c = z.classList;
+  if (c.contains('laufend')) return 100;
+  if (c.contains('aushang') && c.contains('offen')) return c.contains('krise') ? 92 : 90;
+  if (c.contains('taube')) return 85;
+  if (c.contains('auftrag')) return c.contains('q-folge') ? 75 : 60;
+  if (c.contains('weltquest')) return 70;
+  if (c.contains('geschichte')) return c.contains('gesperrt') ? 5 : 55;
+  if (c.contains('klein')) return 45;
+  if (c.contains('indiv')) return 40;
+  if (c.contains('erkunden')) return 35;
+  return 10;
+}
+function brettOrdnen(wrap, links, rechts, board) {
+  const alle = [...links.querySelectorAll('.zettel'), ...rechts.querySelectorAll('.zettel')]
+    .filter((z) => !z.hidden && !z.classList.contains('erledigt') && !z.parentElement.closest('.zettel'));
+  const haupt = alle.find((z) => z.classList.contains('haupt'));
+  const rest = alle.filter((z) => z !== haupt).map((z, k) => ({ z, w: brettWert(z), k })).sort((a, b) => b.w - a.w || a.k - b.k).map((x) => x.z);
+  wrap.innerHTML = ''; wrap.className = 'brett brett-ordnung';
+  const holz = document.createElement('div'); holz.className = 'brett-holz brett-voll';
+  if (haupt) { const m = document.createElement('div'); m.className = 'brett-mitte'; haupt.style.setProperty('--rot', '-0.4deg'); m.append(haupt); holz.append(m); }
+  const vier = document.createElement('div'); vier.className = 'brett-vier';
+  rest.slice(0, 4).forEach((z, k) => { z.style.setProperty('--rot', ROT[(k + 1) % ROT.length] + 'deg'); vier.append(z); });
+  if (!rest.length) { const z = zettel('klein', 0.8); z.append(p('Gerade hängt nichts weiter am Brett. Schau später wieder vorbei.', 'small')); vier.append(z); }
+  holz.append(vier);
+  wrap.append(holz);
+  const mehr = rest.slice(4);
+  if (mehr.length) {
+    const box = document.createElement('div'); box.className = 'brett-vier brett-mehr'; box.hidden = true;
+    mehr.forEach((z, k) => { z.style.setProperty('--rot', ROT[(k + 3) % ROT.length] + 'deg'); box.append(z); });
+    const b = btn(`Weitere Zettel ansehen (${mehr.length})`, false, () => { box.hidden = !box.hidden; b.textContent = box.hidden ? `Weitere Zettel ansehen (${mehr.length})` : 'Weitere Zettel wieder einklappen'; });
+    b.classList.add('brett-mehr-knopf');
+    holz.append(row(b), box);
+  }
+  wrap.append(p(`Neue Aufträge kommen alle drei bis fünf Stunden, solange Platz ist${board.neu_ab ? ` – der nächste gegen ${clock(board.neu_ab)} Uhr` : ''}. Was eine Woche niemand nimmt, wird abgenommen.`, 'brett-hinweis small'));
 }
 /* ───────────── Einführung: Spielteile erklären und abhaken ───────────── */
 let einf = { gelernt: [], gefragt: true };

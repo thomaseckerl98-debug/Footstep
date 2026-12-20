@@ -1512,3 +1512,16 @@ body.panel-breit #hud-stack { top: auto; bottom: 112px; }
 .brett-holz .zettel:hover { transform: rotate(0deg) translateY(-2px) scale(1.01); z-index: 2; }
 .brett-holz .zettel.indiv { background: linear-gradient(180deg, #ece0c8, #d9c7a2); }
 @media (max-width: 640px) { .brett-holz { padding: 24px 10px 20px; border-width: 7px; } .brett-holz .zettel:nth-child(n) { margin-top: 0; } }
+
+/* ───── Aufgeräumtes Brett: Hauptquest mittig, darunter 2 × 2 ───── */
+.brett-ordnung { max-width: 980px; margin: 0 auto; }
+.brett-holz.brett-voll { padding: 34px 28px 28px; }
+.brett-mitte { display: flex; justify-content: center; margin-bottom: 26px; }
+.brett-mitte .zettel.haupt { width: min(560px, 100%); margin: 0; }
+.brett-vier { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 34px; align-items: start; }
+.brett-vier .zettel:nth-child(2n) { margin-top: 12px; }
+.brett-mehr { margin-top: 22px; padding-top: 22px; border-top: 2px dashed rgba(255,220,160,.18); }
+.brett-holz .row:has(.brett-mehr-knopf) { justify-content: center; margin-top: 18px; }
+.brett-mehr-knopf { background: #2c1a0c; color: #f3dfb0; border-color: #150c05; }
+.brett-ordnung > .brett-hinweis { text-align: center; margin-top: 10px; }
+@media (max-width: 700px) { .brett-vier { grid-template-columns: 1fr; gap: 18px; } .brett-vier .zettel:nth-child(2n) { margin-top: 0; } .brett-holz.brett-voll { padding: 26px 12px 20px; } }

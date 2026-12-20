@@ -145,6 +145,8 @@ Ergänzt die übrigen Projekt-Dokumente. Bei Widerspruch gilt der Code.
 
 - **Brett-Optik** (Client 17.12. abends): Erledigte Aufträge (auch das erledigte eigene Abenteuer) werden nicht mehr gezeigt. Die Zettel hängen an einem dunklen Holzbrett (`.brett-holz`: Bretterfugen, Maserung, Rahmen, Nägel in den Ecken), mit Eisennägeln statt roter Stecknadeln, leicht versetzt und schief, in leicht verschiedenen Papiertönen.
 
+- **Aufgeräumtes Brett** (Client 20.12.): Der Quest-Reiter ist ein einziges Holzbrett. Mittig oben die Hauptquest (Chronik), darunter links und rechts höchstens 4 Zettel nach Wichtigkeit (`brettWert`: laufend > Entscheidung/Krise > Brieftaube/Schlacht > Folgeauftrag > Weltquest > Auftrag > Geschichte > Bitte > eigenes Abenteuer > Streifzug). Alles Weitere liegt eingeklappt hinter „Weitere Zettel ansehen (n)“ (`brettOrdnen`).
+
 ## Balance nach einer Woche (170, 20.12.2026)
 Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-Dörfer 178 → 186 Häuser (+4,5 %), Einwohner 1094 → 1149, Mauern 4 → 8, Wohlstand 56,5 → 58,8; Lehen 1 → 3; Feste 13 → 43, Krisen 11 → 19, Seuchen 8; Beitritte 5 → 21 (Wellige Gesellen 7 → 24 Orte, freie Orte 22 → 9); Gemini 4 Anfragen ohne Probleme; erste Echo-Quest („Der Stein des Anstoßes“) von der KI geschrieben.
 - **Beitritte bremsen**: Hat das Reich schon 10 oder mehr Orte, zögert ein überzeugter Rat in der Hälfte der Fälle (`reich_einladung_tick`, Ergebnis `zu_gross`, Hinweis „… zögert“, nach 2 Tagen erneut fragen).
