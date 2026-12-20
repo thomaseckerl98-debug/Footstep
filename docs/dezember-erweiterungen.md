@@ -168,6 +168,14 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 
 - **Bauebenen zurückgenommen** (Client 20.12., 12:40): Die verwinkelten Stufen (`zz()`) gefielen Thomas nicht; `lands.js` ist wieder auf dem ruhigen Stil der alten Dörfer (Stand Migration 172). Geblieben sind die Korrekturen im Hintergrund: keine harten senkrechten Abbrüche (Weinhang-Hügel, Landzunge der Hafenstadt, Kalkwände, Hänge am See), gedämpfte Kalkfelsen, keine Terrassenfestung hinter der Stadt am See.
 
+## Migration 173: König der Welligen Geselligen, Funkenkap im Reich
+- **Funkenkap** (Dorf 189, Stadtstufe 2) gehört dem Bund der welligen Geselligen (`r_f2c706b2`). Tommi ist Herr des Ortes und Dorfmeister dort. Ein Statthalter ist noch nicht gewählt (Lehen-Reiter).
+- **Umziehen** nimmt einem Reichsgründer das Dorfmeister-Amt am alten Ort nicht mehr weg (Patch an `dorf_einziehen`: `reich_meins_gegruendet(uid)` gleich Reich des alten Dorfes).
+- Wohnort von Tommi bleibt Tannhöhe (`profiles.dorf_id` = 2). Er hat Ämter in Tannhöhe (2) und Funkenkap (189).
+- Vier Orte in seiner Herrschaft: Kalkgrube, Lauterquell, Traubenhang, Funkenkap. Bündnis Kalkgrube–Moosherz bleibt bestehen.
+- Rückroll-Test per Transaktion bestanden (Funkenkap danach wieder frei ohne Dorf). Balance für Funkenkap noch nicht gemessen.
+- Quelle: `tools/m173.py`, `migrations/173_koenig_reich_funkenkap.sql`.
+
 ## Überwachung
 - **KI** (141): `ki_protokoll` (Limit, Gesprächsfehler, gescheiterte eigene Geschichten), `ki_status()`, Hinweis an Tommi bei Sperre oder 3+ Fehlern in 24 Std. (höchstens alle 12 Std.).
 - **Abläufe**: Fehler in `tick_fehler`.
