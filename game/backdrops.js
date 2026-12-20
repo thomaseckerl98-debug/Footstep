@@ -456,8 +456,9 @@ Object.assign(BACKDROP, {
     hills(back, (x) => 288 + Math.sin(x * 0.006) * 10 + N3.fbm(x * 0.01, 3, 3) * 8, { yEnd: 340, cols: ['#6a6a7a', '#74748a', '#7e7e94'], fogT: 0.5, seed: 51 });
     waterBand(back, 340, 352, WX0, 480, { deep: '#2c5468', shallow: '#5a8aa0' });
     const g = S().grass, top = (x) => 334 - Math.max(0, x - 300) * 0.16 + N2.fbm(x * 0.012, 3, 3) * 6;
-    hills(back, (x) => (x < 300 ? 999 : top(x)), { yEnd: 380, cols: [g[0], g[1], g[2]], fogT: 0.18, seed: 52 });
-    rebzeilen(back, (x) => (x < 320 ? 999 : top(x)), 320, WX1, 378, 0.14);
+    const top2 = (x) => top(x) + 70 * Math.pow(clamp((380 - x) / 160), 1.4);
+    hills(back, top2, { yEnd: 380, cols: [g[0], g[1], g[2]], fogT: 0.18, seed: 52 });
+    rebzeilen(back, top2, 300, WX1, 378, 0.14);
     for (let i = 0; i < 8; i++) { const x = 420 + r() * 700; huette(back, x, top(x) + 10 + r() * 10, 8 + r() * 4, 0.16); }
     for (let i = 0; i < 18; i++) blobTree(back, WX0 + r() * 520, 346 + r() * 8, 12 + r() * 10, 0.25);
   },
@@ -465,11 +466,11 @@ Object.assign(BACKDROP, {
     drawSky(back);
     mountain(back, (x) => 262 - N3.ridged(x * 0.007 + 3, 1.7, 5) * 60, { seed: 61, fogBase: 0.6, fogGain: 0.25, rock: '#8a8e98', snow: '#eef0f4', yEnd: 350, faceX: 480 });
     hazeBand(back, 300, 360, 336, 26);
-    const cols = ['#d8d2c4', '#c8c2b2', '#e4dfd2', '#b8b2a2'];
-    const lw = (x) => (x > 400 ? 999 : 90 + Math.pow(Math.max(0, x) / 400, 2) * 230 + N2.ridged(x * 0.03, 3, 4) * 26);
-    const rw = (x) => (x < 570 ? 999 : 96 + Math.pow(Math.max(0, W - x) / 390, 2) * 225 + N2.ridged(x * 0.03 + 7, 3, 4) * 26);
-    cliffWall(back, lw, { yEnd: 390, faceSign: 1, seed: 62, cols, fogBase: 0.04, strata: 0.7 });
-    cliffWall(back, rw, { yEnd: 390, faceSign: -1, seed: 63, cols, fogBase: 0.04, strata: 0.7 });
+    const cols = ['#b8b09c', '#a8a08c', '#c6bea8', '#989078'];
+    const lw = (x) => 90 + Math.pow(Math.max(0, x + 60) / 460, 2.2) * 250 + N2.ridged(x * 0.03, 3, 4) * 26;
+    const rw = (x) => 96 + Math.pow(Math.max(0, W + 60 - x) / 450, 2.2) * 245 + N2.ridged(x * 0.03 + 7, 3, 4) * 26;
+    cliffWall(back, lw, { yEnd: 390, faceSign: 1, seed: 62, cols, fogBase: 0.12, fogGain: 0.3, strata: 0.7 });
+    cliffWall(back, rw, { yEnd: 390, faceSign: -1, seed: 63, cols, fogBase: 0.1, fogGain: 0.3, strata: 0.7 });
     // Abbaustufen des Steinbruchs an der rechten Wand
     for (let k = 0; k < 4; k++) { const y = 300 + k * 18; for (let x = 640; x < WX1; x++) { if (rw(x) > y - 2) continue; back.set(x, y, flat(hex('#8a8476'), 0.6)); back.set(x, y + 1, flat(hex('#f0ece2'), 0.9)); } }
     for (let i = 0; i < 26; i++) { const left = i % 2 === 0, x = left ? WX0 + r() * 600 : 600 + r() * 600, t = left ? lw(x) : rw(x); if (t > 360) continue; const y = t + 20 + r() * 120; if (y > 380) continue; conifer(back, x, y, 10 + r() * 12, 3, { fogT: 0.12 }); }
@@ -511,7 +512,7 @@ Object.assign(BACKDROP, {
     for (let y = seaY; y < H; y++) for (let x = WX0; x < WX1; x++) back.set(x, y, HZ());
     waterBand(back, seaY, H, WX0, WX1, { deep: '#1e4660', shallow: '#3f7290' });
     // Landzunge links mit Stadt
-    hills(back, (x) => (x > 260 ? 999 : 300 + Math.max(0, x - 60) * 0.1 + N2.fbm(x * 0.02, 3, 3) * 6), { yEnd: 340, cols: S().grass, fogT: 0.3, seed: 95 });
+    hills(back, (x) => 300 + Math.max(0, x - 60) * 0.1 + N2.fbm(x * 0.02, 3, 3) * 6 + 50 * Math.pow(clamp((x - 180) / 140), 1.3), { yEnd: 340, cols: S().grass, fogT: 0.3, seed: 95 });
     stadtFerne(back, r, WX0 + 20, 230, 310, 0.3, { mauer: false, tuerme: [40, 160] });
     mole(back, 260, 560, 344, 0.18); mole(back, 640, 900, 340, 0.18);
     leuchtturm(back, 896, 336, 40, 0.16);
@@ -589,14 +590,13 @@ BACKDROP.seestadt = function seestadt(back, L, r) {
   mountain(back, (x) => 250 - N3.ridged(x * 0.006 + 5, 1.7, 5) * 60 - Math.pow(Math.max(0, 1 - Math.abs(x - 500) / 220), 1.3) * 30, { seed: 101, fogBase: 0.62, fogGain: 0.25, rock: '#6a7aa0', snow: '#eef0f4', yEnd: 320, faceX: 500 });
   const gruen = S().groundSnow ? ['#8a9ab5', '#c9d4e6', '#f2f2ee'] : ['#2a5e34', '#3c8442', '#62ac52'];
   // steile grüne Hänge links und rechts, rechts mit Felsbändern
-  hills(back, (x) => (x > 360 ? 999 : 120 + Math.pow(Math.max(0, x + 240) / 600, 1.7) * 200 + N2.fbm(x * 0.02, 3, 3) * 14), { yEnd: 330, cols: gruen, fogT: 0.12, seed: 102 });
-  hills(back, (x) => (x < 560 ? 999 : 90 + Math.pow(Math.max(0, W + 240 - x) / 640, 1.6) * 230 + N2.fbm(x * 0.02 + 4, 3, 3) * 14), { yEnd: 340, cols: gruen, fogT: 0.08, seed: 103 });
-  cliffWall(back, (x) => (x < 700 ? 999 : 170 + Math.pow(Math.max(0, W + 240 - x) / 500, 1.6) * 170 + N2.ridged(x * 0.03, 3, 4) * 20), { yEnd: 300, faceSign: -1, seed: 104, cols: ['#8a8a6a', '#9a9a78', '#7a7a5e', '#a8a888'], fogBase: 0.06, strata: 0.5 });
+  hills(back, (x) => 120 + Math.pow(Math.max(0, x + 240) / 600, 1.7) * 200 + N2.fbm(x * 0.02, 3, 3) * 14, { yEnd: 330, cols: gruen, fogT: 0.12, seed: 102 });
+  hills(back, (x) => 90 + Math.pow(Math.max(0, W + 240 - x) / 640, 1.6) * 230 + N2.fbm(x * 0.02 + 4, 3, 3) * 14, { yEnd: 340, cols: gruen, fogT: 0.08, seed: 103 });
+  cliffWall(back, (x) => 170 + Math.pow(Math.max(0, W + 240 - x) / 500, 1.6) * 170 + N2.ridged(x * 0.03, 3, 4) * 20, { yEnd: 300, faceSign: -1, seed: 104, cols: ['#8a8a6a', '#9a9a78', '#7a7a5e', '#a8a888'], fogBase: 0.06, strata: 0.5 });
   const { y0 } = L.lake;
   waterBand(back, y0, H, WX0, WX1, { deep: '#1a5a70', shallow: '#38a2b4' });
   for (let i = 0; i < 30; i++) { const x = WX0 + r() * 600, t = 120 + Math.pow(Math.max(0, x + 240) / 600, 1.7) * 200; if (t > 320) continue; conifer(back, x, t + 20 + r() * 80, 10 + r() * 10, 3, { fogT: 0.1 }); }
   hazeBand(back, 290, 316, 306, 12, 0.4);
-  terrassenStadt(back, r, 300, y0 + 30, 0.05);
 };
 FRINGE.seestadt = function (mid, L, r) {
   for (let x = WX0; x < WX1; x++) { const hy = Math.floor(L.horizon(x)); for (let k = 0; k < 3; k++) mid.set(x, hy + k, flat(hex(S().groundSnow ? '#d8dde6' : k === 0 ? '#d8c89a' : '#b8a878'), 0.8)); }

@@ -2,8 +2,8 @@
 // Fünf Posen (wechseln täglich), Kleidung und Waffe ergeben sich aus Rolle und Ausrüstung.
 import { clamp, mul, add, sc, hex, rng, makeNoise, N1, N4 } from './core.js?v=3';
 import * as CORE from './core.js?v=3';
-import { Sprite } from './world.js?v=16';
-import { shade, toRGBA, HERO_PLAN } from './chars.js?v=17';
+import { Sprite } from './world.js?v=17';
+import { shade, toRGBA, HERO_PLAN } from './chars.js?v=18';
 
 export const HERO_W = 480, HERO_H = 270;
 // große Fassung für das Dorf: Hügel läuft links, rechts und unten weit weiter, damit er auf jedem Gerät bis zum Bildrand reicht
