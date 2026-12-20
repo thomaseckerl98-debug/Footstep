@@ -1,6 +1,6 @@
 // Mossheart: Hochzeit – Einladungskarte und Feier-Screen (Pixel-Szene bei Nacht mit Laternen, Feuern, Blüten und Gästen)
-import { planFromLook, sheetData, portraitSprite, randomLook, SW, SH, PW, PH } from './chars.js?v=13';
-import { setMood } from './world.js?v=11';
+import { planFromLook, sheetData, portraitSprite, randomLook, SW, SH, PW, PH } from './chars.js?v=17';
+import { setMood } from './world.js?v=16';
 // Figuren in warmem Licht malen, danach stellt die App die Stimmung des Dorfs wieder her
 let restore = null;
 const hell = (fn) => { setMood('mittag', 'sommer'); try { return fn(); } finally { restore?.(); } };

@@ -1,15 +1,15 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
-import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND } from './world.js?v=11';
-import { Nature } from './nature.js?v=8';
-import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=13';
-import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=10';
+import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND } from './world.js?v=16';
+import { Nature } from './nature.js?v=12';
+import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=17';
+import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=14';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=25';
-import './buildings.js?v=10'; // meldet die zusätzlichen Bausätze an
-import './gebaeude_neu.js?v=7'; // die 50 Gebäude aus Migration 077
+import { Village, fieldSprite } from './life.js?v=29';
+import './buildings.js?v=14'; // meldet die zusätzlichen Bausätze an
+import './gebaeude_neu.js?v=11'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=3';
 import { drawExtra, drawScaffold } from './extras.js?v=4';
-import { zeichneUmfassung, umfassungPunkte } from './umfassung.js?v=7';
+import { zeichneUmfassung, umfassungPunkte } from './umfassung.js?v=11';
 import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=5';
 
 const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 }, umland: { w: 1440, cx: 480, cy: 330 } };
@@ -89,7 +89,7 @@ export class Scene {
     { let l0 = 'hochtal'; try { l0 = localStorage.getItem('mossheart_land') || l0; } catch { /* */ } this.land = LAND_IDS.includes(l0) ? l0 : 'hochtal'; setLand(this.land); }
     this.village = new Village(); this.nature = new Nature(); this.showNames = false; this.residentsSet = false; this.selection = null; this.camTarget = null;
     this.build();
-    this.worker = new Worker(new URL('./worker.js?v=11', import.meta.url), { type: 'module' });
+    this.worker = new Worker(new URL('./worker.js?v=15', import.meta.url), { type: 'module' });
     this.worker.onmessage = (e) => this.onWorld(e.data);
     this.loadMood(this.mood.time, this.mood.season);
     window.addEventListener('resize', () => this.applyCamera(true));
@@ -205,7 +205,27 @@ export class Scene {
   vorstadtStufe() { let st = this.siedlung || 0; for (const [, pid] of this.layout) { const v = VORSTADT.find((p) => p.id === pid) || LAND.SEITE?.find((p) => p.id === pid); if (v) st = Math.max(st, v.ab); } return st; }
   ensureVorstadt() { const st = this.vorstadtStufe(); for (const v of [...VORSTADT, ...(LAND.SEITE || [])]) { const i = PLOTS.findIndex((p) => p.id === v.id); if (v.ab <= st && i < 0) PLOTS.push(v); else if (v.ab > st && i >= 0) PLOTS.splice(i, 1); } return st; }
   // Gassen und Hofflächen der Vorstadt (unter den Gebäuden)
+  // Noch gesperrte Bauplätze (Vorstadt und Umland) sind zugewachsen: Bäume, Büsche, Felsen. Mit der nächsten Siedlungsstufe wird gerodet.
+  zeichneHindernisse(c, st) {
+    const se = this.mood.season, w = se === 'winter';
+    const nadel = w ? ['#2a4434', '#3a5a46', '#e8eef4'] : ['#1f3a26', '#2e5232', '#4b7243'];
+    const laub = w ? ['#4a3e34', '#5e4e40', '#e8eef4'] : se === 'herbst' ? ['#8a3a26', '#cf6a35', '#f2a75a'] : se === 'fruehling' ? ['#3a6a34', '#5a8a44', '#e8b8c4'] : ['#2f5a34', '#4f7f3c', '#7fa652'];
+    const stein = w ? ['#7a808a', '#a8b0ba', '#eef2f6'] : ['#5e6268', '#7e8288', '#a4a8ac'];
+    const px = (x, y, wd, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(wd)), 1); };
+    const tanne = (x, y, h) => { c.fillStyle = '#3a2a1e'; c.fillRect(Math.round(x) - 1, Math.round(y) - 3, 2, 4); for (let k = 0; k < h; k++) { const t = k / h, band = (k % Math.max(4, Math.round(h / 4))) / Math.max(4, Math.round(h / 4)), hw = h * 0.3 * (1 - t) * (0.65 + band * 0.35); px(x - hw, y - 3 - k, hw * 2 + 1, nadel[0]); px(x - hw, y - 3 - k, hw * 0.9, nadel[1]); if (w && band < 0.2) px(x - hw + 1, y - 3 - k, hw * 1.6, nadel[2]); } };
+    const busch = (x, y, r) => { for (const [ox, oy, rr] of [[-r * 0.5, 0, r * 0.7], [r * 0.5, 0, r * 0.65], [0, -r * 0.45, r * 0.75]]) for (let dy = -rr; dy <= rr * 0.6; dy++) { const hw = Math.sqrt(Math.max(0, rr * rr - dy * dy)); px(x + ox - hw, y + oy + dy - rr * 0.6, hw * 2, dy < -rr * 0.3 ? laub[1] : laub[0]); if (dy < -rr * 0.5 && ((x + dy) | 0) % 3 === 0) px(x + ox - hw * 0.3, y + oy + dy - rr * 0.6, 1, laub[2]); } };
+    const fels = (x, y, r) => { for (let dy = -r * 0.6; dy <= 0; dy++) { const hw = r * Math.sqrt(Math.max(0, 1 - (dy / (r * 0.6)) ** 2)); px(x - hw, y + dy, hw * 2, dy < -r * 0.35 ? stein[1] : stein[0]); } px(x - r * 0.3, y - r * 0.55, r * 0.4, stein[2]); };
+    const gesperrt = [...VORSTADT, ...(LAND.SEITE || [])].filter((p) => p.ab > st).sort((a, b) => a.y - b.y);
+    for (const p of gesperrt) {
+      let sd = p.id * 9973 + 17; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      const sc = p.s || 1, items = [], waldig = rnd() < 0.6;
+      for (let i = 0, n = 4 + Math.floor(rnd() * 3); i < n; i++) items.push([p.x + (rnd() - 0.5) * p.rad * 1.9, p.y - 2 + (rnd() - 0.5) * p.rad * 0.55, rnd()]);
+      items.sort((a, b) => a[1] - b[1]);
+      for (const [x, y, k] of items) { if (k < (waldig ? 0.6 : 0.25)) tanne(x, y, (18 + k * 34) * sc); else if (k < 0.82) busch(x, y, (5 + k * 6) * sc); else fels(x, y, (6 + k * 6) * sc); }
+    }
+  }
   zeichneVorstadt(c, st) {
+    this.zeichneHindernisse(c, st);
     if (!st) return;
     const w = this.mood.season === 'winter', herbst = this.mood.season === 'herbst';
     const erde = w ? '#bcc6d2' : herbst ? '#8c704e' : '#94785a', rand = w ? '#98a4b2' : herbst ? '#6a5236' : '#705a40', hell = w ? '#e4eaf0' : '#b0946c';
@@ -277,7 +297,8 @@ export class Scene {
   }
 
   /* ---------- Kamera ---------- */
-  unterH() { return VS_TIEFE[this.vorstadtStufe ? this.vorstadtStufe() : 0] || 0; }
+  // man sieht immer auch die nächste, noch zugewachsene Reihe der Vorstadt
+  unterH() { return VS_TIEFE[Math.min(3, (this.vorstadtStufe ? this.vorstadtStufe() : 0) + 1)] || 0; }
   setZoom(z) { const p = ZOOMS[z]; this.zoom = z; this.view = { w: p.w, cx: p.cx, cy: p.cy }; this.applyCamera(); }
   computeCam() {
     const rw = this.root.clientWidth || window.innerWidth, rh = this.root.clientHeight || window.innerHeight, portrait = rw < rh * 0.9;

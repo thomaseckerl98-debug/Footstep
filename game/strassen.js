@@ -1,5 +1,5 @@
 // Straßen der Weltkarte: Verlauf über das Gelände (A* auf 20er-Raster), für Karte (Worker) und Server-Vorrechnung (Node) gleich.
-import { kosten, punkt, hash2 } from './welt_gelaende.js?v=3';
+import { kosten, punkt, hash2 } from './welt_gelaende.js?v=6';
 
 const S = 20; // Rastergröße für Straßen
 let cost = null, wcost = null, GW = 0, GH = 0;

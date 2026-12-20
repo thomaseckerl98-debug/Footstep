@@ -21,6 +21,7 @@ export const GEBIRGE = [
     senken: [{ x: 3395, y: 1640, r: 130, f: 0.45 }] },
   { id: 'rabenhoehen', name: 'Rabenhöhen', pts: [[980, 720], [1250, 780], [1520, 720]], breite: 190, hoehe: 0.48, senken: [] },
   { id: 'brachhuegel', name: 'Brachhügel', pts: [[1050, 2150], [1300, 2260], [1450, 2200]], breite: 220, hoehe: 0.22, senken: [] },
+  { id: 'funkenhoehen', name: 'Funkenhöhen', pts: [[2300, 1340], [2420, 1300], [2560, 1290], [2700, 1330], [2790, 1380]], breite: 150, hoehe: 0.42, senken: [] },
 ];
 
 // Flüsse von der Quelle zur Mündung; b = Breite an der Mündung

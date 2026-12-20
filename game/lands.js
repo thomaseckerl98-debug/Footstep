@@ -3,8 +3,8 @@
 // Bauplätze: immer 23 Stück mit festen Größen je Nummer (1–8 groß, 9–19 mittel, 20–23 klein), passend zum Server.
 import { N1, N2, N3, clamp, WX0, WX1 } from './core.js?v=3';
 
-export const LAND_IDS = ['hochtal', 'seeufer', 'klamm', 'heide', 'urwald', 'fjord'];
-export const LAND_NAMES = { hochtal: 'Hochtal', seeufer: 'Seeufer', klamm: 'Felsklamm', heide: 'Heidehügel', urwald: 'Moosurwald', fjord: 'Fjordküste' };
+export const LAND_IDS = ['hochtal', 'seeufer', 'klamm', 'heide', 'urwald', 'fjord', 'moor', 'kueste', 'aue', 'weinhang', 'kalk', 'birken', 'alm', 'flussstadt', 'hafen', 'seestadt'];
+export const LAND_NAMES = { hochtal: 'Hochtal', seeufer: 'Seeufer', klamm: 'Felsklamm', heide: 'Heidehügel', urwald: 'Moosurwald', fjord: 'Fjordküste', moor: 'Moor', kueste: 'Dünenküste', aue: 'Flussaue', weinhang: 'Weinhang', kalk: 'Kalkbruch', birken: 'Birkenhain', alm: 'Alm', flussstadt: 'Stadt am Fluss', hafen: 'Hafenstadt', seestadt: 'Stadt am See' };
 export const LAND_DESC = {
   hochtal: 'Unter einem verschneiten Gipfel, das Dorf steigt nach rechts zu einem Felsrücken an.',
   seeufer: 'Am Ufer eines stillen Bergsees mit kleiner Insel, Terrassen fallen zum Wasser ab.',
@@ -12,6 +12,16 @@ export const LAND_DESC = {
   heide: 'Sanfte Hügel voller Heidekraut, Trockenmauern und ein alter Steinkreis in der Ferne.',
   urwald: 'Tief im Moosurwald zwischen riesigen alten Bäumen und bemoosten Felsen.',
   fjord: 'Hoch über einem Fjord, steile Klippen fallen zum Meer ab.',
+  moor: 'Zwischen Schilf, dunklen Wasserlöchern und Erlen, über allem liegt oft Nebel.',
+  kueste: 'Hinter Dünen mit Strandhafer, dahinter das offene Meer und Fischerboote.',
+  aue: 'An einem breiten, ruhigen Fluss mit Weiden, Pappeln und Feldern.',
+  weinhang: 'Am sonnigen Hang mit Rebzeilen auf Mauerterrassen, unten glitzert der Fluss.',
+  kalk: 'Zwischen hellen Kalkfelsen und den Stufen eines alten Steinbruchs.',
+  birken: 'In einem lichten Birkenhain mit Wiesen und Wacholder.',
+  alm: 'Auf einer weiten Bergwiese mit Almhütten, die Gipfel stehen weit hinten.',
+  flussstadt: 'Am Ufer eines großen Flusses, drüben Stadtmauer, Türme und eine Steinbrücke.',
+  hafen: 'Über einem Hafen mit Molen, Schiffen und einem Leuchtturm am Ende der Mole.',
+  seestadt: 'Auf Terrassen über einem tiefen See zwischen steilen grünen Hängen, aus den Essen steigt Rauch.',
 };
 export const PLOT_SIZES = (id) => (id <= 8 ? 'L' : id <= 19 ? 'M' : 'S');
 const PLOT_RAD = { L: 34, M: 28, S: 24 };
@@ -177,6 +187,233 @@ const DEFS = {
     trees: [[110, 500, 58], [890, 506, 60], [620, 398, 40], [760, 400, 40], [46, 532, 76]],
     lanterns: [[468, 532], [450, 508], [476, 488], [446, 476], [512, 470], [490, 440]],
     sea: true,
+  },
+  // ───── Reserve-Gegenden (Dez. 2026) ─────
+  moor: {
+    // flach und feucht: niedrige Böschungen, zwei Bäche, die sich durch das Moor ziehen
+    horizon: (x) => 374 + Math.sin(x * 0.005) * 3 + N1.fbm(x * 0.012, 4, 3) * 4 - sm((x - 640) / 320) * 16,
+    plaza: [476, 472],
+    steps: [
+      { x0: 180, x1: 780, kind: 'gras', edge: (x) => 448 + Math.sin(x * 0.013) * 4, h: (x) => 12 * tap(x, 180, 780, 80) },
+      { x0: 620, x1: 965, kind: 'mauer', edge: (x) => 494 - sm((x - 620) / 345) * 36, h: (x) => 14 * tap(x, 620, 1600, 60) },
+    ],
+    streams: [
+      { pts: [[150, 378], [170, 402], [140, 430], [168, 462], [146, 494], [170, 520], [150, 548]], w0: 4, w1: 9 },
+      { pts: [[780, 380], [762, 408], [786, 438], [764, 466], [790, 500], [772, 548]], w0: 3, w1: 7 },
+    ],
+    roads: [
+      { id: 'haupt', pts: [[470, 548], [472, 508], [476, 472]], built: true, w: 1 },
+      { id: 'ost', pts: [[476, 472], [570, 466], [670, 452], [770, 430], [860, 410], [940, 396]], w: 0.9 },
+      { id: 'west', pts: [[476, 472], [386, 466], [296, 458], [196, 450], [60, 442]], w: 0.9 },
+      { id: 'nord', pts: [[476, 472], [480, 440], [484, 410], [486, 384]], w: 0.7 },
+      { id: 'suedost', pts: [[570, 466], [640, 506], [700, 548]], w: 0.8 },
+      { id: 'suedwest', pts: [[296, 458], [268, 502], [244, 548]], w: 0.8 },
+    ],
+    forests: [],
+    trees: [[92, 490, 50], [892, 500, 48], [260, 410, 36], [700, 398, 38], [42, 532, 64]],
+    lanterns: [[474, 532], [456, 508], [480, 488], [454, 476], [522, 472], [484, 442]],
+    birch: true,
+  },
+  kueste: {
+    // Dünen links und rechts, in der Mitte die Senke mit dem Dorf; ein Priel läuft zum Meer
+    horizon: (x) => 352 + Math.sin(x * 0.009) * 4 + N2.fbm(x * 0.012, 4, 3) * 5,
+    plaza: [470, 470],
+    steps: [
+      { x0: 0, x1: 400, kind: 'gras', edge: (x) => 462 - sm((400 - x) / 400) * 40, h: (x) => 20 * tap(x, -600, 400, 70) },
+      { x0: 560, x1: 965, kind: 'gras', edge: (x) => 468 - sm((x - 560) / 405) * 44, h: (x) => 20 * tap(x, 560, 1600, 70) },
+      { x0: 300, x1: 700, kind: 'mauer', edge: (x) => 404 - Math.sin(clamp((x - 300) / 400) * Math.PI) * 10, h: (x) => 12 * tap(x, 300, 700, 50) },
+    ],
+    streams: [{ pts: [[820, 360], [806, 388], [828, 414], [808, 444], [830, 476], [812, 510], [826, 548]], w0: 3, w1: 8 }],
+    roads: [
+      { id: 'haupt', pts: [[464, 548], [466, 508], [470, 470]], built: true, w: 1 },
+      { id: 'ost', pts: [[470, 470], [570, 464], [670, 450], [770, 428], [860, 408], [940, 392]], w: 0.9 },
+      { id: 'west', pts: [[470, 470], [380, 464], [290, 452], [190, 436], [60, 420]], w: 0.9 },
+      { id: 'nord', pts: [[470, 470], [474, 438], [478, 406], [482, 376]], w: 0.7 },
+      { id: 'suedost', pts: [[570, 464], [640, 506], [700, 548]], w: 0.8 },
+      { id: 'suedwest', pts: [[290, 452], [262, 500], [240, 548]], w: 0.8 },
+    ],
+    forests: [],
+    trees: [[100, 494, 44], [900, 504, 46], [260, 404, 30], [680, 392, 32], [40, 532, 58]],
+    lanterns: [[468, 532], [450, 508], [474, 486], [448, 474], [516, 470], [478, 440]],
+    sea: true,
+  },
+  aue: {
+    // breiter Fluss links, das Dorf auf dem flachen Ufer, rechts steigt es sanft an
+    horizon: (x) => 366 + Math.sin(x * 0.006) * 4 + N1.fbm(x * 0.012, 4, 3) * 5 - sm((x - 600) / 360) * 24,
+    plaza: [500, 470],
+    steps: [
+      { x0: 430, x1: 965, kind: 'gras', edge: (x) => 474 - sm((x - 430) / 535) * 52, h: (x) => 18 * tap(x, 430, 1600, 60) },
+      { x0: 650, x1: 965, kind: 'mauer', edge: (x) => 414 - sm((x - 650) / 315) * 40, h: (x) => 14 * tap(x, 650, 1600, 40) },
+    ],
+    streams: [{ pts: [[300, 370], [318, 396], [296, 426], [262, 458], [236, 492], [250, 520], [226, 548]], w0: 7, w1: 20 }],
+    roads: [
+      { id: 'haupt', pts: [[494, 548], [496, 508], [500, 470]], built: true, w: 1 },
+      { id: 'ost', pts: [[500, 470], [590, 462], [680, 444], [770, 418], [860, 396], [940, 382]], w: 0.9 },
+      { id: 'west', pts: [[500, 470], [410, 466], [320, 460], [210, 452], [60, 444]], w: 0.9 },
+      { id: 'nord', pts: [[500, 470], [494, 440], [488, 412], [484, 388]], w: 0.7 },
+      { id: 'suedost', pts: [[590, 462], [650, 506], [700, 548]], w: 0.8 },
+      { id: 'suedwest', pts: [[410, 466], [380, 506], [356, 548]], w: 0.8 },
+    ],
+    forests: [],
+    trees: [[150, 496, 64], [880, 500, 56], [400, 410, 40], [700, 392, 42], [60, 530, 74]],
+    lanterns: [[498, 532], [480, 508], [504, 488], [476, 474], [546, 470], [494, 440]],
+  },
+  weinhang: {
+    // nach rechts steigt der Hang mit Mauerterrassen an, links fließt ein Bach ins Tal
+    horizon: (x) => 362 + N1.fbm(x * 0.013, 4, 3) * 6 - sm((x - 480) / 420) * 84,
+    plaza: [452, 472],
+    steps: [
+      { x0: 520, x1: 965, kind: 'mauer', edge: (x) => 480 - sm((x - 520) / 445) * 54, h: (x) => 16 * tap(x, 520, 1600, 40) },
+      { x0: 620, x1: 965, kind: 'mauer', edge: (x) => 426 - sm((x - 620) / 345) * 56, h: (x) => 16 * tap(x, 620, 1600, 40) },
+      { x0: 0, x1: 260, kind: 'gras', edge: (x) => 422 - (260 - x) * 0.05, h: (x) => 12 * tap(x, -400, 260, 50) },
+    ],
+    streams: [{ pts: [[160, 372], [176, 398], [152, 426], [176, 456], [150, 488], [172, 520], [150, 548]], w0: 3, w1: 8 }],
+    roads: [
+      { id: 'haupt', pts: [[446, 548], [448, 508], [452, 472]], built: true, w: 1 },
+      { id: 'ost', pts: [[452, 472], [540, 466], [630, 446], [720, 414], [820, 382], [940, 352]], w: 0.9 },
+      { id: 'west', pts: [[452, 472], [370, 468], [290, 460], [190, 452], [60, 446]], w: 0.9 },
+      { id: 'nord', pts: [[452, 472], [456, 440], [460, 410], [464, 382]], w: 0.7 },
+      { id: 'suedost', pts: [[540, 466], [610, 506], [660, 548]], w: 0.8 },
+      { id: 'suedwest', pts: [[290, 460], [266, 502], [244, 548]], w: 0.8 },
+    ],
+    forests: [],
+    trees: [[96, 490, 56], [900, 476, 40], [250, 406, 40], [560, 400, 34], [44, 530, 72]],
+    lanterns: [[450, 532], [432, 508], [456, 488], [430, 476], [498, 472], [460, 442]],
+  },
+  kalk: {
+    // helle Kalkstufen links und rechts, in der Mitte der Weg und ein Bach
+    horizon: (x) => 360 + N3.fbm(x * 0.02, 4, 3) * 6 - sm((360 - x) / 360) * 44 - sm((x - 600) / 360) * 44,
+    plaza: [482, 474],
+    steps: [
+      { x0: 0, x1: 410, kind: 'fels', edge: (x) => 456 - sm((410 - x) / 410) * 50 + N2.fbm(x * 0.04, 3, 2) * 3, h: (x) => 30 * tap(x, -600, 410, 60) },
+      { x0: 590, x1: 965, kind: 'fels', edge: (x) => 456 - sm((x - 590) / 375) * 52 + N2.fbm(x * 0.04 + 5, 3, 2) * 3, h: (x) => 30 * tap(x, 590, 1600, 60) },
+      { x0: 650, x1: 965, kind: 'mauer', edge: (x) => 388 - sm((x - 650) / 315) * 36, h: (x) => 14 * tap(x, 650, 1600, 40) },
+    ],
+    streams: [{ pts: [[500, 372], [512, 396], [492, 420], [470, 444], [444, 466], [420, 490], [432, 518], [412, 548]], w0: 4, w1: 10 }],
+    roads: [
+      { id: 'haupt', pts: [[520, 548], [516, 510], [482, 474]], built: true, w: 1 },
+      { id: 'ost', pts: [[482, 474], [560, 466], [640, 446], [720, 418], [820, 394], [940, 380]], w: 0.9 },
+      { id: 'west', pts: [[482, 474], [416, 462], [340, 440], [260, 416], [160, 398], [60, 386]], w: 0.9 },
+      { id: 'nord', pts: [[482, 474], [516, 446], [530, 418], [540, 392]], w: 0.7 },
+      { id: 'suedost', pts: [[560, 466], [640, 506], [700, 548]], w: 0.8 },
+      { id: 'suedwest', pts: [[416, 462], [360, 506], [300, 548]], w: 0.8 },
+    ],
+    forests: [],
+    trees: [[110, 500, 50], [860, 500, 52], [220, 380, 32], [760, 372, 34], [50, 532, 66]],
+    lanterns: [[516, 532], [512, 506], [494, 488], [470, 480], [536, 470], [520, 440]],
+  },
+  birken: {
+    // sanfte Wiesenwellen, ein Bach rechts, Birken ringsum
+    horizon: (x) => 356 + Math.sin(x * 0.01) * 6 + N2.fbm(x * 0.012, 4, 3) * 6 - sm((x - 580) / 380) * 22,
+    plaza: [466, 470],
+    steps: [
+      { x0: 140, x1: 800, kind: 'gras', edge: (x) => 454 - Math.sin(clamp((x - 140) / 660) * Math.PI) * 22, h: (x) => 20 * tap(x, 140, 800, 90) },
+      { x0: 680, x1: 965, kind: 'gras', edge: (x) => 492 - sm((x - 680) / 285) * 44, h: (x) => 20 * tap(x, 680, 1600, 70) },
+    ],
+    streams: [{ pts: [[740, 360], [726, 386], [748, 412], [726, 440], [750, 470], [730, 504], [748, 548]], w0: 3, w1: 8 }],
+    roads: [
+      { id: 'haupt', pts: [[460, 548], [462, 506], [466, 470]], built: true, w: 1 },
+      { id: 'ost', pts: [[466, 470], [566, 464], [666, 448], [766, 424], [860, 404], [940, 390]], w: 0.9 },
+      { id: 'west', pts: [[466, 470], [376, 464], [286, 458], [186, 452], [60, 444]], w: 0.9 },
+      { id: 'nord', pts: [[466, 470], [470, 438], [474, 408], [478, 378]], w: 0.7 },
+      { id: 'suedost', pts: [[566, 464], [630, 504], [680, 548]], w: 0.8 },
+      { id: 'suedwest', pts: [[286, 458], [258, 502], [236, 548]], w: 0.8 },
+    ],
+    forests: [],
+    trees: [[90, 488, 58], [902, 500, 52], [250, 402, 40], [640, 390, 40], [40, 530, 72]],
+    lanterns: [[464, 532], [446, 508], [470, 486], [444, 474], [512, 470], [474, 440]],
+    birch: true,
+  },
+  alm: {
+    // weite Bergwiese, eine Geländekante quer, rechts ein zweiter Wiesenbuckel
+    horizon: (x) => 348 + Math.sin(x * 0.007) * 5 + N1.fbm(x * 0.012, 4, 3) * 5 - sm((x - 600) / 360) * 20,
+    plaza: [468, 474],
+    steps: [
+      { x0: 120, x1: 820, kind: 'gras', edge: (x) => 452 + Math.sin(x * 0.009) * 6, h: (x) => 14 * tap(x, 120, 820, 90) },
+      { x0: 560, x1: 965, kind: 'gras', edge: (x) => 410 - sm((x - 560) / 405) * 40, h: (x) => 16 * tap(x, 560, 1600, 60) },
+    ],
+    streams: [{ pts: [[700, 360], [688, 386], [710, 412], [690, 440], [714, 470], [694, 500], [712, 548]], w0: 3, w1: 7 }],
+    roads: [
+      { id: 'haupt', pts: [[462, 548], [464, 508], [468, 474]], built: true, w: 1 },
+      { id: 'ost', pts: [[468, 474], [566, 466], [660, 448], [760, 422], [860, 402], [940, 388]], w: 0.9 },
+      { id: 'west', pts: [[468, 474], [380, 468], [290, 460], [190, 452], [60, 444]], w: 0.9 },
+      { id: 'nord', pts: [[468, 474], [472, 440], [476, 408], [480, 376]], w: 0.7 },
+      { id: 'suedost', pts: [[566, 466], [630, 506], [680, 548]], w: 0.8 },
+      { id: 'suedwest', pts: [[290, 460], [262, 502], [240, 548]], w: 0.8 },
+    ],
+    forests: [],
+    trees: [[96, 490, 60], [900, 500, 58], [240, 400, 42], [620, 392, 40], [42, 532, 78]],
+    lanterns: [[466, 532], [448, 508], [472, 488], [446, 478], [514, 474], [476, 444]],
+  },
+  flussstadt: {
+    // vorn das eigene Viertel auf Mauerstufen, dahinter der große Fluss, drüben die Stadt
+    horizon: (x) => 370 + Math.sin(x * 0.004) * 2,
+    plaza: [470, 478],
+    steps: [
+      { x0: 200, x1: 780, kind: 'mauer', edge: (x) => 442 + Math.sin(x * 0.01) * 2, h: (x) => 16 * tap(x, 200, 780, 40) },
+      { x0: 0, x1: 300, kind: 'mauer', edge: (x) => 472 - (300 - x) * 0.06, h: (x) => 14 * tap(x, -600, 300, 50) },
+      { x0: 640, x1: 965, kind: 'mauer', edge: (x) => 478 - sm((x - 640) / 325) * 30, h: (x) => 14 * tap(x, 640, 1600, 40) },
+    ],
+    streams: [{ pts: [[640, 548], [652, 516], [632, 488], [650, 460], [630, 432], [644, 406], [636, 374]], w0: 7, w1: 4, toLake: true }],
+    roads: [
+      { id: 'haupt', pts: [[464, 548], [466, 510], [470, 478]], built: true, w: 1 },
+      { id: 'ost', pts: [[470, 478], [570, 472], [670, 462], [770, 448], [860, 436], [940, 428]], w: 0.9 },
+      { id: 'west', pts: [[470, 478], [380, 474], [290, 466], [190, 456], [60, 446]], w: 0.9 },
+      { id: 'nord', pts: [[470, 478], [474, 448], [478, 418], [482, 386]], w: 0.7 },
+      { id: 'suedost', pts: [[570, 472], [610, 510], [640, 548]], w: 0.8 },
+      { id: 'suedwest', pts: [[290, 466], [262, 506], [240, 548]], w: 0.8 },
+    ],
+    forests: [],
+    trees: [[96, 494, 50], [900, 504, 50], [300, 414, 34], [720, 412, 34], [42, 534, 62]],
+    lanterns: [[468, 532], [450, 510], [474, 492], [448, 482], [518, 478], [478, 448], [380, 472], [570, 472]],
+    lake: { y0: 320, y1: 370 },
+  },
+  hafen: {
+    // Kaimauer quer über das Bild, darüber das Hafenviertel, unten rechts ein Wiesenhang
+    horizon: (x) => 362 + Math.sin(x * 0.006) * 2,
+    plaza: [470, 476],
+    steps: [
+      { x0: 0, x1: 965, kind: 'mauer', edge: (x) => 412 + Math.sin(x * 0.008) * 3, h: (x) => 16 * tap(x, -600, 1600, 60) },
+      { x0: 0, x1: 340, kind: 'mauer', edge: (x) => 472 - sm((340 - x) / 340) * 28, h: (x) => 14 * tap(x, -600, 340, 50) },
+      { x0: 620, x1: 965, kind: 'gras', edge: (x) => 486 - sm((x - 620) / 345) * 38, h: (x) => 18 * tap(x, 620, 1600, 70) },
+    ],
+    streams: [{ pts: [[180, 548], [192, 516], [172, 488], [190, 460], [170, 434], [184, 404], [176, 366]], w0: 6, w1: 3, toLake: true }],
+    roads: [
+      { id: 'haupt', pts: [[464, 548], [466, 510], [470, 476]], built: true, w: 1 },
+      { id: 'ost', pts: [[470, 476], [570, 470], [670, 460], [770, 444], [860, 432], [940, 424]], w: 0.9 },
+      { id: 'west', pts: [[470, 476], [380, 472], [290, 464], [190, 454], [60, 444]], w: 0.9 },
+      { id: 'nord', pts: [[470, 476], [474, 446], [478, 414], [482, 378]], w: 0.7 },
+      { id: 'suedost', pts: [[570, 470], [610, 510], [640, 548]], w: 0.8 },
+      { id: 'suedwest', pts: [[290, 464], [262, 506], [240, 548]], w: 0.8 },
+    ],
+    forests: [],
+    trees: [[100, 500, 46], [900, 506, 50], [330, 410, 30], [700, 406, 32], [44, 534, 60]],
+    lanterns: [[468, 532], [450, 510], [474, 492], [448, 480], [518, 476], [478, 446], [380, 470], [570, 470]],
+    sea: true,
+  },
+  seestadt: {
+    // vier Ebenen übereinander: Uferterrasse, Marktebene, Oberstadt auf dem Fels, dazu ein Hang links
+    horizon: (x) => 352 + Math.sin(x * 0.006) * 2,
+    plaza: [470, 480],
+    steps: [
+      { x0: 110, x1: 870, kind: 'mauer', edge: (x) => 502 + Math.sin(x * 0.012) * 2, h: (x) => 14 * tap(x, 110, 870, 40) },
+      { x0: 170, x1: 810, kind: 'mauer', edge: (x) => 456 + Math.sin(x * 0.01 + 1) * 2, h: (x) => 16 * tap(x, 170, 810, 40) },
+      { x0: 250, x1: 730, kind: 'fels', edge: (x) => 414 + Math.sin(x * 0.014) * 3 + N2.fbm(x * 0.04, 3, 2) * 2, h: (x) => 18 * tap(x, 250, 730, 40) },
+      { x0: 0, x1: 230, kind: 'gras', edge: (x) => 470 - (230 - x) * 0.08, h: (x) => 14 * tap(x, -600, 230, 50) },
+    ],
+    streams: [{ pts: [[880, 548], [892, 516], [872, 488], [888, 460], [870, 430], [882, 400], [876, 354]], w0: 6, w1: 3, toLake: true }],
+    roads: [
+      { id: 'haupt', pts: [[464, 548], [466, 512], [470, 480]], built: true, w: 1 },
+      { id: 'ost', pts: [[470, 480], [570, 474], [670, 462], [770, 446], [860, 432], [940, 424]], w: 0.9 },
+      { id: 'west', pts: [[470, 480], [380, 476], [290, 468], [190, 458], [60, 448]], w: 0.9 },
+      { id: 'nord', pts: [[470, 480], [474, 448], [478, 412], [482, 370]], w: 0.7 },
+      { id: 'suedost', pts: [[570, 474], [610, 512], [640, 548]], w: 0.8 },
+      { id: 'suedwest', pts: [[290, 468], [262, 508], [240, 548]], w: 0.8 },
+    ],
+    forests: [],
+    trees: [[90, 494, 50], [912, 506, 50], [300, 404, 30], [700, 400, 30], [40, 534, 62]],
+    lanterns: [[468, 532], [450, 512], [474, 494], [448, 484], [518, 480], [478, 450], [380, 476], [570, 474]],
+    lake: { y0: 314, y1: 352 },
   },
 };
 

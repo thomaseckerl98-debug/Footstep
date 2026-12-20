@@ -1,10 +1,10 @@
 // Die große Weltkarte: zoombar, live, für alle Spieler gleich.
 // Gelände aus welt_gelaende.js (im Worker gerechnet), Orte als Pixel-Bilder, die mit Häusern, Mauern und Türmen wachsen,
 // Straßen, Reiche, Beziehungen, Ereignisse (Feuer, Feste, Fehden, Handelszüge) und Spieler unterwegs.
-import { WELT, BESCHRIFTUNG, ORT_ZIEL, WAELDER, MOORE, HEIDEN, GEBIRGE } from './welt_daten.js?v=1';
-import { punkt, hash2, zeichneAusschnitt, jahreszeit } from './welt_gelaende.js?v=3';
-import { flussVerbindung } from './fluesse.js?v=1';
-import { wegPaare } from './strassen.js?v=1';
+import { WELT, BESCHRIFTUNG, ORT_ZIEL, WAELDER, MOORE, HEIDEN, GEBIRGE } from './welt_daten.js?v=4';
+import { punkt, hash2, zeichneAusschnitt, jahreszeit } from './welt_gelaende.js?v=6';
+import { flussVerbindung } from './fluesse.js?v=4';
+import { wegPaare } from './strassen.js?v=4';
 
 export const ART_NAME = { dorf: 'Dorf', stadt: 'Stadt', grossstadt: 'Großstadt', burg: 'Burg', kloster: 'Kloster', sonder: 'Ort' };
 // Sonderorte: mit Aktion (einmal pro Woche) oder reine Quest-Orte (nur der Name)
@@ -34,7 +34,7 @@ let worker = null, wid = 0; const wait = new Map();
 function startWorker() {
   if (worker !== null) return;
   try {
-    worker = new Worker(new URL('./welt_worker.js?v=11', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./welt_worker.js?v=14', import.meta.url), { type: 'module' });
     worker.onmessage = (e) => { const r = wait.get(e.data.id); wait.delete(e.data.id); r?.(e.data); };
     worker.onerror = () => { worker = false; for (const [, r] of wait) r({ fehler: 'worker' }); wait.clear(); };
   } catch { worker = false; }

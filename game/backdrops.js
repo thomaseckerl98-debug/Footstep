@@ -364,3 +364,242 @@ export const FRONT = {
   urwald(front, L, r) { giantTrunk(front, 948, 560, 90, 0); boulder(front, 860, 556, 60, 26, '#6f7a70', 0, 0.45); boulder(front, 26, 552, 56, 26, '#6f7a70', 0, 0.45); for (let i = 0; i < 6; i++) fern(front, 820 + r() * 80, 548 - r() * 6, 3); },
   fjord(front, L, r) { boulder(front, 900, 556, 76, 32, '#7a8290'); conifer(front, 950, 560, 220, 56, { dark: '#18301f', mid: '#25412b', litC: '#3a5c3a' }); boulder(front, 26, 552, 60, 26, '#7a8290'); },
 };
+
+/* ======================================================================
+   Reserve-Gegenden (Dez. 2026): Moor, Dünenküste, Flussaue, Weinhang, Kalkbruch, Birkenhain, Alm, Stadt am Fluss, Hafenstadt
+   ====================================================================== */
+const nacht = () => T().body === 'moon';
+function kasten(L, x0, y0, x1, y1, base, fogT, nx = -0.2) { for (let y = Math.floor(y0); y < y1; y++) for (let x = Math.floor(x0); x < x1; x++) L.set(x, y, fog(lit(hex(base), nx, -0.2, 0.8, 3), fogT)); }
+function dach(L, x0, x1, yBase, h, base, fogT) {
+  const mx = (x0 + x1) / 2, half = (x1 - x0) / 2;
+  for (let y = 0; y < h; y++) { const w = half * (1 - y / h); for (let x = Math.round(mx - w); x <= mx + w; x++) L.set(x, Math.round(yBase - y), fog(lit(hex(base), x < mx ? -0.6 : 0.6, -0.4, 0.7, 3), fogT)); }
+}
+function dachFarben() { return S().groundSnow ? ['#e6eaf0', '#d8dde6', '#cfd5de'] : ['#8e4a36', '#7a3f30', '#5c6270', '#9a5a3c']; }
+// Ferne Stadt: zwei Häuserreihen, Fenster (nachts warm), Türme, ein Dom, Mauer mit Zinnen
+function stadtFerne(L, r, x0, x1, base, fogT, o = {}) {
+  const walls = ['#b9ab92', '#a8987e', '#c4b8a0'], roofs = dachFarben();
+  if (o.dom) { const dx = o.dom; kasten(L, dx - 22, base - 34, dx + 22, base, '#c4b8a0', fogT); dach(L, dx - 24, dx + 24, base - 34, 15, '#5c6270', fogT); kasten(L, dx - 6, base - 66, dx + 6, base - 34, '#bcae94', fogT); dach(L, dx - 8, dx + 8, base - 66, 18, '#4e5460', fogT); }
+  for (const [dy, hk, ff] of [[-12, 1.2, 0.05], [0, 1, 0]]) {
+    let x = x0 + r() * 6;
+    while (x < x1) {
+      const w = 8 + r() * 12, h = (8 + r() * 10) * hk, by = base + dy;
+      kasten(L, x, by - h, x + w, by, walls[Math.floor(r() * 3)], fogT + ff);
+      for (let wy = by - h + 3; wy < by - 2; wy += 5) for (let wx = x + 2; wx < x + w - 2; wx += 4) if (r() < 0.55) L.set(Math.round(wx), Math.round(wy), nacht() && r() < 0.6 ? hex('#ffd27a') : fog(hex('#3a3430'), fogT + ff));
+      dach(L, x - 1, x + w + 1, by - h, 4 + w * 0.35, roofs[Math.floor(r() * roofs.length)], fogT + ff);
+      x += w + 1 + r() * 3;
+    }
+  }
+  for (const tx of o.tuerme || []) { const th = 36 + r() * 12; kasten(L, tx - 5, base - th, tx + 5, base, '#a89880', fogT, -0.3); dach(L, tx - 7, tx + 7, base - th, 13, S().groundSnow ? '#e6eaf0' : '#5c6270', fogT); if (nacht()) L.set(tx, base - th + 8, hex('#ffd27a')); }
+  if (o.mauer !== false) for (let x = Math.floor(x0); x < x1; x++) for (let y = base - 9; y < base + 2; y++) { if (y < base - 7 && Math.floor(x / 3) % 2) continue; L.set(x, y, fog(lit(hex('#9c907c'), 0, -0.5, 0.8, 3), fogT)); }
+}
+function schiff(L, x, y, s, fogT, segel = true) {
+  for (let k = 0; k < 4 * s; k++) { const half = (10 - k * 0.8) * s; for (let i = -half; i <= half; i++) L.set(Math.round(x + i), Math.round(y - k), fog(lit(hex('#5a3e2a'), (i / half) * 0.5, -0.3, 0.8, 3), fogT)); }
+  const mh = 26 * s; for (let k = 0; k < mh; k++) L.set(Math.round(x), Math.round(y - 4 * s - k), fog(hex('#3a2a1e'), fogT));
+  for (let i = -7 * s; i <= 7 * s; i++) L.set(Math.round(x + i), Math.round(y - 4 * s - mh * 0.85), fog(hex('#3a2a1e'), fogT));
+  if (segel) for (let k = 0; k < mh * 0.55; k++) { const w = 6.5 * s * (1 - k / (mh * 0.8)); for (let i = -w; i <= w; i++) L.set(Math.round(x + i + 1), Math.round(y - 4 * s - mh * 0.85 + 1 + k), fog(lit(hex('#e8dcc0'), 0.3, -0.2, 0.9, 3), fogT)); }
+}
+function leuchtturm(L, x, by, h, fogT) {
+  for (let k = 0; k < h; k++) { const half = 5 - (k / h) * 2; for (let i = -half; i <= half; i++) L.set(Math.round(x + i), by - k, fog(lit(hex(Math.floor(k / 7) % 2 ? '#b03a2e' : '#e8e2d4'), i / half, -0.2, 0.8, 3), fogT)); }
+  for (let i = -3; i <= 3; i++) for (let k = 0; k < 5; k++) L.set(x + i, by - h - k, nacht() && Math.abs(i) < 3 ? hex('#ffe08a') : fog(hex('#4a4a50'), fogT));
+  dach(L, x - 5, x + 5, by - h - 5, 6, '#3a3a40', fogT);
+}
+function mole(L, x0, x1, y, fogT) { for (let x = Math.floor(x0); x < x1; x++) for (let k = 0; k < 4; k++) L.set(x, y - k, fog(lit(hex(N3.noise(x * 0.3, k) > 0.6 ? '#8a8478' : '#a09a8c'), 0, k === 3 ? -1 : 0.3, 0.8, 3), fogT)); }
+function totbaum(L, x, by, h, fogT) {
+  const c = hex('#4a4038');
+  for (let k = 0; k < h; k++) L.set(Math.round(x + Math.sin(k * 0.15) * 1.2), by - k, fog(c, fogT));
+  for (const [d, f, l] of [[-1, 0.55, 0.35], [1, 0.7, 0.3], [-1, 0.82, 0.22], [1, 0.4, 0.25]]) { const sy = by - h * f; for (let t = 0; t < h * l; t++) L.set(Math.round(x + d * t), Math.round(sy - t * 0.6), fog(c, fogT)); }
+}
+function huette(L, x, by, w, fogT) { kasten(L, x - w / 2, by - w * 0.55, x + w / 2, by, '#7a5a3c', fogT); dach(L, x - w / 2 - 2, x + w / 2 + 2, by - w * 0.55, w * 0.45, S().groundSnow ? '#e6eaf0' : '#5a4a3a', fogT); }
+function rebzeilen(L, topFn, x0, x1, yEnd, fogT) {
+  const c = S().groundSnow ? '#6a5a4a' : S().particles === 'laub' ? '#8a6a2a' : '#2f5a2a';
+  for (let x = Math.floor(x0); x < x1; x++) { const top = topFn(x); if (top > yEnd) continue; for (let y = Math.ceil(top) + 3; y < yEnd; y++) { if ((y + Math.floor(x * 0.18)) % 5) continue; if (N3.noise(x * 0.5, y) < 0.22) continue; L.set(x, y, fog(flat(hex(c), 0.7), fogT)); } }
+}
+function schilf(L, x, y, r, n = 4) { const winter = S().groundSnow; for (let b = 0; b < n; b++) { const hh = 4 + r() * 6; for (let k = 0; k < hh; k++) L.set(x + b - 2 + (k / hh) * (b - 1.5) * 0.6, y - k, flat(hex(winter ? '#a89878' : k > hh - 2 ? '#c9a95a' : '#6a8a42'), k > hh * 0.6 ? 0.9 : 0.6)); } }
+function saumMit(mid, L, r, dichte, fn) { const items = []; for (let x = WX0 - 6; x < WX1 + 6; x += dichte[0] + r() * dichte[1]) items.push([x, L.horizon(x) + 3 + r() * 5, r()]); items.sort((a, b) => a[1] - b[1]); for (const [x, y, k] of items) fn(x, y, k); grassHalme(mid, L, r); }
+const winterBusch = ['#24382c', '#34503e', '#4a6650'];
+
+Object.assign(BACKDROP, {
+  moor(back, L, r) {
+    drawSky(back);
+    hills(back, (x) => 318 + Math.sin(x * 0.005) * 6 + N2.fbm(x * 0.01, 3, 3) * 6, { yEnd: 350, cols: ['#3e4e48', '#465850', '#506258'], fogT: 0.5, seed: 31 });
+    hills(back, (x) => 340 + Math.sin(x * 0.009 + 2) * 3 + N1.fbm(x * 0.012, 3, 3) * 4, { yEnd: 380, cols: S().grass, fogT: 0.25, seed: 32 });
+    for (const [a, b, y] of [[WX0 + 40, 160, 352], [260, 420, 358], [560, 700, 350], [800, WX1 - 40, 356]]) waterBand(back, y, y + 8, a, b, { deep: '#2c3e44', shallow: '#4a6066' });
+    for (let i = 0; i < 26; i++) { const x = WX0 + r() * WW, y = 348 + r() * 22; if (r() < 0.35) totbaum(back, x, y, 14 + r() * 14, 0.3); else birch(back, x, y, 12 + r() * 10, 0.3); }
+    for (let i = 0; i < 90; i++) schilf(back, WX0 + r() * WW, 352 + r() * 22, r, 3);
+    hazeBand(back, 320, 372, 350, 24, 0.95);
+  },
+  kueste(back, L, r) {
+    drawSky(back);
+    const seaY = 318;
+    for (let y = seaY; y < H; y++) for (let x = WX0; x < WX1; x++) back.set(x, y, HZ());
+    for (const [ix, iw, ih] of [[150, 70, 6], [720, 50, 5]]) for (let x = ix - iw; x <= ix + iw; x++) { const h = Math.pow(1 - Math.abs(x - ix) / iw, 0.6) * ih; for (let y = seaY - h; y <= seaY; y++) back.set(x, y, fog(hex('#5a667a'), 0.7)); }
+    waterBand(back, seaY, H, WX0, WX1, { deep: '#204a62', shallow: '#46809a' });
+    for (const [x, y, s] of [[300, 330, 0.45], [560, 326, 0.35], [880, 334, 0.5]]) schiff(back, x, y, s, 0.35);
+    const sand = S().groundSnow ? ['#d8dde6', '#e2e6ee', '#eef1f4'] : ['#c8b48a', '#d6c49a', '#e2d4ac'];
+    hills(back, (x) => 330 + Math.sin(x * 0.02) * 6 + N2.fbm(x * 0.02, 3, 3) * 6 + 46 * Math.pow(clamp(1 - Math.abs(x - 490) / 170), 0.7), { yEnd: 372, cols: sand, fogT: 0.12, seed: 33 });
+    for (let i = 0; i < 160; i++) { const x = WX0 + r() * WW; if (x > 390 && x < 590) continue; schilf(back, x, 338 + r() * 30, r, 2); }
+  },
+  aue(back, L, r) {
+    drawSky(back);
+    hills(back, (x) => 290 + Math.sin(x * 0.005 + 1) * 10 + N3.fbm(x * 0.01, 3, 3) * 8, { yEnd: 340, cols: ['#5a6a7a', '#64748a', '#6e7e94'], fogT: 0.5, seed: 41 });
+    const g = S().grass;
+    hills(back, (x) => 316 + Math.sin(x * 0.008 + 3) * 8 + N2.fbm(x * 0.012, 3, 3) * 6, { yEnd: 360, cols: [g[0], g[1], g[2]], fogT: 0.25, seed: 42 });
+    // Felder als Streifen auf dem Hang
+    for (let x = WX0; x < WX1; x++) { const top = 316 + Math.sin(x * 0.008 + 3) * 8 + N2.fbm(x * 0.012, 3, 3) * 6; for (let y = Math.ceil(top) + 4; y < 352; y++) { const f = Math.floor((x + y * 2) / 46) % 3; if (f === 0 && !S().groundSnow) back.set(x, y, fog(flat(hex(S().particles === 'laub' ? '#b89a4a' : '#9aa24a'), 0.7), 0.22)); } }
+    waterBand(back, 352, 364, WX0, WX1, { deep: '#2c5468', shallow: '#5a8aa0' });
+    for (let i = 0; i < 30; i++) { const x = WX0 + r() * WW, y = 350 + r() * 4; blobTree(back, x, y, 14 + r() * 12, 0.2); }
+    for (let i = 0; i < 14; i++) { const x = WX0 + r() * WW; conifer(back, x, 352, 26 + r() * 10, 3, { fogT: 0.25, dark: '#2c4a2a', mid: '#3e6236', litC: '#5a8244' }); }
+    hazeBand(back, 330, 362, 348, 14, 0.5);
+  },
+  weinhang(back, L, r) {
+    drawSky(back);
+    hills(back, (x) => 288 + Math.sin(x * 0.006) * 10 + N3.fbm(x * 0.01, 3, 3) * 8, { yEnd: 340, cols: ['#6a6a7a', '#74748a', '#7e7e94'], fogT: 0.5, seed: 51 });
+    waterBand(back, 340, 352, WX0, 480, { deep: '#2c5468', shallow: '#5a8aa0' });
+    const g = S().grass, top = (x) => 334 - Math.max(0, x - 300) * 0.16 + N2.fbm(x * 0.012, 3, 3) * 6;
+    hills(back, (x) => (x < 300 ? 999 : top(x)), { yEnd: 380, cols: [g[0], g[1], g[2]], fogT: 0.18, seed: 52 });
+    rebzeilen(back, (x) => (x < 320 ? 999 : top(x)), 320, WX1, 378, 0.14);
+    for (let i = 0; i < 8; i++) { const x = 420 + r() * 700; huette(back, x, top(x) + 10 + r() * 10, 8 + r() * 4, 0.16); }
+    for (let i = 0; i < 18; i++) blobTree(back, WX0 + r() * 520, 346 + r() * 8, 12 + r() * 10, 0.25);
+  },
+  kalk(back, L, r) {
+    drawSky(back);
+    mountain(back, (x) => 262 - N3.ridged(x * 0.007 + 3, 1.7, 5) * 60, { seed: 61, fogBase: 0.6, fogGain: 0.25, rock: '#8a8e98', snow: '#eef0f4', yEnd: 350, faceX: 480 });
+    hazeBand(back, 300, 360, 336, 26);
+    const cols = ['#d8d2c4', '#c8c2b2', '#e4dfd2', '#b8b2a2'];
+    const lw = (x) => (x > 400 ? 999 : 90 + Math.pow(Math.max(0, x) / 400, 2) * 230 + N2.ridged(x * 0.03, 3, 4) * 26);
+    const rw = (x) => (x < 570 ? 999 : 96 + Math.pow(Math.max(0, W - x) / 390, 2) * 225 + N2.ridged(x * 0.03 + 7, 3, 4) * 26);
+    cliffWall(back, lw, { yEnd: 390, faceSign: 1, seed: 62, cols, fogBase: 0.04, strata: 0.7 });
+    cliffWall(back, rw, { yEnd: 390, faceSign: -1, seed: 63, cols, fogBase: 0.04, strata: 0.7 });
+    // Abbaustufen des Steinbruchs an der rechten Wand
+    for (let k = 0; k < 4; k++) { const y = 300 + k * 18; for (let x = 640; x < WX1; x++) { if (rw(x) > y - 2) continue; back.set(x, y, flat(hex('#8a8476'), 0.6)); back.set(x, y + 1, flat(hex('#f0ece2'), 0.9)); } }
+    for (let i = 0; i < 26; i++) { const left = i % 2 === 0, x = left ? WX0 + r() * 600 : 600 + r() * 600, t = left ? lw(x) : rw(x); if (t > 360) continue; const y = t + 20 + r() * 120; if (y > 380) continue; conifer(back, x, y, 10 + r() * 12, 3, { fogT: 0.12 }); }
+  },
+  birken(back, L, r) {
+    drawSky(back);
+    const g = S().grass;
+    hills(back, (x) => 282 + Math.sin(x * 0.006 + 2) * 12 + N3.fbm(x * 0.01, 3, 3) * 8, { yEnd: 330, cols: ['#5a6a7a', '#64748a', '#6e7e94'], fogT: 0.5, seed: 71 });
+    hills(back, (x) => 306 + Math.sin(x * 0.009 + 1) * 10 + N1.fbm(x * 0.01, 3, 3) * 6, { yEnd: 350, cols: [g[0], g[1], g[2]], fogT: 0.28, seed: 72 });
+    for (let i = 0; i < 70; i++) { const x = WX0 + r() * WW, y = 322 + r() * 26; birch(back, x, y, 12 + r() * 14, 0.34 - (y - 322) / 120); }
+    hills(back, (x) => 334 + Math.sin(x * 0.011) * 8 + N3.fbm(x * 0.012, 3, 3) * 8, { yEnd: 380, cols: [g[0], g[1], g[2]], fogT: 0.1, seed: 73 });
+    for (let i = 0; i < 30; i++) birch(back, WX0 + r() * WW, 344 + r() * 22, 16 + r() * 14, 0.08);
+  },
+  alm(back, L, r) {
+    drawSky(back);
+    mountain(back, (x) => 250 - N3.ridged(x * 0.0055 + 7, 1.7, 5) * 110, { seed: 81, fogBase: 0.62, fogGain: 0.25, rock: '#7a84a0', snow: '#eef0f4', yEnd: 330, faceX: 380 });
+    mountain(back, (x) => 290 - N3.ridged(x * 0.008 + 2, 1.7, 5) * 50, { seed: 82, fogBase: 0.42, fogGain: 0.3, rock: '#6e7890', snow: '#f1eee6', yEnd: 340, faceX: 700 });
+    const g = S().grass;
+    hills(back, (x) => 320 + Math.sin(x * 0.006) * 10 + N2.fbm(x * 0.01, 3, 3) * 8, { yEnd: 372, cols: [g[0], g[1], g[2]], fogT: 0.18, seed: 83 });
+    for (let i = 0; i < 9; i++) { const x = WX0 + r() * WW, y = 330 + r() * 26; huette(back, x, y, 8 + r() * 5, 0.2); }
+    conBelt(back, r, [[324, 344, 120, 14, 0.3], [340, 362, 80, 20, 0.18]]);
+  },
+  flussstadt(back, L, r) {
+    drawSky(back);
+    hills(back, (x) => 270 + Math.sin(x * 0.005) * 10 + N3.fbm(x * 0.01, 3, 3) * 8, { yEnd: 320, cols: ['#5a6a7a', '#64748a', '#6e7e94'], fogT: 0.5, seed: 91 });
+    const g = S().grass;
+    hills(back, (x) => 292 + Math.sin(x * 0.008) * 6 + N2.fbm(x * 0.01, 3, 3) * 5, { yEnd: 322, cols: [g[0], g[1], g[2]], fogT: 0.3, seed: 92 });
+    stadtFerne(back, r, WX0 + 60, WX1 - 60, 318, 0.26, { tuerme: [40, 250, 480, 720, 980], dom: 600 });
+    const { y0, y1 } = L.lake;
+    waterBand(back, y0, y1 + 30, WX0, WX1, { deep: '#2c5064', shallow: '#56869c' });
+    // Steinbrücke mit Bögen links
+    const by = 334;
+    for (let x = WX0; x < 300; x++) { for (let k = 0; k < 5; k++) back.set(x, by - k, fog(lit(hex('#a49a88'), 0, k === 4 ? -1 : 0.2, 0.8, 3), 0.18)); const ph = ((x - WX0) % 48) / 48; const tief = Math.sin(ph * Math.PI) * 9; for (let k = 1; k < 12 - tief; k++) back.set(x, by + k, fog(lit(hex('#968c7a'), 0, 0.3, 0.8, 3), 0.2)); }
+    for (let i = 0; i < 3; i++) schiff(back, 420 + i * 190 + r() * 40, 348 + r() * 12, 0.4, 0.2, r() < 0.5);
+  },
+  hafen(back, L, r) {
+    drawSky(back);
+    const seaY = 316;
+    for (let y = seaY; y < H; y++) for (let x = WX0; x < WX1; x++) back.set(x, y, HZ());
+    waterBand(back, seaY, H, WX0, WX1, { deep: '#1e4660', shallow: '#3f7290' });
+    // Landzunge links mit Stadt
+    hills(back, (x) => (x > 260 ? 999 : 300 + Math.max(0, x - 60) * 0.1 + N2.fbm(x * 0.02, 3, 3) * 6), { yEnd: 340, cols: S().grass, fogT: 0.3, seed: 95 });
+    stadtFerne(back, r, WX0 + 20, 230, 310, 0.3, { mauer: false, tuerme: [40, 160] });
+    mole(back, 260, 560, 344, 0.18); mole(back, 640, 900, 340, 0.18);
+    leuchtturm(back, 896, 336, 40, 0.16);
+    for (const [x, y, s] of [[330, 352, 0.6], [440, 356, 0.7], [700, 350, 0.55], [800, 356, 0.65], [1020, 338, 0.4]]) schiff(back, x, y, s, 0.18, r() < 0.6);
+  },
+});
+
+Object.assign(FRINGE, {
+  moor(mid, L, r) { saumMit(mid, L, r, [3, 5], (x, y, k) => { if (k < 0.45) schilf(mid, x, y, r); else if (k < 0.65) bush(mid, x, y, 3 + r() * 4, 2 + r() * 3, S().groundSnow ? winterBusch : ['#2c4a30', '#3e6236', '#5a7a44'], 0.06, !!S().groundSnow); else if (k < 0.72) totbaum(mid, x, y + 2, 12 + r() * 12, 0.05); else if (k < 0.8) birch(mid, x, y + 3, 14 + r() * 12, 0.04); }); },
+  kueste(mid, L, r) { saumMit(mid, L, r, [3, 5], (x, y, k) => { if (k < 0.55) schilf(mid, x, y, r, 3); else if (k < 0.75) bush(mid, x, y, 3 + r() * 3, 2 + r() * 2, S().groundSnow ? winterBusch : ['#4a5a3a', '#6a7a4a', '#8a9a5a'], 0.05, !!S().groundSnow); else if (k < 0.8) boulder(mid, x, y, 3 + r() * 5, 2 + r() * 3, '#9a9484', 0.05); }); },
+  aue(mid, L, r) { saumMit(mid, L, r, [3, 6], (x, y, k) => { if (k < 0.3) birchOr(mid, L, x, y + 3, 16 + r() * 18); else if (k < 0.6) bush(mid, x, y, 3 + r() * 5, 2.5 + r() * 3, S().groundSnow ? winterBusch : ['#2f5a34', '#4f7f3c', '#7fa652'], 0.06, !!S().groundSnow); else if (k < 0.75) schilf(mid, x, y, r); }); },
+  weinhang(mid, L, r) { saumMit(mid, L, r, [3, 6], (x, y, k) => { if (k < 0.4) { for (let i = 0; i < 4; i++) L === null || mid.set(x, y - i, flat(hex('#5a4030'), 0.6)); bush(mid, x, y - 4, 2.5, 2, S().groundSnow ? winterBusch : ['#2f5a2a', '#4a7a34', '#6a9a44'], 0.04, !!S().groundSnow); } else if (k < 0.6) bush(mid, x, y, 3 + r() * 4, 2 + r() * 3, S().groundSnow ? winterBusch : ['#3a5a30', '#567a3c', '#7a9a50'], 0.05, !!S().groundSnow); else if (k < 0.7) birchOr(mid, L, x, y + 3, 14 + r() * 12); }); },
+  kalk(mid, L, r) { saumMit(mid, L, r, [4, 8], (x, y, k) => { if (k < 0.35) boulder(mid, x, y, 4 + r() * 7, 3 + r() * 4, '#c8c2b2', 0.06); else if (k < 0.6) bush(mid, x, y, 3 + r() * 3, 2 + r() * 3, S().groundSnow ? winterBusch : ['#3a5030', '#56703e', '#7a9050'], 0.06, !!S().groundSnow); else if (k < 0.72) conifer(mid, x, y + 2, 14 + r() * 18, 4 + r() * 2, { fogT: 0.05, dark: '#1f3a26', mid: '#2e5232', litC: '#4b7243' }); }); },
+  birken(mid, L, r) { saumMit(mid, L, r, [3, 5], (x, y, k) => { if (k < 0.35) birch(mid, x, y + 3, 16 + r() * 18, 0.04); else if (k < 0.6) bush(mid, x, y, 3 + r() * 4, 2 + r() * 3, S().groundSnow ? winterBusch : ['#2f5a34', '#4f7f3c', '#7fa652'], 0.05, !!S().groundSnow); else if (k < 0.7) fern(mid, x, y, 1, 0.04); else if (k < 0.78) bush(mid, x, y, 2.5, 3.5, S().groundSnow ? winterBusch : ['#24432a', '#33583a', '#4b7244'], 0.05, !!S().groundSnow); }); },
+  alm(mid, L, r) { saumMit(mid, L, r, [4, 8], (x, y, k) => { if (k < 0.2) conifer(mid, x, y + 2, 16 + r() * 20, 4 + r() * 2, { fogT: 0.05, dark: '#1f3a26', mid: '#2e5232', litC: '#4b7243' }); else if (k < 0.4) boulder(mid, x, y, 3 + r() * 5, 2 + r() * 3, '#7d8496', 0.05); else if (k < 0.6 && !S().groundSnow) for (let i = 0; i < 3; i++) mid.set(x + i * 2, y - 1, flat(hex(['#f0e070', '#e8e8f0', '#c070a0'][i]), 0.9)); }); },
+  flussstadt(mid, L, r) {
+    // Kaimauer am Ufer mit Pollern
+    for (let x = WX0; x < WX1; x++) { const hy = Math.floor(L.horizon(x)); for (let k = 0; k < 4; k++) mid.set(x, hy + k, flat(hex(k === 0 ? (S().groundSnow ? '#e6eaf0' : '#b8ae9c') : N3.noise(x * 0.3, k) > 0.6 ? '#8a8274' : '#9c9484'), 0.75)); }
+    for (let x = WX0 + 20; x < WX1; x += 40 + r() * 30) for (let k = 0; k < 4; k++) for (let i = 0; i < 3; i++) mid.set(Math.round(x) + i, Math.floor(L.horizon(x)) - k, flat(hex('#4a4038'), 0.7));
+    grassHalme(mid, L, r);
+  },
+  hafen(mid, L, r) {
+    for (let x = WX0; x < WX1; x++) { const hy = Math.floor(L.horizon(x)); for (let k = 0; k < 4; k++) mid.set(x, hy + k, flat(hex(k === 0 ? (S().groundSnow ? '#e6eaf0' : '#b8ae9c') : N3.noise(x * 0.3, k) > 0.6 ? '#7c7468' : '#948c7c'), 0.75)); }
+    for (let x = WX0 + 30; x < WX1; x += 50 + r() * 40) { const hy = Math.floor(L.horizon(x)); for (let k = 0; k < 6; k++) for (let i = -2; i <= 2; i++) mid.set(Math.round(x) + i, hy - k, flat(hex(Math.abs(i) === 2 || k % 3 === 0 ? '#4a3626' : '#7a5a3a'), 0.7)); }
+    grassHalme(mid, L, r);
+  },
+});
+
+Object.assign(FRONT, {
+  moor(front, L, r) { totbaum(front, 930, 560, 220, 0); for (let i = 0; i < 50; i++) schilf(front, 820 + r() * 150, 552 - r() * 4, r, 5); for (let i = 0; i < 30; i++) schilf(front, 4 + r() * 80, 552 - r() * 4, r, 5); },
+  kueste(front, L, r) { boulder(front, 900, 556, 70, 26, '#9a9484'); for (let i = 0; i < 50; i++) schilf(front, 800 + r() * 160, 552 - r() * 4, r, 4); CORE.rock(front, 30, 548, 56, 22); },
+  aue(front, L, r) { blobTree(front, 940, 560, 260, 0); for (let i = 0; i < 30; i++) schilf(front, 10 + r() * 90, 552 - r() * 4, r, 5); },
+  weinhang(front, L, r) { for (let i = 0; i < 4; i++) { const x = 840 + i * 34; for (let k = 0; k < 70; k++) front.set(x, 556 - k, flat(hex('#5a4030'), 0.6)); bush(front, x, 490, 16, 12, S().groundSnow ? winterBusch : ['#2f5a2a', '#4a7a34', '#6a9a44'], 0, !!S().groundSnow); } CORE.rock(front, 30, 548, 56, 22); },
+  kalk(front, L, r) { boulder(front, 905, 556, 80, 40, '#c8c2b2'); boulder(front, 24, 552, 60, 28, '#b8b2a2'); conifer(front, 950, 560, 240, 46, { dark: '#18301f', mid: '#25412b', litC: '#3a5c3a' }); },
+  birken(front, L, r) { birch(front, 930, 560, 320); birch(front, 880, 562, 230); CORE.rock(front, 30, 548, 56, 22); },
+  alm(front, L, r) { conifer(front, 944, 560, 360, 64, { dark: '#18301f', mid: '#25412b', litC: '#3a5c3a' }); CORE.rock(front, 870, 550, 64, 24); CORE.rock(front, 30, 548, 60, 24); },
+  flussstadt(front, L, r) { for (const [x, w, h] of [[880, 26, 22], [910, 22, 30], [940, 30, 18]]) kasten(front, x - w / 2, 556 - h, x + w / 2, 556, '#7a5a3a', 0, -0.4); CORE.rock(front, 30, 548, 56, 22); },
+  hafen(front, L, r) { for (const [x, w, h] of [[870, 24, 28], [900, 28, 20], [932, 22, 34]]) { kasten(front, x - w / 2, 556 - h, x + w / 2, 556, '#6a4a30', 0, -0.4); for (let y = 556 - h + 4; y < 556; y += 8) for (let i = -w / 2; i < w / 2; i++) front.set(Math.round(x + i), y, flat(hex('#3a2a1e'), 0.7)); } boulder(front, 26, 552, 60, 26, '#868c94'); },
+});
+
+/* ---------- Stadt am See: steile grüne Hänge, türkiser See, Terrassenfestung auf einer Landzunge, Rauch aus den Essen ---------- */
+function rauch(L, x, y, len, fogT, seed) {
+  const nz = makeNoise(seed), col = mix(hex('#f4e8c0'), CORE.LIGHT, 0.3);
+  for (let t = 0; t < len; t++) {
+    const cx = x + t * 0.7 + Math.sin(t * 0.06) * 4, cy = y - t, rad = 3 + t * 0.22;
+    for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+      if (dx * dx + dy * dy > rad * rad) continue;
+      const px = Math.round(cx + dx), py = Math.round(cy + dy), n = nz.fbm(px * 0.08, py * 0.08, 3);
+      const a = clamp((1 - t / len) * 0.42 * (n + 0.15)); if (a <= 0.04) continue;
+      L.set(px, py, fog(mix(L.has(px, py) ? L.get(px, py) : HZ(), col, a), fogT));
+    }
+  }
+}
+function terrassenStadt(L, r, cx, by, fogT) {
+  const dachC = S().groundSnow ? ['#e6eaf0', '#d8dde6'] : ['#b8402e', '#d08a2a', '#2e8a8a', '#8e4a36', '#c0602a'];
+  const tiers = [[300, 16], [228, 16], [160, 16], [92, 14]];
+  // Landzunge im See, auf der die Festung steht
+  for (let yy = by - 4; yy < by + 10; yy++) { const hw = 190 * Math.sqrt(Math.max(0, 1 - ((yy - by - 2) / 12) ** 2)); for (let x = Math.round(cx - hw); x < cx + hw; x++) L.set(x, yy, fog(lit(hex(yy < by + 2 ? (S().groundSnow ? '#e2e6ee' : '#6a8a3a') : '#6a5a40'), 0, yy < by + 2 ? -1 : 0.4, 0.8, 3), fogT)); }
+  let y = by;
+  tiers.forEach(([w, h], k) => {
+    const x0 = cx - w / 2 + k * 14, x1 = cx + w / 2 + k * 6;
+    // Erdwall mit Moos, oben Palisade
+    for (let yy = y - h; yy < y; yy++) for (let x = Math.floor(x0); x < x1; x++) { const n = N3.noise(x * 0.2, yy * 0.3); L.set(x, yy, fog(lit(hex(n > 0.6 ? '#5a6a3a' : '#4a4a36'), x < cx ? -0.4 : 0.3, -0.2, 0.8, 3), fogT)); }
+    for (let x = Math.floor(x0); x < x1; x++) for (let k2 = 0; k2 < 4; k2++) if (k2 < 3 || x % 3) L.set(x, y - h - k2, fog(lit(hex('#6a4a2e'), 0, -0.3, 0.8, 3), fogT));
+    // Häuser auf der Terrasse
+    let x = x0 + 4;
+    while (x < x1 - 10) { const hw = 7 + r() * 9, hh = 6 + r() * 6; kasten(L, x, y - h - 3 - hh, x + hw, y - h - 3, '#b8a888', fogT); dach(L, x - 1, x + hw + 1, y - h - 3 - hh, 3 + hw * 0.4, dachC[Math.floor(r() * dachC.length)], fogT); if (nacht() && r() < 0.6) L.set(Math.round(x + hw / 2), Math.round(y - h - 6), hex('#ffd27a')); x += hw + 2 + r() * 4; }
+    y -= h + 3;
+  });
+  // Essen mit Rauch
+  for (const [dx, dy, l] of [[-70, 30, 80], [0, 48, 110], [70, 22, 70]]) { kasten(L, cx + dx - 2, by - dy - 12, cx + dx + 3, by - dy, '#5a4a40', fogT); if (!nacht()) L.set(cx + dx, by - dy - 12, hex('#ffb04a')); rauch(L, cx + dx, by - dy - 13, l, fogT * 0.5, 700 + dx); }
+}
+BACKDROP.seestadt = function seestadt(back, L, r) {
+  drawSky(back);
+  mountain(back, (x) => 250 - N3.ridged(x * 0.006 + 5, 1.7, 5) * 60 - Math.pow(Math.max(0, 1 - Math.abs(x - 500) / 220), 1.3) * 30, { seed: 101, fogBase: 0.62, fogGain: 0.25, rock: '#6a7aa0', snow: '#eef0f4', yEnd: 320, faceX: 500 });
+  const gruen = S().groundSnow ? ['#8a9ab5', '#c9d4e6', '#f2f2ee'] : ['#2a5e34', '#3c8442', '#62ac52'];
+  // steile grüne Hänge links und rechts, rechts mit Felsbändern
+  hills(back, (x) => (x > 360 ? 999 : 120 + Math.pow(Math.max(0, x + 240) / 600, 1.7) * 200 + N2.fbm(x * 0.02, 3, 3) * 14), { yEnd: 330, cols: gruen, fogT: 0.12, seed: 102 });
+  hills(back, (x) => (x < 560 ? 999 : 90 + Math.pow(Math.max(0, W + 240 - x) / 640, 1.6) * 230 + N2.fbm(x * 0.02 + 4, 3, 3) * 14), { yEnd: 340, cols: gruen, fogT: 0.08, seed: 103 });
+  cliffWall(back, (x) => (x < 700 ? 999 : 170 + Math.pow(Math.max(0, W + 240 - x) / 500, 1.6) * 170 + N2.ridged(x * 0.03, 3, 4) * 20), { yEnd: 300, faceSign: -1, seed: 104, cols: ['#8a8a6a', '#9a9a78', '#7a7a5e', '#a8a888'], fogBase: 0.06, strata: 0.5 });
+  const { y0 } = L.lake;
+  waterBand(back, y0, H, WX0, WX1, { deep: '#1a5a70', shallow: '#38a2b4' });
+  for (let i = 0; i < 30; i++) { const x = WX0 + r() * 600, t = 120 + Math.pow(Math.max(0, x + 240) / 600, 1.7) * 200; if (t > 320) continue; conifer(back, x, t + 20 + r() * 80, 10 + r() * 10, 3, { fogT: 0.1 }); }
+  hazeBand(back, 290, 316, 306, 12, 0.4);
+  terrassenStadt(back, r, 300, y0 + 30, 0.05);
+};
+FRINGE.seestadt = function (mid, L, r) {
+  for (let x = WX0; x < WX1; x++) { const hy = Math.floor(L.horizon(x)); for (let k = 0; k < 3; k++) mid.set(x, hy + k, flat(hex(S().groundSnow ? '#d8dde6' : k === 0 ? '#d8c89a' : '#b8a878'), 0.8)); }
+  saumMit(mid, L, r, [3, 6], (x, y, k) => { if (k < 0.3) schilf(mid, x, y, r); else if (k < 0.5) bush(mid, x, y, 3 + r() * 4, 2 + r() * 3, S().groundSnow ? winterBusch : ['#2f6a34', '#4f8f3c', '#7fb652'], 0.05, !!S().groundSnow); else if (k < 0.56) totbaum(mid, x, y + 2, 14 + r() * 12, 0.04); else if (k < 0.64) boulder(mid, x, y, 3 + r() * 5, 2 + r() * 3, '#8a8a7a', 0.05, 0.3); });
+};
+FRONT.seestadt = function (front, L, r) { boulder(front, 880, 556, 60, 26, '#7a7a6a', 0, 0.4); boulder(front, 34, 552, 56, 24, '#7a7a6a', 0, 0.4); totbaum(front, 940, 560, 200, 0); for (let i = 0; i < 40; i++) schilf(front, 760 + r() * 120, 553 - r() * 3, r, 5); };
