@@ -18,7 +18,8 @@ export function umfassungPunkte() {
   const key = PLOTS.map((p) => p.x + ',' + p.y).join('|');
   if (cache && cache.key === key) return cache.pts;
   const roh = [];
-  for (const p of PLOTS) { const r = p.rad * 1.35 + 12; for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; roh.push([p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * 0.62]); } }
+  // Hinten (obere Hälfte) enger an den Bauplätzen, damit die Mauer am Dorfrand auf dem Boden aufsitzt; vorne unverändert
+  for (const p of PLOTS) { for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2, oben = Math.sin(a) < 0; const r = oben ? p.rad * 1.05 + 6 : p.rad * 1.35 + 12, f = oben ? 0.5 : 0.62; roh.push([p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * f]); } }
   if (PLAZA) roh.push([PLAZA.x, PLAZA.y]);
   const ring = chaikin(huelle(roh), 3);
   // gleichmäßig verteilen (alle 3 Pixel ein Punkt)
