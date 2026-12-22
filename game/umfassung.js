@@ -21,7 +21,8 @@ export function umfassungPunkte() {
   if (cache && cache.key === key) return cache.pts;
   const roh = [];
   // Vorne: wie bisher um die Bauplätze. Hinten: der vom Spieler eingemessene Dorfrand (Weltkoordinaten), Mauer darf hinter Häusern verschwinden
-  for (const p of PLOTS) { for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; if (Math.sin(a) < 0) continue; const r = p.rad * 1.35 + 12; roh.push([p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * 0.62]); } }
+  // Alle Bauplätze (auch hinten, z.B. Teich) bekommen einen Umriss: liegt einer außerhalb des gemessenen Dorfrands, zieht die Mauer außen herum
+  for (const p of PLOTS) { for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; const r = p.rad * 1.35 + 12; roh.push([p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * 0.62]); } }
   for (const q of DORFRAND_HINTEN) roh.push([q[0], q[1]]);
   if (PLAZA) roh.push([PLAZA.x, PLAZA.y]);
   const ring = chaikin(huelle(roh), 3);
