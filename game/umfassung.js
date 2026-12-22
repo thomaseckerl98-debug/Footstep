@@ -13,13 +13,16 @@ function huelle(pts) {
 function chaikin(p, n = 3) { for (let it = 0; it < n; it++) { const o = []; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } p = o; } return p; }
 function segDist(px, py, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy; let t = l ? ((px - a[0]) * dx + (py - a[1]) * dy) / l : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(a[0] + dx * t - px, a[1] + dy * t - py); }
 
+// Hinterer Dorfrand, eingemessen am Bild (Weltkoordinaten), von links oben über den Waldrand nach rechts unten
+const DORFRAND_HINTEN = [[215, 412], [235, 377], [300, 370], [320, 367], [450, 365], [480, 367], [595, 362], [645, 400], [685, 440], [688, 485], [685, 515], [202, 437], [175, 465], [197, 500], [185, 535]];
 let cache = null;
 export function umfassungPunkte() {
   const key = PLOTS.map((p) => p.x + ',' + p.y).join('|');
   if (cache && cache.key === key) return cache.pts;
   const roh = [];
-  // Hinten (obere Hälfte) enger an den Bauplätzen, damit die Mauer am Dorfrand auf dem Boden aufsitzt; vorne unverändert
-  for (const p of PLOTS) { for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2, oben = Math.sin(a) < 0; const r = oben ? p.rad * 1.05 + 6 : p.rad * 1.35 + 12, f = oben ? 0.5 : 0.62; roh.push([p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * f]); } }
+  // Vorne: wie bisher um die Bauplätze. Hinten: der vom Spieler eingemessene Dorfrand (Weltkoordinaten), Mauer darf hinter Häusern verschwinden
+  for (const p of PLOTS) { for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; if (Math.sin(a) < 0) continue; const r = p.rad * 1.35 + 12; roh.push([p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * 0.62]); } }
+  for (const q of DORFRAND_HINTEN) roh.push([q[0], q[1]]);
   if (PLAZA) roh.push([PLAZA.x, PLAZA.y]);
   const ring = chaikin(huelle(roh), 3);
   // gleichmäßig verteilen (alle 3 Pixel ein Punkt)
