@@ -1,5 +1,5 @@
 // Dorfleben: Wegfindung (Häuser blockieren, Wege werden bevorzugt), Tagesablauf, Berufe, Gespräche, Namen.
-import { PLOTS, PLAZA, ROADS, TREES, STREAMS, BRIDGES, LAND, horizonY, WX0, WX1 } from './world.js?v=18';
+import { PLOTS, PLAZA, ROADS, TREES, STREAMS, BRIDGES, LAND, horizonY, WX0, WX1 } from './world.js?v=19';
 import { distPoly } from './lands.js?v=11';
 import * as CORE from './core.js?v=3';
 import { sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=19';

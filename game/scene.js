@@ -1,5 +1,5 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
-import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND } from './world.js?v=18';
+import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND } from './world.js?v=19';
 import { Nature } from './nature.js?v=14';
 import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=19';
 import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=16';
@@ -130,7 +130,7 @@ export class Scene {
     const oben = mk('lyr oben', this.world, WW, OBEN_H + OBEN_UEBER); oben.style.top = `${-OBEN_H}px`; oben.style.height = `${OBEN_H + OBEN_UEBER}px`;
     this.cv = {
       oben, back: mk('lyr back', this.world, WW, H), mid: mk('lyr mid', this.world, WW, H), roads: mk('lyr roads', this.world, WW, H),
-      village: mk('lyr village', this.world, WW, H + VH), anim: mk('lyr anim', this.world, WW, H + VH), front: mk('lyr front', this.world, WW, H),
+      village: mk('lyr village', this.world, WW, H + VH), anim: mk('lyr anim', this.world, WW, H + VH), front: mk('lyr front', this.world, WW, H), vorn: mk('lyr mid', this.world, WW, H),
       glow: mk('lyr glow', this.world, WW * 2, (H + OBEN_H) * 2), marks: mk('lyr marks', this.world, WW * 2, (H + VH) * 2), lbl: mk('lyr marks', this.world, WW * 2, (H + VH) * 2),
     };
     // Licht (Sonnenschein) reicht auch über den oberen Rand in den Himmel, sonst bricht es dort hart ab
@@ -139,6 +139,7 @@ export class Scene {
     // alle Weltebenen reichen links und rechts um RAND über das alte 960er-Bild hinaus (Koordinaten bleiben gleich)
     for (const cv of Object.values(this.cv)) { cv.style.left = `${-RAND}px`; cv.style.width = `${WW}px`; }
     this.world.insertBefore(this.cv.unten, this.cv.mid); // Boden der Vorstadt liegt unter den Gebäuden
+    this.world.insertBefore(this.cv.vorn, this.cv.anim); // Vordergrund-Bäume über der Mauer, unter Held und Figuren
     for (const k of ['village', 'anim', 'marks', 'lbl']) this.cv[k].style.height = `${H + VH}px`;
     this.cv.roads.style.opacity = 0;
     this.heroWrap = document.createElement('div'); this.heroWrap.className = 'herowrap'; this.root.appendChild(this.heroWrap);
@@ -176,7 +177,7 @@ export class Scene {
   onWorld(d) {
     if (!d.ok) { this.loader.textContent = 'Fehler beim Zeichnen: ' + d.error; console.error(d.error); return; }
     if (d.id !== this.reqId) return;
-    const val = { pal: d.pal, back: d.back, mid: d.mid, roads: d.roads, front: d.front };
+    const val = { pal: d.pal, back: d.back, mid: d.mid, roads: d.roads, front: d.front, vorn: d.vorn };
     cachePut(this.pendingKey, val);
     this.applyWorld(val, this.mood.time, this.mood.season);
   }
@@ -186,7 +187,7 @@ export class Scene {
     const put = (cv, data) => cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), WW, H), 0, 0);
     { const d = v.back; this.root.style.background = `rgb(${d[0]},${d[1]},${d[2]})`; }
     let back = v.back; try { back = sonneWeich(new Uint8ClampedArray(v.back), WW, H, time, RAND); } catch (e) { console.warn('Sonnenhof', e); }
-    put(this.cv.back, back); put(this.cv.mid, v.mid); put(this.cv.roads, v.roads); put(this.cv.front, v.front);
+    put(this.cv.back, back); put(this.cv.mid, v.mid); put(this.cv.roads, v.roads); put(this.cv.front, v.front); put(this.cv.vorn, v.vorn);
     try { zeichneOben(this.cv.oben, new Uint8ClampedArray(back), WW, { time, weather: this.weather?.kind, land: this.land, ox: RAND }); } catch (e) { console.warn('Himmel oben', e); }
     try {
       zeichneUnten(this.cv.unten, [new Uint8ClampedArray(v.front), new Uint8ClampedArray(v.mid), new Uint8ClampedArray(v.back)], WW, H, { season, land: this.land, roads: ROADS, ox: RAND, frei: VORSTADT });
@@ -590,7 +591,7 @@ export class Scene {
     if (key !== this._off) {
       this._off = key; const k0 = this.spar ? 0 : 1;
       const off = (k) => `translate(${(-mx * k * k0).toFixed(2)}px, ${(-my * k * 0.5 * k0).toFixed(2)}px)`;
-      this.cv.back.style.transform = this.cv.oben.style.transform = off(1.2); this.cv.unten.style.transform = off(2.6); this.cv.mid.style.transform = this.cv.roads.style.transform = this.cv.village.style.transform = this.cv.anim.style.transform = this.cv.glow.style.transform = this.cv.marks.style.transform = this.cv.lbl.style.transform = off(2.6); this.cv.front.style.transform = off(4.5);
+      this.cv.back.style.transform = this.cv.oben.style.transform = off(1.2); this.cv.unten.style.transform = off(2.6); this.cv.mid.style.transform = this.cv.vorn.style.transform = this.cv.roads.style.transform = this.cv.village.style.transform = this.cv.anim.style.transform = this.cv.glow.style.transform = this.cv.marks.style.transform = this.cv.lbl.style.transform = off(2.6); this.cv.front.style.transform = off(4.5);
       this.heroWrap.style.transform = `translate(${(-mx * 14 * k0).toFixed(1)}px, ${(-my * 6 * k0).toFixed(1)}px)`;
     }
     this.updateWeather(t, dt);

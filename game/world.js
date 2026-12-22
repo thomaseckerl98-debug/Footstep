@@ -8,7 +8,7 @@ import { buildLand, roadPoint, distPoly, LAND_IDS } from './lands.js?v=11';
 import { BACKDROP, FRINGE, FRONT, bush, birch, boulder } from './backdrops.js?v=9';
 export { W, H, setMood, LAND_IDS, WX0, WX1, WW, RAND };
 
-export const WORLD_VERSION = 6;
+export const WORLD_VERSION = 7;
 const S = () => CORE.S, T = () => CORE.T;
 const flat = (base, k = 0.75) => mul(base, add(CORE.AMB, sc(CORE.LIGHT, k)));
 
@@ -209,7 +209,7 @@ function okDetail(L, x, y, pad = 6) {
 export function renderWorld(time, season, landId) {
   if (landId) setLand(landId);
   setMood(time, season);
-  const L = LAND, back = new Layer(), mid = new Layer(), roads = new Layer(), front = new Layer();
+  const L = LAND, back = new Layer(), mid = new Layer(), roads = new Layer(), front = new Layer(), vorn = new Layer();
   const r = rng(12);
   (BACKDROP[L.id] || BACKDROP.hochtal)(back, L, r);
   drawGround(mid, L);
@@ -240,6 +240,13 @@ export function renderWorld(time, season, landId) {
     else conifer(mid, x, y, (10 + r() * 8) * s, 3 * s, { dark: '#2c4a2a', mid: '#3d5f35', litC: '#577a43' });
   }
   for (const [x, y, s] of L.TREES) { if (L.birch) birch(mid, x, y, s * 1.1); else blobTree(mid, x, y, s); }
+  // Vordergrund-Bäume: stehen vor der Dorfmauer (unterer Bereich) und vor keinem Haus, dessen Fuß weiter vorn liegt.
+  // Sie werden in eigener Ebene 'vorn' nach der Mauer gezeichnet, damit die Mauer sie nicht verdeckt.
+  for (const [x, y, s] of L.TREES) {
+    if (y <= L.PLAZA.y) continue;
+    if (L.PLOTS.some((p) => Math.abs(p.x - x) < 45 && p.y > y - 2)) continue;
+    if (L.birch) birch(vorn, x, y, s * 1.1); else blobTree(vorn, x, y, s);
+  }
   // Trampelpfade zu allen Bauplätzen, darüber Hauptweg + Dorfplatz
   for (const road of ROADS.slice(1)) drawRoad(mid, L, road, 1, true);
   drawRoad(mid, L, ROADS[0]);
@@ -257,7 +264,7 @@ export function renderWorld(time, season, landId) {
   // feste Zusatzfarben für Bausätze und Held
   for (const h of ['#c4a466', '#a88850', '#86683c', '#4a3424', '#9b8467', '#a38c6d', '#5e7a3a', '#456632', '#f0f2f4', '#3a2618', '#7a7d86', '#5f6470', '#8a3a2a', '#b05a3a', '#34495c', '#253545', '#b88a3e', '#c9b48c', '#d49a72', '#3d2a1c', '#6b4a2e', '#4a3a2c']) pal.push(lit(hex(h), 0.4, -0.5, 0.6, 3), lit(hex(h), -0.4, 0, 0.8, 3), lit(hex(h), 0.9, -0.3, 0.4, 3));
   pal.push(hex('#ffcf74'), hex('#ff9a42'), [0.1, 0.1, 0.14]);
-  return { pal, back: toImage(back, pal), mid: toImage(mid, pal), roads: toImage(roads, pal, 0), front: toImage(front, pal, 1) };
+  return { pal, back: toImage(back, pal), mid: toImage(mid, pal), roads: toImage(roads, pal, 0), front: toImage(front, pal, 1), vorn: toImage(vorn, pal) };
 }
 
 /* ======================================================================
