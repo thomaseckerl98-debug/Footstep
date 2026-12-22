@@ -9,7 +9,7 @@ import './buildings.js?v=16'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=13'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=3';
 import { drawExtra, drawScaffold } from './extras.js?v=4';
-import { zeichneUmfassung, umfassungPunkte } from './umfassung.js?v=14';
+import { zeichneUmfassung, umfassungPunkte } from './umfassung.js?v=15';
 import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=5';
 
 const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 }, umland: { w: 1440, cx: 480, cy: 330 } };

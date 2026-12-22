@@ -52,7 +52,8 @@ export function zeichneUmfassung(c, art, teil, anteil = 1, yVon = -Infinity, yBi
       if ((e.i % 4) === 0) { c.fillStyle = '#aaa496'; c.fillRect(Math.round(x), Math.round(y - h - 2 * s), w, Math.round(2 * s)); }
       if ((e.i % 3) === 0) { c.fillStyle = '#6f6a5f'; c.fillRect(Math.round(x), Math.round(y - h * 0.5), w, 1); }
     } else {
-      const h = Math.round((11 + (e.i % 3)) * s), w = Math.max(2, Math.round(2.2 * s));
+      // Hinten nur ein niedriger Zaun, der am Boden anliegt; vorne die volle Palisade
+      const h = Math.round((e.p.hinten ? 5 + (e.i % 2) : 11 + (e.i % 3)) * s), w = Math.max(2, Math.round(2.2 * s));
       c.fillStyle = 'rgba(20,18,14,.25)'; c.fillRect(Math.round(x + 1), Math.round(y), w + 1, 1);
       c.fillStyle = (e.i % 2) ? '#6e4e30' : '#80603c'; c.fillRect(Math.round(x), Math.round(y - h), w, h);
       c.fillStyle = '#a07a4c'; c.fillRect(Math.round(x), Math.round(y - h - 1), w, 1);
