@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene } from './game/scene.js?v=47';
+import { Scene } from './game/scene.js?v=48';
 import { openCreator } from './game/creator.js?v=21';
 import { buildTalk } from './game/dialog.js?v=9';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, fertOdds, oddsWord } from './game/rules.js?v=2';
@@ -473,7 +473,7 @@ async function renderBauen(box) {
   } else box.append(p('Gerade wird nichts gebaut.', 'small muted'));
   if (d.meister) {
     const plBox = document.createElement('div'); plBox.className = 'bauplatz-box';
-    plBox.append(h3('Lage der Gebäude'), p('Stell Gebäude auf andere Plätze: erst ein Gebäude anklicken, dann den Platz. Die Lage wird sofort gespeichert.', 'small muted'));
+    plBox.append(h3('Lage der Gebäude'), p('Stell Gebäude auf andere Plätze: erst ein Gebäude anklicken, dann den neuen Platz oder ein zweites Gebäude zum Tauschen. Die Lage wird sofort gespeichert.', 'small muted'));
     plBox.append(btn(scene?.showPlots ? 'Umstellen beenden' : 'Plätze umstellen', true, () => { $('panel').hidden = true; document.body.classList.remove('panel-breit'); scene.togglePlots(!scene.showPlots); }));
     box.append(plBox);
   }
@@ -1501,7 +1501,7 @@ function layoutSpeichernLater(l) {
   clearTimeout(layoutTimer);
   layoutTimer = setTimeout(async () => {
     const { error } = await db.rpc('dorf_layout_speichern', { p_layout: l });
-    if (error) toast(esc(error.message), 7000);
+    if (error) { toast(esc(error.message), 7000); loadVillageState(); } else toast('Die Anordnung ist gespeichert.', 3000);
   }, 800);
 }
 async function loadVillageState() {

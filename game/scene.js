@@ -420,7 +420,11 @@ export class Scene {
       return this.select(null);
     }
     if (this.showPlots) {
-      if (s) { this.selected = s.plotId === this.selected ? null : s.plotId; this.selPlot = null; this.drawMarks(); this.hooks.onSelect?.(this.selected); return; }
+      if (s) {
+        const a = this.layout.find((l) => l[1] === this.selected), b = this.layout.find((l) => l[1] === s.plotId);
+        if (a && b && a !== b) { const t = a[1]; a[1] = b[1]; b[1] = t; this.selected = null; this.selPlot = null; this.saveLayout(); this.rebuildSprites(); this.hooks.onSelect?.(null); return; }
+        this.selected = s.plotId === this.selected ? null : s.plotId; this.selPlot = null; this.drawMarks(); this.hooks.onSelect?.(this.selected); return;
+      }
       const p = this.plotAt(wx, wy);
       if (p && this.selected != null) {
         const from = this.layout.find((l) => l[1] === this.selected), occupant = this.layout.find((l) => l[1] === p.id);
