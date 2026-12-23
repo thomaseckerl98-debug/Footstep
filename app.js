@@ -471,7 +471,7 @@ async function renderBauen(box) {
     if (!ich) b.append(row(btn('Mit anpacken', false, mithelfen)));
     box.append(b);
   } else box.append(p('Gerade wird nichts gebaut.', 'small muted'));
-  if (meister) {
+  if (d.meister) {
     const plBox = document.createElement('div'); plBox.className = 'bauplatz-box';
     plBox.append(h3('Lage der Gebäude'), p('Stell Gebäude auf andere Plätze: erst ein Gebäude anklicken, dann den Platz. Die Lage wird sofort gespeichert.', 'small muted'));
     plBox.append(btn(scene?.showPlots ? 'Umstellen beenden' : 'Plätze umstellen', true, () => { $('panel').hidden = true; document.body.classList.remove('panel-breit'); scene.togglePlots(!scene.showPlots); }));
