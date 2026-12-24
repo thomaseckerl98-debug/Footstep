@@ -179,3 +179,10 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 ## Überwachung
 - **KI** (141): `ki_protokoll` (Limit, Gesprächsfehler, gescheiterte eigene Geschichten), `ki_status()`, Hinweis an Tommi bei Sperre oder 3+ Fehlern in 24 Std. (höchstens alle 12 Std.).
 - **Abläufe**: Fehler in `tick_fehler`.
+
+## 23./24.12.2026 – Palisade, Grafik-Fixes, Plätze umstellen, Handel (174–176)
+- **Dorf-Anordnung** (174): „Plätze umstellen“ speichert serverseitig (`dorf_layout_speichern`); Palisade/Mauer auf Sonderplatz 90 am Dorfrand.
+- **Grafik:** Vordergrund-Bäume als eigene Ebene vor der Mauer (world.js v=19); Mauer zieht um alle Bauplätze (umfassung.js v=17).
+- **Bauliste** war verschwunden (undefinierte Variable in `renderBauen`) → behoben.
+- **Plätze umstellen** (175): Speichern scheiterte an Platz 90 → behoben; Ausbauten, Wohnplätze, Aufträge und Extras ziehen mit; zwei Gebäude lassen sich tauschen.
+- **Handelsabkommen** (176): scheiterte mit „duplicate key … welt_beziehungen“, wenn aus der Story schon eine Handelsbeziehung bestand (z. B. Furtenau) → `handel_aktiviert` verwendet sie weiter. Rückroll-Test bestanden.
