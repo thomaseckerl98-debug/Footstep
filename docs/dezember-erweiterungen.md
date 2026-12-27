@@ -191,3 +191,4 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - Rote Angriffskreise erscheinen/bleiben nur, solange ein Gegner innerhalb von 150 px ist (`GEFAHR_NAH`).
 - Magnetstein ab Stufe 8: alle 60 s fliegt alle Erfahrung der Karte zur Figur (`MAGNET_SOG_AB`).
 - Aufstieg: 3 Karten (mit Glück 4), mind. 1 neues Item und 1 Upgrade; höchstens 15 Items (`MAX_ITEMS`), auch aus Truhen.
+- **Veralteter Hinweis „Zur Schlacht“** (27.12.): Hinweise auf beendete Schlachten zeigen jetzt „Dieser Kampf ist vorbei.“ und verschwinden (app.js v=157). Die Hinweise selbst entstehen weiterhin auf dem Server; das bleibt zu prüfen.

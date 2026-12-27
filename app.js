@@ -3601,7 +3601,8 @@ function hinweisZeile(h, nachher) {
   const act = document.createElement('div'); act.className = 'hw-act';
   const weg = () => { hinweise = hinweise.filter((x) => x.id !== h.id); postZaehlerSetzen(); nachher?.(); };
   const fertig = async () => { await db.rpc('hinweis_erledigt', { p_id: h.id }); weg(); };
-  if (h.ref?.schlacht) act.append(btn('Zur Schlacht', true, () => showSchlacht(h.ref.schlacht)));
+  // Veraltete Hinweise: ist der Kampf vorbei, verschwindet der Hinweis statt ins Leere zu führen
+  if (h.ref?.schlacht) act.append(btn('Zur Schlacht', true, async () => { const liste = await schlachtLaden(); if (liste.some((x) => x.id === h.ref.schlacht)) showSchlacht(h.ref.schlacht); else { toast('Dieser Kampf ist vorbei.'); fertig(); } }));
   if (h.ref?.handel && h.typ === 'entscheide') for (const ja of [true, false]) act.append(btn(ja ? 'Abkommen annehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('handel_antwort', { p_id: h.ref.handel, p_ja: ja }); toast(esc(error ? error.message : x.text), 7000); fertig(); }));
   else if (h.ref?.handel || h.ref?.schuld) act.append(btn('Zum Handel', true, () => { diplReiter = 'handel'; openMenu('diplomatie'); }));
   if (h.ref?.gilde_angebot || h.ref?.gilde_geheim) act.append(btn('Zur Gilde', true, () => openMenu('gilde')));
