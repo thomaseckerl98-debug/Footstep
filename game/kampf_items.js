@@ -166,7 +166,7 @@ export const ITEMS = [
   { id: 'doppelsehne', typ: G, name: 'Doppelsehne', farbe: '#d0c0a0', tags: ['fern', 'wurf'], praeg: 'vervielfachen', partner: ['bogen', 'wurfmesser', 'falkenauge', 'mondsichel'],
     text: '+1 Geschoss auf Stufe 3, 6 und 9.', mod: (L) => ({ amount: Math.floor(L / 3) }) },
   { id: 'magnetstein', typ: G, name: 'Magnetstein', farbe: '#806878', tags: ['erde'], praeg: 'abprall', partner: ['schleuder', 'bumerang', 'hasenpfote', 'eulenfeder', 'blitzbernstein'],
-    text: 'Erfahrung aus größerer Entfernung einsammeln.', mod: (L) => ({ magnet: 0.3 * L }) },
+    text: 'Erfahrung aus größerer Entfernung einsammeln. Ab Stufe 8: einmal pro Minute fliegt alle Erfahrung der Karte zu dir.', mod: (L) => ({ magnet: 0.3 * L }) },
   { id: 'kraehenfeder', typ: G, name: 'Krähenfeder', farbe: '#403848', tags: ['geist'], praeg: 'geister', partner: ['frostkranz', 'moorkrug', 'geisterlaterne', 'rabenschwarm', 'mondsichel'],
     text: 'Wirkungen halten 10 % länger.', mod: (L) => ({ dur: 0.1 * L }) },
   { id: 'dornenpanzer', typ: G, name: 'Dornenpanzer', farbe: '#6a7a40', tags: ['natur', 'erde'], praeg: 'dornen', partner: ['dornenranke', 'wolfsfell', 'trollblut'],

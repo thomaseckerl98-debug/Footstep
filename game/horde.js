@@ -1,7 +1,7 @@
 // Horde-Kämpfe (Scharmützel und Schlachten) im Stil der „Survivors“-Spiele.
 // playBattle(opts) → Promise<{ sieg, aufgegeben, kills, stufe, zeit, boss }>
 // opts: { titel, text, dauer (Sekunden, 0 = endlos), schwer (1–3), gegner ('wald'|'banditen'|'gruft'|'berg'|'tiere'), ort, heroPlan, helfer: [{name, beruf, look}], meta }
-import { ITEMS, ITEM, PRAEG, MERKMALE, LEGENDEN, SELTEN, RELIKTE, partnerVon } from './kampf_items.js?v=3';
+import { ITEMS, ITEM, PRAEG, MERKMALE, LEGENDEN, SELTEN, RELIKTE, partnerVon } from './kampf_items.js?v=4';
 import { sheetData, SW, SH } from './chars.js?v=19';
 import { iconURL } from './kampf_icons.js?v=4';
 import { SFX } from './sfx.js?v=1';
@@ -233,6 +233,7 @@ export function playBattle(opts = {}) {
 
     // ── Zustand ──
     const P = { x: 0, y: 0, fx: 1, fy: 0, hp: 100, maxhp: 100, inv: 0, shield: 0, walk: 0, dir: 2, moving: false, revive: 0 };
+    let sogT = 0; const MAGNET_SOG_AB = 8, MAX_ITEMS = 15;
     let t = 0, kills = 0, lvl = 1, xp = 0, xpNeed = 10, paused = false, over = false, rerolls = 2 + meta.rerolls, bossKilled = false, bossOut = false;
     let nextId = 1, spawnAcc = 0, waveAt = 60, eliteAt = 120, bossAt = dauer ? dauer * 0.8 : 300, quakeT = 6, ghostKills = 0;
     const enemies = [], shots = [], zones = [], summons = [], gems = [], fx = [], texts = [], pickups = [];
@@ -253,7 +254,9 @@ export function playBattle(opts = {}) {
     const effT = () => marsch ? Math.max(t, (fortschritt / strecke) * (dauer || 600)) : t;
     // Lange Kämpfe (über 15 Min.) steigern die Gegner langsamer, damit das Ende fair bleibt
     const tempo = dauer > 900 ? 900 / dauer : 1, zeitS = () => effT() * tempo;
-    function gefahr(x, y, r, delay, dmg) { dmg = Math.min(dmg, 8 + P.maxhp * 0.26); if (marsch) y = clamp(y, -KORR + 10, KORR - 10); hazards.push({ x, y, r, delay, dmg, t: 0 }); }
+    const GEFAHR_NAH = 150; // Angriffskreise nur, solange ein Gegner in der Nähe ist
+    const gegnerNah = () => enemies.some((e) => !e.dead && (e.x - P.x) ** 2 + (e.y - P.y) ** 2 < GEFAHR_NAH ** 2);
+    function gefahr(x, y, r, delay, dmg) { if (!gegnerNah()) return; dmg = Math.min(dmg, 8 + P.maxhp * 0.26); if (marsch) y = clamp(y, -KORR + 10, KORR - 10); hazards.push({ x, y, r, delay, dmg, t: 0 }); }
     const qm = (id) => SELTEN[owned.get(id)?.q || 0].mult;
     let ST = null; // berechnete Spielerwerte
     const grid = new Map(), CELL = 32;
@@ -640,7 +643,7 @@ export function playBattle(opts = {}) {
       if (fa === 'heiler') { e.spezT = 1.2; let n = 0; for (const o of near(e.x, e.y, 110)) if (o !== e && !o.boss) { o.hp = Math.min(o.maxhp, o.hp + o.maxhp * 0.08); n++; } e.hp = Math.min(e.maxhp, e.hp + e.maxhp * 0.006); if (n && onScreen(e.x, e.y)) fx.push({ k: 'ring', x: e.x, y: e.y, r: 110, t: 0, life: 0.4, col: '#9ff0a0' }); }
       else if (fa === 'beschwoerer') { e.spezT = 4.5; if (enemies.length < 420) { const art = GS.laeufer ? (Math.random() < 0.5 ? 'laeufer' : 'schwarm') : 'laeufer'; for (let i = 0; i < 5; i++) { const c = spawn(art, {}); const a = rnd(0, TAU); c.x = e.x + Math.cos(a) * 18; c.y = e.y + Math.sin(a) * 14; } fx.push({ k: 'ring', x: e.x, y: e.y, r: 24, t: 0, life: 0.35, col: e.col }); } }
       else if (fa === 'bomben') { e.spezT = 3.2; if (d < 260) for (let i = 0; i < 4; i++) gefahr(P.x + P.fx * 25 + rnd(-45, 45), P.y + P.fy * 25 + rnd(-35, 35), 24, 1.2, e.dmg * 1.1); }
-      else if (fa === 'springer') { e.spezT = 5; if (d < 240) { const hx = P.x, hy = P.y; gefahr(hx, hy, 34, 1.0, e.dmg * 1.6); e.stunT = 1.0; spaeter(1.0, () => { if (!e.dead) { e.x = hx; e.y = hy; shake = Math.max(shake, 3); fx.push({ k: 'ring', x: hx, y: hy, r: 34, t: 0, life: 0.3, col: e.col }); } }); } }
+      else if (fa === 'springer') { e.spezT = 5; if (d < 150) { const hx = P.x, hy = P.y; gefahr(hx, hy, 34, 1.0, e.dmg * 1.6); e.stunT = 1.0; spaeter(1.0, () => { if (!e.dead) { e.x = hx; e.y = hy; shake = Math.max(shake, 3); fx.push({ k: 'ring', x: hx, y: hy, r: 34, t: 0, life: 0.3, col: e.col }); } }); } }
       else e.spezT = 99;
     }
     function mix() {
@@ -680,17 +683,24 @@ export function playBattle(opts = {}) {
       return 0;
     }
     function angebote() {
-      const pool = ITEMS.filter((it) => (owned.get(it.id)?.lv || 0) < 10), n = 3 + (ST.luck >= 0.5 ? 1 : 0) + (ST.luck >= 1.2 ? 1 : 0), out = [];
-      while (out.length < n && pool.length) { const ws = pool.map(gewicht), sum = ws.reduce((a, b) => a + b, 0); let r = Math.random() * sum, i = 0; while (r > ws[i] && i < ws.length - 1) { r -= ws[i]; i++; } out.push({ it: pool.splice(i, 1)[0], q: seltenheit() }); }
-      // Früh mindestens eine neue Waffe anbieten, solange man weniger als 3 hat (sonst endet ein Lauf ohne Schadensquelle)
+      // 3 Karten (mit Glück 4): immer mind. 1 neues Item und 1 Upgrade; ab MAX_ITEMS nur noch Upgrades
+      const n = 3 + (Math.random() < Math.min(0.75, ST.luck * 0.6) ? 1 : 0), out = [];
+      const upg = ITEMS.filter((it) => owned.has(it.id) && owned.get(it.id).lv < 10);
+      const neu = owned.size < MAX_ITEMS ? ITEMS.filter((it) => !owned.has(it.id)) : [];
+      const zieh = (pool) => { const ws = pool.map(gewicht), sum = ws.reduce((a, b) => a + b, 0); let r = Math.random() * sum, i = 0; while (r > ws[i] && i < ws.length - 1) { r -= ws[i]; i++; } out.push({ it: pool.splice(i, 1)[0], q: seltenheit() }); };
+      // Früh eine neue Waffe als Neuzugang, solange man weniger als 3 hat (sonst endet ein Lauf ohne Schadensquelle)
       const waffenZahl = [...owned.keys()].filter((id) => ITEM[id].typ === 'waffe').length;
-      if (waffenZahl < 3 && lvl <= 12 && !out.some((o) => o.it && o.it.typ === 'waffe' && !owned.has(o.it.id))) {
-        const neu = ITEMS.filter((it) => it.typ === 'waffe' && !owned.has(it.id));
-        if (neu.length) out[0] = { it: pick(neu), q: seltenheit() };
+      if (neu.length) {
+        const waffen = waffenZahl < 3 && lvl <= 12 ? neu.filter((it) => it.typ === 'waffe') : [];
+        if (waffen.length) { const w = pick(waffen); neu.splice(neu.indexOf(w), 1); out.push({ it: w, q: seltenheit() }); }
+        else zieh(neu);
       }
-      // Relikt: sehr selten statt einer Karte
+      if (upg.length) zieh(upg);
+      // Rest zufällig: neu oder Upgrade
+      while (out.length < n && (neu.length || upg.length)) zieh(!upg.length || (neu.length && Math.random() < 0.5) ? neu : upg);
+      // Relikt: sehr selten statt der letzten (Zufalls-)Karte
       const frei = RELIKTE.filter((r) => !relics.has(r.id));
-      if (frei.length && Math.random() < 0.008 + ST.luck * 0.006) out[out.length - 1] = { relikt: pick(frei) };
+      if (frei.length && out.length > 2 && Math.random() < 0.008 + ST.luck * 0.006) out[out.length - 1] = { relikt: pick(frei) };
       return out;
     }
     function kombiInfo(it) {
@@ -749,7 +759,7 @@ export function playBattle(opts = {}) {
     }
     function zeigeAuswahl(neu = true) {
       paused = true; modal.hidden = false; modal.innerHTML = '';
-      const box = el('div', 'hb-box'); box.append(el('h3', 'hb-h', `Stufe ${lvl}!`), el('p', 'hb-sub', levelQueue > 1 ? `Noch ${levelQueue} Aufstiege – wähle eine Verbesserung.` : 'Wähle eine Verbesserung.'));
+      const box = el('div', 'hb-box'); box.append(el('h3', 'hb-h', `Stufe ${lvl}!`), el('p', 'hb-sub', (levelQueue > 1 ? `Noch ${levelQueue} Aufstiege – wähle eine Verbesserung.` : 'Wähle eine Verbesserung.') + ` Items: ${owned.size}/${MAX_ITEMS}`));
       const list = el('div', 'hb-cards'), opts2 = neu || !curOffers ? (curOffers = angebote()) : curOffers;
       if (!opts2.length) { list.append(karteSonder('Kräftigender Trank', 'Alle Items sind ausgebaut. Du wirst vollständig geheilt.', () => { P.hp = P.maxhp; })); }
       for (const of2 of opts2) {
@@ -863,7 +873,8 @@ export function playBattle(opts = {}) {
       // Relikte
       if (RM('ruprechtsglocke')) { bellT -= dt; if (bellT <= 0) { bellT = 8; blast(P.x, P.y, 240 * ST.area, 35 * ST.dmg * (1 + lvl * 0.05), { m: { stun: 1, knock: 50 }, col: '#ffd070', kind: 'welle', life: 0.8 }); shake = Math.max(shake, 4); } }
       if (P.phoenix) for (const e of near(P.x, P.y, 60)) { e.burnDps = Math.max(e.burnDps, 25 * ST.dmg * ST.burn); e.burnT = 2; }
-      // Angekündigte Flächenangriffe
+      // Angekündigte Flächenangriffe (verschwinden, sobald kein Gegner mehr nah ist)
+      if (hazards.length && !gegnerNah()) hazards.length = 0;
       for (const h of hazards) { h.t += dt; if (h.t >= h.delay && !h.done) { h.done = true; fx.push({ k: 'einschlagrot', x: h.x, y: h.y, r: h.r, t: 0, life: 0.3 }); if (Math.hypot(P.x - h.x, (P.y - h.y) * 1.3) < h.r && P.inv <= 0) { dmgQuelle = 'kreis'; treffer(h.dmg); } } }
       for (let i = hazards.length - 1; i >= 0; i--) if (hazards[i].done) hazards.splice(i, 1);
       if (effT() > 240) { hazardT -= dt; if (hazardT <= 0) { hazardT = Math.max(1.4, 9 - effT() / 90) * rnd(0.7, 1.3); const n = 1 + Math.floor(effT() / 240); for (let i = 0; i < n; i++) gefahr(P.x + P.fx * 30 + rnd(-50, 50), P.y + P.fy * 30 + rnd(-40, 40), 26, 1.15, 14 * (1 + effT() / 200)); } }
@@ -969,6 +980,8 @@ export function playBattle(opts = {}) {
       for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].life <= 0) enemyShots.splice(i, 1);
       // Erfahrung
       const mg = ST.magnet;
+      // Magnetstein ab Stufe 8: einmal pro Minute fliegt alle Erfahrung der Karte her (beim Erreichen sofort)
+      if ((owned.get('magnetstein')?.lv || 0) >= MAGNET_SOG_AB) { sogT -= dt; if (sogT <= 0 && gems.length) { sogT = 60; for (const gm of gems) gm.pull = true; meldung('Der Magnetstein zieht alle Erfahrung zu dir!', '#c8b0ff'); } }
       for (const gm of gems) { const dx = P.x - gm.x, dy = P.y - gm.y, d = Math.hypot(dx, dy); if (gm.pull || d < mg) { gm.pull = true; const sp = 160 + (gm.sp = (gm.sp || 0) + dt * 400); gm.x += (dx / (d || 1)) * Math.min(d, sp * dt); gm.y += (dy / (d || 1)) * Math.min(d, sp * dt); } if (d < 7) { gm.got = true; xp += gm.v * ST.xp; SFX.gem(); if (fx.length < 380) fx.push({ k: 'funke', x: P.x + rnd(-4, 4), y: P.y - 8, t: 0, life: 0.3, col: gm.v >= 20 ? '#ff90e0' : '#a0f0ff' }); } }
       for (let i = gems.length - 1; i >= 0; i--) if (gems[i].got) gems.splice(i, 1);
       if (gems.length > 350) { let big = 0; for (let i = gems.length - 1; i >= 0 && gems.length > 250; i--) { const gm = gems[i]; if (Math.hypot(gm.x - P.x, gm.y - P.y) > 150) { big += gm.v; gems.splice(i, 1); } } if (big) gems.push({ x: P.x + rnd(-100, 100), y: P.y + rnd(-80, 80), v: big }); }
@@ -1017,7 +1030,7 @@ export function playBattle(opts = {}) {
       if (frei.length && Math.random() < (pu.boss ? 0.35 : 0.04) + ST.luck * 0.02) { relikt = pick(frei); relics.add(relikt.id); if (relikt.id === 'phoenixfeder') P.revive += 1; }
       const n = fusion ? Math.max(1, pu.n - 2) : pu.n;
       for (let i = 0; i < n; i++) {
-        const pool = ITEMS.filter((it) => owned.has(it.id) && owned.get(it.id).lv < 10); const cand = pool.length ? pool : ITEMS.filter((it) => !owned.has(it.id)); if (!cand.length) break;
+        const pool = ITEMS.filter((it) => owned.has(it.id) && owned.get(it.id).lv < 10); const cand = pool.length ? pool : owned.size < MAX_ITEMS ? ITEMS.filter((it) => !owned.has(it.id)) : []; if (!cand.length) break;
         const ws = cand.map(gewicht), sum = ws.reduce((a, b) => a + b, 0); let r = Math.random() * sum, j = 0; while (r > ws[j] && j < ws.length - 1) { r -= ws[j]; j++; }
         const q = seltenheit(); nimm(cand[j].id, true, q); got.push({ it: cand[j], lv: owned.get(cand[j].id).lv, q });
       }

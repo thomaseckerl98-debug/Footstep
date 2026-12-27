@@ -186,3 +186,8 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - **Bauliste** war verschwunden (undefinierte Variable in `renderBauen`) → behoben.
 - **Plätze umstellen** (175): Speichern scheiterte an Platz 90 → behoben; Ausbauten, Wohnplätze, Aufträge und Extras ziehen mit; zwei Gebäude lassen sich tauschen.
 - **Handelsabkommen** (176): scheiterte mit „duplicate key … welt_beziehungen“, wenn aus der Story schon eine Handelsbeziehung bestand (z. B. Furtenau) → `handel_aktiviert` verwendet sie weiter. Rückroll-Test bestanden.
+
+## 27.12.2026 – Horde-Kampf (nur Client, horde.js v=29, app.js v=156)
+- Rote Angriffskreise erscheinen/bleiben nur, solange ein Gegner innerhalb von 150 px ist (`GEFAHR_NAH`).
+- Magnetstein ab Stufe 8: alle 60 s fliegt alle Erfahrung der Karte zur Figur (`MAGNET_SOG_AB`).
+- Aufstieg: 3 Karten (mit Glück 4), mind. 1 neues Item und 1 Upgrade; höchstens 15 Items (`MAX_ITEMS`), auch aus Truhen.
