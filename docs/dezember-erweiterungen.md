@@ -224,3 +224,12 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - Schritt 2: Zuzug und Geburten (`npc_neu_namenlos`, `eco_zuzug`) erhöhen die Masse statt neue Zeilen anzulegen. Abgänge (Hunger, Tod) senken die Masse.
 - Schritt 3: Kampfkraft (`dorf_staerke`) und Aufgebot (`aufgebot_anteil`) nutzen Zeilen + Masse.
 - Schritt 4: Anzeige „Bewohner“ (heute 38 = nur Zeilen) auf die Gesamtzahl umstellen. Balance mit Zahlen prüfen.
+
+## 28.12. – Migration 182: Bevölkerungswachstum über den Zähler (Schritt 2 von 4)
+- `eco_rates`: unbenannte Bewohner (Masse) zählen als Bewohner. Pro Kopf: Essen 0,3/h, Nahrung +0,08/h, Holz +0,02/h, Waren −0,006/h. Verbrauch, Wohnraum und Stimmung folgen automatisch.
+- `eco_zuzug`: unbenannter Zuzug erhöht die Masse statt eine Zeile anzulegen. Rückgabe 0 (kein Name).
+- `eco_tick`: Wegzug wegen Hunger senkt die Masse um 1, wenn keine benannte Person betroffen ist.
+- Rollback-Test: Tannhöhe 38 Bewohner / 11,4 Essen (Masse 0) → 138 Bewohner / 41,4 Essen (Masse 100). Fünf Zuzüge erhöhen die Masse auf 5.
+- Balance-Hinweis: Eine Masse-Person verbraucht 0,3 Essen/h, erzeugt aber nur 0,08 Nahrung/h. Große Masse ohne Nahrungsgebäude führt zu Hunger. Das ist gewollt als Obergrenze, muss aber in Schritt 3 gegen die Jobs der benannten Bewohner abgewogen werden.
+- Wohnraum begrenzt die Gesamtzahl weiterhin (Tannhöhe 45 Betten). Für Tausende braucht es mehr Wohnraum (Häuser), das ist ein eigener Schritt.
+- Noch offen: Kampfkraft (`dorf_staerke`) und Aufgebot zählen weiter nur Zeilen (Schritt 3). Die Anzeige ist durch Schritt 2 bereits die Gesamtzahl.
