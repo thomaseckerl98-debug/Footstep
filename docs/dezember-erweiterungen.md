@@ -200,3 +200,9 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - Bedingungen: unter der Mindestzahl der Stadtstufe (Stufe 2 = 24, Stufe 1 = 12), freier Wohnraum, kein Hunger, Stimmung ≥ 45.
 - Rollback-Test mit Funkenkap: 18 → 19 Bewohner (Test zurückgerollt). Erwartung im Spiel: etwa 6 Zuzüge für Funkenkap, also rund 3 Tage.
 - Offen: Mängel über Handelsabkommen automatisch ausgleichen (bestehende Handelsabkommen laufen schon automatisch; neue Abkommen müssen Spieler anstoßen).
+
+## 28.12. – Migration 178: Hinweis-Fix und NPC-Handel
+- Ursache „Das Reich hat geantwortet“ (immer wieder neu, auch bei beendeten Schlachten): Die Duplikat-Prüfung in `reich_aufgebot_tick` verglich jsonb auf Gleichheit, der Hinweis hatte aber zusätzlich den Schlüssel `schlacht`. Dadurch entstand alle 5 Min. ein neuer Hinweis (Schlacht 60: 13 Stück). Jetzt Prüfung mit `@>`, beendete Schlachten werden übersprungen, offene Altlasten werden erledigt (nur Markierung, nichts gelöscht).
+- NPC-Handel (`npc_handel_tick`, Cron `mossheart-npc-handel`, stündlich bei Minute 37): Nur Dörfer ohne Spielerherr und ohne Spielerdorf. Abkommen entsteht nur, wenn A bietet, was B braucht, und umgekehrt, Reise ≤ 240 Min., kein Krieg, keine Rivalität/Furcht, Dorf-Limit (`handel_max`) nicht erreicht. Höchstens ein Abkommen pro Lauf, mit 1/3 Wahrscheinlichkeit. Abkommen: Status `aktiv`, `von` leer, Grund „NPC-Handel“, danach `handel_aktiviert`.
+- Rollback-Test: Hinweise stabil (13 → 13), Altlasten offen 1 → 0. NPC-Handel in 40 Läufen 0 Abkommen, weil es derzeit nur drei NPC-Dörfer gibt (Lerchenfeld 190, Seewinkel 3, Rebhügel 183) und keines der drei Paare die Bedarfsbedingung erfüllt. Die Regel greift, sobald sich die Vorräte so verschieben, dass ein passendes Paar entsteht.
+- Offen: Statt nur Dörfer auch die 54 Händler-Orte (ohne Dorf) einbeziehen; braucht eigene Obergrenze statt `handel_max`.
