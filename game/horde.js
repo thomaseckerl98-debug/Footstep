@@ -233,7 +233,8 @@ export function playBattle(opts = {}) {
 
     // ── Zustand ──
     const P = { x: 0, y: 0, fx: 1, fy: 0, hp: 100, maxhp: 100, inv: 0, shield: 0, walk: 0, dir: 2, moving: false, revive: 0 };
-    let sogT = 0; const MAGNET_SOG_AB = 8, MAX_ITEMS = 15;
+    let sogT = 0; const MAGNET_SOG_AB = 8, MAX_ITEMS = 15, TRUHE_MAX = MAX_ITEMS + 3;
+    let truheWahl = false; // true, solange die Auswahl aus einer Truhe stammt (volle Ausrüstung, alles ausgebaut)
     let t = 0, kills = 0, lvl = 1, xp = 0, xpNeed = 10, paused = false, over = false, rerolls = 2 + meta.rerolls, bossKilled = false, bossOut = false;
     let nextId = 1, spawnAcc = 0, waveAt = 60, eliteAt = 120, bossAt = dauer ? dauer * 0.8 : 300, quakeT = 6, ghostKills = 0;
     const enemies = [], shots = [], zones = [], summons = [], gems = [], fx = [], texts = [], pickups = [];
@@ -682,11 +683,11 @@ export function playBattle(opts = {}) {
       for (let i = SELTEN.length - 1; i >= 1; i--) { const c = SELTEN[i].chance * boost; if (r < c) return i; r -= c; }
       return 0;
     }
-    function angebote() {
-      // 3 Karten (mit Glück 4): immer mind. 1 neues Item und 1 Upgrade; ab MAX_ITEMS nur noch Upgrades
+    function angebote(truhe = false) {
+      // 3 Karten (mit Glück 4): immer mind. 1 neues Item und 1 Upgrade; ab MAX_ITEMS nur noch Upgrades (Truhe: bis TRUHE_MAX)
       const n = 3 + (Math.random() < Math.min(0.75, ST.luck * 0.6) ? 1 : 0), out = [];
       const upg = ITEMS.filter((it) => owned.has(it.id) && owned.get(it.id).lv < 10);
-      const neu = owned.size < MAX_ITEMS ? ITEMS.filter((it) => !owned.has(it.id)) : [];
+      const neu = owned.size < (truhe ? TRUHE_MAX : MAX_ITEMS) ? ITEMS.filter((it) => !owned.has(it.id)) : [];
       const zieh = (pool) => { const ws = pool.map(gewicht), sum = ws.reduce((a, b) => a + b, 0); let r = Math.random() * sum, i = 0; while (r > ws[i] && i < ws.length - 1) { r -= ws[i]; i++; } out.push({ it: pool.splice(i, 1)[0], q: seltenheit() }); };
       // Früh eine neue Waffe als Neuzugang, solange man weniger als 3 hat (sonst endet ein Lauf ohne Schadensquelle)
       const waffenZahl = [...owned.keys()].filter((id) => ITEM[id].typ === 'waffe').length;
@@ -759,7 +760,9 @@ export function playBattle(opts = {}) {
     }
     function zeigeAuswahl(neu = true) {
       paused = true; modal.hidden = false; modal.innerHTML = '';
-      const box = el('div', 'hb-box'); box.append(el('h3', 'hb-h', `Stufe ${lvl}!`), el('p', 'hb-sub', (levelQueue > 1 ? `Noch ${levelQueue} Aufstiege – wähle eine Verbesserung.` : 'Wähle eine Verbesserung.') + ` Items: ${owned.size}/${MAX_ITEMS}`));
+      const box = el('div', 'hb-box');
+      if (truheWahl) box.append(el('h3', 'hb-h', 'Truhe geöffnet!'), el('p', 'hb-sub', `Alle Items sind ausgebaut. Wähle ein neues Item. Items: ${owned.size}/${TRUHE_MAX}`));
+      else box.append(el('h3', 'hb-h', `Stufe ${lvl}!`), el('p', 'hb-sub', (levelQueue > 1 ? `Noch ${levelQueue} Aufstiege – wähle eine Verbesserung.` : 'Wähle eine Verbesserung.') + ` Items: ${owned.size}/${MAX_ITEMS}`));
       const list = el('div', 'hb-cards'), opts2 = neu || !curOffers ? (curOffers = angebote()) : curOffers;
       if (!opts2.length) { list.append(karteSonder('Kräftigender Trank', 'Alle Items sind ausgebaut. Du wirst vollständig geheilt.', () => { P.hp = P.maxhp; })); }
       for (const of2 of opts2) {
@@ -780,7 +783,7 @@ export function playBattle(opts = {}) {
       }
       box.append(list);
       const unten = el('div', 'hb-row');
-      if (rerolls > 0 && opts2.length) { const b = el('button', 'hb-btn', `Neu würfeln (${rerolls})`); b.onclick = () => { rerolls--; zeigeAuswahl(); }; unten.append(b); }
+      if (rerolls > 0 && opts2.length && !truheWahl) { const b = el('button', 'hb-btn', `Neu würfeln (${rerolls})`); b.onclick = () => { rerolls--; zeigeAuswahl(); }; unten.append(b); }
       const bb = el('button', 'hb-btn ghost', 'Aufbau ansehen'); bb.onclick = () => zeigeAufbau(true); unten.append(bb);
       box.append(unten); modal.append(box);
       if (autoLvl) { box.append(el('p', 'hb-sub hb-autohin', 'Auto-Level wählt die seltenste Karte …')); autoWahl(); }
@@ -807,7 +810,7 @@ export function playBattle(opts = {}) {
       if (lv + 1 === 8) d.push('ab jetzt verschmelzbar');
       return d.join(', ') || 'stärker';
     }
-    function weiter() { levelQueue = Math.max(0, levelQueue - 1); if (levelQueue > 0) zeigeAuswahl(); else { modal.hidden = true; modal.innerHTML = ''; paused = false; last = performance.now(); } }
+    function weiter() { truheWahl = false; levelQueue = Math.max(0, levelQueue - 1); if (levelQueue > 0) zeigeAuswahl(); else { modal.hidden = true; modal.innerHTML = ''; paused = false; last = performance.now(); } }
     function zeigeAufbau(ausAuswahl = false) {
       paused = true; modal.hidden = false; modal.innerHTML = '';
       const box = el('div', 'hb-box wide'); box.append(el('h3', 'hb-h', ausAuswahl ? 'Dein Aufbau' : 'Pause'));
@@ -1029,6 +1032,11 @@ export function playBattle(opts = {}) {
       let relikt = null; const frei = RELIKTE.filter((r) => !relics.has(r.id));
       if (frei.length && Math.random() < (pu.boss ? 0.35 : 0.04) + ST.luck * 0.02) { relikt = pick(frei); relics.add(relikt.id); if (relikt.id === 'phoenixfeder') P.revive += 1; }
       const n = fusion ? Math.max(1, pu.n - 2) : pu.n;
+      // Alles ausgebaut und Ausrüstung voll: die Truhe bietet neue Items zur Auswahl an (bis TRUHE_MAX)
+      const keineUpgrades = !ITEMS.some((it) => owned.has(it.id) && owned.get(it.id).lv < 10);
+      if (keineUpgrades && owned.size >= MAX_ITEMS && owned.size < TRUHE_MAX) {
+        recompute(); renderBar(); truheWahl = true; curOffers = angebote(true); zeigeAuswahl(false); return;
+      }
       for (let i = 0; i < n; i++) {
         const pool = ITEMS.filter((it) => owned.has(it.id) && owned.get(it.id).lv < 10); const cand = pool.length ? pool : owned.size < MAX_ITEMS ? ITEMS.filter((it) => !owned.has(it.id)) : []; if (!cand.length) break;
         const ws = cand.map(gewicht), sum = ws.reduce((a, b) => a + b, 0); let r = Math.random() * sum, j = 0; while (r > ws[j] && j < ws.length - 1) { r -= ws[j]; j++; }
