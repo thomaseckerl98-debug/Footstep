@@ -192,3 +192,11 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - Magnetstein ab Stufe 8: alle 60 s fliegt alle Erfahrung der Karte zur Figur (`MAGNET_SOG_AB`).
 - Aufstieg: 3 Karten (mit Glück 4), mind. 1 neues Item und 1 Upgrade; höchstens 15 Items (`MAX_ITEMS`), auch aus Truhen.
 - **Veralteter Hinweis „Zur Schlacht“** (27.12.): Hinweise auf beendete Schlachten zeigen jetzt „Dieser Kampf ist vorbei.“ und verschwinden (app.js v=157). Die Hinweise selbst entstehen weiterhin auf dem Server; das bleibt zu prüfen.
+
+## 28.12.2026 – Statthalter nimmt Leute auf (Migration 177, nur Datenbank)
+- `lehen_statthalter_zuzug()` läuft stündlich (Cron `mossheart-statthalter`, Minute 23).
+- Nur Lehen mit Statthalter (Spieler oder NPC), nicht Tannhöhe (Heimatdorf des Herrn).
+- Zieht höchstens eine Person pro Ort und Lauf nach, mit mindestens 12 Std. Abstand (`village_eco.zuzug_at`).
+- Bedingungen: unter der Mindestzahl der Stadtstufe (Stufe 2 = 24, Stufe 1 = 12), freier Wohnraum, kein Hunger, Stimmung ≥ 45.
+- Rollback-Test mit Funkenkap: 18 → 19 Bewohner (Test zurückgerollt). Erwartung im Spiel: etwa 6 Zuzüge für Funkenkap, also rund 3 Tage.
+- Offen: Mängel über Handelsabkommen automatisch ausgleichen (bestehende Handelsabkommen laufen schon automatisch; neue Abkommen müssen Spieler anstoßen).
