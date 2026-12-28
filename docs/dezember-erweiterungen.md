@@ -212,3 +212,8 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - Obergrenze pro Ort: Dorf-Limit (`handel_max`), für Orte ohne Dorf 2 Abkommen.
 - Passung wie gehabt: A bietet, was B braucht, und umgekehrt. Sperren: Krieg, Rivalität, Furcht, Reise über 240 Min.
 - Rollback-Test (200 Läufe): 18 neue Abkommen, 0 Orte über der Obergrenze, 0 doppelte Paare. Zurückgerollt, danach live angewendet.
+
+## 28.12. – Migration 180: Suchpfad festgelegt (Sicherheit)
+- Der Supabase-Sicherheitsberater meldete 77 Funktionen ohne festen Suchpfad. Jetzt bekommen alle Funktionen im Schema public `search_path = public`, das ist der Pfad, den sie schon nutzen.
+- Ergebnis: 0 Funktionen ohne Suchpfad, 20 Cron-Jobs unverändert, 66 Orte unverändert.
+- Offen: 268 Funktionen für Gäste und 395 für angemeldete Nutzer sind direkt aufrufbar. Erst nach Prüfung, welche der Client wirklich per RPC braucht. Außerdem muss Thomas den Leaked-Password-Schutz im Dashboard einschalten.
