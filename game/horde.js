@@ -975,8 +975,8 @@ export function playBattle(opts = {}) {
         if (d > Math.hypot(VW, VH) * 0.9 && !e.boss) { if (marsch) { const q3 = spawnPos(0, rnd(14, 40), {}); e.x = q3.x; e.y = q3.y; } else { const a = Math.atan2(P.fy, P.fx) + rnd(-0.8, 0.8), dist = Math.hypot(VW, VH) / 2 + 20; e.x = P.x + Math.cos(a) * dist; e.y = P.y + Math.sin(a) * dist; } }
       }
       for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dead) enemies.splice(i, 1);
-      const schilde = shots.filter((x) => x.schild);
-      for (const s of enemyShots) { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; for (const sh of schilde) if (Math.hypot(sh.x - s.x, sh.y - s.y) < 9) s.life = 0; if (s.life <= 0) continue; if (Math.hypot(s.x - P.x, s.y - P.y) < 6 && P.inv <= 0) { treffer(s.dmg); s.life = 0; } }
+      // Gegnerische Geschosse werden von jeder eigenen Waffe abgefangen, die sie berührt (auch Schildwall, Morgenstern, Klingen)
+      for (const s of enemyShots) { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; for (const sh of shots) if (sh.life > 0 && Math.hypot(sh.x - s.x, sh.y - s.y) < (sh.r || 4) + 4) { s.life = 0; break; } if (s.life <= 0) continue; if (Math.hypot(s.x - P.x, s.y - P.y) < 6 && P.inv <= 0) { treffer(s.dmg); s.life = 0; } }
       for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].life <= 0) enemyShots.splice(i, 1);
       // Erfahrung
       const mg = ST.magnet;
