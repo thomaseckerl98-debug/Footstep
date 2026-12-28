@@ -655,11 +655,11 @@ export function playBattle(opts = {}) {
       return r < 1 - sch - tk - 0.46 ? 'laeufer' : r < 1 - sch - tk - 0.24 ? 'schnell' : r < 1 - sch - tk ? 'schwarm' : r < 1 - sch ? 'tank' : 'schuetze';
     }
     function spawnTick(dt) {
-      if (enemies.length > 480) return;
-      const T = effT(), f = T / 60, rate = Math.min(38, (1.1 + f * 1.05 + f * f * 0.13) * ([0, 0.8, 1, 1.2][schwer] || 1));
+      if (enemies.length > 600) return;
+      const T = effT(), f = T / 60, rate = Math.min(48, (1.1 + f * 1.05 + f * f * 0.13) * ([0, 0.8, 1, 1.2][schwer] || 1));
       spawnAcc += rate * dt * (enemies.length > 200 ? 0.55 : 1) * (f < 3 ? 0.85 : 1);
       while (spawnAcc >= 1) { spawnAcc--; const a = mix(); if (a === 'schwarm') { spawnAcc -= 1; const ang = rnd(0, TAU); for (let i = 0; i < 3; i++) spawn('schwarm', { ang: ang + rnd(-0.2, 0.2) }); } else spawn(a); }
-      if (T >= waveAt) { const gross = Math.round(waveAt / 60) % 5 === 0; waveAt += 60; meldung(gross ? 'Eine gewaltige Welle rollt heran!' : 'Eine Welle rollt heran!', '#ff9a7a', gross); const n = Math.round((14 + Math.floor(f * 8)) * (gross ? 2.5 : 1)); const a0 = marsch ? 0 : rnd(0, TAU), breite = gross ? TAU : 2.4; for (let i = 0; i < n; i++) spawn(f > 2 ? pick(['laeufer', 'schnell', 'tank']) : 'laeufer', { ang: a0 + (i / n - 0.5) * breite }); }
+      if (T >= waveAt) { const gross = Math.round(waveAt / 60) % 5 === 0; waveAt += 60; meldung(gross ? 'Eine gewaltige Welle rollt heran!' : 'Eine Welle rollt heran!', '#ff9a7a', gross); const n = Math.round((20 + Math.floor(f * 12)) * (gross ? 2.5 : 1)); const a0 = marsch ? 0 : rnd(0, TAU), breite = gross ? TAU : 2.4; for (let i = 0; i < n; i++) spawn(f > 2 ? pick(['laeufer', 'schnell', 'tank']) : 'laeufer', { ang: a0 + (i / n - 0.5) * breite }); }
       if (T >= spezialAt) { spezialAt += 180; if (!(bossOut && enemies.some((x) => x.boss && !x.dead))) spawnSpezial(); }
       if (T >= eliteAt) { eliteAt += 120; const e = spawn(pick(['laeufer', 'tank']), { elite: true }); meldung(`${e.name} taucht auf!`, '#ffb070'); }
       if (!bossOut && (marsch ? fortschritt >= strecke * 0.85 : T >= bossAt)) { bossOut = true; const e = spawn('tank', { boss: true }); if (marsch) { e.x = strecke + 40; e.y = 0; } e.spr = sprFor('boss', true); e.name = opts.boss || GS.boss[0]; e.col = typeof GS.boss[1] === 'string' ? GS.boss[2] : '#a02828'; meldung(`${e.name} erscheint!`, '#ff6060', true); SFX.boss(); shake = Math.max(shake, 6); flash('rgba(160,20,20,.25)'); if (endlos) { bossOut = false; bossAt += 300; } }
@@ -701,6 +701,9 @@ export function playBattle(opts = {}) {
       while (out.length < n && (neu.length || upg.length)) zieh(!upg.length || (neu.length && Math.random() < 0.5) ? neu : upg);
       // Relikt: sehr selten statt der letzten (Zufalls-)Karte
       const frei = RELIKTE.filter((r) => !relics.has(r.id));
+      // Waffen-Evolution: ist eine Fusion bereit, erscheint sie als feste Karte (ersetzt die letzte Zufallskarte)
+      const fb = fusionBereit();
+      if (!truhe && fb.length && out.length > 0) out[out.length - 1] = { fusion: fb[0] };
       if (frei.length && out.length > 2 && Math.random() < 0.008 + ST.luck * 0.006) out[out.length - 1] = { relikt: pick(frei) };
       return out;
     }
@@ -766,6 +769,10 @@ export function playBattle(opts = {}) {
       const list = el('div', 'hb-cards'), opts2 = neu || !curOffers ? (curOffers = angebote()) : curOffers;
       if (!opts2.length) { list.append(karteSonder('Kräftigender Trank', 'Alle Items sind ausgebaut. Du wirst vollständig geheilt.', () => { P.hp = P.maxhp; })); }
       for (const of2 of opts2) {
+        if (of2.fusion) { const f = of2.fusion, c = el('button', 'hb-card fusion'); const kopf = el('div', 'hb-ckopf'); kopf.append(el('b', null, `${ITEM[f.id].name} + ${ITEM[f.partner].name}`), el('span', 'hb-clv gold', 'Fusion'));
+          c.append(kopf, el('div', 'hb-ctext', `Die Waffe verschmilzt mit ${ITEM[f.partner].name} zu einer stärkeren Form. Ihr Effekt wird dadurch verstärkt.`));
+          c.addEventListener('click', () => { if (modal.hidden || c.dataset.done) return; c.dataset.done = 1; const o = owned.get(f.id); if (o) o.fused = f.partner; recompute(); renderBar(); meldung(`${ITEM[f.id].name} ist fusioniert!`, '#d8a0ff', true); weiter(); });
+          list.append(c); continue; }
         if (of2.relikt) { const r = of2.relikt, c = el('button', 'hb-card relikt'); const kopf = el('div', 'hb-ckopf'); kopf.append(itemIcon({ id: r.id, farbe: r.farbe, name: r.name }, true, { relikt: true }), el('b', null, r.name), el('span', 'hb-clv gold', 'Relikt')); c.append(kopf, el('div', 'hb-ctext', r.text), el('div', 'hb-leg', '✦ Einzigartig – taucht nur selten auf')); c.addEventListener('click', () => { if (modal.hidden || c.dataset.done) return; c.dataset.done = 1; levelQueue = Math.max(0, levelQueue - 1); nimmRelikt(r); }); list.append(c); continue; }
         const it = of2.it, q = of2.q, o = owned.get(it.id), lvN = (o?.lv || 0) + 1, c = el('button', 'hb-card' + (q ? ' q' + q : '')), info = kombiInfo(it);
         if (q) c.style.borderColor = SELTEN[q].farbe;
@@ -792,7 +799,7 @@ export function playBattle(opts = {}) {
       if (!autoLvl || modal.hidden) return;
       const karten = [...modal.querySelectorAll('.hb-cards .hb-card')]; if (!karten.length) return;
       const waffen = [...owned.keys()].filter((id) => ITEM[id].typ === 'waffe').length;
-      const wert = (c) => { const i = karten.indexOf(c), of2 = curOffers?.[i]; if (c.classList.contains('relikt')) return 1000; if (!of2 || !of2.it) return 0;
+      const wert = (c) => { const i = karten.indexOf(c), of2 = curOffers?.[i]; if (c.classList.contains('relikt')) return 1000; if (of2?.fusion) return 900; if (!of2 || !of2.it) return 0;
         const it = of2.it, o = owned.get(it.id); return (of2.q || 0) * 100 + (waffen < 3 && it.typ === 'waffe' && !o ? 50 : 0) + (o ? 10 + o.lv : 0); };
       const best = karten.reduce((a, b) => (wert(b) > wert(a) ? b : a));
       best.classList.add('auto'); setTimeout(() => { if (!modal.hidden && autoLvl) best.click(); }, 450);
