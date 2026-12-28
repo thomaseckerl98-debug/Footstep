@@ -217,3 +217,10 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - Der Supabase-Sicherheitsberater meldete 77 Funktionen ohne festen Suchpfad. Jetzt bekommen alle Funktionen im Schema public `search_path = public`, das ist der Pfad, den sie schon nutzen.
 - Ergebnis: 0 Funktionen ohne Suchpfad, 20 Cron-Jobs unverändert, 66 Orte unverändert.
 - Offen: 268 Funktionen für Gäste und 395 für angemeldete Nutzer sind direkt aufrufbar. Erst nach Prüfung, welche der Client wirklich per RPC braucht. Außerdem muss Thomas den Leaked-Password-Schutz im Dashboard einschalten.
+
+## 28.12. – Migration 181: Bevölkerungszähler pro Dorf (Schritt 1 von 4)
+- Ziel: Dörfer sollen auf Hunderte oder Tausende Bewohner kommen können, ohne eine Datenbankzeile pro Person. Benannte NPCs bleiben Zeilen in `npcs`, unbenannte Bewohner werden als Masse in `dorf_bevoelkerung.masse` gezählt.
+- Schritt 1 (diese Migration): Tabelle angelegt, für alle Dörfer mit Masse 0, `einwohner_gesamt` rechnet Zeilen + Masse + Familien. Verhalten unverändert (Tannhöhe 129 Einwohner, im Rückroll-Test mit Masse 100 → 246).
+- Schritt 2: Zuzug und Geburten (`npc_neu_namenlos`, `eco_zuzug`) erhöhen die Masse statt neue Zeilen anzulegen. Abgänge (Hunger, Tod) senken die Masse.
+- Schritt 3: Kampfkraft (`dorf_staerke`) und Aufgebot (`aufgebot_anteil`) nutzen Zeilen + Masse.
+- Schritt 4: Anzeige „Bewohner“ (heute 38 = nur Zeilen) auf die Gesamtzahl umstellen. Balance mit Zahlen prüfen.
