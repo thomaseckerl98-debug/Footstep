@@ -206,3 +206,9 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - NPC-Handel (`npc_handel_tick`, Cron `mossheart-npc-handel`, stündlich bei Minute 37): Nur Dörfer ohne Spielerherr und ohne Spielerdorf. Abkommen entsteht nur, wenn A bietet, was B braucht, und umgekehrt, Reise ≤ 240 Min., kein Krieg, keine Rivalität/Furcht, Dorf-Limit (`handel_max`) nicht erreicht. Höchstens ein Abkommen pro Lauf, mit 1/3 Wahrscheinlichkeit. Abkommen: Status `aktiv`, `von` leer, Grund „NPC-Handel“, danach `handel_aktiviert`.
 - Rollback-Test: Hinweise stabil (13 → 13), Altlasten offen 1 → 0. NPC-Handel in 40 Läufen 0 Abkommen, weil es derzeit nur drei NPC-Dörfer gibt (Lerchenfeld 190, Seewinkel 3, Rebhügel 183) und keines der drei Paare die Bedarfsbedingung erfüllt. Die Regel greift, sobald sich die Vorräte so verschieben, dass ein passendes Paar entsteht.
 - Offen: Statt nur Dörfer auch die 54 Händler-Orte (ohne Dorf) einbeziehen; braucht eigene Obergrenze statt `handel_max`.
+
+## 28.12. – Migration 179: NPC-Handel zwischen allen NPC-Orten
+- Grund: Migration 178 fand nur drei NPC-Dörfer mit Dorf-Limit, deshalb 0 Abkommen. Jetzt zählen alle herrenlosen Orte (Dörfer, Städte, Burgen, Klöster, Großstädte) ohne Spielerdorf.
+- Obergrenze pro Ort: Dorf-Limit (`handel_max`), für Orte ohne Dorf 2 Abkommen.
+- Passung wie gehabt: A bietet, was B braucht, und umgekehrt. Sperren: Krieg, Rivalität, Furcht, Reise über 240 Min.
+- Rollback-Test (200 Läufe): 18 neue Abkommen, 0 Orte über der Obergrenze, 0 doppelte Paare. Zurückgerollt, danach live angewendet.
