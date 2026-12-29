@@ -235,3 +235,4 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - Noch offen: Kampfkraft (`dorf_staerke`) und Aufgebot zählen weiter nur Zeilen (Schritt 3). Die Anzeige ist durch Schritt 2 bereits die Gesamtzahl.
 
 - 2026-12-29: Migration 183 (durchreise_bedarf): Durchreisende schließen namenlose freie Leute nicht mehr aus; Berufe, die das Dorf braucht (Gebäude da, Beruf frei), kommen in der Liste zuerst. Zaun: Steinhang ohne Zaun, Tor-/Innenmauer-Torhaus (Frontend, scene/umfassung v23).
+- 2026-12-29: Migration 184 (brieftaube): Aushang von unterwegs per Taube (Ankunft nach Entfernung zum Dorf, Cron mossheart-taube alle 5 Min.). Quests starten nur im eigenen Dorf; eine Quest gleichzeitig gilt weiter. Noch offen: Einladen und Dorfentscheidungen per Taube.

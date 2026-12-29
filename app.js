@@ -558,7 +558,7 @@ async function renderBewohner(box) {
         const liste = (g.unterwegs_berufe || []).slice().sort((a2, b2) => nuetzlich(b2) - nuetzlich(a2) || a2.localeCompare(b2));
         sel.innerHTML = `<option value="">Irgendwen – Hauptsache mehr Leute</option>` + liste.map((j) => `<option value="${esc(j)}">${esc(j)}${nuetzlich(j) ? ' ★ hätte bei euch gleich Arbeit' : ''}</option>`).join('');
       });
-      const ab = btn(g.aushang ? 'Neuen Aushang (10 Waren)' : 'Aushang machen (10 Waren)', !g.aushang, async () => { ab.disabled = true; const { data: r, error: e } = await db.rpc('dorf_aushang_setzen', { p_job: sel.value || null }); if (e) { toast(esc(e.message), 7000); ab.disabled = false; return; } toast(esc(r.text), 8000); box.innerHTML = ''; renderBewohner(box); });
+      const ab = btn(g.aushang ? 'Neuen Aushang (10 Waren)' : 'Aushang machen (10 Waren)', !g.aushang, async () => { ab.disabled = true; const { data: r, error: e } = await db.rpc('dorf_aushang_taube', { p_job: sel.value || null }); if (e) { toast(esc(e.message), 7000); ab.disabled = false; return; } toast(esc(r.text), 8000); box.innerHTML = ''; renderBewohner(box); });
       ah.append(p('Leute gesucht – drei Tage am Brett. In der Liste stehen die Berufe, die gerade im Land unterwegs sind (★ = hätte bei euch gleich Arbeit).', 'small muted'), row(sel, ab));
     } }
   if (!g.gaeste.length) box.append(p('Heute ist niemand auf der Durchreise.', 'small muted'));
