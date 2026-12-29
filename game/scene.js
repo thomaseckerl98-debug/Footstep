@@ -710,7 +710,7 @@ export class Scene {
         this._schuetzenKey = key; this._schuetzen = [];
         const vc = this.cv.village.getContext('2d', { willReadFrequently: true });
         umfassungPunkte().forEach((q, i) => {
-          if (q.tor || i % 13 !== 5) return;
+          if (q.tor || i % 13 !== 5 || (q.hinten && LAND.lift(q[0], q[1]) > 30)) return;
           const sc = depthScale(q[1]), h = Math.round((stein ? 12 : 11 + (i % 3)) * sc), x = Math.round(q[0]) + 1, y = Math.round(q[1]) - h;
           if (x < WX0 + 2 || x > WX1 - 2 || y < 2 || y > H + VH - 2) return;
           let da = 0; try { da = vc.getImageData(x + RAND, y + 1, 1, 1).data[3]; } catch { /* */ }
