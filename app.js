@@ -570,7 +570,7 @@ async function renderBewohner(box) {
     info.innerHTML = `<b>${esc(w.name)}</b>${w.gesucht ? ' <span class="reich-tag">gesucht</span>' : ''}<br><span class="small muted"><span data-job="${esc(w.job)}" data-gast="1">${esc(w.job)}</span>${w.nebenberufe?.length ? ', kann auch ' + w.nebenberufe.map((nb) => `<span data-job="${esc(nb)}" data-gast="1" data-neben="1">${esc(nb)}</span>`).join(', ') : ''} · ${esc(w.wesen || '')}</span><br><span class="small">${esc(groß(w.stimmung))}${w.arbeitsplatz ? ' · fände bei euch Arbeit' : ''}${w.gefragt_ab ? ' · wieder fragen ' + esc(whenText(w.gefragt_ab)) : ''}</span><br><span class="small gast-aussicht a-${ch >= 60 ? 'gut' : ch >= 40 ? 'knapp' : 'schlecht'}" title="${esc((au.gruende || []).map((x) => `${x.pp > 0 ? '+' : ''}${x.pp} ${x.text}`).join('\n'))}">Aussicht ${ch} % – ${esc((au.gruende || []).filter((x) => x.text !== 'Grundlage' && x.pp !== 0).map((x) => x.text).join(', ') || 'kennt euch noch nicht')}</span>`;
     z.append(info);
     const b = btn(w.gefragt_ab ? 'Gefragt' : 'Einladen', !w.gefragt_ab, async () => {
-      b.disabled = true; const { data: r, error: e } = await db.rpc('dorf_einladen', { p_npc: w.id });
+      b.disabled = true; const { data: r, error: e } = await db.rpc('dorf_einladen_taube', { p_npc: w.id });
       if (e) { toast(esc(e.message), 7000); b.disabled = false; return; }
       toast(esc(r.text), 9000);
       if (r.ok) { const rr = await db.rpc('get_my_residents'); if (!rr.error && scene) scene.setResidents(imDorfFilter(rr.data)); loadVillageState(); }
@@ -650,7 +650,7 @@ function renderRat(box) {
     for (const a of l) {
       const r = document.createElement('div'); r.className = 'bau-option';
       r.innerHTML = `<div class="bau-info"><b>${esc(a.name)}</b><span class="small">${a.von ? 'wohnt bisher in ' + esc(a.von) + ' · ' : ''}fragt ${esc(agoText(a.seit))}</span></div>`;
-      for (const ja of [true, false]) r.append(btn(ja ? 'Aufnehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('umzug_entscheiden', { p_id: a.id, p_ja: ja }); toast(esc(error ? error.message : x.text), 6000); box.innerHTML = ''; renderRat(box); }));
+      for (const ja of [true, false]) r.append(btn(ja ? 'Aufnehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('umzug_entscheiden_taube', { p_id: a.id, p_ja: ja }); toast(esc(error ? error.message : x.text), 6000); box.innerHTML = ''; renderRat(box); }));
       bitten.append(r);
     }
   });
@@ -1266,7 +1266,7 @@ function showSelCard(obj) {
     card.append(row(btn('Ansprechen', false, () => startTalk(p)), quest, btn('Kamera folgen', false, () => scene.select(obj))));
     if (p.wanderer && Number.isFinite(+p.id)) {
       const wb = btn('Einladen zu bleiben', true, async () => {
-        wb.disabled = true; const { data, error } = await db.rpc('dorf_einladen', { p_npc: +p.id });
+        wb.disabled = true; const { data, error } = await db.rpc('dorf_einladen_taube', { p_npc: +p.id });
         if (error) { toast(esc(error.message), 7000); wb.disabled = false; return; }
         toast(esc(data.text), 9000);
         if (data.ok) { const r = await db.rpc('get_my_residents'); if (!r.error) scene.setResidents(imDorfFilter(r.data)); loadVillageState(); scene.select(null); }
@@ -2672,7 +2672,7 @@ function showEntscheidung(e) {
   const opts = document.createElement('div'); opts.className = 'ent-opts';
   e.optionen.forEach((t, i) => opts.append(btn(t, false, async () => {
     opts.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-    const { data: r, error: er } = await db.rpc('amt_entscheiden', { p_ereignis: e.id, p_wahl: i });
+    const { data: r, error: er } = await db.rpc('amt_entscheiden_taube', { p_ereignis: e.id, p_wahl: i });
     if (er || !r?.ok) { opts.append(p(er?.message || r?.grund || 'Das hat nicht geklappt.', 'small error')); return; }
     opts.remove(); spaeter.remove(); box.append(p('„' + t + '“', 'small muted'), p(r.text, 'ent-ergebnis'));
     box.append(row(btn('Schließen', true, async () => { close(); await loadAmt(false); loadVillageState(); if (!$('panel').hidden && ['quests', 'dorf'].includes(active)) renderPanel(active); })));
@@ -2680,7 +2680,7 @@ function showEntscheidung(e) {
   if (e.gilde) {
     const gb = btn('', false, async () => {
       opts.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-      const { data: r, error: er } = await db.rpc('amt_entscheiden', { p_ereignis: e.id, p_wahl: 99 });
+      const { data: r, error: er } = await db.rpc('amt_entscheiden_taube', { p_ereignis: e.id, p_wahl: 99 });
       if (er || !r?.ok) { opts.append(p(er?.message || r?.grund || 'Das hat nicht geklappt.', 'small error')); opts.querySelectorAll('button').forEach((b) => { b.disabled = false; }); return; }
       opts.remove(); spaeter.remove(); box.append(p('„' + e.gilde.text + '“', 'small muted'), p(r.text, 'ent-ergebnis'));
       box.append(row(btn('Schließen', true, async () => { close(); await loadAmt(false); loadVillageState(); if (!$('panel').hidden && ['quests', 'dorf'].includes(active)) renderPanel(active); })));
@@ -3617,7 +3617,7 @@ function hinweisZeile(h, nachher) {
   if (h.ref?.friedensbitte && h.typ === 'entscheide') for (const [k, t] of h.ref.optionen || [['ja', 'Frieden annehmen'], ['nein', 'Weiterkämpfen']]) act.append(btn(t, k === 'ja', async () => { const { data: x, error } = await db.rpc('friedensbitte_antwort', { p_id: Number(h.ref.friedensbitte), p_ja: k === 'ja' }); toast(esc(error ? error.message : x.text), 10000); await hinweiseCheck(); weg(); if (weltkarte) weltkarte.reicheNeu = true; }));
   if (h.ref?.faden && h.typ === 'entscheide') for (const [k, t] of h.ref.optionen || []) act.append(btn(t, k !== 'abwarten' && k !== 'ablehnen', async () => { const { data: x, error } = await db.rpc('faden_waehlen', { p_faden: Number(h.ref.faden), p_wahl: k }); toast(esc(error ? error.message : x.text), 10000); if (!error) { await hinweiseCheck(); weg(); } }));
   if (h.ref?.faden_spur) act.append(btn('Der Sache nachgehen', true, async () => { const { data: x, error } = await db.rpc('faden_nachgehen', { p_faden: Number(h.ref.faden_spur) }); toast(esc(error ? error.message : x.text), 9000); if (!error) { await hinweiseCheck(); weg(); } }));
-  if (h.ref?.umzug) for (const ja of [true, false]) act.append(btn(ja ? 'Aufnehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('umzug_entscheiden', { p_id: h.ref.umzug, p_ja: ja }); toast(esc(error ? error.message : x.text), 6000); fertig(); }));
+  if (h.ref?.umzug) for (const ja of [true, false]) act.append(btn(ja ? 'Aufnehmen' : 'Ablehnen', ja, async () => { const { data: x, error } = await db.rpc('umzug_entscheiden_taube', { p_id: h.ref.umzug, p_ja: ja }); toast(esc(error ? error.message : x.text), 6000); fertig(); }));
   act.append(btn(h.typ === 'info' ? 'Erledigt' : 'Ausblenden', false, fertig));
   r.append(act); return r;
 }
