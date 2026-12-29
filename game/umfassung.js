@@ -17,7 +17,7 @@ function segDist(px, py, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l = d
 const DORFRAND_HINTEN = [[215, 412], [235, 377], [300, 370], [320, 367], [450, 365], [480, 367], [595, 362], [645, 400], [685, 440], [688, 485], [685, 515], [202, 437], [175, 465], [197, 500], [185, 535]];
 let cache = null;
 export function umfassungPunkte() {
-  const key = PLOTS.map((p) => p.x + ',' + p.y).join('|');
+  const key = LAND.id + "|" + PLOTS.map((p) => p.x + "," + p.y).join("|");
   if (cache && cache.key === key) return cache.pts;
   const roh = [];
   // Vorne: wie bisher um die Bauplätze. Hinten: der vom Spieler eingemessene Dorfrand (Weltkoordinaten), Mauer darf hinter Häusern verschwinden
@@ -29,7 +29,8 @@ export function umfassungPunkte() {
   // gleichmäßig verteilen (alle 3 Pixel ein Punkt)
   const pts = []; for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 3)); for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
   // Tore: wo ein Weg den Ring kreuzt
-  for (const p of pts) p.tor = ROADS.some((r) => r.pts.some((q, i) => i > 0 && segDist(p[0], p[1], r.pts[i - 1], q) < 8));
+  // Kein Durchgang auf dem Steinhang (Stufen mit Höhe über 30): dort bleibt die Mauer geschlossen
+  for (const p of pts) p.tor = ROADS.some((r) => r.pts.some((q, i) => i > 0 && segDist(p[0], p[1], r.pts[i - 1], q) < 8)) && LAND.lift(p[0], p[1]) <= 30;
   const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
   for (const p of pts) p.hinten = p[1] < cy;
   cache = { key, pts }; return pts;
