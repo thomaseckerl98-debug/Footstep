@@ -233,3 +233,5 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - Balance-Hinweis: Eine Masse-Person verbraucht 0,3 Essen/h, erzeugt aber nur 0,08 Nahrung/h. Große Masse ohne Nahrungsgebäude führt zu Hunger. Das ist gewollt als Obergrenze, muss aber in Schritt 3 gegen die Jobs der benannten Bewohner abgewogen werden.
 - Wohnraum begrenzt die Gesamtzahl weiterhin (Tannhöhe 45 Betten). Für Tausende braucht es mehr Wohnraum (Häuser), das ist ein eigener Schritt.
 - Noch offen: Kampfkraft (`dorf_staerke`) und Aufgebot zählen weiter nur Zeilen (Schritt 3). Die Anzeige ist durch Schritt 2 bereits die Gesamtzahl.
+
+- 2026-12-29: Migration 183 (durchreise_bedarf): Durchreisende schließen namenlose freie Leute nicht mehr aus; Berufe, die das Dorf braucht (Gebäude da, Beruf frei), kommen in der Liste zuerst. Zaun: Steinhang ohne Zaun, Tor-/Innenmauer-Torhaus (Frontend, scene/umfassung v23).
