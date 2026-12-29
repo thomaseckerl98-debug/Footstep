@@ -44,7 +44,10 @@ export function zeichneUmfassung(c, art, teil, anteil = 1, yVon = -Infinity, yBi
     .filter((e) => (teil == null || (teil === 'hinten') === e.p.hinten) && e.p[1] >= yVon && e.p[1] < yBis && e.p[0] > -10 && e.p[0] < W + 10 && e.p[1] < H + 10).sort((a, b) => a.p[1] - b.p[1]);
   for (const e of list) {
     // Hintere Punkte auf flachen Stufen (Höhe bis 30): Fußpunkt um die Stufenhöhe nach unten. Steinhang (über 30) bleibt wie er ist.
-    const [x, y0] = e.p, lift = e.p.hinten ? LAND.lift(x, y0) : 0, y = lift <= 30 ? y0 + lift : y0, s = depthScale(y);
+    const [x, y0] = e.p, lift = e.p.hinten ? LAND.lift(x, y0) : 0;
+    // Steinhang (Stufen über 30) hinten: kein Zaun, der Hang selbst ist die Grenze
+    if (lift > 30) continue;
+    const y = lift <= 30 ? y0 + lift : y0, s = depthScale(y);
     if (e.p.tor) {
       const rand = !e.prev.tor || !e.next.tor;
       if (rand) art === 'steinmauer' ? torTurm(c, x, y, s) : torPfosten(c, x, y, s);
