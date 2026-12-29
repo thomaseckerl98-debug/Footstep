@@ -1,6 +1,6 @@
 // Palisade und Steinmauer rund ums Dorf: ein Ring um alle Bauplätze, mit Toren dort, wo Wege hinausführen.
 // Hinterer Teil wird vor den Gebäuden gezeichnet, vorderer danach – so steht die Mauer räumlich richtig.
-import { PLOTS, ROADS, PLAZA, depthScale, W, H } from './world.js?v=19';
+import { PLOTS, ROADS, PLAZA, LAND, depthScale, W, H } from './world.js?v=19';
 
 function huelle(pts) {
   pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -72,4 +72,22 @@ function torTurm(c, x, y, s) {
   c.fillStyle = '#958f82'; c.fillRect(X, Y, w, h); c.fillStyle = '#b0aa9c'; c.fillRect(X, Y, Math.max(1, Math.round(w * 0.3)), h);
   for (let k = 0; k < w; k += 2) { c.fillStyle = '#b0aa9c'; c.fillRect(X + k, Y - Math.round(2 * s), 1, Math.round(2 * s)); }
   c.fillStyle = '#2a2420'; c.fillRect(X + Math.round(w / 2) - 1, Y + Math.round(h * 0.35), 2, Math.round(3 * s));
+}
+
+// Debug-Ansicht für den Zaun: nur mit ?zaunDebug=1 in der Adresse aktiv.
+// Rot = hinterer Teil, Blau = vorderer Teil, Gelb = Tor. Daneben die Stufenhöhe (lift) jedes Punktes.
+export function zaunDebug(c) {
+  try {
+    if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('zaunDebug')) return;
+  } catch { return; }
+  const pts = umfassungPunkte();
+  c.save();
+  c.font = '7px monospace';
+  pts.forEach((q, i) => {
+    const x = Math.round(q[0]), y = Math.round(q[1]);
+    c.fillStyle = q.tor ? '#ffd23a' : (q.hinten ? '#ff3030' : '#3a8cff');
+    c.fillRect(x - 1, y - 1, 3, 3);
+    if (i % 4 === 0) { c.fillStyle = '#fff'; c.fillText(`${i}:${Math.round(LAND.lift(q[0], q[1]))}`, x + 3, y); }
+  });
+  c.restore();
 }
