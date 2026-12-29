@@ -1161,6 +1161,7 @@ export class Weltkarte {
       if (mk.text) this.uwTreffer.push({ wx, wy, html: `<span class="small">${ESC(mk.text)}</span>` });
     }
     for (const w of U.karren || []) {
+      if (!w.ich) continue; // fremde Handelskarawanen bleiben unsichtbar
       const ab = Date.parse(w.ab), bis = Date.parse(w.bis); if (jetzt > bis + 30000) continue;
       const pos = weg(w.von_pos, w.nach_pos, ab, bis, w.von); if (!pos) continue;
       c.lineCap = 'round'; linie(pos.gegangen, 'rgba(120,80,40,.55)'); linie(pos.rest, w.ich ? 'rgba(255,214,140,.9)' : 'rgba(240,226,200,.75)', true);
@@ -1171,9 +1172,8 @@ export class Weltkarte {
         wagen(c, m * 0.8, jetzt, w.ich);
         c.restore();
       } else { c.fillStyle = '#f0d890'; c.beginPath(); c.arc(x, y, 2.5, 0, 7); c.fill(); }
-      if (s >= 0.45 || w.ich) this.schild(c, `Karren → ${w.an_name}`, x, y - 10 * m - 4, s < 0.8 ? 10 : 11, w.ich ? '#ffe9a8' : '#f0e4c8', false);
       const rest = Math.max(1, Math.round((bis - jetzt) / 60000));
-      this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>Karren</b> <span class="small">von ${ESC(w.von_name)} an ${ESC(w.an_name)} · ${ESC(pos.gegend)} · noch ${rest >= 90 ? Math.round(rest / 60) + ' Std.' : rest + ' Min.'}</span>` });
+      this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>Karren</b> <span class="small">${ESC(pos.gegend)} · noch ${rest >= 90 ? Math.round(rest / 60) + ' Std.' : rest + ' Min.'}</span>` });
     }
     for (const m of U.trupps || []) {
       const st = Date.parse(m.start), en = Date.parse(m.ende), rm = Math.max(1, m.reise_min) * 60000; if (jetzt > en + 30000) continue;
@@ -1227,8 +1227,7 @@ export class Weltkarte {
       c.fillStyle = '#c8c0b2'; c.fillRect(-4.2, -0.5, 1.4, 1);
       c.fillStyle = '#8a8a96'; c.beginPath(); c.arc(2.8, -0.6, 1.1, 0, 7); c.fill(); c.fillStyle = '#e0a040'; c.fillRect(3.7, -0.6, 0.9, 0.5);
       c.restore();
-      if (s >= 0.6 || tb.ich) this.schild(c, `🕊 → ${tb.ziel_name}`, x, y - 7 * m, 10, '#f4ecd8', false);
-      this.uwTreffer.push({ wx, wy: wy - hoch, html: `<b>Brieftaube</b> <span class="small">· unterwegs nach ${ESC(tb.ziel_name)} · Ankunft in ${rest(bis)}</span>` });
+      this.uwTreffer.push({ wx, wy: wy - hoch, html: `<b>Brieftaube</b> <span class="small">· Ankunft in ${rest(bis)}</span>` });
     }
     // Reisende: Händler, Pilger, Jäger, Gaukler, Boten, Ritter, NPCs, Banden und Verstärkung im Krieg
     const STIL = { haendler: ['#7a5a3a', '#8a6a4a'], pilger: ['#8a8070', '#6e665a'], jaeger: ['#3f5a2c', '#4a6a34'], gaukler: ['#b8402a', '#d8a020', '#3a6ab0'], bote: ['#5a4a3a'], ritter: ['#9aa0aa', '#b8bcc4'], npc: ['#6a5a8a'], bande: ['#2a2420', '#3a302a'], heer: ['#5a4a3a', '#6a5a4a'] };
