@@ -42,7 +42,8 @@ export function zeichneUmfassung(c, art, teil, anteil = 1, yVon = -Infinity, yBi
   const list = pts.slice(0, n).map((p, i) => ({ p, i, prev: pts[(i - 1 + pts.length) % pts.length], next: pts[(i + 1) % pts.length] }))
     .filter((e) => (teil == null || (teil === 'hinten') === e.p.hinten) && e.p[1] >= yVon && e.p[1] < yBis && e.p[0] > -10 && e.p[0] < W + 10 && e.p[1] < H + 10).sort((a, b) => a.p[1] - b.p[1]);
   for (const e of list) {
-    const [x, y] = e.p, s = depthScale(y);
+    // Hintere Punkte stehen auf Stufen: Fußpunkt um die Stufenhöhe nach unten, damit der Zaun auf dem Boden steht
+    const [x, y0] = e.p, y = e.p.hinten ? y0 + LAND.lift(x, y0) : y0, s = depthScale(y);
     if (e.p.tor) {
       const rand = !e.prev.tor || !e.next.tor;
       if (rand) art === 'steinmauer' ? torTurm(c, x, y, s) : torPfosten(c, x, y, s);
