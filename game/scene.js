@@ -9,7 +9,7 @@ import './buildings.js?v=16'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=13'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=3';
 import { drawExtra, drawScaffold } from './extras.js?v=4';
-import { zeichneUmfassung, umfassungPunkte, zaunDebug } from './umfassung.js?v=22';
+import { zeichneUmfassung, umfassungPunkte, zaunDebug, innenPunkte, setVorstadtIds } from './umfassung.js?v=23';
 import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=5';
 
 const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 }, umland: { w: 1440, cx: 480, cy: 330 } };
@@ -260,7 +260,11 @@ export class Scene {
     const wallBau = B && B.art === 'neu' && B.plot >= 90 ? B : null;
     // Mauerstücke werden zwischen die Gebäude sortiert: was weiter vorne steht (größeres y am Fuß), wird später gezeichnet
     const mauern = (y0, y1) => {
-      if (this.mauer) zeichneUmfassung(c, this.mauer, null, 1, y0, y1);
+      setVorstadtIds([...VORSTADT, ...(LAND.SEITE || [])].map((v) => v.id));
+      if (this.mauer === 'steinmauer') {
+        zeichneUmfassung(c, 'palisade', null, 1, y0, y1);
+        zeichneUmfassung(c, 'steinmauer', null, 1, y0, y1, innenPunkte());
+      } else if (this.mauer) zeichneUmfassung(c, this.mauer, null, 1, y0, y1);
       if (wallBau && wallBau.gebaeude !== this.mauer) zeichneUmfassung(c, wallBau.gebaeude, null, 0.08 + 0.92 * Math.max(0, Math.min(1, wallBau.fortschritt || 0)), y0, y1);
     };
     const flach = order.filter((s) => s.type === 'feld' && !s.isBau), stehend = order.filter((s) => !(s.type === 'feld' && !s.isBau));

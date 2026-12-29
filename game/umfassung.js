@@ -38,8 +38,8 @@ export function umfassungPunkte() {
 
 // art: 'palisade' | 'steinmauer'; teil: 'hinten' | 'vorne' | null (alles); anteil: 0..1 (Baustelle);
 // yVon/yBis: nur Mauerstücke mit Fußpunkt in diesem Bereich – so lässt sich die Mauer zwischen die Gebäude sortieren
-export function zeichneUmfassung(c, art, teil, anteil = 1, yVon = -Infinity, yBis = Infinity) {
-  const pts = umfassungPunkte(), n = Math.floor(pts.length * Math.max(0, Math.min(1, anteil)));
+export function zeichneUmfassung(c, art, teil, anteil = 1, yVon = -Infinity, yBis = Infinity, quelle = null) {
+  const pts = quelle || umfassungPunkte(), n = Math.floor(pts.length * Math.max(0, Math.min(1, anteil)));
   const list = pts.slice(0, n).map((p, i) => ({ p, i, prev: pts[(i - 1 + pts.length) % pts.length], next: pts[(i + 1) % pts.length] }))
     .filter((e) => (teil == null || (teil === 'hinten') === e.p.hinten) && e.p[1] >= yVon && e.p[1] < yBis && e.p[0] > -10 && e.p[0] < W + 10 && e.p[1] < H + 10).sort((a, b) => a.p[1] - b.p[1]);
   for (const e of list) {
@@ -50,7 +50,7 @@ export function zeichneUmfassung(c, art, teil, anteil = 1, yVon = -Infinity, yBi
     const y = lift <= 30 ? y0 + lift : y0, s = depthScale(y);
     if (e.p.tor) {
       const rand = !e.prev.tor || !e.next.tor;
-      if (rand) art === 'steinmauer' ? torTurm(c, x, y, s) : torPfosten(c, x, y, s);
+      if (rand) torHaus(c, x, y, s, art === 'steinmauer');
       continue;
     }
     if (art === 'steinmauer') {
@@ -77,6 +77,46 @@ function torTurm(c, x, y, s) {
   c.fillStyle = '#958f82'; c.fillRect(X, Y, w, h); c.fillStyle = '#b0aa9c'; c.fillRect(X, Y, Math.max(1, Math.round(w * 0.3)), h);
   for (let k = 0; k < w; k += 2) { c.fillStyle = '#b0aa9c'; c.fillRect(X + k, Y - Math.round(2 * s), 1, Math.round(2 * s)); }
   c.fillStyle = '#2a2420'; c.fillRect(X + Math.round(w / 2) - 1, Y + Math.round(h * 0.35), 2, Math.round(3 * s));
+}
+
+// Torhaus mit Wachtürmen: Holz bei der Palisade, Stein bei der Steinmauer
+function torHaus(c, x, y, s, stein) {
+  if (stein) {
+    torTurm(c, x, y, s);
+    const h = Math.round(20 * s), w = Math.max(4, Math.round(8 * s)), X = Math.round(x - w / 2), Y = Math.round(y - h);
+    c.fillStyle = '#5a3e26'; c.fillRect(X - 2, Y - Math.round(3 * s), w + 4, Math.round(3 * s));
+    c.fillStyle = '#4a3420'; c.fillRect(X - 3, Y - Math.round(6 * s), w + 6, Math.round(3 * s));
+    return;
+  }
+  const h = Math.round(17 * s), w = Math.max(2, Math.round(2.6 * s)), d = Math.round(4 * s);
+  c.fillStyle = '#5a3e26';
+  c.fillRect(Math.round(x - d), Math.round(y - h), w, h);
+  c.fillRect(Math.round(x + d), Math.round(y - h), w, h);
+  c.fillRect(Math.round(x - d), Math.round(y - h), d * 2 + w, Math.max(1, Math.round(2 * s)));
+  c.fillStyle = '#4a3420';
+  c.fillRect(Math.round(x - d - 2 * s), Math.round(y - h - 5 * s), d * 2 + w + Math.round(4 * s), Math.round(3 * s));
+}
+
+// Innenstadt-Ring: nur die Kern-Bauplätze (ohne Vorstadt), für die Steinmauer innen
+let vorstadtIds = new Set(), vorstadtKey = '', cacheInnen = null;
+export function setVorstadtIds(ids) {
+  const k = ids.join(','); if (k === vorstadtKey) return;
+  vorstadtKey = k; vorstadtIds = new Set(ids); cacheInnen = null;
+}
+export function innenPunkte() {
+  const kern = PLOTS.filter((p) => !vorstadtIds.has(p.id));
+  const key = LAND.id + '|' + vorstadtKey + '|' + kern.map((p) => p.x + ',' + p.y).join('|');
+  if (cacheInnen && cacheInnen.key === key) return cacheInnen.pts;
+  const roh = [];
+  for (const p of kern) for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; const r = p.rad * 1.35 + 12; roh.push([p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * 0.62]); }
+  if (PLAZA) roh.push([PLAZA.x, PLAZA.y]);
+  if (roh.length < 3) { cacheInnen = { key, pts: [] }; return cacheInnen.pts; }
+  const ring = chaikin(huelle(roh), 3);
+  const pts = []; for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 3)); for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+  for (const p of pts) p.tor = ROADS.some((r) => r.pts.some((q, i) => i > 0 && segDist(p[0], p[1], r.pts[i - 1], q) < 8)) && LAND.lift(p[0], p[1]) <= 30;
+  const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  for (const p of pts) p.hinten = p[1] < cy;
+  cacheInnen = { key, pts }; return pts;
 }
 
 // Debug-Ansicht für den Zaun: nur mit ?zaunDebug=1 in der Adresse aktiv.
