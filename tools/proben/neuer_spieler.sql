@@ -17,7 +17,7 @@ begin
   begin o := o||E'\nREDEN '||np.name||' ('||np.job||'): '||left(talk_to_npc(np.id,'freundlich','dorf','probe')::text,350); exception when others then o := o||E'\nFEHLER reden '||np.name||': '||sqlerrm; end; end loop;
  -- bis zu drei Geschichten spielen, wie sie dem Neuen angeboten werden
  for i in 1..3 loop begin
-  rid := null; select z.* into q from (select x.id::text oid, to_jsonb(x)->>'quest_id' qid, 1 a from quest_offers x where i>1 and x.player_id=u and to_jsonb(x)->>'status'='offen' and not (to_jsonb(x)->>'quest_id' = any(auf))
+  rid := null; select z.* into q from (select x.id::text oid, x.template_id qid, 1 a from quest_offers x where i>1 and x.player_id=u and to_jsonb(x)->>'status'='offen' and not (x.template_id = any(auf))
      union all select null, e->>'id', 2 from json_array_elements(quest_list()->'quests') e where i=1 and (e->>'offen')::boolean) z where z.qid is not null order by a, random() limit 1;
   exit when q.qid is null; auf := auf||q.qid;
   update profiles set weg_bis=null, aufenthalt=null where id=u; update quest_runs set heimweg_offen=false where player_id=u;
@@ -35,6 +35,7 @@ begin
  exception when others then o := o||E'\nFEHLER Quest '||coalesce(q.qid,'?')||': '||sqlerrm; end; end loop;
  begin update profiles set weg_bis=null, aufenthalt=null where id=u; update quest_runs set heimweg_offen=false, status=case when status='laeuft' then 'abgebrochen' else status end where player_id=u;
   o := o||E'\n\nHEUTE nach dem Spielen: '||(select string_agg((e->>'npc')||': '||(e->>'titel')||' '||(e->>'status'),' | ') from json_array_elements(heute()->'tagwerk') e); exception when others then o := o||E'\nFEHLER heute2 '||sqlerrm; end;
+ begin select id into rid from tagwerk where player_id=u order by id desc limit 1; update npcs set namenlos=true where id=(select npc_id from tagwerk where id=rid); o := o||E'\nHELFEN '||tagwerk_fertig(rid,true)::text; exception when others then o := o||E'\nFEHLER Helfen '||sqlerrm; end;
  -- Übernacht: die Dorfuhr läuft 20 Stunden, danach schaut der Neue wieder herein
  begin update village_eco set tick_at = tick_at - interval '20 hours' where village_id=mein_dorf(u); perform eco_tick(mein_dorf(u));
   o := o||E'\nNÄCHSTER TAG Lager '||(select res::text||' Stimmung '||stimmung from village_eco where village_id=mein_dorf(u))||' Bau '||coalesce((select string_agg(gebaeude||' '||status,', ') from village_projects where village_id=mein_dorf(u)),'nichts')
