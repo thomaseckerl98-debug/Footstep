@@ -18,9 +18,9 @@ Reihenfolge und Ziele: `docs/PLAN_BIS_30_JANUAR.md` (aktuelle Etappe zuerst). Pr
 13. Schwierigkeitswerte (`spiel_koennen`) sonntags ansehen: Siegquote je Spielart sollte bei 55–75 % liegen; Ausreißer in der Grundschwierigkeit anpassen.
 
 ## Aus dem täglichen Spielen (Spieltagebuch: `docs/SPIELTAGEBUCH.md`)
-14. Erster Abend: Alle drei zuerst gespielten Geschichten der Probe handeln von Tod oder Gewalt. Eine kurze, warme Geschichte an den Anfang (10 Min., gutes Ende fast sicher).
-15. Tag 2 eines neuen Dorfes: oft baut nichts und die Chronik hat zwei Zeilen. Der Rat soll am ersten Abend immer etwas Kleines beginnen, das am nächsten Morgen fertig ist.
-16. Doppelte Bitte am selben Tag (zweimal „Der vergrabene Beutel“) in `heute()` ausschließen.
+14. „Nachhall“ (B unten) als Nächstes: Brief oder Besuch 1–3 Tage nach einer Geschichte, vom Wegweiser angekündigt.
+15. Anmeldung und Figur erstellen: Klicks zählen, Texte kürzen; `tools/appbild.py` dafür erweitern.
+16. Nach einer Woche mit `quest_runs` und `profiles.zuletzt_da` messen, ob mehr Leute über die erste Geschichte hinauskommen.
 
 ## Gründe wiederzukommen (echt, ohne Druck; Reihenfolge = Vorschlag)
 Regel: Vorfreude statt Verlustangst. Keine Serien, die reißen, keine Strafe fürs Wegbleiben, keine Glücksspiel-Kisten, keine künstliche Verknappung, höchstens die Benachrichtigungen, die der Spieler will.
@@ -34,6 +34,7 @@ E. **Gemeinsames Werk der Freunde:** Eine Brücke oder Kapelle auf der Weltkarte
 - Supabase-Dashboard: Schutz vor durchgesickerten Passwörtern einschalten.
 
 ## Erledigt
+- 30.12.2026: Wegweiser, „Das erste Feuer“, erster Bau über Nacht, keine doppelten Bitten.
 - 30.12.2026: Bauaufträge per Brieftaube an Orte im Reich.
 - 30.12.2026: Held klein unten links, selbstausgleichende Schwierigkeit, Dorfgeflüster, Gärten und Teich nach Jahreszeit.
 - 30.12.2026: Innen-/Außenring, Vorstadt, Felder, Hausvarianten, Bauplatz nach Lage.

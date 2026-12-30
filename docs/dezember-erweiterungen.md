@@ -287,3 +287,11 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - **Tauben:** alle Brieftauben der Spieler samt Antwort bei Bauaufträgen, Handelsanfragen, Hilferufe, Reichs-, Gilden- und Umzugsbriefe, Boten vor Schlachten; Orte der Welt melden Ereignisse an ihren Herrscher. Weiß = Dorf, ocker = Handel, rötlich = Krieg, flieder = Reich, grau = Welt und Gilde.
 - **Karren:** ziegelrot = Baumaterial, blau = Hilfe an Freunde, gold = Abgaben der Lehen, grün = Spenden; Welthandel in acht Planenfarben, dazu Material für Bauten der KI-Orte (nur Bild).
 - Tauben, Karren, Händler und Packesel ohne Schild und ohne Ziellinie; fremde Karren sind wieder sichtbar (Wunsch vom 30.12., hebt den vom 29.12. auf).
+
+## 30.12.2026 – Ankommen: Wegweiser, erstes Feuer, erster Bau (Migration 194)
+- **Wegweiser** (`naechster_schritt()`, Client `wegweiser()` in `app.js`): eine Karte oben, genau ein Vorschlag mit Knopf, „Etwas anderes“ und × (für heute aus). Ganz aus: ⚙ → „Vorschläge anzeigen“. Reihenfolge: Angefangenes, erstes Feuer, Fertiges ansehen, Reden, Helfen, Brett, gut aufhören. Nach 3 Tagen Pause ein Gruß mit zwei echten Neuigkeiten. In fremden Orten Knopf „Nach Hause“. Verschwindet, solange ein Fenster offen ist.
+- Die Lernliste öffnet sich nicht mehr von selbst (weiter unter ⚙ → Einführung & Hilfe).
+- **Geschichte „Das erste Feuer“** (`erstes_feuer`, `erstes_feuer_start()`): etwa 5 Minuten, zwei echte Bewohner, drei gute Enden, die Bewohner erinnern sich. Nur für Spieler mit höchstens einer beendeten Quest. Wirkung: Stimmung +4/+5, Zuneigung +4 bis +7.
+- **Erster Bau** (`erster_bau()`): neue Dörfer beginnen am ersten Abend ein kleines Gebäude aus dem Startlager, Arbeit auf 8 Stunden begrenzt. Bestehende Dörfer unverändert.
+- `heute()`: keine zwei gleichen Bitten am selben Tag.
+- Proben: `tools/proben/wegweiser.sql` (folgt nur den Vorschlägen), `tools/appbild.py` (echte App mit Musterdaten, Handy und PC).
