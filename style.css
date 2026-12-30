@@ -1550,3 +1550,11 @@ body.panel-breit #hud-stack { top: auto; bottom: 112px; }
 .sch-vertraute { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 10px; }
 .sch-box .sch-schritt label.muted { opacity: .55; }
 .sch-vertraute[hidden] { display: none; }
+
+/* Wegweiser */
+#hud-stack #wegweiser { display: block; width: min(360px, 94vw); padding: 11px 30px 11px 14px !important; background: linear-gradient(#f3e4bd, #e6d09c); color: #2e2014; border: 2px solid #6b4a26; border-radius: 4px; box-shadow: 0 0 0 2px #20160c, 0 6px 18px rgba(0,0,0,.35); font-size: 1rem; line-height: 1.35; overflow: visible; }
+#wegweiser .ww-gruss { display: block; margin-bottom: 5px; font-size: .92em; opacity: .85; }
+#wegweiser .ww-knoepfe { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+#hud-stack #wegweiser .px-btn { padding: 6px 14px !important; min-height: 38px; font-size: 1rem !important; }
+#wegweiser .ww-anderes { background: none; border: 0; padding: 8px 4px; font: inherit; font-size: .92rem; color: #5a3c18; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (max-width: 700px) { #hud-stack #wegweiser { width: auto; } }

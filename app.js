@@ -1377,7 +1377,7 @@ async function startTalk(p) {
   const note = (html) => { const el = document.createElement('p'); el.className = 'note'; el.innerHTML = html; log.append(el); log.scrollTop = log.scrollHeight; };
   const end = () => {
     if (closed) return; closed = true;
-    document.removeEventListener('keydown', onKey); p.talking = false; box.hidden = true; box.innerHTML = ''; document.body.classList.remove('im-dialog'); if (p.fremd) p.onEnde?.();
+    document.removeEventListener('keydown', onKey); p.talking = false; box.hidden = true; box.innerHTML = ''; document.body.classList.remove('im-dialog'); setTimeout(() => wegweiser(true), 900); if (p.fremd) p.onEnde?.();
     if (scene.selection?.person === p) showSelCard(scene.selection);
     if (online && spoken >= 2) writeEncounterNote(p, history, highlights, spoken, aiUsed);
   };
@@ -1548,7 +1548,7 @@ function layoutSpeichernLater(l) {
 async function loadVillageState() {
   const { data, error } = await db.rpc('get_village_state');
   if (error || !data) { if (error) console.warn('Dorf:', error.message); return; }
-  villageState = data;
+  villageState = data; wegweiser();
   if (Array.isArray(data.layout) && data.layout.length) scene.setLayout(data.layout);
   scene.setBaustelle?.(data.baustelle || null);
   scene.setSiedlung?.(data.siedlung || 0);
@@ -1625,7 +1625,49 @@ function companionPicker(list, blocked = new Set()) {
   return { el: pick, chosen };
 }
 // Einmal am Tag: wer im Dorf heute um Hilfe bittet
+// ───────── Wegweiser: immer genau ein Vorschlag, jederzeit wegklickbar ─────────
+let wwListe = [], wwPos = 0, wwGruss = null, wwZeit = 0, wwGesehen = new Set();
+const wwTag = () => new Date().toLocaleDateString('de-DE');
+const wwAus = () => { try { return localStorage.getItem('mh_ww_aus') === '1'; } catch { return false; } };
+try { const z = JSON.parse(localStorage.getItem('mh_ww_gesehen') || '{}'); if (z.tag === wwTag()) wwGesehen = new Set(z.ids); } catch { /* egal */ }
+function wwMerken(id) { wwGesehen.add(id); try { localStorage.setItem('mh_ww_gesehen', JSON.stringify({ tag: wwTag(), ids: [...wwGesehen] })); } catch { /* egal */ } }
+async function wegweiser(sofort = false) {
+  if (wwAus()) { hudWeg('wegweiser'); return; }
+  if (!sofort && Date.now() - wwZeit < 2500) return;
+  wwZeit = Date.now();
+  const { data, error } = await db.rpc('naechster_schritt'); if (error || !data) { if (error) console.warn('Wegweiser:', error.message); return; }
+  if (data.gruss) wwGruss = data.gruss;
+  const vorher = wwListe[wwPos]?.id; wwListe = (data.schritte || []).filter((x) => !wwGesehen.has(x.id)); wwPos = sofort ? 0 : Math.max(0, wwListe.findIndex((x) => x.id === vorher)); wwZeichnen();
+}
+function wwZeichnen() {
+  const s = wwListe[wwPos]; if (!s || wwGesehen.has('tag')) { hudWeg('wegweiser'); return; }
+  const b = hudSlot('wegweiser'); b.innerHTML = '';
+  const t = document.createElement('div'); t.className = 'ww-text'; t.innerHTML = `${wwGruss ? `<span class="ww-gruss">${esc(wwGruss)}</span>` : ''}${esc(s.text)}`;
+  const k = document.createElement('div'); k.className = 'ww-knoepfe';
+  const los = btn(s.knopf, true, async () => { if (los.disabled) return; los.disabled = true; wwGruss = null; try { await wwTun(s); } finally { los.disabled = false; } }); k.append(los);
+  if (wwListe.length > 1) { const n = document.createElement('button'); n.type = 'button'; n.className = 'ww-anderes'; n.textContent = 'Etwas anderes'; n.onclick = () => { wwGruss = null; wwPos = (wwPos + 1) % wwListe.length; wwZeichnen(); }; k.append(n); }
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'hud-zu'; x.textContent = '×'; x.title = 'Für heute ausblenden'; x.setAttribute('aria-label', 'Vorschläge für heute ausblenden');
+  x.onclick = () => { wwMerken('tag'); hudWeg('wegweiser'); toast('Heute keine Vorschläge mehr. Ganz abschalten kannst du sie im ⚙-Menü.'); };
+  b.append(t, k, x); hudMessen();
+}
+async function wwTun(s) {
+  const fehler = (e) => toast(esc(e.message), 7000);
+  if (s.art === 'menu') { wwMerken(s.id); wwListe = wwListe.filter((x) => x.id !== s.id); wwPos = 0; if (active !== s.ziel || $('panel').hidden) openMenu(s.ziel); wwZeichnen(); return; }
+  if (s.art === 'todo') { wwMerken(s.id); postReiter = 'todo'; if (active !== 'quest' || $('panel').hidden) openMenu('quest'); else renderPanel('quest'); return wegweiser(true); }
+  if (s.art === 'quest_weiter') return resumeQuest(s.ziel);
+  if (s.art === 'quest' || s.art === 'feuer') { const { data, error } = s.art === 'feuer' ? await db.rpc('erstes_feuer_start') : await db.rpc('quest_start', { p_quest: s.ziel, p_begleiter: [] }); if (error) return fehler(error); if (!data?.ok) return toast(esc(data?.grund || 'Das geht gerade nicht.')); return launchQuest(data.view); }
+  if (s.art === 'heim') { const { data, error } = await db.rpc('reise_start', { p_ziel: 'heim' }); if (error) return fehler(error); toast(`Du machst dich auf den Heimweg. Ankunft gegen ${clock(data.ankunft)} Uhr.`, 7000); await loadAmt(false); return wegweiser(true); }
+  if (s.art === 'ansehen') { wwMerken(s.id); closePanel(); const sp = scene?.sprites.find((q) => q.plotId === s.ziel); if (sp) scene.select({ kind: 'building', sprite: sp }); else openMenu('dorf'); return wegweiser(true); }
+  if (s.art === 'reden') { closePanel(); const w = scene?.village.people.find((q) => q.id === s.ziel); if (!w) { openMenu('bewohner'); return; } scene.select({ kind: 'villager', person: w }); return startTalk(w); }
+  if (s.art === 'helfen') {
+    if (!imDorf()) return; closePanel(); const m = s.spiel, ok = await playMinigame(m.art, { schwer: m.schwer, titel: m.titel, text: m.text });
+    const { data: r, error } = await db.rpc('tagwerk_fertig', { p_id: s.ziel, p_erfolg: ok }); if (error) return fehler(error);
+    if (r.ok) toast(`<b>${esc(m.npc)}:</b> „${esc(r.text)}“${r.extra ? '<br>' + esc(r.extra) : ''}`, 9000);
+    db.rpc('get_my_residents').then(({ data: d, error: e }) => { if (!e) scene.setResidents(imDorfFilter(d)); }); await loadAmt(); return wegweiser(true);
+  }
+}
 async function heuteHinweis() {
+  if (!wwAus()) return; // der Wegweiser zeigt das schon
   const key = 'mh_heute_' + new Date().toLocaleDateString('de-DE');
   try { if (localStorage.getItem(key)) return; } catch { /* egal */ }
   const { data, error } = await db.rpc('heute'); if (error || !data) return;
@@ -2634,7 +2676,7 @@ let einf = { gelernt: [], gefragt: true };
 async function einfuehrungLaden() { const { data } = await db.rpc('einfuehrung_status'); if (data) einf = { gelernt: data.gelernt || [], gefragt: !!data.gefragt }; return einf; }
 let einfGefragtLokal = false; try { einfGefragtLokal = localStorage.getItem('mh_einf_gefragt') === '1'; } catch { /* */ }
 async function einfuehrungAnbieten() {
-  if (einfGefragtLokal) return;
+  if (einfGefragtLokal || !wwAus()) return; // der Wegweiser führt sanfter; die Einführung bleibt im ⚙-Menü
   await einfuehrungLaden(); if (einf.gefragt) { try { localStorage.setItem('mh_einf_gefragt', '1'); } catch { /* */ } return; }
   // nicht über andere Fenster legen: warten, bis alles zu ist
   if (document.querySelector('.amt-overlay') || questWin || !$('panel').hidden) { setTimeout(einfuehrungAnbieten, 8000); return; }
@@ -4031,6 +4073,7 @@ $('gear-btn').onclick = () => { $('gear-menu').hidden = !$('gear-menu').hidden; 
 $('mg-erk-btn').onclick = () => { erklaerungenZuruecksetzen(); $('gear-menu').hidden = true; toast('Vor jedem Minispiel kommt wieder die Erklärung.'); };
 $('logout-btn').onclick = () => db.auth.signOut();
 $('push-btn').onclick = () => { $('gear-menu').hidden = true; pushDialog(); };
+{ const w = $('ww-an'); w.checked = !wwAus(); w.onchange = () => { try { localStorage.setItem('mh_ww_aus', w.checked ? '0' : '1'); } catch { /* egal */ } if (w.checked) { wwGesehen.clear(); try { localStorage.removeItem('mh_ww_gesehen'); } catch { /* egal */ } } wegweiser(true); }; }
 $('einf-btn').onclick = () => { $('gear-menu').hidden = true; showEinfuehrung(); };
 { const gw = $('grafik-wahl'); try { gw.value = localStorage.getItem('mossheart_grafik') || 'auto'; } catch { /* */ }
   gw.onchange = () => { scene?.setGrafik(gw.value); toast(gw.value === 'fluessig' ? 'Grafik auf „flüssig“: weniger Effekte, ruhiger auf schwächeren Geräten.' : gw.value === 'schoen' ? 'Grafik auf „schön“: alle Effekte an.' : 'Grafik automatisch: ruckelt es, wird auf „flüssig“ geschaltet.'); }; }
