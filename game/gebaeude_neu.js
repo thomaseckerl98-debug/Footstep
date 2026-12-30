@@ -1,7 +1,7 @@
 // Mossheart: die 50 Gebäude aus Migration 077 – Katalogtexte und Pixel-Bausätze.
 // Daten kommen aus tools/gebaeude77.py (dort ändern und diesen Block neu erzeugen).
-import { CATALOG, house, dome, box, pole, tower, MAT, gableOf } from './buildings.js?v=17';
-import { BUILDINGS, EXTRA_DRAW, KIT_COLORS, thatch, timberFront, timberSide } from './world.js?v=21';
+import { CATALOG, house, dome, box, pole, tower, MAT, gableOf } from './buildings.js?v=18';
+import { BUILDINGS, EXTRA_DRAW, KIT_COLORS, thatch, timberFront, timberSide } from './world.js?v=22';
 import { hex, lit, N3, N4 } from './core.js?v=3';
 
 export const NEU = {
@@ -229,10 +229,15 @@ D.holzplatz = (L, x, y, o) => {
 D.steinbruch = (L, x, y, o) => {
   const g = flatG(L, o), s = o.s;
   patch(g, x, y, Math.round(44 * s), 9, (xx, yy) => (N4.noise(xx * 0.3, yy) > 0.5 ? '#8a8478' : '#7a7468'));
-  for (let i = -34 * s; i <= 10 * s; i++) {
-    const top = Math.round((24 + 9 * N3.noise(i * 0.07, 1.3)) * s - Math.max(0, i) * 1.4 - Math.max(0, -26 * s - i) * 1.2);
-    for (let k = 0; k < top; k++) g.P(x - 12 * s + i, y - 3 - k, g.LT(k > top - 2 ? '#5e7a3a' : (k % Math.round(9 * s)) < 1 ? '#4f535c' : N3.noise(i * 0.25, k * 0.12) > 0.62 ? '#5f636c' : MAT.stone(i + 20, k), i > 4 * s ? SD : FR));
+  // drei Abbaustufen im hellen Fels, hinten hoch, vorne niedrig; Grasnarbe oben, Leiter an der Wand
+  for (let st = 0; st < 3; st++) {
+    const w = (34 - st * 6) * s, h = (13 + (2 - st) * 9) * s, yb = y - (2 - st) * 5 * s, mx = x - (14 - st * 2) * s;
+    for (let i = -Math.round(w); i <= Math.round(w); i++) {
+      const rand = Math.min(1, (w - Math.abs(i)) / (7 * s)), top = Math.round(h * (0.35 + 0.65 * rand) + 4 * s * N3.noise(i * 0.12, st * 3.1));
+      for (let k = 0; k < top; k++) { const kl = N4.noise(Math.floor(i / 5) + st * 9, Math.floor(k / 4)), fuge = k % 4 === 0 || (i + (Math.floor(k / 4) % 2) * 3) % 7 === 0; g.P(Math.round(mx) + i, Math.round(yb) - k, g.LT(k > top - 2 ? (st === 0 ? '#5e7a3a' : '#c0b8a4') : fuge ? '#7a7468' : kl > 0.6 ? '#b4ac9a' : kl > 0.3 ? '#a09886' : '#8a8478', i > w * 0.45 ? SD : [0.5, -0.15, 0.8])); }
+    }
   }
+  for (let k = 0; k < 20 * s; k++) { const lx = Math.round(x - 26 * s + k * 0.15); g.P(lx, y - 3 - k, g.LT('#6b4b2e', FR)); g.P(lx + 4, y - 3 - k, g.LT('#6b4b2e', FR)); if (k % 3 === 0) for (let q = 1; q < 4; q++) g.P(lx + q, y - 3 - k, g.LT('#8a6440', FR)); }
   stones(g, x + 10 * s, y + 3, s, [[0, 0, 6, 5], [7, 0, 6, 5], [3, 5, 6, 4], [16, 0, 5, 4]]);
   const kx = x + 30 * s; pole(g, Math.round(kx), y + 2, Math.round(26 * s), '#5a3e28');
   for (let t = 0; t < 18 * s; t++) g.P(kx - t, y - 26 * s + t * 0.15, g.LT('#5a3e28', FR));

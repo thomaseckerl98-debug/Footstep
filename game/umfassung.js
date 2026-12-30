@@ -1,7 +1,7 @@
 // Stadtbefestigung wie im Mittelalter: die Steinmauer schützt innen den Stadtkern (Bauplätze 1–23), die Palisade außen auch die Vorstadt.
 // Vor der Palisade liegen Höfe und Felder. Ohne Steinmauer umgibt die Palisade alles.
 // Alle Punkte sind Bodenpunkte im Bild; die Stücke werden nach ihrem Fußpunkt zwischen die Gebäude sortiert.
-import { PLOTS, ROADS, PLAZA, LAND, depthScale, W, H, WX0, WX1, horizonY } from './world.js?v=21';
+import { PLOTS, ROADS, PLAZA, LAND, depthScale, W, H, WX0, WX1, horizonY } from './world.js?v=22';
 import * as CORE from './core.js?v=3';
 import { wegeUnten, QUERGASSEN } from './unten_wege.js?v=2';
 

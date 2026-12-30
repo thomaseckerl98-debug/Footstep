@@ -238,3 +238,16 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - 2026-12-29: Migration 184 (brieftaube): Aushang von unterwegs per Taube (Ankunft nach Entfernung zum Dorf, Cron mossheart-taube alle 5 Min.). Quests starten nur im eigenen Dorf; eine Quest gleichzeitig gilt weiter. Noch offen: Einladen und Dorfentscheidungen per Taube.
 - 2026-12-29: Migration 185 (brieftaube_dorf): Einladen, Aufnahme neuer Familien und Ereignis-Entscheidungen des Dorfmeisters per Taube. Ergebnis kommt als Hinweis. Quest-Start nur im Dorf (Laufwege gibt es nicht).
 - 2026-12-29: Migration 186 (gaeste_nur_moegliche): Gästeliste zeigt nur einladbare Leute (nicht namenlos, nicht reserviert) mit Aussicht mindestens 50 %. Durchreise-Liste dadurch wieder ohne namenlose Leute.
+
+## 29.12.2026 – Weltkarte
+- Taubenflüge und eigene Karren ohne Zielschild, fremde Handelskarawanen unsichtbar (nur Client).
+
+## 30.12.2026 – Stadtbild 2.0 (Client) und Migration 187
+- **Befestigung** (`game/umfassung.js` neu): Steinmauer = innerer Ring um Bauplätze 1–23, Palisade = äußerer Ring um Kern und freigeschaltete Vorstadt (24–47, 64–68). Höfe/Felder (48–63, 69–80) liegen davor. Ein Torhaus je Wegkreuzung, Wassertor am Bach, Türme, Licht je Tageszeit, Schnee. Keine von Hand eingemessenen Punkte mehr, gilt für alle 16 Gegenden.
+- **Vorstadt** (`game/unten_wege.js`, `filler.js`): Boden ohne Naht, Hauptstraße/Nebenwege/Bach laufen weiter, Stege, Streifenfelder nach Jahreszeit.
+- **Bewohner** (`life.js`): gehen in die Vorstadt, nur durch Tore, werden von Mauern verdeckt; je Stadtstufe bis zu 4 namenlose Leute mehr (nur Optik).
+- **Gebäude** (`world.js`): Fenster mit Rahmen und Läden, helle Giebel, Dachschatten, fünf Wohnhaus-Varianten je Bauplatz, neuer Steinbruch.
+- **Migration 187** `bauplatz_lage()`: neue Bauprojekte wählen den Platz nach Lage (Landwirtschaft/Gruben außen, Verwaltung innen, Wohnen/Handwerk innen oder Vorstadt), erst ab Stadtstufe 1. Kosten, Ertrag und Kampfwerte unverändert; bestehende Gebäude bleiben, wo sie sind. Rückroll-Test Funkenkap: Bauernhof 2→48, Feld 12→49.
+- **Bevölkerung Schritt 3** ist erledigt: `dorf_staerke` rechnet mit `einwohner_gesamt` (unbenannte Bewohner zählen 0,3 je Kopf), `aufgebot_anteil` baut darauf auf.
+- **Proben**: 472 Ansichts-Aufrufe ohne Fehler, 42 Quests zufällig bis zum Ende gespielt, 30 bis zu einem Minispiel, 0 Sackgassen (`tools/proben/`).
+- Ladezeit unverändert (Szenenaufbau 1,3 s statt 1,4 s), Figuren 0,5 statt 0,1 ms je Bild.

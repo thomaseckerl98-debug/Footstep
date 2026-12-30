@@ -201,7 +201,7 @@ export function zeichneUnten(cv, layers, W, H, { season = 'sommer', land = '', r
   };
   for (let k = 0; k < 18 * breit; k++) { const y = 20 + R() * (UH - 30), x = R() < 0.5 ? R() * W * 0.22 : W - R() * W * 0.22; if (frei0(x, y, 10)) busch(x, y, 6 + y / UH * 10); }
   for (let k = 0; k < 10 * breit; k++) { const y = 30 + R() * (UH - 40), x = R() * W; if (frei0(x, y, 8)) busch(x, y, 4 + y / UH * 7); }
-  for (let k = 0; k < 8 * breit; k++) { const y = 60 + R() * (UH - 60), x = R() < 0.5 ? R() * W * 0.15 : W - R() * W * 0.15; if (frei0(x, y, 14)) tanne(x, y, 30 + y / UH * 50); }
+  for (let k = 0; k < 8 * breit; k++) { const y = 60 + R() * (UH - 60), x = R() < 0.5 ? R() * W * 0.15 : W - R() * W * 0.15; if (frei0(x, y, 14) && frei0(x, y - 24, 14)) tanne(x, y, 30 + y / UH * 50); }
   // ein alter Zaun und ein umgestürzter Stamm
   { const fx = W * (0.3 + R() * 0.4), fy = 40 + R() * 30; if (frei0(fx + 23, fy, 34)) { for (let k = 0; k < 6; k++) { c.fillStyle = '#5a3e24'; c.fillRect(Math.round(fx + k * 9), Math.round(fy - 9), 2, 10); } c.fillStyle = '#7a5634'; c.fillRect(Math.round(fx), Math.round(fy - 7), 47, 2); c.fillRect(Math.round(fx), Math.round(fy - 3), 47, 2); if (winter) { c.fillStyle = '#eef3f8'; c.fillRect(Math.round(fx), Math.round(fy - 8), 47, 1); } } }
   { const lx = W * (0.1 + R() * 0.8), ly = 120 + R() * 100; if (frei0(lx + 23, ly, 34)) { c.fillStyle = '#5a3e24'; c.fillRect(Math.round(lx), Math.round(ly), 46, 7); c.fillStyle = '#7a5634'; c.fillRect(Math.round(lx), Math.round(ly), 46, 2); c.fillStyle = '#c8a878'; c.beginPath(); c.ellipse(lx + 46, ly + 3.5, 3, 3.5, 0, 0, 7); c.fill(); if (winter) { c.fillStyle = '#eef3f8'; c.fillRect(Math.round(lx), Math.round(ly - 1), 46, 2); } } }

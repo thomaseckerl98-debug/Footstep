@@ -1,10 +1,10 @@
 // Dorfleben: Wegfindung (Häuser blockieren, Wege werden bevorzugt), Tagesablauf, Berufe, Gespräche, Namen.
-import { PLOTS, PLAZA, ROADS, TREES, STREAMS, BRIDGES, LAND, horizonY, WX0, WX1 } from './world.js?v=21';
+import { PLOTS, PLAZA, ROADS, TREES, STREAMS, BRIDGES, LAND, horizonY, WX0, WX1 } from './world.js?v=22';
 import { distPoly } from './lands.js?v=11';
 import * as CORE from './core.js?v=3';
-import { sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=20';
-import { CATALOG, jobsAt } from './buildings.js?v=17';
-import { umfassungPunkte, ringPunkte } from './umfassung.js?v=25';
+import { sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=21';
+import { CATALOG, jobsAt } from './buildings.js?v=18';
+import { umfassungPunkte, ringPunkte } from './umfassung.js?v=26';
 import { wegeUnten, baecheUnten, QUERGASSEN } from './unten_wege.js?v=2';
 const FEM = new Set(['huette', 'muehle', 'baeckerei', 'brauerei', 'imkerei', 'jagdhuette', 'holzfaeller', 'steinmetz', 'koehlerei', 'schmiede', 'gerberei', 'weberei', 'toepferei', 'scheune', 'kaserne', 'schreibstube']);
 const ORT = (t) => t === 'feld' ? 'auf dem Feld' : t === 'markt' ? 'auf dem Marktplatz' : ((CATALOG[t]?.genus ? CATALOG[t].genus === 'f' : FEM.has(t)) ? 'in der ' : 'im ') + (CATALOG[t]?.name || t);

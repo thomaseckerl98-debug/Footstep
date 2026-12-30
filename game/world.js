@@ -308,22 +308,25 @@ export function boxBuilding(L, x, y, c) {
   const { s, shadow = 0, moss = false } = c, snow = S().groundSnow;
   const ls = 1 - shadow * 0.72;
   const P = (xx, yy, col) => L.set(xx, yy, shadow ? mix(col, mul(col, hex('#7f8fb8')), shadow * 0.35) : col);
-  const LT = (h, n, b = 2) => lit(hex(h), n[0], n[1], n[2], b, ls);
+  // Giebelseite liegt am Tag im Streiflicht statt im Dunkeln (sonst wirken Fachwerk und Tür schwarz)
+  const hellF = T().body === 'moon' ? 1.05 : 1.42;
+  const LT = (h, n, b = 2) => { const v = lit(hex(h), n[0], n[1], n[2], b, ls); return n === FRONT ? [v[0] * hellF * 1.07, v[1] * hellF, v[2] * hellF * 0.86] : v; };
   const W2 = Math.round(c.front * s), wallH = Math.round(c.wallH * s), roofH = Math.round(c.roofH * s), depth = Math.round(c.depth * s), dd = 0.42;
   const FRONT = [-0.3, 0, 0.9], SIDE = [0.9, 0, 0.4];
   if (FUSS) FUSS.push({ x, y, W2, depth, dd });
   // Fundament / Grundstück
   for (let yy = -3; yy <= 5; yy++) for (let xx = -W2 - 6; xx <= W2 + depth + 6; xx++) { if ((xx / (W2 + depth / 2 + 6)) ** 2 + (yy / 5) ** 2 > 1) continue; P(x + xx + depth * 0.3, y + yy - Math.max(0, xx - W2) * dd * 0.6, flat(hex(snow ? '#d4dae4' : '#7d6a50'), 0.7)); }
   for (let i = -W2 - 2; i <= W2 + depth; i++) for (let k = 0; k < 3; k++) P(x + i, y - k + (i > W2 ? Math.round((i - W2) * -dd) : 0), LT(c.base || '#7a7d86', [0, -0.3, 0.8]));
-  for (let i = 0; i < depth; i++) for (let k = 0; k < wallH; k++) P(x + W2 + i, y - 3 - k - Math.round(i * dd), LT(c.wallSide(i, k, wallH, depth), SIDE));
+  for (let i = 0; i < depth; i++) for (let k = 0; k < wallH; k++) P(x + W2 + i, y - 3 - k - Math.round(i * dd), sc(LT(c.wallSide(i, k, wallH, depth), SIDE), k > wallH - 5 * s ? 0.74 : k > wallH - 7 * s ? 0.88 : 1)); // Dachschatten an der Traufe
   for (let k = 0; k < wallH; k++) for (let i = -W2; i <= W2; i++) P(x + i, y - 3 - k, LT(c.wallFront(i, k, W2, wallH), FRONT));
   const gy = y - 3 - wallH, peakY = gy - roofH;
   // Giebelfeld füllt das ganze Dreieck unter den Dachkanten (keine Durchsicht zum Hintergrund)
   for (let yy = peakY + 1; yy <= gy; yy++) { const k = gy - yy, half = Math.floor(Math.max(0, (W2 + 5) * ((yy - peakY) / roofH) - 2)); for (let i = -half; i <= half; i++) P(x + i, yy, LT(c.gable ? c.gable(i, k) : (Math.abs(i) % 4 === 0 ? '#3a2a1e' : '#5a4430'), FRONT)); }
   for (let i = -W2 - 1; i <= W2 + 1; i++) P(x + i, gy + 1, LT('#2e2218', FRONT)); // Schattenfuge unter der Traufe
   const roofCol = (xx, yy, n, i) => {
-    let col = lit(hex(c.roof(xx, yy, i)), n[0], n[1], n[2], 3, ls);
+    let col = sc(lit(hex(c.roof(xx, yy, i)), n[0], n[1], n[2], 3, ls), 0.88);   // Dächer etwas gedeckter, sonst blendet Stroh mittags
     if (moss && N3.noise(xx * 0.22, yy * 0.22) > 0.5) col = lit(hex(N3.noise(xx, yy) > 0.5 ? '#5e7a3a' : '#456632'), n[0], n[1], n[2], 2, ls);
+    if (yy >= gy + 2) col = sc(col, 0.72); else if (yy - peakY < 2.5 && i > 0) col = sc(col, 1.12); // dunkle Traufkante, heller First
     if (snow && (N3.noise(xx * 0.3, yy * 0.4) > 0.3 || i > 2)) col = lit(hex('#f0f2f4'), n[0], n[1], n[2], 2, ls);
     return col;
   };
@@ -340,18 +343,36 @@ export const thatch = (xx, yy) => { const s2 = N4.noise(xx * 0.9, yy * 0.18); re
 export const timberFront = (i, k, W2, wallH) => (Math.abs(i) > W2 - 2 || k < 2 || k > wallH - 3 || Math.abs(i) < 1 ? '#4a3424' : '#a38c6d');
 export const timberSide = (i, k, wallH) => (i % 10 < 2 || k < 2 || k > wallH - 3 ? '#4a3424' : '#9b8467');
 
+const mixHex = (h, k) => (N4.noise(k * 0.7, 3) > 0.7 ? '#a8906c' : h);
+KIT_COLORS.push('#c8b48c', '#b08a68', '#a8a494', '#c0a070', '#b8a07c', '#7e4a34', '#6e3e2c', '#4a6a58', '#3f5878', '#7a3a2e', '#7f97a8', '#d85a6a', '#5e8a3a', '#e8c050');
 export function drawBuilding(L, type, x, y, opts = {}) {
   const s = opts.s || 1, shadow = opts.shadow || 0, moss = opts.moss || false, night = T().body === 'moon';
   const info = { chimneys: [], windows: [], forge: null };
-  const win = (g, xx, yy, w, h) => { for (let k = 0; k < h; k++) for (let i = 0; i < w; i++) L.set(xx + i, yy - k, night ? hex('#ffcf74') : g.LT('#2a2a36', g.FRONT, 1)); info.windows.push([xx + w / 2, yy - h / 2]); };
+  const laden = ['#4a6a58', '#7a3a2e', '#3f5878', '#8a6a34'][Math.abs(Math.round(x * 7 + y * 3)) % 4];
+  const win = (g, xx, yy, w, h) => { const sd = xx > x + g.W2, n = sd ? g.SIDE : g.FRONT;
+    for (let k = -1; k <= h; k++) for (let i = -1; i <= w; i++) if (k < 0 || k === h || i < 0 || i === w) g.P(xx + i, yy - k - (sd ? Math.round(i * g.dd) : 0), g.LT(k < 0 ? '#8a6440' : '#4a3424', n));
+    for (let k = 0; k < h; k++) for (const i of [-3, -2, w + 1, w + 2]) g.P(xx + i, yy - k - (sd ? Math.round(i * g.dd) : 0), g.LT(k % 2 ? laden : '#3a3028', n));
+    for (let k = 0; k < h; k++) for (let i = 0; i < w; i++) L.set(xx + i, yy - k - (sd ? Math.round(i * g.dd) : 0), i === (w >> 1) || k === (h >> 1) ? g.LT('#4a3424', n) : night ? hex('#ffcf74') : g.LT(i + k < 3 ? '#7f97a8' : '#33404e', n, 1)); info.windows.push([xx + w / 2, yy - h / 2]); };
   const chimney = (g, cx, cy, h, col = '#6f6a66') => { for (let k = 0; k < h; k++) for (let i = 0; i < 4 * s; i++) g.P(cx + i, cy - k, g.LT(col, i > 1 ? g.SIDE : g.FRONT)); info.chimneys.push([cx + 2 * s, cy - h]); };
   if (EXTRA_DRAW[type]) { EXTRA_DRAW[type](L, x, y, { s, shadow, moss, night, info, win, chimney }); return info; }
   if (type === 'wohnhaus' || type === 'langhaus') {
-    const long = type === 'langhaus';
-    const g = boxBuilding(L, x, y, { s: s * (long ? 1.2 : 1), shadow, moss, front: 22, wallH: 18, roofH: 30, depth: long ? 54 : 30, wallFront: timberFront, wallSide: timberSide, roof: thatch, gable: (i) => (Math.abs(i) < 1 ? '#4a3424' : '#8d775c') });
+    const long = type === 'langhaus', art = long ? 0 : (Math.imul(Math.round(x) * 73 + Math.round(y) * 151, 2654435761) >>> 9) % 5;
+    // Fünf Hausgesichter: Putzfarbe, Dach und Strebenmuster wechseln je Bauplatz, damit keine Straße aus Kopien entsteht
+    const putz = ['#b8a07c', '#c8b48c', '#b08a68', '#a8a494', '#c0a070'][art], holz = '#4a3424';
+    const schindel = (a, b, d) => (xx, yy) => (Math.floor(yy) % 4 === 0 ? d : N4.noise(xx * 0.4, Math.floor(yy / 4)) > 0.5 ? a : b);
+    const dach = [thatch, schindel('#7e4a34', '#6e3e2c', '#4a2a1e'), thatch, schindel('#7a6248', '#6a5440', '#46362a'), schindel('#6e5a48', '#7c6650', '#45382c')][art];
+    const strebe = (i, k, W2, wH) => { const a = Math.abs(i); return a > W2 - 2 || k < 2 || k > wH - 3 || a < 1 || (art % 2 === 0 ? Math.abs((W2 - a) - k * 0.8) < 1 && a > W2 * 0.4 : k === Math.round(wH * 0.55)) ? holz : putz; };
+    const strebeS = (i, k, wH) => { const m = i % Math.round(12 * s); return m < 2 || k < 2 || k > wH - 3 || (art === 0 && Math.abs(m - k * 0.6) < 1) ? holz : putz; };
+    const giebel = (i, k) => (Math.abs(i) < 1 || k % Math.round(9 * s) === 0 || Math.abs(Math.abs(i) - k * 0.55) < 0.8 ? holz : mixHex(putz, k));
+    const g = boxBuilding(L, x, y, { s: s * (long ? 1.2 : 1), shadow, moss, front: 22, wallH: 18, roofH: 30, depth: long ? 54 : 30, wallFront: strebe, wallSide: strebeS, roof: dach, gable: giebel });
     for (let k = 0; k < Math.round(11 * s); k++) for (let i = -Math.round(4 * s); i <= Math.round(3 * s); i++) g.P(x + i, y - 3 - k, g.LT('#5a3a22', g.FRONT));
     win(g, x + Math.round(10 * s), y - Math.round(12 * s), Math.round(4 * s), Math.round(4 * s));
     for (let j = 0; j < (long ? 3 : 1); j++) { const off = Math.round((12 + j * 16) * s); win(g, x + g.W2 + off, y - Math.round(12 * s) - Math.round(off * g.dd), Math.round(4 * s), Math.round(4 * s)); }
+    // Kleinigkeiten am Haus: Türsturz, Blumenkasten, Holzstapel
+    for (let i = -Math.round(5 * s); i <= Math.round(4 * s); i++) g.P(x + i, y - 3 - Math.round(11 * s), g.LT('#6b4b2e', g.FRONT));
+    g.P(x + Math.round(2 * s), y - 3 - Math.round(5 * s), g.LT('#c8a860', g.FRONT));
+    if (!S().groundSnow && art !== 3) for (let i = -1; i <= Math.round(4 * s) + 1; i++) { const bx = x + Math.round(10 * s) + i, by = y - Math.round(12 * s) + 2; g.P(bx, by, g.LT('#6b4a2e', g.FRONT)); g.P(bx, by - 1, hex(i % 3 === 0 ? '#d85a6a' : i % 3 === 1 ? '#5e8a3a' : '#e8c050')); }
+    if (art === 2 || art === 3) for (let k = 0; k < 7 * s; k++) for (let i = 0; i < 9 * s; i++) g.P(x - g.W2 - 10 * s + i, y - 1 - k, g.LT((i + (k >> 1)) % 3 === 0 ? '#4a3424' : k % 2 ? '#a37a50' : '#7a5634', g.FRONT));
     // gekreuzte Firstbalken (beim Langhaus mit Schnitzerei)
     for (let k = 0; k < (long ? 10 : 6) * s; k++) { g.P(x - 2 - k * 0.6, g.peakY - 1 - k, g.LT('#4a3424', [0, -1, 0.5])); g.P(x + 2 + k * 0.6, g.peakY - 1 - k, g.LT('#4a3424', [0, -1, 0.5])); }
     if (long) { for (let k = 0; k < 4; k++) g.P(x - 8 * s, g.peakY - 9 * s + k, g.LT('#b88a3e', [0, -1, 0.5])); for (let k = 0; k < 4; k++) g.P(x + 8 * s, g.peakY - 9 * s + k, g.LT('#b88a3e', [0, -1, 0.5])); }
