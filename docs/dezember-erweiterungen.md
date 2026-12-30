@@ -281,3 +281,9 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - `npc_benennen(dorf)`: Dörfer haben von Anfang an so viele Leute mit Namen, wie `npc_namen_cap` erlaubt (9 Bewohner: 3, vorher 0). Bestehende Dörfer einmalig aufgefüllt (je 1 bis 2 mehr, Tannhöhe unverändert 26 von 41).
 - `tagwerk_fertig`: Namenlose, denen man erfolgreich hilft, stellen sich vor (höchstens zwei über der üblichen Zahl). Keine Wirkung auf Kampf oder Lager.
 - Tägliches Probespiel mit eigener Figur: `tools/proben/neuer_spieler.sql`, Ergebnisse in `docs/SPIELTAGEBUCH.md`.
+
+## 30.12.2026 – Boten und Karren auf der Weltkarte (Migration 193)
+- Tabelle `welt_boten` (nur Kartenbild, keine Wirkung auf Lager oder Politik), gefüllt über Trigger `boten_*` und `bote_los()`; ausgegeben in `welt_unterwegs()->'boten'`. Alte Zeilen werden wiederverwendet. Fehler landen in `tick_fehler` und stören die Aktion nie.
+- **Tauben:** alle Brieftauben der Spieler samt Antwort bei Bauaufträgen, Handelsanfragen, Hilferufe, Reichs-, Gilden- und Umzugsbriefe, Boten vor Schlachten; Orte der Welt melden Ereignisse an ihren Herrscher. Weiß = Dorf, ocker = Handel, rötlich = Krieg, flieder = Reich, grau = Welt und Gilde.
+- **Karren:** ziegelrot = Baumaterial, blau = Hilfe an Freunde, gold = Abgaben der Lehen, grün = Spenden; Welthandel in acht Planenfarben, dazu Material für Bauten der KI-Orte (nur Bild).
+- Tauben, Karren, Händler und Packesel ohne Schild und ohne Ziellinie; fremde Karren sind wieder sichtbar (Wunsch vom 30.12., hebt den vom 29.12. auf).

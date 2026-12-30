@@ -196,6 +196,16 @@ function grube(c, x, y, w, h, R, hell = false) {
 // Planen der Karren: jeder Händler hat seine Farbe
 const PLANEN = ['#e8dcc0', '#b9634a', '#5f7fa8', '#7d9a5a', '#c79a3e', '#8d6a9c', '#c9b48a', '#5f9a94'];
 const ton = (hex, f) => { const n = parseInt(hex.slice(1), 16), q = (v) => Math.max(0, Math.min(255, Math.round(v * f))); return `rgb(${q(n >> 16)},${q((n >> 8) & 255)},${q(n & 255)})`; };
+// Brieftaube, Blick nach rechts; vier Flügelstellungen: oben, halb, unten, halb
+function taube(c, g, f) {
+  const fl = [[[-2, -6, 2, 1], [-3, -5, 4, 1], [-2, -4, 4, 1], [-1, -3, 4, 2]], [[-5, -4, 3, 1], [-4, -3, 5, 1], [-2, -2, 4, 1]], [[-1, 0, 4, 1], [-2, 1, 4, 1], [-3, 2, 3, 1], [-3, 3, 2, 1]]][[0, 1, 2, 1][f]];
+  const leib = [[-3, -1, 6, 2], [2, -2, 3, 2], [-6, -1, 3, 1]], alle = [...leib, ...fl];
+  c.fillStyle = 'rgba(38,28,22,.85)'; for (const [x, y, w, h] of alle) c.fillRect(x - 0.6, y - 0.6, w + 1.2, h + 1.2);
+  c.fillStyle = g; for (const [x, y, w, h] of leib) c.fillRect(x, y, w, h);
+  c.fillStyle = ton(g, 0.88); for (const [x, y, w, h] of fl) c.fillRect(x, y, w, h);
+  c.fillStyle = '#e0953a'; c.fillRect(5, -1.4, 1, 0.8); c.fillStyle = '#2a2018'; c.fillRect(3.6, -1.7, 0.7, 0.7);
+  c.fillStyle = '#c04a34'; c.fillRect(0, 1, 1, 1); // das Briefröllchen am Bein
+}
 function wagen(c, m, jetzt, gold = false, plane = null) {
   const rad = Math.floor(jetzt / 220) % 2, bein = Math.floor(jetzt / 260) % 2;
   c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(0.5 * m, 3.2 * m, 8.5 * m, 1.6 * m, 0, 0, 7); c.fill();
@@ -1265,14 +1275,10 @@ export class Weltkarte {
       const ab = Date.parse(tb.ab), bis = Date.parse(tb.bis); if (jetzt > bis || jetzt < ab) continue;
       const f = Math.max(0, Math.min(1, (jetzt - ab) / Math.max(1, bis - ab))), dx = tb.nach_pos.x - tb.von_pos.x, dy = tb.nach_pos.y - tb.von_pos.y;
       const wx = tb.von_pos.x + dx * f, wy = tb.von_pos.y + dy * f, hoch = Math.sin(f * Math.PI) * Math.min(60, Math.hypot(dx, dy) * 0.15);
-      const x = this.sx(wx), y = this.sy(wy) - hoch * s, m = Math.max(1.5, Math.min(3, s * 1.9)), g = tb.gefieder || '#f2efe8', dir = dx < 0 ? -1 : 1, fl = Math.sin(t / 70 + tb.id);
+      const x = this.sx(wx), y = this.sy(wy) - hoch * s, m = Math.max(1.4, Math.min(2.6, s * 1.6)), g = tb.gefieder || '#f2efe8', dir = dx < 0 ? -1 : 1;
       c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(this.sx(wx), this.sy(wy), 3 * m, 1.2 * m, 0, 0, 7); c.fill();
       c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(dir * m, m);
-      c.fillStyle = 'rgba(40,30,24,.75)'; c.beginPath(); c.ellipse(0, 0, 3.8, 2.1, 0, 0, 7); c.fill();
-      c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, 3.2, 1.6, 0, 0, 7); c.fill();
-      c.fillStyle = ton(g, 0.86); c.beginPath(); c.moveTo(-0.5, -0.3); c.lineTo(-2.5, -0.3 - 3.2 * fl); c.lineTo(1.2, -0.3); c.fill();
-      c.fillStyle = '#c8c0b2'; c.fillRect(-4.2, -0.5, 1.4, 1);
-      c.fillStyle = '#8a8a96'; c.beginPath(); c.arc(2.8, -0.6, 1.1, 0, 7); c.fill(); c.fillStyle = '#e0a040'; c.fillRect(3.7, -0.6, 0.9, 0.5);
+      taube(c, g, Math.floor(t / 110 + tb.id * 1.7) % 4);
       c.restore();
       this.uwTreffer.push({ wx, wy: wy - hoch, html: `<b>Brieftaube</b> <span class="small">· Ankunft in ${rest(bis)}</span>` });
     }
