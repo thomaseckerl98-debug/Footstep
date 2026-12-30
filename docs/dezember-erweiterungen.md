@@ -261,3 +261,10 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - **Schwierigkeit** (`game/koennen.js`, Tabelle `spiel_koennen`, `koennen_laden()`, `koennen_melden()`): je Spieler und Spielart Wert −2…+2, Sieg +0,175, Niederlage −0,325 → Gleichgewicht bei rund 65 % Erfolg. Wirksame Stufe immer zwischen 0,5 und 3,5: ganze Stufe 1–3 für die Regeln plus bis 12,5 % Tempo. Kampf: nach Niederlagen bis 22 % milder, nach Siegen nie härter. Simulation: mittlere Spieler 64–69 % Erfolg. Test: 38 Spielarten × 5 Stufen starten ohne Fehler (`tools/spieltest.py`).
 - **Dorfgeflüster** (`game/gerede.js`): Bewohner im Bild sagen alle 11–18 s einen Satz, 60 % über echte Einträge der Dorfchronik der letzten 48 Stunden. Keine KI, nur Lesen.
 - Obstgarten, Beete, Grünflächen und Teich folgen der Jahreszeit (kahl mit Schnee, Eis mit Angelloch, Herbstlaub, Blüte).
+
+## 30.12.2026 – Bauaufträge per Brieftaube (Migration 190)
+- Reichsgründer (alle Dörfer und Klöster des Reichs) und Lehnsherren (eigene Lehen) schicken Bauaufträge: Dorf → Lehen → „Bauaufträge im Reich“ oder Weltkarte → Ort → „Bauauftrag schicken“. Angegriffene Orte ohne Mauer stehen oben.
+- `bauauftrag_info()`, `bauauftrag_optionen(ort)`, `bauauftrag_senden(ort, gebaeude, material)`; Ankunft über `dorf_taube_tick()` (`bauauftrag_ankunft`, `baumaterial_ankunft`).
+- **Nur Auftrag:** kommt an die Spitze der Bauliste. Führt ein Mitspieler das Dorf, ist es eine Bitte am Ende seiner Liste. Orte ohne Spieldorf merken sich den Auftrag in `welt_orte.auftrag`, bis der laufende Bau fertig ist.
+- **Mit Rohstoffen:** 25 % der Kosten aus dem eigenen Lager (nur Dorfmeister), der Karren kommt nach der Taube. Zielort: Material, Stimmung +4, Zuneigung +4, Treue +3 (Orte ohne Spieldorf: Unruhe −8, Wohlstand +1, Bau +25 %). Eigenes Dorf: Zuneigung +1, Ansehen +3 höchstens einmal in 20 Std.
+- **Grenzen:** ein Auftrag je Ort gleichzeitig, Material je Ort höchstens alle 3 Tage. Rückroll-Test: Rotklamm 107,9 → 145,9 Holz (Palisade kostet 150), Tannhöhe zahlt 38 Holz.

@@ -403,7 +403,7 @@ function renderDorf(body) {
   lehenTab(lehenBekannt);
   if (dorfReiter === 'lehen' && !lehenBekannt) dorfReiter = 'uebersicht';
   dorfZeig(dorfReiter);
-  db.rpc('lehen_uebersicht').then(({ data }) => { lehenBekannt = !!data?.lehen?.length; if (tabs.isConnected) lehenTab(lehenBekannt); });
+  Promise.all([db.rpc('lehen_uebersicht'), bauauftragInfo()]).then(([{ data }, bau]) => { lehenBekannt = !!data?.lehen?.length || !!bau?.orte?.length; if (tabs.isConnected) lehenTab(lehenBekannt); });
 }
 const RES_NAME = { holz: 'Holz', stein: 'Stein', waren: 'Waren', nahrung: 'Nahrung' };
 const RES_ICON = { nahrung: '🌾', holz: '🌲', stein: '🪨', waren: '🛠️' };
@@ -1186,7 +1186,9 @@ async function karteKontext(o, x, y) {
   kontextMenu(x, y, o.name, (async () => {
     if (o.art === 'sonder') {
       const typ = (o.spezial || [])[0];
-      if (reichGruender === null) reichGruender = (await db.rpc('mein_gegruendetes_reich')).data || '';
+      if (!bauOrte) await bauauftragInfo();
+    if (bauOrte?.has(o.id)) out.push({ text: '🕊 Bauauftrag schicken', sub: 'mit oder ohne Rohstoffe', onclick: async () => { const bi = await bauauftragInfo(), bo = bi?.orte?.find((x) => x.id === o.id); if (!bo) return; weltkarte?.schliessen?.(); if (bo.unterwegs) toast(`Nach ${esc(bo.name)} ist schon ein Auftrag unterwegs, an gegen ${uhrzeit(bo.unterwegs.an)} Uhr.`); else bauauftragDialog(bo, bi); } });
+    if (reichGruender === null) reichGruender = (await db.rpc('mein_gegruendetes_reich')).data || '';
       const einl = reichGruender && o.reich !== reichGruender ? [{ text: '👑 In dein Reich einladen', sub: 'Questort · +15 Macht, kleine Vorteile', onclick: () => { weltkarte?.schliessen?.(); reichEinladungOeffnen(o.id); } }] : [];
       const z = await reiseZiele(), ziel = (z?.ziele || []).find((q) => q.id === o.id), out = [{ html: `<span class="muted">${esc(SONDER_NAME[typ] || 'Ort')}${istQuestOrt(o) ? ' · hierhin führt eine Geschichte' : ' · einmal pro Woche etwas Besonderes'}</span>` }];
       if (ziel?.hier) out.push({ text: 'Ort ansehen', onclick: () => { weltkarte?.schliessen?.(); openOrt(); } });
@@ -3113,11 +3115,60 @@ const LEITLINIE = {
 const fuehrungWort = (f) => f >= 1 ? 'sehr gut' : f >= 0.95 ? 'gut' : f >= 0.85 ? 'ordentlich' : 'schwach (nur der Dorfrat)';
 const wohlWort = (w) => w < 32 ? 'arm' : w < 50 ? 'bescheiden' : w < 70 ? 'gut' : 'wohlhabend';
 const unruheWort = (u) => u >= 85 ? 'Aufruhr droht' : u >= 60 ? 'es gärt' : u >= 30 ? 'Murren' : 'ruhig';
+/* ───────────── Bauaufträge per Brieftaube an Orte im eigenen Reich ───────────── */
+let bauOrte = null; // Kennungen der Orte, denen man Aufträge geben darf (für das Kartenmenü)
+const uhrzeit = (t) => new Date(t).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', ...(new Date(t) - Date.now() > 20 * 3600e3 ? { weekday: 'short' } : {}), hour: '2-digit', minute: '2-digit' });
+const resText = (k) => Object.entries(k || {}).filter(([, v]) => +v > 0).map(([a, v]) => `${v} ${RES_NAME[a] || a}`).join(', ');
+async function bauauftragInfo() { const { data } = await db.rpc('bauauftrag_info'); bauOrte = new Set((data?.orte || []).map((o) => o.id)); return data; }
+function renderBauauftraege(box, info) {
+  if (!info?.orte?.length) return;
+  box.append(h3('Bauaufträge im Reich'), p('Schick eine Brieftaube mit einem Bauauftrag. Orte mit Angriffen stehen oben.', 'small muted'));
+  const zeile = (o) => {
+    const z = document.createElement('div'); z.className = 'ba-zeile' + (o.umkaempft || (o.angriffe && !o.mauer) ? ' not' : '');
+    const lage = [o.umkaempft ? '<b class="neg">wird gerade angegriffen</b>' : o.angriffe ? `${o.angriffe} ${o.angriffe === 1 ? 'Angriff' : 'Angriffe'} in drei Wochen` : 'ruhig', ['<span class="neg">keine Mauer</span>', 'Palisade', 'Steinmauer'][o.mauer] || 'Mauer'];
+    z.innerHTML = `<div class="ba-text"><b>${esc(o.name)}</b> <span class="small muted">${esc(o.leiter)}${o.leiter_spieler ? ' (Spieler)' : ''}</span><br><span class="small">${lage.join(' · ')}${o.im_bau ? ' · baut: ' + esc(o.im_bau) : ''}</span>${o.unterwegs ? `<br><span class="small ba-weg">${o.unterwegs.karren ? 'Karren' : 'Taube'} unterwegs (${esc(o.unterwegs.was)}), an gegen ${uhrzeit(o.unterwegs.an)} Uhr</span>` : ''}</div>`;
+    if (!o.unterwegs) z.append(btn('Auftrag', !!(o.angriffe && !o.mauer), () => bauauftragDialog(o, info)));
+    return z;
+  };
+  info.orte.slice(0, 4).forEach((o) => box.append(zeile(o)));
+  if (info.orte.length > 4) { const m = document.createElement('details'); m.className = 'lk-ev'; m.innerHTML = `<summary class="small">${info.orte.length === 5 ? 'Ein weiterer Ort' : `Weitere ${info.orte.length - 4} Orte`}</summary>`; info.orte.slice(4).forEach((o) => m.append(zeile(o))); box.append(m); }
+}
+async function bauauftragDialog(o, info) {
+  const { box, close } = amtOverlay(); box.classList.add('ba-dialog');
+  box.innerHTML = `<span class="amt-label">Brieftaube nach ${esc(o.name)}</span><h2>Was soll gebaut werden?</h2><p class="small muted">Leitung: ${esc(o.leiter)}${o.leiter_spieler ? '. Hier führt ein Mitspieler: Dein Auftrag kommt als Bitte ans Ende seiner Bauliste.' : ''}</p>`;
+  const liste = document.createElement('div'); liste.className = 'ba-liste'; liste.append(p('…', 'small muted')); const wahl = document.createElement('div'); wahl.className = 'ba-wahl'; box.append(liste, wahl, row(btn('Abbrechen', false, close)));
+  const { data: opt, error } = await db.rpc('bauauftrag_optionen', { p_ort: o.id });
+  liste.innerHTML = ''; if (error || !opt?.length) { liste.append(p(esc(error?.message || 'Hier kann gerade nichts gebaut werden.'), 'small')); return; }
+  const gesperrt = o.material_ab && new Date(o.material_ab) > Date.now();
+  const zeig = (x) => {
+    [...liste.querySelectorAll('.ba-opt')].forEach((b) => b.classList.toggle('an', b.dataset.g === x.gebaeude)); wahl.innerHTML = '';
+    const an = new Date(Date.now() + o.minuten * 60000), fehlt = Object.entries(x.material).filter(([k, v]) => +(info.res?.[k] || 0) < +v);
+    const grund = !info.material_erlaubt ? 'Über das Lager entscheidet nur der Dorfmeister.' : gesperrt ? `Material nach ${esc(o.name)} geht wieder ab ${uhrzeit(o.material_ab)} Uhr.` : fehlt.length ? 'Dafür reicht dein Lager gerade nicht.' : '';
+    const sende = (mit) => async () => {
+      wahl.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      const { data: e, error: er } = await db.rpc('bauauftrag_senden', { p_ort: o.id, p_gebaeude: x.gebaeude, p_material: mit });
+      if (er) { toast(esc(er.message)); zeig(x); return; }
+      close(); toast('🕊 ' + esc(e.text), 9000); loadVillageState?.();
+      if (!$('panel').hidden && active === 'dorf' && dorfReiter === 'lehen') openMenu('dorf');
+    };
+    const karte = (titel, text, b) => { const d = document.createElement('div'); d.className = 'ba-karte'; d.innerHTML = `<b>${titel}</b><p class="small">${text}</p>`; d.append(b); return d; };
+    const mit = btn('Mit Rohstoffen schicken', !grund, sende(true)); mit.disabled = !!grund;
+    wahl.append(karte('Nur Auftrag', `Die Taube kommt gegen ${uhrzeit(an)} Uhr an. ${esc(o.name)} zahlt alles selbst (${resText(x.kosten)}).`, btn('Nur Auftrag schicken', !!grund, sende(false))),
+      karte('Auftrag mit Rohstoffen', grund || `Du gibst ${resText(x.material)} aus deinem Lager dazu, rund ein Viertel der Kosten. Der Karren folgt der Taube. Das rechnet man dir dort und zu Hause hoch an.`, mit));
+    wahl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  for (const x of opt) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ba-opt' + (x.schutz ? ' schutz' : ''); b.dataset.g = x.gebaeude;
+    b.innerHTML = `<b>${esc(x.name)}</b><span class="small">${x.schutz ? 'Schutz · ' : ''}${esc(resText(x.kosten))}</span>`; b.onclick = () => zeig(x); liste.append(b);
+  }
+  const erst = opt.find((x) => x.schutz) || opt[0]; if (o.angriffe && erst.schutz) zeig(erst);
+}
 function renderLehenReiter(inhalt) {
   inhalt.append(p('Jedes Lehen führt ein Statthalter. Er baut nach deiner Leitlinie, und wie gut er das macht, hängt davon ab, wie sehr er dir vertraut. Etwa alle zwei bis drei Tage kommt ein Anliegen. Antwortest du nicht, entscheidet er nach 24 Std. selbst.', 'small muted'));
   const box = document.createElement('div'); box.className = 'lehen-reiter'; inhalt.append(box); box.append(p('…', 'muted small'));
-  Promise.all([db.rpc('lehen_uebersicht'), db.rpc('herrschaft_status')]).then(([{ data: d, error }, { data: hs }]) => {
+  Promise.all([db.rpc('lehen_uebersicht'), db.rpc('herrschaft_status'), bauauftragInfo()]).then(([{ data: d, error }, { data: hs }, bau]) => {
     box.innerHTML = '';
+    renderBauauftraege(box, bau);
     if (error || !d) { box.append(p(esc(error?.message || 'Konnte die Lehen nicht laden.'), 'muted small')); return; }
     if (!d.lehen.length) { box.append(p('Du hast noch keine Lehen. Nachbarorte gewinnst du per Lehenseid oder Eroberung (Rechtsklick auf der Karte).', 'muted small')); return; }
     const nameVon = Object.fromEntries(d.lehen.map((l) => [l.id, l.name]));

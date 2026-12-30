@@ -1,6 +1,6 @@
 # Mossheart – Übergabe (für jeden neuen Chat oder eine neue Person)
 
-Stand: 30.12.2026 (Held unten links, Schwierigkeit gleicht sich aus, Dorfgeflüster) · Migration 189 · app.js?v=166 · scene.js?v=58 · Versionen zählt `tools/versionen.py` · Fahrplan: `docs/PLAN_BIS_30_JANUAR.md` · Aufgaben: `docs/VERBESSERUNGEN.md` · Änderungen: `docs/dezember-erweiterungen.md`
+Stand: 30.12.2026 (Bauaufträge per Brieftaube) · Migration 190 · app.js?v=167 · Versionen zählt `tools/versionen.py` · Fahrplan: `docs/PLAN_BIS_30_JANUAR.md` · Aufgaben: `docs/VERBESSERUNGEN.md` · Änderungen: `docs/dezember-erweiterungen.md`
 
 Dieses Dokument reicht, um ohne Vorwissen am Spiel weiterzuarbeiten. Ausführliche Regeln je Bereich stehen in den Projekt-Dokumenten des Claude-Projekts „Mossheart“ (`claude/mossheart-*.md`). Bei Widerspruch gilt der Code.
 

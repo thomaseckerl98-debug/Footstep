@@ -1529,3 +1529,14 @@ body.panel-breit #hud-stack { top: auto; bottom: 112px; }
 
 .mg-stufe { font-size: .62em; font-weight: 400; color: #c8b898; border: 1px solid #6b5138; padding: 1px 7px; margin-left: 6px; vertical-align: middle; }
 .mg-anpassung { color: #f0c870; margin: 2px 0 8px; }
+
+/* Bauaufträge per Brieftaube */
+.ba-zeile { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; margin: 6px 0; border: 1px solid rgba(255,255,255,.12); border-radius: 6px; background: rgba(0,0,0,.18); }
+.ba-zeile.not { border-color: rgba(216,120,58,.65); background: rgba(90,40,18,.28); }
+.ba-text { min-width: 0; } .ba-zeile .px-btn { flex: none; } .ba-weg { color: #f0c870; }
+.ba-dialog { max-width: 620px; }
+.ba-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; max-height: 34vh; overflow: auto; margin: 8px 0; }
+.ba-opt { display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; color: inherit; background: rgba(60,40,20,.10); border: 2px solid rgba(90,62,36,.45); padding: 7px 9px; cursor: pointer; min-height: 48px; }
+.ba-opt.schutz { border-color: #a8622e; } .ba-opt.an { background: rgba(216,168,58,.32); border-color: #8a5a1e; } .ba-opt:focus-visible { outline: 3px solid #d8a83a; }
+.ba-wahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 8px 0; }
+.ba-karte { border: 1px solid rgba(90,62,36,.5); padding: 9px 11px; display: flex; flex-direction: column; gap: 4px; } .ba-karte p { margin: 0 0 6px; flex: 1; }

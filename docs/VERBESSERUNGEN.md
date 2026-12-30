@@ -21,5 +21,6 @@ Reihenfolge und Ziele: `docs/PLAN_BIS_30_JANUAR.md` (aktuelle Etappe zuerst). Pr
 - Supabase-Dashboard: Schutz vor durchgesickerten Passwörtern einschalten.
 
 ## Erledigt
+- 30.12.2026: Bauaufträge per Brieftaube an Orte im Reich.
 - 30.12.2026: Held klein unten links, selbstausgleichende Schwierigkeit, Dorfgeflüster, Gärten und Teich nach Jahreszeit.
 - 30.12.2026: Innen-/Außenring, Vorstadt, Felder, Hausvarianten, Bauplatz nach Lage.
