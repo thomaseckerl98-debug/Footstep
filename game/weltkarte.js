@@ -193,7 +193,10 @@ function grube(c, x, y, w, h, R, hell = false) {
   px(c, x + 1, y - 3, 1, 4, '#6a4a2a'); px(c, x + 1, y - 3, 4, 1, '#6a4a2a'); px(c, x + 4, y - 2, 1, 2, '#3a3434');
 }
 // Planwagen mit Ochse (Handelszüge und Karren) – am Ursprung, Blick nach rechts
-function wagen(c, m, jetzt, gold = false) {
+// Planen der Karren: jeder Händler hat seine Farbe
+const PLANEN = ['#e8dcc0', '#b9634a', '#5f7fa8', '#7d9a5a', '#c79a3e', '#8d6a9c', '#c9b48a', '#5f9a94'];
+const ton = (hex, f) => { const n = parseInt(hex.slice(1), 16), q = (v) => Math.max(0, Math.min(255, Math.round(v * f))); return `rgb(${q(n >> 16)},${q((n >> 8) & 255)},${q(n & 255)})`; };
+function wagen(c, m, jetzt, gold = false, plane = null) {
   const rad = Math.floor(jetzt / 220) % 2, bein = Math.floor(jetzt / 260) % 2;
   c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(0.5 * m, 3.2 * m, 8.5 * m, 1.6 * m, 0, 0, 7); c.fill();
   c.fillStyle = '#7a5434'; c.fillRect(4.5 * m, -2.2 * m, 4.5 * m, 2.6 * m);
@@ -203,8 +206,8 @@ function wagen(c, m, jetzt, gold = false) {
   c.fillStyle = '#5a3e24'; c.fillRect(3 * m, -1.2 * m, 2 * m, 0.6 * m);
   c.fillStyle = '#6e4628'; c.fillRect(-5.5 * m, -1.8 * m, 8.6 * m, 2.6 * m);
   c.fillStyle = '#8a5a34'; c.fillRect(-5.5 * m, -1.8 * m, 8.6 * m, 0.7 * m);
-  c.fillStyle = gold ? '#f2e2b4' : '#e8dcc0'; c.beginPath(); c.moveTo(-5.2 * m, -1.8 * m); c.lineTo(-5.2 * m, -4.4 * m); c.quadraticCurveTo(-0.9 * m, -7.6 * m, 2.8 * m, -4.4 * m); c.lineTo(2.8 * m, -1.8 * m); c.closePath(); c.fill();
-  c.fillStyle = '#c8b890'; c.fillRect(-5.2 * m, -2.4 * m, 8 * m, 0.6 * m);
+  c.fillStyle = plane || (gold ? '#f2e2b4' : '#e8dcc0'); c.beginPath(); c.moveTo(-5.2 * m, -1.8 * m); c.lineTo(-5.2 * m, -4.4 * m); c.quadraticCurveTo(-0.9 * m, -7.6 * m, 2.8 * m, -4.4 * m); c.lineTo(2.8 * m, -1.8 * m); c.closePath(); c.fill();
+  c.fillStyle = plane ? ton(plane, 0.78) : '#c8b890'; c.fillRect(-5.2 * m, -2.4 * m, 8 * m, 0.6 * m);
   c.fillStyle = 'rgba(120,96,60,.55)'; for (const sx of [-3.4, -1, 1.3]) c.fillRect(sx * m, -5.8 * m + Math.abs(sx + 1) * 0.35 * m, 0.5 * m, 3.4 * m);
   for (const wx of [-3.6, 1.4]) {
     c.fillStyle = '#3a2618'; c.beginPath(); c.arc(wx * m, 1.2 * m, 1.6 * m, 0, 7); c.fill();
@@ -1093,7 +1096,7 @@ export class Weltkarte {
         const pfad = this.wegIndex?.get(e.ort + '>' + e.ziel), z = this.byId.get(e.ziel); if (!z) continue;
         const k = Math.max(0, Math.min(1, (now - Date.parse(e.von)) / (Date.parse(e.bis) - Date.parse(e.von))));
         let px0, py0; if (pfad && pfad.length > 1) { const f = k * (pfad.length - 1), i = Math.min(pfad.length - 2, Math.floor(f)), u = f - i; px0 = lerp(pfad[i][0], pfad[i + 1][0], u); py0 = lerp(pfad[i][1], pfad[i + 1][1], u); } else { px0 = lerp(o.x, z.x, k); py0 = lerp(o.y, z.y, k); }
-        if (s > 0.45) { const qx = this.sx(px0), qy = this.sy(py0), m = Math.max(0.9, Math.min(2.4, s * 0.9)), nx = z.x - o.x; c.save(); c.translate(Math.round(qx), Math.round(qy)); c.scale(nx < 0 ? -1 : 1, 1); wagen(c, m, now); c.restore(); }
+        if (s > 0.45) { const qx = this.sx(px0), qy = this.sy(py0), m = Math.max(0.9, Math.min(2.4, s * 0.9)), nx = z.x - o.x; c.save(); c.translate(Math.round(qx), Math.round(qy)); c.scale(nx < 0 ? -1 : 1, 1); wagen(c, m, now, false, PLANEN[Math.floor(hstr(e.ort + e.ziel) * 7919 % PLANEN.length)] || PLANEN[0]); c.restore(); }
         else { c.fillStyle = '#f0d890'; c.beginPath(); c.arc(this.sx(px0), this.sy(py0), 2, 0, 7); c.fill(); }
       }
     }
@@ -1192,16 +1195,14 @@ export class Weltkarte {
       else if (mk.art === 'fest') { for (let i = 0; i < 8; i++) { const a = i * 0.8 + t / 1500; c.fillStyle = ['#ffd860', '#ff7a5a', '#7ad0ff', '#c890ff'][i % 4]; c.globalAlpha = 0.5 + 0.5 * Math.sin(t / 250 + i); c.fillRect(x + Math.cos(a) * 9 * m, y + Math.sin(a) * 5 * m - 4, 2, 2); } c.globalAlpha = 1; }
       if (mk.text) this.uwTreffer.push({ wx, wy, html: `<span class="small">${ESC(mk.text)}</span>` });
     }
-    for (const w of U.karren || []) {
-      if (!w.ich) continue; // fremde Handelskarawanen bleiben unsichtbar
+    for (const w of [...(U.karren || []).map((w) => ({ ...w, farbe: '#5a7fae' })), ...(U.boten || []).filter((w) => w.art === 'karren')]) {
       const ab = Date.parse(w.ab), bis = Date.parse(w.bis); if (jetzt > bis + 30000) continue;
       const pos = weg(w.von_pos, w.nach_pos, ab, bis, w.von); if (!pos) continue;
-      c.lineCap = 'round'; linie(pos.gegangen, 'rgba(120,80,40,.55)'); linie(pos.rest, w.ich ? 'rgba(255,214,140,.9)' : 'rgba(240,226,200,.75)', true);
       const x = this.sx(pos.x), y = this.sy(pos.y), m = Math.max(1.2, Math.min(3, s * 1.8)), dir = pos.richtung || 1;
-      c.fillStyle = w.ich ? 'rgba(255,220,130,.28)' : 'rgba(250,240,220,.2)'; c.beginPath(); c.arc(x, y - m, 9 * m, 0, 7); c.fill();
+      if (w.ich) { c.fillStyle = 'rgba(255,220,130,.28)'; c.beginPath(); c.arc(x, y - m, 9 * m, 0, 7); c.fill(); }
       if (s > 0.3) {
         c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(dir, 1);
-        wagen(c, m * 0.8, jetzt, w.ich);
+        wagen(c, m * 0.8, jetzt, w.ich, w.farbe);
         c.restore();
       } else { c.fillStyle = '#f0d890'; c.beginPath(); c.arc(x, y, 2.5, 0, 7); c.fill(); }
       const rest = Math.max(1, Math.round((bis - jetzt) / 60000));
@@ -1260,15 +1261,16 @@ export class Weltkarte {
       if (v.eigen) { const e = v.eigen; this.uwTreffer.push({ wx, wy, html: `<b>Eure Vermummten</b> <span class="small">· ${e.anzahl} ${e.anzahl === 1 ? 'Kopf' : 'Köpfe'} · ${v.geht ? `nach ${ESC(e.ziel)}, da in ${rest(Date.parse(e.bis))}` : `warten abseits von ${ESC(e.ziel)} auf ihre Gelegenheit`} (nur für euch erkennbar)</span>` }); }
     }
     // Brieftauben des Reichsaufgebots: fliegen auf direktem Weg, im Bogen, mit Flügelschlag
-    for (const tb of U.tauben || []) {
+    for (const tb of [...(U.tauben || []), ...(U.boten || []).filter((b) => b.art === 'taube').map((b) => ({ ...b, gefieder: b.farbe }))]) {
       const ab = Date.parse(tb.ab), bis = Date.parse(tb.bis); if (jetzt > bis || jetzt < ab) continue;
       const f = Math.max(0, Math.min(1, (jetzt - ab) / Math.max(1, bis - ab))), dx = tb.nach_pos.x - tb.von_pos.x, dy = tb.nach_pos.y - tb.von_pos.y;
       const wx = tb.von_pos.x + dx * f, wy = tb.von_pos.y + dy * f, hoch = Math.sin(f * Math.PI) * Math.min(60, Math.hypot(dx, dy) * 0.15);
-      const x = this.sx(wx), y = this.sy(wy) - hoch * s, m = Math.max(1.2, Math.min(3, s * 1.9)), dir = dx < 0 ? -1 : 1, fl = Math.sin(t / 70 + tb.id);
+      const x = this.sx(wx), y = this.sy(wy) - hoch * s, m = Math.max(1.5, Math.min(3, s * 1.9)), g = tb.gefieder || '#f2efe8', dir = dx < 0 ? -1 : 1, fl = Math.sin(t / 70 + tb.id);
       c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(this.sx(wx), this.sy(wy), 3 * m, 1.2 * m, 0, 0, 7); c.fill();
       c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(dir * m, m);
-      c.fillStyle = '#f2efe8'; c.beginPath(); c.ellipse(0, 0, 3.2, 1.6, 0, 0, 7); c.fill();
-      c.fillStyle = '#d8d2c6'; c.beginPath(); c.moveTo(-0.5, -0.3); c.lineTo(-2.5, -0.3 - 3.2 * fl); c.lineTo(1.2, -0.3); c.fill();
+      c.fillStyle = 'rgba(40,30,24,.75)'; c.beginPath(); c.ellipse(0, 0, 3.8, 2.1, 0, 0, 7); c.fill();
+      c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, 3.2, 1.6, 0, 0, 7); c.fill();
+      c.fillStyle = ton(g, 0.86); c.beginPath(); c.moveTo(-0.5, -0.3); c.lineTo(-2.5, -0.3 - 3.2 * fl); c.lineTo(1.2, -0.3); c.fill();
       c.fillStyle = '#c8c0b2'; c.fillRect(-4.2, -0.5, 1.4, 1);
       c.fillStyle = '#8a8a96'; c.beginPath(); c.arc(2.8, -0.6, 1.1, 0, 7); c.fill(); c.fillStyle = '#e0a040'; c.fillRect(3.7, -0.6, 0.9, 0.5);
       c.restore();
@@ -1276,14 +1278,14 @@ export class Weltkarte {
     }
     // Reisende: Händler, Pilger, Jäger, Gaukler, Boten, Ritter, NPCs, Banden und Verstärkung im Krieg
     const STIL = { haendler: ['#7a5a3a', '#8a6a4a'], pilger: ['#8a8070', '#6e665a'], jaeger: ['#3f5a2c', '#4a6a34'], gaukler: ['#b8402a', '#d8a020', '#3a6ab0'], bote: ['#5a4a3a'], ritter: ['#9aa0aa', '#b8bcc4'], npc: ['#6a5a8a'], bande: ['#2a2420', '#3a302a'], heer: ['#5a4a3a', '#6a5a4a'] };
-    const NAME_AB = { bande: 0.6, heer: 0.5, ritter: 0.8, haendler: 1.0, npc: 0.9 };
+    const NAME_AB = { bande: 0.6, heer: 0.5, ritter: 0.8, npc: 0.9 };
     for (const r of U.reisende || []) {
       const ab = Date.parse(r.ab), bis = Date.parse(r.bis); if (jetzt > bis + 30000) continue;
       const pos = weg(r.von_pos, r.nach_pos, ab, bis, r.von); if (!pos) continue;
       const x = this.sx(pos.x), y = this.sy(pos.y), dir = pos.richtung || 1, st = STIL[r.art] || STIL.npc;
       if (s < 0.3) { c.fillStyle = r.art === 'bande' ? '#3a2a24' : r.art === 'heer' ? (r.farbe || '#8a3a2a') : '#d8c8a0'; c.fillRect(Math.round(x - 1), Math.round(y - 1), 2, 2); continue; }
       if (r.art === 'heer' && pos.live) linie(pos.rest, 'rgba(200,80,60,.45)');
-      if (r.art === 'haendler') { const m = Math.max(0.9, Math.min(2.2, s * 1.2)); c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(dir, 1); wagen(c, m * 0.75, jetzt); c.restore(); }
+      if (r.art === 'haendler') { const m = Math.max(0.9, Math.min(2.2, s * 1.2)); c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(dir, 1); wagen(c, m * 0.75, jetzt, false, PLANEN[r.id % PLANEN.length]); c.restore(); }
       const n = r.art === 'haendler' ? 1 : Math.max(1, Math.min(r.art === 'heer' ? 6 : 4, r.anzahl || 1));
       const kk = r.art === 'bote' ? k * 0.9 : k;
       for (let i = n - 1; i >= 0; i--) {
@@ -1302,13 +1304,10 @@ export class Weltkarte {
     const RES_N = { holz: '🌲 Holz', stein: '🪨 Stein', waren: '🛠️ Waren', nahrung: '🌾 Nahrung' };
     for (const e of U.esel || []) {
       const ab = Date.parse(e.ab), bis = Date.parse(e.bis); if (jetzt > bis + 30000) continue;
-      if (!e.ich && !this.zeige.handel && s < 0.5) continue;
       const pos = weg(e.von_pos, e.nach_pos, ab, bis, e.von); if (!pos) continue;
-      if (e.ich && pos.live) linie(pos.rest, 'rgba(240,210,140,.55)');
       const x = this.sx(pos.x), y = this.sy(pos.y), m = Math.max(0.8, Math.min(2.4, s * 1.4)), dir = pos.richtung || 1;
       if (s > 0.3) { c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(dir, 1); esel(c, m * 0.75, pos.live ? t : 0, e.res, e.ich); c.save(); c.translate(Math.round(-7 * m * 0.75), 0); c.scale(m * 0.75, m * 0.75); figur(c, 0, -2, pos.live ? t + 60 : 0, '#6a5a3a'); c.restore(); c.restore(); }
       else { c.fillStyle = '#c8a060'; c.fillRect(Math.round(x - 1), Math.round(y - 1), 2, 2); }
-      if ((s >= 1.3 && e.ich) || s >= 1.8) this.schild(c, `${e.menge} ${RES_N[e.res] || e.res} → ${e.an_name}`, x, y - 9 * m - 4, 10, e.ich ? '#ffe9a8' : '#efe4cc', false);
       this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>Packesel</b> <span class="small">· ${e.menge} ${RES_N[e.res] || e.res} von ${ESC(e.von_name)} nach ${ESC(e.an_name)} · ${ESC(pos.gegend || '')} · noch ${rest(bis)}</span>` });
     }
   }
