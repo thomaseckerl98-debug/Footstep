@@ -1,6 +1,6 @@
 # Mossheart – Übergabe (für jeden neuen Chat oder eine neue Person)
 
-Stand: 30.12.2026 (Stadtbefestigung mit Innen- und Außenring, Vorstadtleben, neue Hausgesichter) · Migration 187 · Versionen zählt `tools/versionen.py` hoch (app.js?v=164 · scene.js?v=56 · umfassung.js?v=26) · Aufgabenliste: `docs/VERBESSERUNGEN.md` (Änderungen seit 145: `docs/dezember-erweiterungen.md`)
+Stand: 30.12.2026 (Außenring weiter außen, Stadtbild 2.0) · Migration 188 · Versionen zählt `tools/versionen.py` hoch (app.js?v=165 · scene.js?v=57 · umfassung.js?v=27) · Aufgabenliste: `docs/VERBESSERUNGEN.md` (Änderungen seit 145: `docs/dezember-erweiterungen.md`)
 
 Dieses Dokument reicht, um ohne Vorwissen am Spiel weiterzuarbeiten. Ausführliche Regeln je Bereich stehen in den Projekt-Dokumenten des Claude-Projekts „Mossheart“ (`claude/mossheart-*.md`). Bei Widerspruch gilt der Code.
 

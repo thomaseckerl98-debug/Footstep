@@ -4,12 +4,12 @@ import { Nature } from './nature.js?v=16';
 import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=21';
 import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=18';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=34';
+import { Village, fieldSprite } from './life.js?v=35';
 import './buildings.js?v=18'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=15'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=3';
 import { drawExtra, drawScaffold } from './extras.js?v=4';
-import { zeichneUmfassung, umfassungPunkte, zaunDebug, mauerHoehe, mauerStuecke } from './umfassung.js?v=26';
+import { zeichneUmfassung, umfassungPunkte, zaunDebug, mauerHoehe, mauerStuecke, istAussen } from './umfassung.js?v=27';
 import { baecheUnten, QUERGASSEN } from './unten_wege.js?v=2';
 import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=8';
 
@@ -76,7 +76,7 @@ async function cachePut(key, val) { const db = await idb(); if (!db) return; try
 // Gewannflur: schmale Ackerstreifen nebeneinander – Winterkorn, Sommerkorn, Rüben und Brache
 function zeichneStreifenfeld(c, p, season) {
   const F = { fruehling: [['#6a4c30', '#7fae4a'], ['#745436', '#95bd58'], ['#64472c', '#5f9440'], ['#7c8a4a', '#a3b45e']], sommer: [['#b8923e', '#e0bc58'], ['#5c4a2a', '#5f9a3c'], ['#a88236', '#d2ac4a'], ['#7d8c46', '#a9b862']], herbst: [['#8a6a3c', '#c49a50'], ['#5e432a', '#7a5a3a'], ['#6a4c30', '#8a6844'], ['#8a7a42', '#b09a54']], winter: [['#c4ccd8', '#eef2f6'], ['#a89c92', '#e4e9ef'], ['#bcc6d2', '#f2f5f8'], ['#c8d0da', '#e8edf2']] }[season];
-  const b = p.rad * 1.35, h = p.rad * 0.92, n = 5, sb = b * 2 / n, schr = 0.55, Y0 = Math.round(p.y - h * 0.62);
+  const b = p.rad * 1.12, h = p.rad * 0.92, n = 5, sb = b * 2 / n, schr = 0.55, Y0 = Math.round(p.y - h * 0.62);
   for (let y = 0; y < h; y++) for (let k = 0; k < n; k++) {
     const x0 = p.x - b + k * sb + (h / 2 - y) * schr, f = F[(k + p.id) % 4], yy = Y0 + y, rand = y === 0 || y > h - 2;
     c.fillStyle = f[0]; c.fillRect(Math.round(x0), yy, Math.round(sb - 2), 1);
@@ -247,9 +247,9 @@ export class Scene {
     // Quergassen vor jeder Reihe (die Hauptgasse gehört zum Boden, siehe filler.js)
     for (const r of VS_REIHEN) { if (r.ab > st) continue; const xs = VORSTADT.filter((p) => p.ab === r.ab && p.y > H + r.y - 8 && p.y < H + r.y + 8).map((p) => p.x); const y = H + r.y + 14, xa = Math.min(...xs) - 20, xb = Math.max(...xs) + 20; for (let x = xa; x < xb; x += 4) { const yy = y + Math.sin(x / 85 + r.y) * 2.5, b = 8 + Math.sin(x / 37) * 1.5, rd = Math.min(1, (x - xa) / 30, (xb - x) / 30); c.globalAlpha = 0.85 * rd; c.fillStyle = erde; c.fillRect(x, Math.round(yy - b / 2), 4, Math.round(b)); c.globalAlpha = 0.3 * rd; c.fillStyle = rand; c.fillRect(x, Math.round(yy + b / 2), 4, 1); if ((x / 4) % 5 === 1) { c.globalAlpha = 0.6 * rd; c.fillStyle = hell; c.fillRect(x + 1, Math.round(yy - 1), 2, 1); } } c.globalAlpha = 1; }
     // Vor der Palisade: Streifenfelder der Bauern auf freien Umland-Plätzen (Dreifelderwirtschaft, wechselt mit der Jahreszeit)
-    for (const p of VORSTADT) if (p.seite && p.ab <= st && !this.layout.some((l) => l[1] === p.id)) zeichneStreifenfeld(c, p, this.mood.season);
+    for (const p of VORSTADT) if (istAussen(p.id) && p.ab <= st && !this.layout.some((l) => l[1] === p.id)) zeichneStreifenfeld(c, p, this.mood.season);
     // festgetretene Hofflächen auf freien Plätzen
-    for (const p of VORSTADT) { if (p.seite || p.ab > st || this.layout.some((l) => l[1] === p.id)) continue; c.fillStyle = w ? 'rgba(200,210,222,.55)' : 'rgba(120,98,70,.38)'; c.beginPath(); c.ellipse(p.x, p.y - 2, p.rad * 0.95, p.rad * 0.34, 0, 0, 7); c.fill(); for (let k = 0; k < 4; k++) { c.fillStyle = '#6a4a2c'; c.fillRect(Math.round(p.x - p.rad * 0.9 + k * p.rad * 0.6), Math.round(p.y - 7), 2, 6); } }
+    for (const p of VORSTADT) { if (istAussen(p.id) || p.ab > st || this.layout.some((l) => l[1] === p.id)) continue; c.fillStyle = w ? 'rgba(200,210,222,.55)' : 'rgba(120,98,70,.38)'; c.beginPath(); c.ellipse(p.x, p.y - 2, p.rad * 0.95, p.rad * 0.34, 0, 0, 7); c.fill(); for (let k = 0; k < 4; k++) { c.fillStyle = '#6a4a2c'; c.fillRect(Math.round(p.x - p.rad * 0.9 + k * p.rad * 0.6), Math.round(p.y - 7), 2, 6); } }
     // Stege, wo eine Quergasse den Bach quert
     for (const bach of baecheUnten(STREAMS, H, VH, VORSTADT)) for (const r of VS_REIHEN) { if (r.ab > st) continue; const y = H + r.y + 14, q = bach.pts.find((v) => v[1] >= y); if (!q) continue; const b2 = bach.w / 2 + 5; c.fillStyle = '#4a3420'; c.fillRect(Math.round(q[0] - b2), y - 6, Math.round(b2 * 2), 12); for (let x = -b2; x < b2; x += 4) { c.fillStyle = w ? '#d8dee6' : '#8a6a44'; c.fillRect(Math.round(q[0] + x), y - 5, 3, 10); } }
     // Tageslicht: Felder, Gassen und Bewuchs nachts abdunkeln, abends und morgens leicht einfärben (nur auf bereits Gezeichnetem)

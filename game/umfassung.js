@@ -16,7 +16,10 @@ function huelle(pts) {
 function chaikin(p, n = 3) { for (let it = 0; it < n; it++) { const o = []; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } p = o; } return p; }
 function segDist(px, py, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy; let t = l ? ((px - a[0]) * dx + (py - a[1]) * dy) / l : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(a[0] + dx * t - px, a[1] + dy * t - py); }
 
-const KERN_BIS = 23, istKern = (p) => p.id <= KERN_BIS, istVorstadt = (p) => (p.id >= 24 && p.id <= 47) || (p.id >= 64 && p.id <= 68);
+const KERN_BIS = 23, istKern = (p) => p.id <= KERN_BIS, istReihe = (p) => (p.id >= 24 && p.id <= 47) || (p.id >= 64 && p.id <= 68);
+// Ganz außen vor der Palisade: nur die Hof- und Feldplätze am Bildrand (48, 50, 52 … 62, 69, 71)
+export const istAussen = (id) => (id >= 48 && id <= 62 && id % 2 === 0) || id === 69 || id === 71;
+const istVorstadt = (p) => p.id > KERN_BIS && p.id < 90 && !istAussen(p.id);
 const caches = {};
 // welche: 'innen' = Stadtkern, 'aussen' = Kern und freigeschaltete Vorstadt
 export function ringPunkte(welche) {
@@ -24,10 +27,12 @@ export function ringPunkte(welche) {
   const key = LAND.id + '|' + pl.length + '|' + pl.reduce((s, p) => s + p.x * 3 + p.y, 0);
   if (caches[welche]?.key === key) return caches[welche].pts;
   const aus = welche === 'aussen', roh = [];
-  for (const p of pl) { const r = p.rad * (aus ? 1.2 : 1.12) + (aus ? (istKern(p) ? 24 : 12) : 8); for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; roh.push([p.x + Math.cos(a) * r, p.y + (Math.sin(a) > 0 ? Math.sin(a) * (istKern(p) ? r * 0.5 : 34) : Math.sin(a) * r * 0.66)]); } }
+  for (const p of pl) { const r = p.rad * (aus ? 1.2 : 1.12) + (aus ? (istKern(p) ? 24 : 12) : 8); for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; roh.push([p.x + Math.cos(a) * (p.y > H ? (Math.cos(a) < 0 ? p.rad * 0.9 + 5 : p.rad * 1.2 + (p.x > W ? 32 : 12)) : r), p.y + (Math.sin(a) > 0 ? Math.sin(a) * (istKern(p) ? r * 0.5 : p.y > H ? Math.min(46, H + 372 - p.y) : r * 0.6) : Math.sin(a) * r * 0.66)]); } }
   roh.push([PLAZA.x, PLAZA.y]);
   const ring = chaikin(huelle(roh), 3);
   let pts = []; for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L)); for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+  // neben den Vorstadtreihen läuft die Palisade senkrecht in der Lücke zwischen Häusern und äußeren Feldern
+  if (aus && pl.some((p) => p.y > H)) pts = pts.map(([x, y]) => { let t = Math.max(0, Math.min(1, (y - 470) / 95)); t = t * t * (3 - 2 * t); return [Math.max(-215 + 129 * t, Math.min(W + 215 - 103 * t, x)), y]; });
   // hinten nie in den Himmel oder tief in den Wald; an Geländestufen läuft die Mauer oben auf der Kante
   const dy = pts.map(([x, y]) => {
     let z = Math.max(y, horizonY(x) + (aus ? 7 : 13));
@@ -43,7 +48,7 @@ export function ringPunkte(welche) {
   const n = pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / n;
   pts.forEach((p, i) => { p.hinten = p[1] < cy; p.wasser = LAND.onStream(p[0], p[1], 0); const a = pts[(i - 2 + n) % n], b = pts[(i + 2) % n]; p.quer = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]) * 0.8; });
   // Tore: ein Torhaus je Stelle, an der ein Weg den Ring kreuzt
-  const wege = [...ROADS.map((r) => r.pts), ...wegeUnten(ROADS, H, 380).map((w) => w.pts), ...(aus ? QUERGASSEN.filter((g) => pl.some((p) => istVorstadt(p) && Math.abs(p.y + 14 - H - g) < 9)).map((g) => [[WX0, H + g], [WX1, H + g]]) : [])], nah = pts.map((p) => { let d = 99; for (const w of wege) for (let i = 1; i < w.length; i++) d = Math.min(d, segDist(p[0], p[1], w[i - 1], w[i])); return d; });
+  const wege = [...ROADS.map((r) => r.pts), ...wegeUnten(ROADS, H, 380).map((w) => w.pts), ...(aus ? QUERGASSEN.filter((g) => pl.some((p) => istReihe(p) && Math.abs(p.y + 14 - H - g) < 9)).map((g) => [[WX0, H + g], [WX1, H + g]]) : [])], nah = pts.map((p) => { let d = 99; for (const w of wege) for (let i = 1; i < w.length; i++) d = Math.min(d, segDist(p[0], p[1], w[i - 1], w[i])); return d; });
   const tore = []; for (let i = 0; i < n; i++) { if (nah[i] > 4) continue; let j = i; for (let k = -6; k <= 6; k++) if (nah[(i + k + n) % n] < nah[j]) j = (i + k + n) % n; if (j !== i) continue; if (tore.some((t) => Math.min(Math.abs(t - i), n - Math.abs(t - i)) < 14)) continue; tore.push(i); }
   for (const t of tore) { const s = depthScale(pts[t][1]), br = Math.round((pts[t].quer ? 5.5 : 4) * s); for (let k = -br; k <= br; k++) pts[(t + k + n) % n].tor = true; pts[(t - br + n) % n].torEnde = (t + br) % n; pts[(t + br) % n].torEnde = (t - br + n) % n; }
   // Türme in gleichen Abständen, nicht neben Toren oder im Wasser

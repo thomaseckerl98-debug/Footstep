@@ -251,3 +251,7 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - **Bevölkerung Schritt 3** ist erledigt: `dorf_staerke` rechnet mit `einwohner_gesamt` (unbenannte Bewohner zählen 0,3 je Kopf), `aufgebot_anteil` baut darauf auf.
 - **Proben**: 472 Ansichts-Aufrufe ohne Fehler, 42 Quests zufällig bis zum Ende gespielt, 30 bis zu einem Minispiel, 0 Sackgassen (`tools/proben/`).
 - Ladezeit unverändert (Szenenaufbau 1,3 s statt 1,4 s), Figuren 0,5 statt 0,1 ms je Bild.
+
+## 30.12.2026 – Außenring weiter außen (Migration 188)
+- Palisade umschließt jetzt auch die Umland-Plätze 73–80 und die inneren Seitenplätze (49, 51 … 63, 70, 72). Davor liegen nur noch die äußersten Hof- und Feldplätze: 48, 50 … 62, 69, 71 (`istAussen` in `umfassung.js`, gleich in `bauplatz_lage()` am Server).
+- Rückroll-Test: Funkenkap Bauernhof und Feld → Platz 48, Hühnerhof → 54. Kosten, Ertrag, Kampfwerte unverändert. Alle 16 Gegenden und Stadtstufe 3 angesehen.

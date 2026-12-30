@@ -4,7 +4,7 @@ import { distPoly } from './lands.js?v=11';
 import * as CORE from './core.js?v=3';
 import { sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=21';
 import { CATALOG, jobsAt } from './buildings.js?v=18';
-import { umfassungPunkte, ringPunkte } from './umfassung.js?v=26';
+import { umfassungPunkte, ringPunkte } from './umfassung.js?v=27';
 import { wegeUnten, baecheUnten, QUERGASSEN } from './unten_wege.js?v=2';
 const FEM = new Set(['huette', 'muehle', 'baeckerei', 'brauerei', 'imkerei', 'jagdhuette', 'holzfaeller', 'steinmetz', 'koehlerei', 'schmiede', 'gerberei', 'weberei', 'toepferei', 'scheune', 'kaserne', 'schreibstube']);
 const ORT = (t) => t === 'feld' ? 'auf dem Feld' : t === 'markt' ? 'auf dem Marktplatz' : ((CATALOG[t]?.genus ? CATALOG[t].genus === 'f' : FEM.has(t)) ? 'in der ' : 'im ') + (CATALOG[t]?.name || t);
