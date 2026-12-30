@@ -1558,3 +1558,5 @@ body.panel-breit #hud-stack { top: auto; bottom: 112px; }
 #hud-stack #wegweiser .px-btn { padding: 6px 14px !important; min-height: 38px; font-size: 1rem !important; }
 #wegweiser .ww-anderes { background: none; border: 0; padding: 8px 4px; font: inherit; font-size: .92rem; color: #5a3c18; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @media (max-width: 700px) { #hud-stack #wegweiser { width: auto; } }
+body:has(#panel:not([hidden])) #wegweiser, body:has(.amt-overlay) #wegweiser, body:has(#questbox:not([hidden])) #wegweiser, body:has(#creator:not([hidden])) #wegweiser { display: none !important; }
+@media (max-width: 700px) { #hud-stack { top: 66px; } }

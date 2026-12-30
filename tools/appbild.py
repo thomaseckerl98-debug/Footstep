@@ -22,5 +22,9 @@ with sync_playwright() as p:
     for n, w, h in (('handy', 400, 860), ('pc', 1280, 760)):
         g = b.new_page(viewport=dict(width=w, height=h)); er = []; g.on('pageerror', lambda e: er.append(str(e)[:200])); g.goto(f'http://127.0.0.1:{s.server_port}/index.html'); g.wait_for_timeout(12000); g.screenshot(path=f'/tmp/dorf/app_{n}.png')
         if g.locator('.ww-anderes').count(): g.click('.ww-anderes'); print(n, g.inner_text('#wegweiser'), '|', end=' '); g.click('#wegweiser .px-btn'); g.wait_for_timeout(1200); print(g.evaluate('RPC.slice(-4).map(x=>x[0])'), g.evaluate('document.body.className'))
+        g.keyboard.press('Escape'); g.wait_for_timeout(1500)
+        g.evaluate("document.getElementById('dialog').hidden=true;document.body.classList.remove('im-dialog');document.querySelector('[data-menu=quests]').click()"); g.wait_for_timeout(1200); g.screenshot(path=f'/tmp/dorf/app_{n}_quests.png')
+        g.evaluate("document.getElementById('panel-close').click()"); g.wait_for_timeout(300); print('Karte sichtbar:', g.evaluate("getComputedStyle(document.getElementById('wegweiser')||document.body).display"))
+        g.evaluate("document.querySelector('[data-menu=karte]').click()"); g.wait_for_timeout(1500); g.screenshot(path=f'/tmp/dorf/app_{n}_karte.png')
         print(n, er[:5])
     b.close()
