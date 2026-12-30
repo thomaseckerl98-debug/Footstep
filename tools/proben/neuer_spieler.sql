@@ -1,6 +1,6 @@
 -- Spielt einen ganz neuen Spieler von der Anmeldung bis zum nächsten Tag (eigene Figur nur in dieser Transaktion, wird immer zurückgerollt).
 -- Ergebnis steht in der „Fehlermeldung“: was der Neue sieht, liest und tun kann. Region, Ton und Antworten sind jedes Mal zufällig.
-do $t$ declare u uuid := gen_random_uuid(); o text := ''; j jsonb; q record; r quest_runs; sz jsonb; i int; n int; reg text; np record; rid bigint; txt text; qn int := 0; f text; auf text[] := '{}';
+do $t$ declare u uuid := gen_random_uuid(); o text := ''; j jsonb; q record; r quest_runs; sz jsonb; i int; n int; reg text; np record; rid bigint; txt text; qn int := 0; k int := 0; f text; auf text[] := '{}';
 begin
  perform set_config('statement_timeout','100000',true);
  insert into auth.users (id, aud, role, email, raw_user_meta_data) values (u, 'authenticated', 'authenticated', 'probe-'||u||'@probe.invalid', '{"character_name":"Probe Wanda"}');
@@ -23,14 +23,14 @@ begin
   if q.oid is not null then perform quest_take(q.oid::bigint,'{}'); else perform quest_start(q.qid,'{}'); end if;
   select id into rid from quest_runs where player_id=u and status='laeuft' order by id desc limit 1;
   o := o||E'\n\nQUEST '||q.qid||' „'||(select titel from quest_templates where id=q.qid)||'“';
-  for n in 1..50 loop select * into r from quest_runs where id=rid; exit when r.status<>'laeuft';
+  k := 0; for n in 1..50 loop k := n; select * into r from quest_runs where id=rid; exit when r.status<>'laeuft';
    sz := (select def->'szenen'->r.szene from quest_templates where id=r.quest_id);
    if n<=7 or r.status<>'laeuft' then o := o||E'\n  '||r.szene||': '||left(coalesce(sz->>'text','(kein Text)'),420)||coalesce(' ['||(select string_agg(left(e->>'text',70),' | ') from jsonb_array_elements(sz->'optionen') e)||']',''); end if;
    if sz ? 'reise' then update quest_runs set warte_bis=null where id=rid; perform quest_choose(rid,1); continue; end if;
    if sz ? 'minispiel' then perform quest_minigame(rid, random()<0.65); continue; end if;
    select (array_agg(nn order by random()))[1] into i from jsonb_array_elements(sz->'optionen') with ordinality e(x,nn) where q_cond(r,x->'wenn');
    if i is null then raise exception 'SACKGASSE % (Rätsel %)', r.szene, sz ? 'raetsel'; end if; perform quest_choose(rid,i);
-  end loop; select * into r from quest_runs where id=rid; qn := qn+1; o := o||E'\n  ENDE '||r.status||' '||r.szene||' nach '||n||' Schritten: '||left((select def->'szenen'->r.szene->>'text' from quest_templates where id=r.quest_id),300);
+  end loop; select * into r from quest_runs where id=rid; qn := qn+1; o := o||E'\n  ENDE '||r.status||' '||r.szene||' nach '||(k-1)||' Schritten: '||left(coalesce((select def->'szenen'->r.szene->>'text' from quest_templates where id=r.quest_id),''),300);
  exception when others then o := o||E'\nFEHLER Quest '||coalesce(q.qid,'?')||': '||sqlerrm; end; end loop;
  begin update profiles set weg_bis=null, aufenthalt=null where id=u; update quest_runs set heimweg_offen=false, status=case when status='laeuft' then 'abgebrochen' else status end where player_id=u;
   o := o||E'\n\nHEUTE nach dem Spielen: '||left(heute()::text,1200); exception when others then o := o||E'\nFEHLER heute2 '||sqlerrm; end;
