@@ -14,7 +14,7 @@ import { lehenBild } from './game/lehenbild.js?v=1';
 import { SW, SH } from './game/chars.js?v=21';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=20';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=47';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=42';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=43';
 let weltkarte = null;
 import { koennenLaden } from './game/koennen.js?v=2';
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=5';
@@ -480,12 +480,12 @@ async function renderBauen(box) {
   }
   // Bauliste
   box.append(h3('Bauliste'));
-  box.append(p(d.meister ? 'Was hier steht, wird der Reihe nach gebaut, sobald das Material da ist. Bis zu sieben Aufträge – umsortieren und streichen jederzeit.' : 'Was der Dorfrat als Nächstes bauen will. Bestimmen kann das nur ein Dorfmeister – du kannst etwas vorschlagen.', 'small muted'));
+  box.append(p(d.meister ? 'Was hier steht, wird der Reihe nach gebaut, immer eins nach dem anderen. Ist ein Bau fertig und das Material da, beginnt sofort der nächste. Bis zu sieben Aufträge – umsortieren und streichen jederzeit.' : 'Was der Dorfrat als Nächstes bauen will. Bestimmen kann das nur ein Dorfmeister – du kannst etwas vorschlagen.', 'small muted'));
   if (!d.liste.length) box.append(p(d.meister ? 'Die Bauliste ist leer. Wähle unten etwas aus – sonst entscheidet der Rat selbst.' : 'Gerade ist nichts geplant.', 'small'));
   const mitEigener = (q, i) => { const f = q.fehlt || {}, e = d.eigene?.ertrag || {}; if (i !== 0 || !Object.keys(f).length) return false; return Object.entries(f).every(([k, v]) => (e[k] || 0) >= v); };
   d.liste.forEach((q, i) => {
     const z = document.createElement('div'); z.className = 'bau-auftrag' + (i === 0 ? ' erster' : '');
-    z.innerHTML = `<span class="bau-nr">${i + 1}</span><div class="bau-info"><b>${esc(q.art === 'ausbau' ? q.name + ' ausbauen (Stufe ' + q.stufe + ')' : q.name)}</b><span class="small">${esc(kostenText(q.kosten, q.fehlt))}</span>${mitEigener(q, i) ? `<span class="small ok">Mit deiner Arbeit gegen ${clock(d.eigene.bis)} Uhr beisammen</span>` : `<span class="small ${Object.keys(q.fehlt || {}).length ? 'warn' : 'ok'}">${esc(etaText(q.eta_h))}</span>`}${q.vom_meister ? '' : '<span class="small muted">vom Rat geplant</span>'}</div>`;
+    z.innerHTML = `<span class="bau-nr">${i + 1}</span><div class="bau-info"><b>${esc(q.art === 'ausbau' ? q.name + ' ausbauen (Stufe ' + q.stufe + ')' : q.name)}</b><span class="small">${esc(kostenText(q.kosten, q.fehlt))}</span>${mitEigener(q, i) ? `<span class="small ok">Mit deiner Arbeit gegen ${clock(d.eigene.bis)} Uhr beisammen</span>` : `<span class="small ${Object.keys(q.fehlt || {}).length ? 'warn' : 'ok'}">${esc(etaText(q.eta_h))}${Object.keys(q.fehlt || {}).length ? '' : d.bau && i === 0 ? ' · beginnt nach dem laufenden Bau' : i > 0 ? ` · wartet auf Nr. ${i}` : ''}</span>`}${q.vom_meister ? '' : '<span class="small muted">vom Rat geplant</span>'}</div>`;
     if (d.meister) {
       const k = document.createElement('div'); k.className = 'bau-knoepfe';
       const hoch = btn('▲', false, () => tu('dorf_bau_aendern', { p_id: q.id, p_aktion: 'hoch' })); hoch.title = 'Nach vorn'; hoch.disabled = i === 0;
@@ -940,6 +940,61 @@ async function schlachtCheck() {
 // Links steht immer die eigene Seite (Unbeteiligte: die Verteidiger), rechts die Gegenseite
 const schLinks = (sc) => (sc.seite === 'A' ? 'A' : 'V');
 const schGegen = (sc) => (schLinks(sc) === 'A' ? `${sc.a_name} gegen ${sc.v_name}` : `${sc.v_name} gegen ${sc.a_name}`);
+// Eigene Teilnahme: drei Karten zum Antippen
+const ICH_WAHL = [['hier', '🏠 Ich bleibe hier', 'Ihr macht das.'], ['nach', '⏳ Ich komme nach', 'Du brichst von selbst rechtzeitig auf.'], ['direkt', '⚔ Ich komme direkt mit', 'Du gehst sofort los.']];
+function ichWahl(aktiv, wenn) {
+  const d = document.createElement('div'); d.className = 'ich-wahl';
+  for (const [id, t, u] of ICH_WAHL) { const b = document.createElement('button'); b.type = 'button'; b.dataset.ich = id; b.className = id === aktiv ? 'an' : ''; b.innerHTML = `<b>${t}</b><span>${u}</span>`; b.onclick = () => { if (b.classList.contains('an')) return; d.querySelectorAll('button').forEach((x) => x.classList.toggle('an', x === b)); wenn?.(id); }; d.append(b); }
+  return d;
+}
+async function schlachtAufruf(box, s, rpc, neu) {
+  const [{ data: v }, { data: info }] = await Promise.all([db.rpc('schlacht_verbuendete'), db.rpc('schlacht_dorf_info', { p_id: s.id })]);
+  const verb = v || [], d = info || {}, fest = s.seite, dorf = !!d.leute && d.rechtzeitig;
+  const form = document.createElement('div'); form.className = 'sch-join';
+  box.append(h3(fest ? 'Verstärkung aus dem Dorf' : 'Mitmachen?'));
+  if (!fest) box.append(p(`Bis ${s.ort_name} brauchst du ca. ${dauerText(s.minuten || 0).replace(/\.$/, '')}.${s.prep_bis ? ' Gekämpft wird ab ' + clock(s.prep_bis) + ' Uhr.' : ''}`, 'small'));
+  const grund = !d.leute ? 'Gerade ist niemand frei.' : !d.rechtzeitig ? `Der Marsch dauert ca. ${dauerText(d.marsch || 0)}, das reicht nicht mehr.` : '';
+  const wahl = (wert, titel, text, an, zu) => `<label class="small${zu ? ' muted' : ''}"><input type="radio" name="swer" value="${wert}"${an ? ' checked' : ''}${zu ? ' disabled' : ''}> <span><b>${titel}</b> – ${text}</span></label>`;
+  form.innerHTML = `<div class="sch-schritt"><b>Wer geht?</b>
+      ${wahl('fragen', `Ganz ${esc(d.dorf || 'dein Dorf')} fragen`, dorf ? `Jeder entscheidet selbst. Von ${d.leute} freien Leuten kommen wohl etwa ${d.erwartet} mit.` : grund, dorf, !dorf)}
+      ${wahl('alle', 'Alle müssen mitkommen', !d.darf_alle ? 'Das kann nur der Dorfmeister befehlen.' : dorf ? `Alle ${d.leute} ziehen los. Wer nicht will, kämpft mit halber Kraft. Stimmung etwa −${d.stimmung}.` : grund, false, !dorf || !d.darf_alle)}
+      ${verb.length ? wahl('auswahl', 'Nur Vertraute', 'Du suchst sie einzeln aus.', false) : ''}
+      ${fest ? '' : wahl('allein', 'Nur ich', 'Du gehst allein.', !dorf)}
+      <div class="sch-vertraute" hidden>${verb.map((x) => `<label class="small"><input type="checkbox" value="${x.id}"> ${esc(x.name)} (${esc(x.wohnort)}${x.lebensretter ? ', verdankt dir das Leben' : ''})</label>`).join('')}</div>
+      <p class="small muted sch-vorrat"></p></div>`;
+  let ich = fest ? 'hier' : 'nach';
+  if (!fest) {
+    const w = document.createElement('div'); w.className = 'sch-schritt'; w.innerHTML = '<b>Und du?</b>'; w.append(ichWahl(ich, (x) => { ich = x; zeig(); }));
+    if (d.hauptquest) w.append(p(`Deine Hauptgeschichte „${d.hauptquest}“ geht vor. Mit „Ich komme nach“ brichst du danach auf.`, 'small muted'));
+    form.append(w);
+    form.insertAdjacentHTML('beforeend', `<div class="sch-schritt"><b>Für wen?</b><label><input type="radio" name="sseite" value="V" checked> ${esc(s.v_name)}</label><label><input type="radio" name="sseite" value="A"> ${esc(s.a_name)}</label></div>`);
+  }
+  form.insertAdjacentHTML('beforeend', `<div class="sch-schritt"><b>Wie?</b>
+        <label class="small"><input type="radio" name="smod" value="offen" checked> <span><b>Öffentlich</b> – alle sehen, auf wessen Seite ihr steht.</span></label>
+        <label class="small"><input type="radio" name="smod" value="hinterhalt"> <span><b>Hinterhalt</b> – ihr zieht vermummt los und wartet abseits. Das bringt einen Überraschungsvorteil.</span></label>
+        ${fest ? '' : `<label class="small"><input type="radio" name="smod" value="geheim"> <span><b>Im Geheimen</b> (nur mit Gilde) – du kämpfst nicht, sondern schlägst vorher zu.</span></label>
+        <select class="sch-geheim" hidden><option value="vergiften">Wasservorräte vergiften</option><option value="waffen">Waffen stehlen</option><option value="lager">Lager anzünden</option><option value="meucheln">Den Heerführer meucheln (gefürchtete Gilde)</option></select>`}</div>`);
+  const wert = (n) => form.querySelector(`input[name=${n}]:checked`)?.value;
+  const b = btn('Losschicken', true, async () => {
+    const npcs = [...form.querySelectorAll('.sch-vertraute input:checked')].map((x) => +x.value);
+    b.disabled = true;
+    const r = await rpc('schlacht_aufruf', { p_id: s.id, p_seite: fest || wert('sseite'), p_modus: wert('smod'), p_wer: wert('swer'), p_npcs: npcs, p_ich: ich, p_geheim: form.querySelector('.sch-geheim')?.value || null });
+    b.disabled = false; if (!r) return;
+    if (r.geheim) toast(esc(r.geheim), 9000);
+    if (r.ok === false) return;
+    loadAmt(false); neu();
+  });
+  const zeig = () => {
+    const wer = wert('swer'), n = wer === 'alle' ? d.leute : d.erwartet;
+    form.querySelector('.sch-vertraute').hidden = wer !== 'auswahl';
+    const g = form.querySelector('.sch-geheim'); if (g) g.hidden = wert('smod') !== 'geheim';
+    form.querySelector('.sch-vorrat').textContent = ['fragen', 'alle'].includes(wer) ? `Marsch ca. ${dauerText(d.marsch || 0)} · ${wer === 'alle' ? '' : 'etwa '}${n * d.vorrat} Nahrung für unterwegs (im Lager ${d.nahrung}).` : '';
+    b.textContent = ich === 'hier' ? 'Losschicken' : ich === 'nach' ? (wer === 'allein' ? 'Beitreten' : 'Losschicken und nachkommen') : 'Beitreten und losgehen';
+    b.disabled = !wer || (ich === 'hier' && (wer === 'allein' || wert('smod') === 'geheim'));
+  };
+  form.onchange = zeig; zeig();
+  form.append(row(b)); box.append(form);
+}
 async function showSchlacht(id) {
   await schlachtLaden(); const s = schlachtCache.find((x) => x.id === id); if (!s) { toast('Diesen Kampf gibt es nicht mehr.'); return; }
   document.querySelector('.sch-overlay')?.remove();
@@ -987,11 +1042,9 @@ async function showSchlacht(id) {
       const spaet = s.los_um && Date.parse(s.los_um) < Date.now();
       rz.append(p(`Von hier bis ${s.ort_name}: ca. ${dauerText(s.minuten || 0)} zu Fuß. ${s.los_um ? (spaet ? 'Du müsstest schon unterwegs sein – brich jetzt auf, sonst kommst du zu spät.' : `Brich spätestens um ${clock(s.los_um)} Uhr auf, um rechtzeitig zum Kampfbeginn (${clock(s.prep_bis)} Uhr) dort zu sein.`) : ''} Bis dahin kannst du alles andere tun.`, 'small'));
     }
-    const lab = document.createElement('label'); lab.className = 'sch-auto small'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!s.auto;
-    lab.append(cb, document.createTextNode(' Rechtzeitig automatisch zur Schlacht reisen'));
-    cb.onchange = async () => { cb.disabled = true; const r = await rpc('schlacht_autoreise', { p_id: s.id, p_an: cb.checked }); cb.disabled = false; if (!r) cb.checked = !cb.checked; else neu(); };
-    rz.append(lab, p(s.auto ? (s.auto_los ? `Losgegangen um ${clock(s.auto_los)} Uhr.` : 'Du gehst von selbst los – inklusive Fußweg, mit 10 Minuten Puffer. Läuft gerade eine Beschäftigung (z. B. Üben), wird sie dann beendet; was geschafft ist, zählt.') : 'Mit dem Haken brichst du von selbst rechtzeitig auf, egal wo du gerade bist.', 'small muted'));
-    if (!s.hier && !s.unterwegs_hin) rz.append(row(btn(`Jetzt hinreisen · ca. ${dauerText(s.minuten || 0)}`, false, async () => { const r = await rpc('reise_start', { p_ziel: s.ort }); if (r) { toast(`Du brichst auf – Ankunft gegen ${clock(r.ankunft)} Uhr.`, 8000); loadAmt(false); neu(); } })));
+    const jetzt = s.hier || s.unterwegs_hin ? 'direkt' : s.auto ? 'nach' : 'hier';
+    rz.append(ichWahl(jetzt, async (w) => { const r = await rpc('schlacht_teilnahme', { p_id: s.id, p_wahl: w }); if (r) { loadAmt(false); neu(); } }));
+    rz.append(p(s.hauptquest ? `Deine Hauptgeschichte „${s.hauptquest}“ geht vor. Danach brichst du auf.` : s.auto ? 'Du brichst von selbst rechtzeitig auf, mit 10 Minuten Puffer. Üben, Reisen und Nebenquests enden dann; nur eine Hauptquest geht vor.' : 'Du bleibst gerade hier. Entschieden wird dann ohne dein Zutun.', 'small muted'));
     box.append(rz);
   }
   // Vorbereitung
@@ -1095,25 +1148,10 @@ async function showSchlacht(id) {
         refreshHero(true); setTimeout(() => showSchlacht(s.id), 400);
       })));
   }
-  // Beitreten
-  if (!meineSeite && ['angekuendigt', 'vorbereitung'].includes(s.status) && s.art !== 'zweikampf') {
-    box.append(h3('Mitmachen?'), p(`Bis ${s.ort_name} sind es ca. ${dauerText(s.minuten || 0)} zu Fuß.${s.prep_bis ? ' Du musst vor ' + clock(s.prep_bis) + ' Uhr dort sein.' : ''}`, 'small'));
-    const form = document.createElement('div'); form.className = 'sch-join'; box.append(form);
-    const verb = (await db.rpc('schlacht_verbuendete')).data || [];
-    form.innerHTML = `<div class="sch-schritt"><b>1. Allein oder mit Verbündeten?</b>${verb.length ? verb.map((v) => `<label class="small"><input type="checkbox" value="${v.id}"> ${esc(v.name)} (${esc(v.wohnort)}${v.lebensretter ? ', verdankt dir das Leben' : ''})</label>`).join('') : '<p class="small muted">Gerade vertraut dir niemand genug, um mitzukommen. Du gehst allein.</p>'}</div>
-      <div class="sch-schritt"><b>2. Für wen?</b><label><input type="radio" name="sseite" value="V" checked> ${esc(s.v_name)}</label><label><input type="radio" name="sseite" value="A"> ${esc(s.a_name)}</label></div>
-      <div class="sch-schritt"><b>3. Wie?</b>
-        <label class="small"><input type="radio" name="smod" value="offen" checked> <b>Öffentlich</b> – alle sehen, auf wessen Seite du stehst. Bei einem Sieg viel Ruhm.</label>
-        <label class="small"><input type="radio" name="smod" value="hinterhalt"> <b>Hinterhalt</b> – keiner weiß vorher, dass du kommst. Gleicher Ruhm, dazu ein Überraschungsvorteil.</label>
-        <label class="small"><input type="radio" name="smod" value="geheim"> <b>Im Geheimen</b> (nur mit Gilde) – du kämpfst nicht, sondern schlägst vorher zu. Nur die unterstützte Seite erfährt davon.</label>
-        <select class="sch-geheim"><option value="vergiften">Wasservorräte vergiften</option><option value="waffen">Waffen stehlen</option><option value="lager">Lager anzünden</option><option value="meucheln">Den Heerführer meucheln (gefürchtete Gilde)</option></select></div>`;
-    form.append(row(btn('Beitreten und losgehen', true, async () => {
-      const npcs = [...form.querySelectorAll('input[type=checkbox]:checked')].map((x) => +x.value);
-      const r = await rpc('schlacht_beitreten', { p_id: s.id, p_seite: form.querySelector('input[name=sseite]:checked').value, p_modus: form.querySelector('input[name=smod]:checked').value, p_npcs: npcs, p_geheim: form.querySelector('.sch-geheim').value });
-      if (!r) return;
-      toast(r.geheim ? esc(r.geheim) : r.minuten ? `Du brichst auf – Ankunft gegen ${clock(r.ankunft)} Uhr.` : 'Du bist dabei.', 9000); loadAmt(false); neu();
-    })));
-  }
+  // Beitreten oder (wer schon dabei ist) das eigene Dorf nachholen
+  const offen = ['angekuendigt', 'vorbereitung'].includes(s.status) && s.art !== 'zweikampf' && !s.betroffen;
+  if (offen && !meineSeite) await schlachtAufruf(box, s, rpc, neu);
+  else if (offen && !s.gesandt) { const halt = document.createElement('div'); const b = btn('📯 Leute aus dem Dorf dazuholen', false, async () => { b.disabled = true; await schlachtAufruf(halt, s, rpc, neu); b.parentElement.remove(); }); box.append(row(b), halt); }
   box.append(msg, row(btn('Schließen', false, close)));
 }
 // Rammbock & Belagerungsgerät: Haken im Angriffsdialog (nur mit Belagerungswerkstatt)

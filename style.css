@@ -1540,3 +1540,13 @@ body.panel-breit #hud-stack { top: auto; bottom: 112px; }
 .ba-opt.schutz { border-color: #a8622e; } .ba-opt.an { background: rgba(216,168,58,.32); border-color: #8a5a1e; } .ba-opt:focus-visible { outline: 3px solid #d8a83a; }
 .ba-wahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 8px 0; }
 .ba-karte { border: 1px solid rgba(90,62,36,.5); padding: 9px 11px; display: flex; flex-direction: column; gap: 4px; } .ba-karte p { margin: 0 0 6px; flex: 1; }
+
+.ich-wahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; margin: 6px 0; }
+.ich-wahl button { display: grid; gap: 2px; text-align: left; padding: 9px 10px; min-height: 48px; font: inherit; color: #2e2014; background: rgba(255,248,228,.55); border: 2px solid #8a6a40; border-radius: 3px; cursor: pointer; }
+.ich-wahl button span { font-size: .85em; opacity: .85; }
+.ich-wahl button.an { background: #f4d98a; border-color: #5a3a12; box-shadow: inset 0 0 0 1px #fff3c8; }
+.sch-box .sch-schritt label { color: #2e2014; opacity: 1; margin: 0; display: flex; gap: 7px; align-items: flex-start; padding: 3px 0; }
+.sch-schritt label input { flex: none; margin-top: 3px; }
+.sch-vertraute { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 10px; }
+.sch-box .sch-schritt label.muted { opacity: .55; }
+.sch-vertraute[hidden] { display: none; }

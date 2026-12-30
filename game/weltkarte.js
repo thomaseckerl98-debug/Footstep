@@ -636,6 +636,38 @@ function banner(c, x, y, m, farbe, t = 0) {
   c.fillStyle = '#4a3624'; c.fillRect(Math.round(x), Math.round(y - hh), Math.max(1, Math.round(m * 0.7)), hh);
   c.fillStyle = farbe; c.beginPath(); c.moveTo(x + m, y - hh); c.lineTo(x + 5 * m + wv, y - hh + 1.5 * m); c.lineTo(x + m, y - hh + 3.4 * m); c.fill();
 }
+// ───────── Truppen auf der Karte: 1 Truppe (bis 5), 2 Schar (bis 15), 3 Armee ─────────
+const TRUPP_NAME = ['', 'Truppe', 'Schar', 'Armee'];
+function vermummter(c, x, y, t) {
+  const geht = t > 0, sch = geht ? Math.floor(t / 190) % 2 : 0, b = geht && !sch ? -1 : 0;
+  px(c, x - 2, y + 4, 5, 1, 'rgba(0,0,0,.4)'); px(c, x - 1, y - 5 + b, 3, 1, '#2c2836'); px(c, x - 2, y - 4 + b, 5, 3, '#2c2836'); px(c, x, y - 3 + b, 2, 1, '#0c0a10'); px(c, x - 1, y - 5 + b, 1, 1, '#6a6284');
+  px(c, x - 2, y - 1 + b, 5, 4, '#3e3854'); px(c, x - 2, y - 1 + b, 1, 4, '#6a6284'); px(c, x - 3, y + 2 + b, 6, 1, '#2c2836'); px(c, x - 1 + sch, y + 3, 1, 1, '#1a1620');
+}
+function speerreiter(c, x, y, t, farbe) {
+  const s2 = t > 0 ? Math.floor(t / 130) % 2 : 0;
+  px(c, x - 4, y + 4, 9, 1, 'rgba(0,0,0,.35)'); px(c, x - 4, y, 7, 3, '#6a4528'); px(c, x + 3, y - 3, 2, 4, '#6a4528'); px(c, x + 4, y - 3, 2, 2, '#7a5232'); px(c, x - 5, y, 1, 3, '#3a2616');
+  px(c, x - 4 + s2, y + 3, 1, 2, '#4a2e1a'); px(c, x + 2 - s2, y + 3, 1, 2, '#4a2e1a'); px(c, x - 1, y - 7, 3, 3, '#f0c8a0'); px(c, x - 1, y - 8, 3, 1, '#9aa0a8'); px(c, x - 1, y - 4, 3, 4, farbe); px(c, x + 3, y - 10, 1, 8, '#7a5a36'); px(c, x + 3, y - 11, 1, 2, '#d8d8e0');
+}
+// Aufstellung je Größe: [nach hinten, zur Seite]
+const REIHEN = [[], [[0, 0], [7, -3], [9, 4]], [[0, -3], [3, 4], [9, -4], [12, 3], [18, -3], [21, 4]], [[0, -4], [4, 4], [11, -4], [15, 4], [21, -5], [23, 1], [28, -3], [30, 5], [35, -5], [37, 1], [42, -2], [44, 5]]];
+function truppe(c, x, y, s, gr, t, o) {
+  const m = Math.max(0.9, Math.min(3, s * 1.45)), dir = o.dir || 1, reihen = REIHEN[gr], lang = reihen[reihen.length - 1][0];
+  if (s < 0.3) { // weit herausgezoomt: ein, zwei oder drei Spitzen
+    for (let i = 0; i < gr; i++) { const qx = x + (i - (gr - 1) / 2) * 5; c.fillStyle = 'rgba(20,14,8,.75)'; c.beginPath(); c.moveTo(qx, y - 6); c.lineTo(qx + 4, y + 3); c.lineTo(qx - 4, y + 3); c.fill(); c.fillStyle = o.vermummt ? '#4a4260' : o.farbe; c.beginPath(); c.moveTo(qx, y - 4); c.lineTo(qx + 2.6, y + 2); c.lineTo(qx - 2.6, y + 2); c.fill(); }
+    return;
+  }
+  c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(m * dir, m); c.translate(lang / 2, 0);
+  if (o.schein) { c.fillStyle = o.schein; c.beginPath(); c.ellipse(-lang / 2, 1, lang / 2 + 8, 5 + gr * 2, 0, 0, 7); c.fill(); }
+  const leute = reihen.map((q, i) => ({ q, i })).sort((a, b) => a.q[1] - b.q[1]);
+  for (const { q, i } of leute) {
+    const ph = t ? t + i * 97 : 0, fx = -q[0], fy = q[1];
+    if (o.vermummt) vermummter(c, fx, fy, ph);
+    else if (gr === 3 && q[0] === 0) speerreiter(c, fx + 2, fy, ph, o.rock);
+    else { figur(c, fx, fy, ph, o.rock); px(c, fx - 1, fy - 5, 3, 1, '#9aa0a8'); if (i % 2) { px(c, fx - 3, fy - 1, 2, 4, o.farbe); px(c, fx - 3, fy + 1, 2, 1, '#e8dcc0'); } else { px(c, fx + 3, fy - 8, 1, 5, '#7a5a36'); px(c, fx + 3, fy - 9, 1, 2, '#d8d8e0'); } }
+  }
+  if (!o.vermummt) { banner(c, gr === 3 ? -9 : 5, gr === 3 ? -5 : 1, gr === 1 ? 1 : 1.35, o.farbe, t); if (gr === 3) banner(c, -39, -6, 1.35, o.farbe, t + 400); }
+  c.restore();
+}
 function feuer(c, x, y, m, t) {
   const f = Math.sin(t / 90 + x) * 0.5 + 0.5;
   c.fillStyle = '#5a3a22'; c.fillRect(Math.round(x - 2 * m), Math.round(y), Math.round(4 * m), Math.max(1, Math.round(m)));
@@ -1182,17 +1214,25 @@ export class Weltkarte {
       else if (jetzt > en - rm) { pos = weg(m.ort_pos, m.heim_pos, en - rm, en, m.ort); phase = 'auf dem Rückweg'; }
       else { pos = { x: m.ort_pos.x + 14, y: m.ort_pos.y + 10, live: false, richtung: 1 }; phase = 'bei der Arbeit in ' + m.ort_name; }
       if (!pos) continue;
-      if (pos.live) linie(pos.rest, m.geheim ? 'rgba(90,80,110,.7)' : 'rgba(200,190,230,.7)', true);
-      const x = this.sx(pos.x), y = this.sy(pos.y), n = Math.min(3, m.anzahl || 1), farbe = m.geheim ? '#3a2f4a' : (m.farbe || '#4a3a5a');
-      c.fillStyle = m.geheim ? 'rgba(170,140,220,.28)' : 'rgba(220,210,255,.25)'; c.beginPath(); c.arc(x, y - 2 * k / 2, 7.5 * k / 2 + 2, 0, 7); c.fill();
+      if (pos.live && !m.geheim) linie(pos.rest, 'rgba(200,190,230,.7)', true);
+      if (m.geheim) { truppe(c, this.sx(pos.x), this.sy(pos.y), s, 1, pos.live ? t : 0, { dir: pos.richtung || 1, vermummt: true }); }
+      const x = this.sx(pos.x), y = this.sy(pos.y), n = m.geheim ? 0 : Math.min(3, m.anzahl || 1), farbe = m.farbe || '#4a3a5a';
+      if (!m.geheim) { c.fillStyle = 'rgba(220,210,255,.25)'; c.beginPath(); c.arc(x, y - 2 * k / 2, 7.5 * k / 2 + 2, 0, 7); c.fill(); }
       for (let i = n - 1; i >= 0; i--) {
         c.save(); c.translate(Math.round(x + (i - (n - 1) / 2) * 3.2 * k / 2 * -(pos.richtung || 1)), Math.round(y + i * 0.8 * k / 2)); c.scale((k / 2) * (pos.richtung || 1), k / 2);
         figur(c, 0, -2, pos.live ? t + i * 90 : 0, farbe); c.restore();
       }
-      if (m.farbe) { c.fillStyle = m.farbe; c.beginPath(); c.arc(x, y - 7 * k / 2 - 3, Math.max(2, k * 0.55), 0, 7); c.fill(); c.strokeStyle = 'rgba(20,14,8,.8)'; c.lineWidth = 1; c.stroke(); }
-      if (s >= 0.45 || m.eigene) this.schild(c, (m.geheim ? '✦ ' : '') + m.gilde, x, y - 9 * k / 2 - 10, s < 0.8 ? 10 : 11, m.geheim ? '#d8cce8' : '#ece4ff', false);
+      if (m.farbe && !m.geheim) { c.fillStyle = m.farbe; c.beginPath(); c.arc(x, y - 7 * k / 2 - 3, Math.max(2, k * 0.55), 0, 7); c.fill(); c.strokeStyle = 'rgba(20,14,8,.8)'; c.lineWidth = 1; c.stroke(); }
+      if (!m.geheim && (s >= 0.45 || m.eigene)) this.schild(c, m.gilde, x, y - 9 * k / 2 - 10, s < 0.8 ? 10 : 11, '#ece4ff', false);
       this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>${ESC(m.titel)}</b> <span class="small">· ${ESC(m.gilde)}${m.geheim ? ' (nur für euch sichtbar)' : ''}<br>${ESC(m.namen)} – ${ESC(phase)} · zurück gegen ${new Date(en).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr</span>` });
     }
+  }
+  // Wer abseits wartet, steht nicht im Wasser: nächster Landpunkt, einmal je Truppe gesucht
+  trocken(id, x, y) {
+    const m = this.trockenMerk ||= new Map(), k = id + Math.round(x) + ',' + Math.round(y); if (m.has(k)) return m.get(k);
+    let r = [x, y]; const land = (a, b) => !punkt(a, b).wasser;
+    if (!land(x, y)) suche: for (let d = 15; d <= 240; d += 15) for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, qx = x + Math.cos(a) * d, qy = y + Math.sin(a) * d; if (land(qx, qy)) { r = [qx, qy]; break suche; } }
+    m.set(k, r); return r;
   }
   // Heere auf dem Marsch und Packesel der Handelsabkommen (nach den Karren/Trupps gezeichnet)
   zeichneZuege(c, s, t, jetzt) {
@@ -1204,15 +1244,20 @@ export class Weltkarte {
       const ab = Date.parse(h.ab), bis = Date.parse(h.bis); if (jetzt > bis + 30000) continue;
       const pos = weg(h.von_pos, h.nach_pos, ab, bis, h.von); if (!pos) continue;
       if (pos.live) linie(pos.rest, h.seite === 'A' ? 'rgba(200,60,40,.6)' : 'rgba(230,200,150,.7)');
-      const x = this.sx(pos.x), y = this.sy(pos.y), n = Math.max(2, Math.min(5, 1 + Math.round((h.anzahl || 3) / 4))), dir = pos.richtung || 1;
-      c.fillStyle = h.seite === 'A' ? 'rgba(200,60,40,.22)' : 'rgba(250,230,190,.22)'; c.beginPath(); c.arc(x, y - k / 2, 8 * k / 2 + 3, 0, 7); c.fill();
-      if (s > 0.3) {
-        // Marschkolonne: zu zweit hintereinander, Fahnenträger vorn
-        for (let i = n - 1; i >= 0; i--) { const reihe = Math.floor(i / 2), seite = i % 2; c.save(); c.translate(Math.round(x - reihe * 6 * k / 2 * dir - seite * 2 * k / 2 * dir), Math.round(y + (seite ? 2.2 : -1) * k / 2)); c.scale((k / 2) * dir, k / 2); figur(c, 0, -2, pos.live ? t + i * 110 : 0, h.seite === 'A' ? '#6a3a2e' : '#4a5a3a'); px(c, 3, -9, 1, 3, '#d8d8e0'); c.restore(); }
-        c.save(); c.translate(Math.round(x + 4 * k / 2 * dir), Math.round(y + 2)); banner(c, 0, 0, k / 3, h.farbe, t); c.restore();
-      } else { c.fillStyle = h.farbe; c.beginPath(); c.arc(x, y, 2.5, 0, 7); c.fill(); }
-      if (s >= 0.45 || h.ich) this.schild(c, `⚔ ${h.anzahl} ${h.anzahl === 1 ? 'Bewaffneter' : 'Bewaffnete'} → ${h.ziel_name}`, x, y - 9 * k / 2 - 8, s < 0.8 ? 10 : 11, h.ich ? '#ffe9a8' : h.seite === 'A' ? '#ffc8b8' : '#f4e4c8', false);
-      this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>${ESC(h.name)}</b> <span class="small">· ${h.anzahl} Bewaffnete von ${ESC(h.von_name)} nach ${ESC(h.ziel_name)}${h.seite === 'A' ? ' (Angreifer)' : ''} · ${ESC(pos.gegend || '')} · Ankunft in ${rest(bis)}</span>` });
+      const x = this.sx(pos.x), y = this.sy(pos.y), gr = h.gr || (h.anzahl <= 5 ? 1 : h.anzahl <= 15 ? 2 : 3);
+      truppe(c, x, y, s, gr, pos.live ? t : 0, { dir: pos.richtung || 1, farbe: h.farbe, rock: h.seite === 'A' ? '#6a3a2e' : '#4a5a3a', schein: h.seite === 'A' ? 'rgba(200,60,40,.22)' : 'rgba(250,230,190,.22)' });
+      if (s >= 0.45 || h.ich) this.schild(c, `${TRUPP_NAME[gr]} · ${h.anzahl} → ${h.ziel_name}`, x, y - 11 * k / 2 - 8 - gr * 2, s < 0.8 ? 10 : 11, h.ich ? '#ffe9a8' : h.seite === 'A' ? '#ffc8b8' : '#f4e4c8', false);
+      this.uwTreffer.push({ wx: pos.x, wy: pos.y, html: `<b>${ESC(h.name)}</b> <span class="small">· ${TRUPP_NAME[gr]}, ${h.anzahl} ${h.anzahl === 1 ? 'Kopf' : 'Köpfe'}, von ${ESC(h.von_name)} nach ${ESC(h.ziel_name)}${h.seite === 'A' ? ' (Angreifer)' : ''} · ${ESC(pos.gegend || '')} · Ankunft in ${rest(bis)}</span>` });
+    }
+    // Vermummte: für alle zu sehen, aber ohne Namen, Ziel und Schild. Nur die eigenen Leute lassen sich antippen.
+    for (const v of U.vermummte || []) {
+      const ab = Date.parse(v.ab), bis = Date.parse(v.bis), f = v.geht ? Math.max(0, Math.min(1, (jetzt - ab) / Math.max(1, bis - ab))) : 0;
+      let wx = v.p0.x + (v.p1.x - v.p0.x) * f, wy = v.p0.y + (v.p1.y - v.p0.y) * f;
+      if (!v.geht) [wx, wy] = this.trocken(v.id, wx, wy);
+      const dir = v.p1.x < v.p0.x ? -1 : 1;
+      if (v.geht && this.jz !== 'winter' && s > 0.3 && punkt(wx, wy).wasser) { c.save(); c.translate(Math.round(this.sx(wx)), Math.round(this.sy(wy))); c.scale(k / 2 * dir, k / 2); imBoot(c, t, '#38324a'); c.restore(); }
+      else truppe(c, this.sx(wx), this.sy(wy), s, v.gr, v.geht ? t : 0, { dir, vermummt: true });
+      if (v.eigen) { const e = v.eigen; this.uwTreffer.push({ wx, wy, html: `<b>Eure Vermummten</b> <span class="small">· ${e.anzahl} ${e.anzahl === 1 ? 'Kopf' : 'Köpfe'} · ${v.geht ? `nach ${ESC(e.ziel)}, da in ${rest(Date.parse(e.bis))}` : `warten abseits von ${ESC(e.ziel)} auf ihre Gelegenheit`} (nur für euch erkennbar)</span>` }); }
     }
     // Brieftauben des Reichsaufgebots: fliegen auf direktem Weg, im Bogen, mit Flügelschlag
     for (const tb of U.tauben || []) {
