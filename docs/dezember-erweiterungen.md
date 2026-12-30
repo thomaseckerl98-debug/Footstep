@@ -276,3 +276,8 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - **Balance:** Hinterhalt gibt je Seite einmal 4 bis höchstens 10 Punkte (vorher 4 je Kopf, bei 21 Leuten 84). Probe: Heidrun 25 gegen 30 → 48 mit Freiwilligen (23 von 38) oder 59, wenn alle müssen und Tommi mitgeht.
 - **Bauliste:** `bau_nachruecken` startet den nächsten Auftrag sofort nach dem Fertigwerden (vorher bis zu 60 Minuten Leerlauf, in zwei Fällen am 25.12. fast 5 und 6 Stunden).
 - Proben: `tools/proben/schlacht.sql` (Rückrollen), `tools/kartenbild.py` (Karte mit Mustertruppen).
+
+## 30.12.2026 – Namen im Dorf (Migration 192)
+- `npc_benennen(dorf)`: Dörfer haben von Anfang an so viele Leute mit Namen, wie `npc_namen_cap` erlaubt (9 Bewohner: 3, vorher 0). Bestehende Dörfer einmalig aufgefüllt (je 1 bis 2 mehr, Tannhöhe unverändert 26 von 41).
+- `tagwerk_fertig`: Namenlose, denen man erfolgreich hilft, stellen sich vor (höchstens zwei über der üblichen Zahl). Keine Wirkung auf Kampf oder Lager.
+- Tägliches Probespiel mit eigener Figur: `tools/proben/neuer_spieler.sql`, Ergebnisse in `docs/SPIELTAGEBUCH.md`.
