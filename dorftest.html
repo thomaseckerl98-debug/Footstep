@@ -9,8 +9,10 @@ try {
   const src = await (await fetch('app.js')).text(), v = src.match(/scene\.js\?v=\d+/)[0];
   const { Scene } = await import('./game/' + v);
   const y0 = +(p.get('y0') || 150), x0 = +(p.get('x0') || -240), w = +(p.get('w') || 1440);
-  Scene.prototype.computeCam = function () { const rw = innerWidth, rh = innerHeight, scale = rw / w; this.view = { w, cx: x0 + w / 2, cy: y0 + rh / scale / 2 }; return { scale, vx: x0, vy: y0, rw, rh, portrait: false, inset: 0 }; };
+  if (p.get('held')) document.head.insertAdjacentHTML('beforeend', '<style>.herowrap{display:block!important}#dock{position:fixed;bottom:0;left:0;right:0;height:' + (innerWidth < innerHeight ? 110 : 0) + 'px;background:#2a1f17}</style><div id=dock></div>');
+  else Scene.prototype.computeCam = function () { const rw = innerWidth, rh = innerHeight, scale = rw / w; this.view = { w, cx: x0 + w / 2, cy: y0 + rh / scale / 2 }; return { scale, vx: x0, vy: y0, rw, rh, portrait: false, inset: 0 }; };
   const s = window.scene = new Scene(document.getElementById('stage'), { onReady: () => { setTimeout(() => { window.__done = true; }, 700); } });
+  if (p.get('held')) { setInterval(() => { const g = s.village.gerede; if (!window.__fest) g.next = 0; if (s.village.people.concat(s.village.crowd).some((q) => q.sagt)) window.__fest = 1; }, 3000); const jetzt = new Date().toISOString(); s.village.gerede.setChronik(['Eine Steinmauer ist fertig.', 'Ingo (Steinbrecher) ist ins Dorf gezogen.', 'Abgaben aus Moosgrund treffen ein.', 'Tommi packt auf der Baustelle an (7 Std.).'].map((text) => ({ text, at: jetzt }))); }
   s.siedlung = +p.get('st') || 0; s.setMood(p.get('t') || 'mittag', p.get('s') || 'sommer', false);
 } catch (e) { __err.push(e.stack); window.__done = true; }
 </script></body></html>

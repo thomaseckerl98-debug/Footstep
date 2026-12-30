@@ -1,6 +1,7 @@
 // Horde-Kämpfe (Scharmützel und Schlachten) im Stil der „Survivors“-Spiele.
 // playBattle(opts) → Promise<{ sieg, aufgegeben, kills, stufe, zeit, boss }>
 // opts: { titel, text, dauer (Sekunden, 0 = endlos), schwer (1–3), gegner ('wald'|'banditen'|'gruft'|'berg'|'tiere'), ort, heroPlan, helfer: [{name, beruf, look}], meta }
+import { koennenMelden, kampfMilde } from './koennen.js?v=2';
 import { ITEMS, ITEM, PRAEG, MERKMALE, LEGENDEN, SELTEN, RELIKTE, partnerVon } from './kampf_items.js?v=4';
 import { sheetData, SW, SH } from './chars.js?v=21';
 import { iconURL } from './kampf_icons.js?v=4';
@@ -180,9 +181,14 @@ const BILD = {};
 function bild(id) { if (BILD[id] !== undefined) return BILD[id]; const u = iconURL(id); if (!u) return (BILD[id] = null); const im = new Image(); im.src = u; return (BILD[id] = im); }
 
 /* ═════════════════════════ Hauptfunktion ═════════════════════════ */
-export function playBattle(opts = {}) {
+export async function playBattle(opts = {}) {
+  const res = await schlachtSpielen(opts);
+  if (opts.dauer !== 0 && !res.aufgegeben) koennenMelden('kampf', !!res.sieg);
+  return res;
+}
+function schlachtSpielen(opts = {}) {
   return new Promise((resolve) => {
-    const dauer = opts.dauer ?? 180, endlos = !dauer, schwer = opts.schwer || 2;
+    const dauer = opts.dauer ?? 180, endlos = !dauer, schwer = opts.schwer || 2, milde = kampfMilde();
     const GS = GEGNER[opts.gegner] || GEGNER.wald, ort = opts.ort || 'wald';
     const meta = metaBoni(opts.meta);
 
@@ -616,7 +622,7 @@ export function playBattle(opts = {}) {
     let buffT = 0, shake = 0;
 
     /* ───────── Gegner erzeugen ───────── */
-    function scale() { const f = zeitS() / 60, fr = effT() / 60, diff = [0.75, 0.75, 1, 1.35][schwer] || 1; const erwartet = 1 + fr * 4.5, vor = Math.max(0, (lvl - erwartet) / 10), nach = Math.max(0, (erwartet * 0.7 - lvl) / 10); return (1 + 0.22 * f + 0.09 * f * f) * diff * (1 + Math.min(1.5, vor) * 0.6) * (1 - Math.min(0.35, nach * 0.25)); }
+    function scale() { const f = zeitS() / 60, fr = effT() / 60, diff = ([0.75, 0.75, 1, 1.35][schwer] || 1) * milde; const erwartet = 1 + fr * 4.5, vor = Math.max(0, (lvl - erwartet) / 10), nach = Math.max(0, (erwartet * 0.7 - lvl) / 10); return (1 + 0.22 * f + 0.09 * f * f) * diff * (1 + Math.min(1.5, vor) * 0.6) * (1 - Math.min(0.35, nach * 0.25)); }
     function spawnPos(ang, extra, opt) {
       if (!marsch || opt.boss) return { x: P.x + Math.cos(ang) * (VW / 2 + extra), y: P.y + Math.sin(ang) * (VH / 2 + extra) };
       const r = opt.ang != null ? 0.5 : Math.random();
@@ -656,7 +662,7 @@ export function playBattle(opts = {}) {
     }
     function spawnTick(dt) {
       if (enemies.length > 600) return;
-      const T = effT(), f = T / 60, rate = Math.min(48, (1.1 + f * 1.05 + f * f * 0.13) * ([0, 0.8, 1, 1.2][schwer] || 1));
+      const T = effT(), f = T / 60, rate = Math.min(48, (1.1 + f * 1.05 + f * f * 0.13) * ([0, 0.8, 1, 1.2][schwer] || 1) * milde);
       spawnAcc += rate * dt * (enemies.length > 200 ? 0.55 : 1) * (f < 3 ? 0.85 : 1);
       while (spawnAcc >= 1) { spawnAcc--; const a = mix(); if (a === 'schwarm') { spawnAcc -= 1; const ang = rnd(0, TAU); for (let i = 0; i < 3; i++) spawn('schwarm', { ang: ang + rnd(-0.2, 0.2) }); } else spawn(a); }
       if (T >= waveAt) { const gross = Math.round(waveAt / 60) % 5 === 0; waveAt += 60; meldung(gross ? 'Eine gewaltige Welle rollt heran!' : 'Eine Welle rollt heran!', '#ff9a7a', gross); const n = Math.round((20 + Math.floor(f * 12)) * (gross ? 2.5 : 1)); const a0 = marsch ? 0 : rnd(0, TAU), breite = gross ? TAU : 2.4; for (let i = 0; i < n; i++) spawn(f > 2 ? pick(['laeufer', 'schnell', 'tank']) : 'laeufer', { ang: a0 + (i / n - 0.5) * breite }); }

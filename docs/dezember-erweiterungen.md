@@ -255,3 +255,9 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 ## 30.12.2026 – Außenring weiter außen (Migration 188)
 - Palisade umschließt jetzt auch die Umland-Plätze 73–80 und die inneren Seitenplätze (49, 51 … 63, 70, 72). Davor liegen nur noch die äußersten Hof- und Feldplätze: 48, 50 … 62, 69, 71 (`istAussen` in `umfassung.js`, gleich in `bauplatz_lage()` am Server).
 - Rückroll-Test: Funkenkap Bauernhof und Feld → Platz 48, Hühnerhof → 54. Kosten, Ertrag, Kampfwerte unverändert. Alle 16 Gegenden und Stadtstufe 3 angesehen.
+
+## 30.12.2026 – Held, Schwierigkeit, Dorfgeflüster (Migration 189)
+- **Held** sitzt klein unten links fest am Bildschirm (PC 17 %, Handy 12 % der Bildhöhe), beim Schieben/Zoomen durchscheinend.
+- **Schwierigkeit** (`game/koennen.js`, Tabelle `spiel_koennen`, `koennen_laden()`, `koennen_melden()`): je Spieler und Spielart Wert −2…+2, Sieg +0,175, Niederlage −0,325 → Gleichgewicht bei rund 65 % Erfolg. Wirksame Stufe immer zwischen 0,5 und 3,5: ganze Stufe 1–3 für die Regeln plus bis 12,5 % Tempo. Kampf: nach Niederlagen bis 22 % milder, nach Siegen nie härter. Simulation: mittlere Spieler 64–69 % Erfolg. Test: 38 Spielarten × 5 Stufen starten ohne Fehler (`tools/spieltest.py`).
+- **Dorfgeflüster** (`game/gerede.js`): Bewohner im Bild sagen alle 11–18 s einen Satz, 60 % über echte Einträge der Dorfchronik der letzten 48 Stunden. Keine KI, nur Lesen.
+- Obstgarten, Beete, Grünflächen und Teich folgen der Jahreszeit (kahl mit Schnee, Eis mit Angelloch, Herbstlaub, Blüte).

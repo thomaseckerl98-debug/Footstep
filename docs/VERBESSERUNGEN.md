@@ -1,5 +1,5 @@
 # Verbesserungsliste (täglicher Lauf, bis 30.01.2027)
-Oben anfangen. Pro Lauf EIN Punkt, fertig mit Bild und Probe. Erledigtes nach unten mit Datum. Große neue Spielsysteme nur vorschlagen.
+Reihenfolge und Ziele: `docs/PLAN_BIS_30_JANUAR.md` (aktuelle Etappe zuerst). Pro Lauf EIN Punkt, fertig mit Bild und Probe. Erledigtes nach unten mit Datum. Große neue Spielsysteme nur vorschlagen.
 
 ## Offen
 1. Langhaus (Platz 1) verdeckt in kleinen Dörfern das Wohnhaus dahinter (Heidrun, Nebelfjord): in `makePlots` seitlich versetzen, Nummern behalten, alle 16 Gegenden prüfen.
@@ -14,8 +14,12 @@ Oben anfangen. Pro Lauf EIN Punkt, fertig mit Bild und Probe. Erledigtes nach un
 10. Sicherheit: SECURITY-DEFINER-Funktionen, die der Client nicht braucht, für `anon` sperren – in kleinen Gruppen, danach `ansichten.sql`.
 11. Dörfer der KI: Mauer und Vorstadt auch auf der Weltkarte erkennbar.
 
+12. Dorfgeflüster (`game/gerede.js`): mehr Sätze, Beruf und Charakter der Figur einbeziehen, Nachbarn mit Namen ansprechen.
+13. Schwierigkeitswerte (`spiel_koennen`) sonntags ansehen: Siegquote je Spielart sollte bei 55–75 % liegen; Ausreißer in der Grundschwierigkeit anpassen.
+
 ## Nur Thomas
 - Supabase-Dashboard: Schutz vor durchgesickerten Passwörtern einschalten.
 
 ## Erledigt
+- 30.12.2026: Held klein unten links, selbstausgleichende Schwierigkeit, Dorfgeflüster, Gärten und Teich nach Jahreszeit.
 - 30.12.2026: Innen-/Außenring, Vorstadt, Felder, Hausvarianten, Bauplatz nach Lage.

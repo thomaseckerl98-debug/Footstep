@@ -40,7 +40,8 @@ const THEMEN = {
   karte: { titel: 'Die zerrissene Karte', hilfe: 'Schieb die Stücke zurecht, bis die Karte wieder stimmt.', bild: 'Karte' },
   waage: { titel: 'Das falsche Silberstück', hilfe: 'Eine Münze ist schwerer als die anderen. Leg Münzen auf beide Schalen, wiege – und finde sie mit wenigen Wägungen.', ding: 'Münze' },
 };
-import { THEMEN2, SPIEL2, ART2, ERK2, DEMO2, GAMES2 } from './minigames2.js?v=1';
+import { stufeFuer, koennenMelden } from './koennen.js?v=2';
+import { THEMEN2, SPIEL2, ART2, ERK2, DEMO2, GAMES2 } from './minigames2.js?v=2';
 Object.assign(THEMEN, THEMEN2);
 const ART_THEMA = { timing: 'schloss', merken: 'spuren', finden: 'kraeuter', fangen: 'huehner', balance: 'steg', schleichen: 'schleichen', feilschen: 'feilschen', floss: 'floss', takt: 'rudern', huetchen: 'huetchen', paare: 'paare', stapeln: 'stapeln', hoehle: 'hoehle', schiebe: 'schiebe', waage: 'waage' };
 const THEMA_SPIEL = { schloss: 'timing', axt: 'timing', hammer: 'timing', meissel: 'timing', nadel: 'timing', spuren: 'merken', bestellung: 'merken', runen: 'merken', lied: 'merken', kraeuter: 'finden', pilze: 'finden', huehner: 'fangen', laemmer: 'fangen', ratten: 'fangen', steg: 'balance', eis: 'balance', seil: 'balance',
@@ -54,13 +55,13 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 export function playMinigame(art, opts = {}) {
-  const schwer = Math.max(1, Math.min(3, opts.schwer || 2));
   const thema = THEMEN[opts.thema] ? opts.thema : (THEMEN[art] ? art : ART_THEMA[art] || art);
   art = THEMA_SPIEL[art] || art;
-  const T = THEMEN[thema] || {};
+  const T = THEMEN[thema] || {}, stufe = stufeFuer(art, opts.schwer || 2), schwer = stufe.schwer;
   return new Promise((resolve) => {
     const ov = el('div', 'mg-overlay ui'); const box = el('div', 'mg-box');
     const h = el('h3', 'mg-title', opts.titel || T.titel || 'Geschick');
+    h.append(' ', el('span', 'mg-stufe', stufe.name));
     const intro = el('p', 'mg-text', opts.text || ''); if (!opts.text) intro.hidden = true;
     const help = el('p', 'mg-help small', T.hilfe || '');
     const stage = el('div', 'mg-stage'); const status = el('p', 'mg-status', ''); const btns = el('div', 'mg-btns');
@@ -70,9 +71,11 @@ export function playMinigame(art, opts = {}) {
       if (done) return; done = true; cleanups.done = true; cleanups.forEach((f) => f());
       status.textContent = msg || (ok ? 'Geschafft!' : 'Nicht geschafft.'); status.className = 'mg-status ' + (ok ? 'ok' : 'nok');
       btns.innerHTML = ''; const w = el('button', 'px-btn', 'Weiter'); w.onclick = () => { ov.remove(); resolve(ok); }; btns.append(w); w.focus();
+      const vor = stufe.name; koennenMelden(art, ok); const nach = stufeFuer(art, opts.schwer || 2).name;
+      if (nach !== vor) status.after(el('p', 'mg-anpassung small', ok ? 'Das hast du raus – beim nächsten Mal wird es etwas kniffliger.' : 'Beim nächsten Mal geht es etwas ruhiger zu.'));
     };
     const give = el('button', 'px-btn mg-giveup', 'Aufgeben'); give.onclick = () => finish(false, 'Du lässt es bleiben.');
-    const ctx = { stage, status, btns, schwer, T, thema, finish, cleanups, give };
+    const ctx = { stage, status, btns, schwer, tempo: stufe.tempo, T, thema, finish, cleanups, give };
     const games = { timing, bogen, angeln, merken, finden, fangen, wuerfel, balance, schleichen, feilschen, floss, takt, huetchen, paare, stapeln, hoehle, schiebe, waage, ...GAMES2 };
     const spiel = games[art] ? art : 'timing';
     const los = () => { help.hidden = false; games[spiel](ctx); };
@@ -163,7 +166,7 @@ const DEMO = {
 Object.assign(DEMO, DEMO2);
 
 function onKey(ctx, fn) { const k = (e) => fn(e); window.addEventListener('keydown', k); ctx.cleanups.push(() => window.removeEventListener('keydown', k)); }
-function loop(ctx, fn) { let id, last = performance.now(); const f = (t) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; if (fn(dt, t) !== false) id = requestAnimationFrame(f); }; id = requestAnimationFrame(f); ctx.cleanups.push(() => cancelAnimationFrame(id)); }
+function loop(ctx, fn) { let id, last = performance.now(); const f = (t) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; if (fn(dt * (ctx.tempo || 1), t) !== false) id = requestAnimationFrame(f); }; id = requestAnimationFrame(f); ctx.cleanups.push(() => cancelAnimationFrame(id)); }
 
 // Zeiger pendelt, im hellen Feld drücken
 function timing(ctx) {

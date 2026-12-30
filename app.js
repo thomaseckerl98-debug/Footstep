@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene } from './game/scene.js?v=57';
+import { Scene } from './game/scene.js?v=58';
 import { openCreator } from './game/creator.js?v=23';
 import { buildTalk } from './game/dialog.js?v=9';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, fertOdds, oddsWord } from './game/rules.js?v=2';
@@ -13,11 +13,12 @@ import { drawIcon } from './game/icons.js?v=7';
 import { lehenBild } from './game/lehenbild.js?v=1';
 import { SW, SH } from './game/chars.js?v=21';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=20';
-import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=46';
+import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=47';
 import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=42';
 let weltkarte = null;
-import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=4';
-import { playBattle } from './game/horde.js?v=34';
+import { koennenLaden } from './game/koennen.js?v=2';
+import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=5';
+import { playBattle } from './game/horde.js?v=35';
 import { TEILE } from './game/einfuehrung.js?v=3';
 import { iconURL } from './game/kampf_icons.js?v=4';
 const KAMPF = () => `<img class="q-kicon" src="${iconURL('kampf')}" alt="">`;
@@ -170,7 +171,7 @@ let klappUid = '', uiKlapp = {}, klappPuffer = {}, klappTimer = 0;
 const klappLS = () => 'ms_klapp_' + (klappUid || 'x');
 function klappLokal() { try { uiKlapp = JSON.parse(localStorage.getItem(klappLS()) || '{}') || {}; } catch { uiKlapp = {}; } }
 async function klappLaden() {
-  klappLokal();
+  klappLokal(); koennenLaden(db);
   const { data } = await db.rpc('ui_zustand');
   if (data && typeof data === 'object' && data.klapp && typeof data.klapp === 'object') { uiKlapp = { ...data.klapp, ...klappPuffer }; try { localStorage.setItem(klappLS(), JSON.stringify(uiKlapp)); } catch { /* egal */ } }
 }
@@ -1762,6 +1763,7 @@ addEventListener('mh-kampf-ende', async (e) => {
   else if (data && data.rekord) toast(`Neue höchste Kombi: ${Number(data.wert).toLocaleString('de-DE')}× Serie!`, 6000);
 });
 /* ───────────── Dorf-Log und Schwarzes Brett ───────────── */
+async function geredeLaden() { if (!scene || !scene.village) return; const { data } = await db.rpc('dorf_log'); if (Array.isArray(data)) scene.village.gerede.setChronik(data); }
 async function showDorfLog(immer) {
   const { data, error } = await db.rpc('dorf_log'); if (error || !Array.isArray(data)) return;
   if (!immer && !data.some((e) => e.neu)) { db.rpc('dorf_gesehen'); return; }
@@ -4024,7 +4026,7 @@ async function startGame() {
     me = data && typeof data === 'object' ? data : { name: 'Du', look: null };
     if (me.look) { refreshHero(true); if (!me.startpaket) setTimeout(() => showCreator(false, true), 800); else setTimeout(startregionAnbieten, 1500); } else showCreator(true);
   });
-  loadVillageState(); clearInterval(window.__villageTimer); window.__villageTimer = setInterval(() => { loadVillageState(); loadAmt(); beschCheck(); gildeCheck(); schlachtCheck(); hinweiseCheck(); postLaden(); }, 120000); setTimeout(hinweiseCheck, 3500); beschCheck(); setTimeout(gildeCheck, 4000); setTimeout(schlachtCheck, 2500);
+  loadVillageState(); clearInterval(window.__villageTimer); clearInterval(window.__geredeTimer); geredeLaden(); window.__geredeTimer = setInterval(geredeLaden, 20 * 60000); window.__villageTimer = setInterval(() => { loadVillageState(); loadAmt(); beschCheck(); gildeCheck(); schlachtCheck(); hinweiseCheck(); postLaden(); }, 120000); setTimeout(hinweiseCheck, 3500); beschCheck(); setTimeout(gildeCheck, 4000); setTimeout(schlachtCheck, 2500);
   setTimeout(einfuehrungAnbieten, 9000);
   setTimeout(async () => { await checkAmtPopups(); if (amt?.offen?.length && !document.querySelector('.amt-overlay')) toast(`<b>Am Brett:</b> ${amt.offen.length === 1 ? 'Ein Aushang wartet' : amt.offen.length + ' Aushänge warten'} auf deine Entscheidung als Dorfmeister.`, 9000); }, 3000);
   const { data } = await db.rpc('get_my_village');

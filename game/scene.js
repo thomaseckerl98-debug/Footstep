@@ -4,9 +4,9 @@ import { Nature } from './nature.js?v=16';
 import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=21';
 import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=18';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=35';
+import { Village, fieldSprite } from './life.js?v=36';
 import './buildings.js?v=18'; // meldet die zusätzlichen Bausätze an
-import './gebaeude_neu.js?v=15'; // die 50 Gebäude aus Migration 077
+import './gebaeude_neu.js?v=16'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=3';
 import { drawExtra, drawScaffold } from './extras.js?v=4';
 import { zeichneUmfassung, umfassungPunkte, zaunDebug, mauerHoehe, mauerStuecke, istAussen } from './umfassung.js?v=27';
@@ -355,16 +355,19 @@ export class Scene {
     const ease = 'cubic-bezier(.45,.05,.25,1)';
     this.world.style.transition = instant ? 'none' : `transform 3.2s ${ease}`;
     this.world.style.transform = `translate(${-vx * scale}px, ${-vy * scale}px) scale(${scale})`;
-    // Held im selben Pixelmaßstab wie die Welt (ein Heldenpixel = ein Weltpixel); beim starken Hineinzoomen gedeckelt
-    const hs = Math.min(scale, Math.max(rw / HERO_W, rh / HERO_H));
-    this.heroWrap.style.transition = instant ? 'none' : `width 3.2s ${ease}, height 3.2s ${ease}, left 3.2s ${ease}, top 3.2s ${ease}`;
+    // Held sitzt unten links am Bildschirmrand und schaut über die Stadt: fest am Bildschirm, klein, Füße knapp über Menü bzw. Bildrand
+    const { portrait, inset } = this.computeCam(), fig = (portrait ? 0.12 : 0.17) * rh, hs = Math.min(scale, fig / 100);
+    this.heroWrap.style.transition = instant ? 'opacity .25s' : `width 1.6s ${ease}, height 1.6s ${ease}, left 1.6s ${ease}, top 1.6s ${ease}, opacity .25s`;
     this.heroWrap.style.width = `${HERO_TW * hs}px`; this.heroWrap.style.height = `${HERO_TH * hs}px`;
-    // Held gehört zum Vordergrund unten links in der Welt: wandert beim Verschieben/Zoomen mit
-    this.heroWrap.style.left = `${Math.round((120 - vx) * scale - HERO_OXL * hs)}px`; this.heroWrap.style.top = `${Math.round((H - vy) * scale - HERO_H * hs)}px`;
+    this.heroWrap.style.left = `${Math.round((portrait ? 0.2 : 0.085) * rw - (HERO_OXL + 125) * hs)}px`;
+    this.heroWrap.style.top = `${Math.round(rh - (portrait ? inset : 0) - (portrait ? 258 : 264) * hs)}px`;
+    // beim Verschieben und Zoomen wird er durchscheinend, damit man auch die Ecke unter ihm sehen kann
+    if (instant && this.sprites.length) { this.heroWrap.classList.add('zieht'); clearTimeout(this.heroZeit); this.heroZeit = setTimeout(() => this.heroWrap.classList.remove('zieht'), 1400); }
     // Tiefenunschärfe: Berge weich, Vordergrund am Weltrand leicht weich
     this.cv.back.style.filter = this.cv.oben.style.filter = this.spar ? '' : `blur(${(0.9 / scale) * (this.view.w > 900 ? 1.2 : 1.6)}px)`;
     this.cv.front.style.filter = this.spar ? '' : `blur(${0.8 / scale}px)`;
   }
+  imBild(p) { const k = this.cam; if (!k) return true; const x = (p.x - k.vx) * k.scale, y = (p.y - k.vy) * k.scale; return x > 90 && x < this.root.clientWidth - 90 && y > 90 && y < this.root.clientHeight - 60; }
   // Zoomen um einen Bildschirmpunkt (Mausrad, zwei Finger)
   zoomAt(clientX, clientY, newW) {
     const r = this.root.getBoundingClientRect(), sx = clientX - r.left, sy = clientY - r.top, c = this.cam;
@@ -684,9 +687,11 @@ export class Scene {
     if (this.krieg) this.drawKrieg(c, t, dt);
     for (const sp of this.sprites) if (sp.info.sails) this.drawSails(c, sp.info.sails, t);
     const lc = this.cv.lbl.getContext('2d'), selName = this.selection?.kind === 'villager' && vis.includes(this.selection.person);
-    if (this.showNames || selName || this._lblDirty) { lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, WW * 2, (H + VH) * 2); lc.setTransform(1, 0, 0, 1, RAND * 2, 0); this._lblDirty = false; }
+    const redet = !this.krieg && (this.village.gerede.tick(vis.filter((p) => this.imBild(p)), this.mood), vis.some((p) => p.sagt));
+    if (this.showNames || selName || redet || this._lblDirty) { lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, WW * 2, (H + VH) * 2); lc.setTransform(1, 0, 0, 1, RAND * 2, 0); this._lblDirty = false; }
     if (this.showNames) { this.village.drawNames(lc, vis, 2); this._lblDirty = true; }
     else if (selName) { this.village.drawNames(lc, [this.selection.person], 2); this._lblDirty = true; }
+    if (redet) { this.village.gerede.zeichne(lc, vis, 2); this._lblDirty = true; }
     // Rauch aus Schornsteinen und Esse
     const night = this.mood.time === 'nacht';
     for (const s of this.sprites) for (const ch of s.info.chimneys) for (let i = 0; i < 7; i++) {

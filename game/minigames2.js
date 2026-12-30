@@ -5,7 +5,7 @@ const ri = (a, b) => Math.floor(rnd(a, b + 1));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function onKey(ctx, fn, typ = 'keydown') { const k = (e) => { if (!ctx.cleanups.done) fn(e); }; window.addEventListener(typ, k); ctx.cleanups.push(() => window.removeEventListener(typ, k)); }
-function loop(ctx, fn) { let id, last = performance.now(); const f = (t) => { if (ctx.cleanups.done) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; if (fn(dt, t) !== false && !ctx.cleanups.done) id = requestAnimationFrame(f); }; id = requestAnimationFrame(f); ctx.cleanups.push(() => cancelAnimationFrame(id)); }
+function loop(ctx, fn) { let id, last = performance.now(); const f = (t) => { if (ctx.cleanups.done) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; if (fn(dt * (ctx.tempo || 1), t) !== false && !ctx.cleanups.done) id = requestAnimationFrame(f); }; id = requestAnimationFrame(f); ctx.cleanups.push(() => cancelAnimationFrame(id)); }
 const spaeter = (ctx, ms, fn) => { const id = setTimeout(() => { if (!ctx.cleanups.done) fn(); }, ms); ctx.cleanups.push(() => clearTimeout(id)); };
 const warte = (ctx, ms) => new Promise((r) => spaeter(ctx, ms, r));
 const herzen = (n) => (n > 0 ? '♥'.repeat(n) : '');

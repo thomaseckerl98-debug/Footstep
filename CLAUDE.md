@@ -28,4 +28,5 @@ Nach jeder Migration: `docs/dezember-erweiterungen.md` ergänzen und in `docs/UE
 - Bilder ohne Anmeldung: `python3 tools/dorfbilder.py spieler|alle|eins <land>` (Ausschnitt `--w --x --y --h`, `--s winter --t nacht`), Gebäude: `python3 tools/baubogen.py`. Mehrere Bilder zu einem Bogen zusammenfassen.
 - Vor jedem Commit mit geänderten Spieldateien genau einmal `python3 tools/versionen.py`.
 - Proben mit Rückrollen: `tools/proben/`. Nächste Aufgaben: `docs/VERBESSERUNGEN.md`.
+- Fahrplan mit Etappen und Zielgruppen: `docs/PLAN_BIS_30_JANUAR.md`. Minispiele testen: `python3 tools/spieltest.py`. Spielansicht mit Figur: `dorfbilder.py spieler --dorf Tannhoehe --held --px 400 --h 860` (Handy).
 - Echte Dorf-Layouts stehen in `tools/dorf_layouts.json`; bei Bedarf aus `villages.layout` auffrischen.

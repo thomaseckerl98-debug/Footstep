@@ -4,6 +4,7 @@ import { distPoly } from './lands.js?v=11';
 import * as CORE from './core.js?v=3';
 import { sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=21';
 import { CATALOG, jobsAt } from './buildings.js?v=18';
+import { Gerede } from './gerede.js?v=2';
 import { umfassungPunkte, ringPunkte } from './umfassung.js?v=27';
 import { wegeUnten, baecheUnten, QUERGASSEN } from './unten_wege.js?v=2';
 const FEM = new Set(['huette', 'muehle', 'baeckerei', 'brauerei', 'imkerei', 'jagdhuette', 'holzfaeller', 'steinmetz', 'koehlerei', 'schmiede', 'gerberei', 'weberei', 'toepferei', 'scheune', 'kaserne', 'schreibstube']);
@@ -131,7 +132,7 @@ const NAME_COL = { 'treu ergeben': '#ffd27a', herzlich: '#ffe3a0', freundlich: '
 function phaseOf(hour) { hour = ((hour % 24) + 24) % 24; if (hour < 6) return 'schlaf'; if (hour < 7) return 'aufstehen'; if (hour < 12) return 'arbeit'; if (hour < 13) return 'mittag'; if (hour < 17) return 'arbeit'; if (hour < 20.5) return 'feierabend'; if (hour < 22) return 'heim'; return 'schlaf'; }
 
 export class Village {
-  constructor() { this.nav = new Nav(); this.people = []; this.fx = []; this.sprites = []; this.wanderPool = []; this.wanderer = null; this.nextWanderer = performance.now() + 60000; this.tasks = new Map(); this.crowd = []; }
+  constructor() { this.gerede = new Gerede(); this.nav = new Nav(); this.people = []; this.fx = []; this.sprites = []; this.wanderPool = []; this.wanderer = null; this.nextWanderer = performance.now() + 60000; this.tasks = new Map(); this.crowd = []; }
   // Aufträge: Bewohner arbeiten tagsüber am Gebäude, für das sie etwas bauen
   setTasks(list) { this.tasks = new Map((list || []).map((t) => [t.npc_id, t])); for (const p of this.people) p.goalKey = null; }
   setPeople(list, wanderers = []) {

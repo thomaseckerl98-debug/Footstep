@@ -54,6 +54,7 @@ input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold); }
 .lyr.marks { image-rendering: auto; }
 .lyr.roads { transition: opacity .8s; }
 .herowrap { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
+.herowrap.zieht { opacity: .22; }
 .hero { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 /* Held hebt sich vom Dorf ab: weicher dunkler Hof hinter der Figur, knapper Schatten an der Kontur */
 .herowrap::before { content: ''; position: absolute; left: 41.07%; top: 8.6%; width: 23.47%; height: 32.1%; background: radial-gradient(ellipse 50% 50% at 50% 55%, rgba(12, 8, 6, .34), rgba(12, 8, 6, .14) 55%, rgba(12, 8, 6, 0) 100%); pointer-events: none; }
@@ -1525,3 +1526,6 @@ body.panel-breit #hud-stack { top: auto; bottom: 112px; }
 .brett-mehr-knopf { background: #2c1a0c; color: #f3dfb0; border-color: #150c05; }
 .brett-ordnung > .brett-hinweis { text-align: center; margin-top: 10px; }
 @media (max-width: 700px) { .brett-vier { grid-template-columns: 1fr; gap: 18px; } .brett-vier .zettel:nth-child(2n) { margin-top: 0; } .brett-holz.brett-voll { padding: 26px 12px 20px; } }
+
+.mg-stufe { font-size: .62em; font-weight: 400; color: #c8b898; border: 1px solid #6b5138; padding: 1px 7px; margin-left: 6px; vertical-align: middle; }
+.mg-anpassung { color: #f0c870; margin: 2px 0 8px; }
