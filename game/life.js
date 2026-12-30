@@ -1,10 +1,11 @@
 // Dorfleben: Wegfindung (Häuser blockieren, Wege werden bevorzugt), Tagesablauf, Berufe, Gespräche, Namen.
-import { PLOTS, PLAZA, ROADS, TREES, STREAMS, BRIDGES, LAND, horizonY, WX0, WX1 } from './world.js?v=19';
+import { PLOTS, PLAZA, ROADS, TREES, STREAMS, BRIDGES, LAND, horizonY, WX0, WX1 } from './world.js?v=21';
 import { distPoly } from './lands.js?v=11';
 import * as CORE from './core.js?v=3';
-import { sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=19';
-import { CATALOG, jobsAt } from './buildings.js?v=16';
-import { umfassungPunkte } from './umfassung.js?v=23';
+import { sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=20';
+import { CATALOG, jobsAt } from './buildings.js?v=17';
+import { umfassungPunkte, ringPunkte } from './umfassung.js?v=25';
+import { wegeUnten, baecheUnten, QUERGASSEN } from './unten_wege.js?v=2';
 const FEM = new Set(['huette', 'muehle', 'baeckerei', 'brauerei', 'imkerei', 'jagdhuette', 'holzfaeller', 'steinmetz', 'koehlerei', 'schmiede', 'gerberei', 'weberei', 'toepferei', 'scheune', 'kaserne', 'schreibstube']);
 const ORT = (t) => t === 'feld' ? 'auf dem Feld' : t === 'markt' ? 'auf dem Marktplatz' : ((CATALOG[t]?.genus ? CATALOG[t].genus === 'f' : FEM.has(t)) ? 'in der ' : 'im ') + (CATALOG[t]?.name || t);
 
@@ -17,11 +18,11 @@ function hash(n) { let x = (n * 2654435761) >>> 0; x ^= x >>> 13; x = Math.imul(
    Wegfindung auf einem Raster (3×3 Weltpixel pro Zelle)
    ====================================================================== */
 export class Nav {
-  constructor() { this.c = 3; this.x0 = WX0 + 40; this.x1 = WX1 - 54; this.setup(); }
+  constructor() { this.tief = 0; this.mauer = null; this.c = 3; this.x0 = WX0 + 40; this.x1 = WX1 - 54; this.setup(); }
   setup() {
     // Raster an die Gegend anpassen: oben bis zur höchsten Horizontlinie (auch im Umland links und rechts)
     let top = 540; for (let x = this.x0; x < this.x1; x += 4) top = Math.min(top, horizonY(x));
-    this.y0 = Math.floor(top); this.cols = Math.ceil((this.x1 - this.x0) / this.c); this.rows = Math.ceil((540 - this.y0) / this.c);
+    this.y0 = Math.floor(top); this.cols = Math.ceil((this.x1 - this.x0) / this.c); this.rows = Math.ceil((540 + this.tief - this.y0) / this.c); this.tiefGebaut = this.tief;
     this.cost = new Float32Array(this.cols * this.rows); this.land = LAND;
   }
   center(cx, cy) { return [this.x0 + (cx + 0.5) * this.c, this.y0 + (cy + 0.5) * this.c]; }
@@ -29,10 +30,18 @@ export class Nav {
   at(x, y) { const [cx, cy] = this.cell(x, y); if (cx < 0 || cy < 0 || cx >= this.cols || cy >= this.rows) return Infinity; return this.cost[cy * this.cols + cx]; }
   free(x, y) { return this.at(x, y) < Infinity; }
   build(sprites) {
-    if (this.land !== LAND) this.setup();
+    if (this.land !== LAND || this.tiefGebaut !== this.tief) this.setup();
     const { cols, rows, cost } = this, L = LAND, built = new Set(sprites.map((s) => s.plotId));
+    // Vorstadt unterhalb des alten Bildrands: Hauptstraße, Quergassen, Bach mit Stegen
+    const wu = this.tief ? wegeUnten(ROADS, 540, this.tief) : [], bu = this.tief ? baecheUnten(STREAMS, 540, 380, this.vorstadt || []) : [];
     for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
       const [x, y] = this.center(cx, cy); let k = 1;
+      if (y > 537 && this.tief) {
+        const g = QUERGASSEN.some((q) => q < this.tief && Math.abs(y - 540 - q) < 4.5);
+        if (g || wu.some((w) => { const q = w.pts[Math.min(w.pts.length - 1, Math.max(0, Math.round((y - 540) / 4)))]; return Math.abs(q[1] - y) < 6 && Math.abs(q[0] - x) < 6; })) k = 0.45;
+        else if (bu.some((b) => { const q = b.pts[Math.min(b.pts.length - 1, Math.max(0, Math.round((y - 540) / 2)))]; return Math.abs(q[1] - y) < 6 && Math.abs(q[0] - x) < b.w / 2 + 3; })) k = Infinity;
+        cost[cy * cols + cx] = y > 540 + this.tief - 3 ? Infinity : k; continue;
+      }
       if (y < horizonY(x) + 6 || y > 537) k = Infinity;
       if (k === 1 && L.inForest(x, y) && !PLOTS.some((p) => built.has(p.id) && Math.hypot(p.x - x, (p.y - y) * 1.6) < p.rad + 10)) k = Infinity;
       if (k === 1) {
@@ -49,6 +58,8 @@ export class Nav {
       }
       cost[cy * cols + cx] = k;
     }
+    // Mauern sind dicht: hinein und hinaus nur durch die Tore
+    if (this.mauer) for (const w of this.mauer === 'steinmauer' ? ['innen', 'aussen'] : ['aussen']) for (const q of ringPunkte(w)) if (!q.tor) this.fill(q[0] - 2, q[1] - 2, q[0] + 2, q[1] + 1, Infinity);
     // Hausgrundflächen sperren (Felder sind begehbar)
     for (const s of sprites) {
       if (s.type === 'feld') { this.fill(s.x, s.y, s.x + s.w, s.y + s.h, 1.25, true); continue; }
@@ -75,7 +86,7 @@ export class Nav {
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = k * 2 + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top[1]; };
     const h = (i) => { const x = i % cols, y = (i / cols) | 0, dx = Math.abs(x - gx), dy = Math.abs(y - gy); return 0.45 * (Math.max(dx, dy) + 0.414 * Math.min(dx, dy)); };
     g[start] = 0; push(start, h(start)); let found = false, steps = 0, best = start, bestH = h(start);
-    while (heap.length && steps++ < 30000) {
+    while (heap.length && steps++ < 50000) {
       const i = pop(); if (closed[i]) continue; closed[i] = 1; if (i === goal) { found = true; break; }
       { const hh = h(i); if (hh < bestH) { bestH = hh; best = i; } }
       const x = i % cols, y = (i / cols) | 0;
@@ -138,7 +149,7 @@ export class Village {
   // Namenlose Dorfleute: laufen herum, gehen in Häuser, sind nicht anklickbar (machen das Dorf lebendig)
   makeCrowd() {
     const room = this.sprites.reduce((n, s) => n + (CATALOG[s.type]?.wohnraum || 0), 0);
-    const want = Math.max(3, Math.min(14, Math.round(room * 0.8 + this.sprites.length * 0.4)));
+    const want = Math.max(3, Math.min(14 + (this.siedlung || 0) * 4, Math.round(room * 0.8 + this.sprites.length * 0.4)));
     while (this.crowd.length > want) this.crowd.pop();
     const SK = ['#f0c8a0', '#e4b48c', '#d49a72', '#b8805a', '#8f5e3c', '#6a4028'], HA = ['#2a2018', '#3d2a1c', '#6b4528', '#8a4a2a', '#c8a860', '#a89a80', '#8e8c88', '#dcd8d0'];
     const TOP = ['#6b5a44', '#5a6a4a', '#7a5a3a', '#4e5a6a', '#8a7a5a', '#6a4a4a', '#5a5040', '#7a6a50', '#4a5a50'], HAT = [null, null, null, 'kapuze', 'hut', 'kopftuch', 'haube', 'kappe'];
@@ -195,7 +206,7 @@ export class Village {
   // Belagerung droht: Das Dorf rüstet sich – Stellung an Mauer und Tor, Waffen schärfen, Vorräte bergen, Speerübungen
   kriegsPlaetze() {
     if (this._kp && this._kpKey === this.sprites.length + ':' + this.mauer) return this._kp;
-    const pts = umfassungPunkte(), cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+    const pts = umfassungPunkte(this.mauer), cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy = pts.reduce((a, q) => a + q[1], 0) / pts.length;
     const innen = (q, d) => { const dx = cx - q[0], dy = cy - q[1], l = Math.hypot(dx, dy) || 1; return this.nav.nearestFree(q[0] + dx / l * d, q[1] + dy / l * d * 0.62); };
     const vorne = pts.filter((q) => !q.hinten);
     const rand = vorne.filter((q, i) => !q.tor && i % 9 === 0).map((q) => ({ ort: innen(q, 9), dir: q[1] > cy ? 'down' : 'up' }));
@@ -324,14 +335,14 @@ export class Village {
     const list = [...this.visible(), ...this.crowd.filter((p) => p.alpha > 0.01 && !(p.inside > 0))].sort((a, b) => a.y - b.y);
     // Tiefe: Figuren und Häuser nach ihrer Fußlinie sortiert. Kommt ein Haus an die Reihe, wird es nur dort neu gemalt,
     // wo schon gezeichnete (also dahinter stehende) Figuren es überlappen. Wer davor steht, kommt danach und bleibt sichtbar.
-    const haeuser = this.sprites.filter((s) => s.type !== 'feld' && s.canvas && !s.isBau).map((s) => ({ s, y: s.y + s.h - 3 })).sort((a, b) => a.y - b.y);
+    const haeuser = this.sprites.filter((s) => s.type !== 'feld' && s.canvas && !s.isBau).map((s) => ({ s, y: s.y + s.h - 3 })).concat((this.mauerStuecke || []).map((s) => ({ s, y: s.fuss }))).sort((a, b) => a.y - b.y);
     const gemalt = []; let hi = 0;
     const deckeAb = (h) => {
       const s = h.s;
       for (const p of gemalt) {
         const x0 = Math.max(s.x, Math.round(p.x) - 7), x1 = Math.min(s.x + s.w, Math.round(p.x) - 7 + SW);
         const y0 = Math.max(s.y, Math.round(p.y) - FOOT), y1 = Math.min(s.y + s.h, Math.round(p.y) - FOOT + SH);
-        if (x1 > x0 && y1 > y0) c.drawImage(s.canvas, x0 - s.x, y0 - s.y, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+        if (x1 > x0 && y1 > y0) c.drawImage(s.canvas, x0 - s.x + (s.sx || 0), y0 - s.y + (s.sy || 0), x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
       }
     };
     for (const p of list) {

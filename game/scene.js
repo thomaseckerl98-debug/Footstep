@@ -1,16 +1,17 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
-import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND } from './world.js?v=19';
-import { Nature } from './nature.js?v=14';
-import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=19';
-import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=16';
+import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND, groundCol, STREAMS } from './world.js?v=21';
+import { Nature } from './nature.js?v=15';
+import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=20';
+import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=17';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=31';
-import './buildings.js?v=16'; // meldet die zusätzlichen Bausätze an
-import './gebaeude_neu.js?v=13'; // die 50 Gebäude aus Migration 077
+import { Village, fieldSprite } from './life.js?v=33';
+import './buildings.js?v=17'; // meldet die zusätzlichen Bausätze an
+import './gebaeude_neu.js?v=14'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=3';
 import { drawExtra, drawScaffold } from './extras.js?v=4';
-import { zeichneUmfassung, umfassungPunkte, zaunDebug, innenPunkte, setVorstadtIds } from './umfassung.js?v=23';
-import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=5';
+import { zeichneUmfassung, umfassungPunkte, zaunDebug, mauerHoehe, mauerStuecke } from './umfassung.js?v=25';
+import { baecheUnten, QUERGASSEN } from './unten_wege.js?v=2';
+import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=7';
 
 const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 }, umland: { w: 1440, cx: 480, cy: 330 } };
 const LAYOUT_KEY = 'mossheart_test_layout_v2';
@@ -72,6 +73,19 @@ function idb() { return new Promise((res) => { try { const r = indexedDB.open('m
 async function cacheGet(key) { const db = await idb(); if (!db) return null; return new Promise((res) => { try { const t = db.transaction('worlds').objectStore('worlds').get(key); t.onsuccess = () => res(t.result || null); t.onerror = () => res(null); } catch { res(null); } }); }
 async function cachePut(key, val) { const db = await idb(); if (!db) return; try { db.transaction('worlds', 'readwrite').objectStore('worlds').put(val, key); } catch { /* egal */ } }
 
+// Gewannflur: schmale Ackerstreifen nebeneinander – Winterkorn, Sommerkorn, Rüben und Brache
+function zeichneStreifenfeld(c, p, season) {
+  const F = { fruehling: [['#6a4c30', '#7fae4a'], ['#745436', '#95bd58'], ['#64472c', '#5f9440'], ['#7c8a4a', '#a3b45e']], sommer: [['#b8923e', '#e0bc58'], ['#5c4a2a', '#5f9a3c'], ['#a88236', '#d2ac4a'], ['#7d8c46', '#a9b862']], herbst: [['#8a6a3c', '#c49a50'], ['#5e432a', '#7a5a3a'], ['#6a4c30', '#8a6844'], ['#8a7a42', '#b09a54']], winter: [['#c4ccd8', '#eef2f6'], ['#a89c92', '#e4e9ef'], ['#bcc6d2', '#f2f5f8'], ['#c8d0da', '#e8edf2']] }[season];
+  const b = p.rad * 1.35, h = p.rad * 0.92, n = 5, sb = b * 2 / n, schr = 0.55, Y0 = Math.round(p.y - h * 0.62);
+  for (let y = 0; y < h; y++) for (let k = 0; k < n; k++) {
+    const x0 = p.x - b + k * sb + (h / 2 - y) * schr, f = F[(k + p.id) % 4], yy = Y0 + y, rand = y === 0 || y > h - 2;
+    c.fillStyle = f[0]; c.fillRect(Math.round(x0), yy, Math.round(sb - 2), 1);
+    if (!rand) for (let q = 1; q < sb - 3; q += 3) { const wuchs = ((q * 7 + y * 5 + k * 11) % 9); if (wuchs < 6) { c.fillStyle = f[1]; c.fillRect(Math.round(x0 + q + (y % 2)), yy - (wuchs < 2 ? 1 : 0), 2, 1); } }
+  }
+  if (season === 'herbst' || (season === 'sommer' && p.id % 2)) for (let k = 0; k < 3; k++) { const x = Math.round(p.x - b * 0.6 + k * b * 0.55), y = Math.round(p.y - 2 + (k % 2) * 4); c.fillStyle = '#8a6a30'; c.fillRect(x - 2, y - 6, 5, 6); c.fillStyle = '#d2ac4a'; c.fillRect(x - 1, y - 8, 3, 6); c.fillStyle = '#6a4e24'; c.fillRect(x - 1, y - 4, 3, 1); }
+  if (p.id % 3 === 0) { const x = Math.round(p.x + b * 0.4), y = Math.round(p.y); c.fillStyle = '#4a3420'; c.fillRect(x, y - 15, 1, 15); c.fillRect(x - 4, y - 11, 9, 1); c.fillStyle = '#7a4a3a'; c.fillRect(x - 2, y - 11, 5, 6); c.fillStyle = '#c4a466'; c.fillRect(x - 1, y - 14, 3, 3); c.fillStyle = '#5a3e24'; c.fillRect(x - 3, y - 15, 7, 1); }
+}
+
 export class Scene {
   constructor(root, hooks = {}) {
     this.root = root; this.hooks = hooks;
@@ -89,7 +103,7 @@ export class Scene {
     { let l0 = 'hochtal'; try { l0 = localStorage.getItem('mossheart_land') || l0; } catch { /* */ } this.land = LAND_IDS.includes(l0) ? l0 : 'hochtal'; setLand(this.land); }
     this.village = new Village(); this.nature = new Nature(); this.showNames = false; this.residentsSet = false; this.selection = null; this.camTarget = null;
     this.build();
-    this.worker = new Worker(new URL('./worker.js?v=17', import.meta.url), { type: 'module' });
+    this.worker = new Worker(new URL('./worker.js?v=18', import.meta.url), { type: 'module' });
     this.worker.onmessage = (e) => this.onWorld(e.data);
     this.loadMood(this.mood.time, this.mood.season);
     window.addEventListener('resize', () => this.applyCamera(true));
@@ -190,7 +204,7 @@ export class Scene {
     put(this.cv.back, back); put(this.cv.mid, v.mid); put(this.cv.roads, v.roads); put(this.cv.front, v.front); put(this.cv.vorn, v.vorn);
     try { zeichneOben(this.cv.oben, new Uint8ClampedArray(back), WW, { time, weather: this.weather?.kind, land: this.land, ox: RAND }); } catch (e) { console.warn('Himmel oben', e); }
     try {
-      zeichneUnten(this.cv.unten, [new Uint8ClampedArray(v.front), new Uint8ClampedArray(v.mid), new Uint8ClampedArray(v.back)], WW, H, { season, land: this.land, roads: ROADS, ox: RAND, frei: VORSTADT });
+      zeichneUnten(this.cv.unten, [new Uint8ClampedArray(v.front), new Uint8ClampedArray(v.mid), new Uint8ClampedArray(v.back)], WW, H, { season, land: this.land, roads: ROADS, ox: RAND, frei: VORSTADT, streams: STREAMS, grund: (x, y) => groundCol(LAND, x, y) });
     } catch (e) { console.warn('Rand-Landschaft', e); }
     this.rebuildSprites();
     this.makeHeroFrames();
@@ -230,15 +244,17 @@ export class Scene {
     if (!st) return;
     const w = this.mood.season === 'winter', herbst = this.mood.season === 'herbst';
     const erde = w ? '#bcc6d2' : herbst ? '#8c704e' : '#94785a', rand = w ? '#98a4b2' : herbst ? '#6a5236' : '#705a40', hell = w ? '#e4eaf0' : '#b0946c';
-    const tief = VS_TIEFE[st];
-    const pfad = (x0, y0, x1, y1, b) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2); c.save(); c.globalAlpha = 0.55; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n, wb = b + ((i * 7) % 3); c.fillStyle = rand; c.fillRect(Math.round(x - wb / 2 - 1), Math.round(y), Math.round(wb + 2), 3); } c.restore(); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; c.fillStyle = erde; c.fillRect(Math.round(x - b / 2), Math.round(y), Math.round(b), 2); if (i % 5 === 2) { c.fillStyle = hell; c.fillRect(Math.round(x - b / 4 + ((i * 7) % 5)), Math.round(y), 2, 1); } } };
-    // Hauptgasse vom Dorf herab, Quergassen vor jeder Reihe
-    pfad(VS_GASSE, H - 6, VS_GASSE, H + Math.min(tief, VH) - 8, 16);
+    // Quergassen vor jeder Reihe (die Hauptgasse gehört zum Boden, siehe filler.js)
     for (const r of VS_REIHEN) { if (r.ab > st) continue; const xs = VORSTADT.filter((p) => p.ab === r.ab && p.y > H + r.y - 8 && p.y < H + r.y + 8).map((p) => p.x); const y = H + r.y + 14, xa = Math.min(...xs) - 20, xb = Math.max(...xs) + 20; for (let x = xa; x < xb; x += 4) { const yy = y + Math.sin(x / 85 + r.y) * 2.5, b = 8 + Math.sin(x / 37) * 1.5, rd = Math.min(1, (x - xa) / 30, (xb - x) / 30); c.globalAlpha = 0.85 * rd; c.fillStyle = erde; c.fillRect(x, Math.round(yy - b / 2), 4, Math.round(b)); c.globalAlpha = 0.3 * rd; c.fillStyle = rand; c.fillRect(x, Math.round(yy + b / 2), 4, 1); if ((x / 4) % 5 === 1) { c.globalAlpha = 0.6 * rd; c.fillStyle = hell; c.fillRect(x + 1, Math.round(yy - 1), 2, 1); } } c.globalAlpha = 1; }
+    // Vor der Palisade: Streifenfelder der Bauern auf freien Umland-Plätzen (Dreifelderwirtschaft, wechselt mit der Jahreszeit)
+    for (const p of VORSTADT) if (p.seite && p.ab <= st && !this.layout.some((l) => l[1] === p.id)) zeichneStreifenfeld(c, p, this.mood.season);
     // festgetretene Hofflächen auf freien Plätzen
-    for (const p of VORSTADT) { if (p.ab > st || this.layout.some((l) => l[1] === p.id)) continue; c.fillStyle = w ? 'rgba(200,210,222,.55)' : 'rgba(120,98,70,.38)'; c.beginPath(); c.ellipse(p.x, p.y - 2, p.rad * 0.95, p.rad * 0.34, 0, 0, 7); c.fill(); for (let k = 0; k < 4; k++) { c.fillStyle = '#6a4a2c'; c.fillRect(Math.round(p.x - p.rad * 0.9 + k * p.rad * 0.6), Math.round(p.y - 7), 2, 6); } }
-    // Torbogen am Übergang zur Vorstadt
-    c.fillStyle = '#4a3420'; c.fillRect(VS_GASSE - 14, H + 2, 3, 20); c.fillRect(VS_GASSE + 11, H + 2, 3, 20); c.fillStyle = '#6a4a2c'; c.fillRect(VS_GASSE - 16, H + 1, 32, 3);
+    for (const p of VORSTADT) { if (p.seite || p.ab > st || this.layout.some((l) => l[1] === p.id)) continue; c.fillStyle = w ? 'rgba(200,210,222,.55)' : 'rgba(120,98,70,.38)'; c.beginPath(); c.ellipse(p.x, p.y - 2, p.rad * 0.95, p.rad * 0.34, 0, 0, 7); c.fill(); for (let k = 0; k < 4; k++) { c.fillStyle = '#6a4a2c'; c.fillRect(Math.round(p.x - p.rad * 0.9 + k * p.rad * 0.6), Math.round(p.y - 7), 2, 6); } }
+    // Stege, wo eine Quergasse den Bach quert
+    for (const bach of baecheUnten(STREAMS, H, VH, VORSTADT)) for (const r of VS_REIHEN) { if (r.ab > st) continue; const y = H + r.y + 14, q = bach.pts.find((v) => v[1] >= y); if (!q) continue; const b2 = bach.w / 2 + 5; c.fillStyle = '#4a3420'; c.fillRect(Math.round(q[0] - b2), y - 6, Math.round(b2 * 2), 12); for (let x = -b2; x < b2; x += 4) { c.fillStyle = w ? '#d8dee6' : '#8a6a44'; c.fillRect(Math.round(q[0] + x), y - 5, 3, 10); } }
+    // Tageslicht: Felder, Gassen und Bewuchs nachts abdunkeln, abends und morgens leicht einfärben (nur auf bereits Gezeichnetem)
+    const ton = { nacht: 'rgba(22,30,78,.56)', abend: 'rgba(150,70,40,.2)', morgen: 'rgba(120,110,140,.14)' }[this.mood.time];
+    if (ton) { c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = ton; c.fillRect(WX0, 0, WW, H + VH); c.restore(); }
   }
   rebuildSprites() {
     if (!this.pal) return;
@@ -260,12 +276,10 @@ export class Scene {
     const wallBau = B && B.art === 'neu' && B.plot >= 90 ? B : null;
     // Mauerstücke werden zwischen die Gebäude sortiert: was weiter vorne steht (größeres y am Fuß), wird später gezeichnet
     const mauern = (y0, y1) => {
-      setVorstadtIds([...VORSTADT, ...(LAND.SEITE || [])].map((v) => v.id));
-      if (this.mauer === 'steinmauer') {
-        zeichneUmfassung(c, 'palisade', null, 1, y0, y1);
-        zeichneUmfassung(c, 'steinmauer', null, 1, y0, y1, innenPunkte());
-      } else if (this.mauer) zeichneUmfassung(c, this.mauer, null, 1, y0, y1);
-      if (wallBau && wallBau.gebaeude !== this.mauer) zeichneUmfassung(c, wallBau.gebaeude, null, 0.08 + 0.92 * Math.max(0, Math.min(1, wallBau.fortschritt || 0)), y0, y1);
+      // Palisade außen um Kern und Vorstadt, Steinmauer innen um den Stadtkern
+      if (this.mauer) zeichneUmfassung(c, 'palisade', 1, y0, y1);
+      if (this.mauer === 'steinmauer') zeichneUmfassung(c, 'steinmauer', 1, y0, y1);
+      if (wallBau && wallBau.gebaeude !== this.mauer) zeichneUmfassung(c, wallBau.gebaeude, 0.08 + 0.92 * Math.max(0, Math.min(1, wallBau.fortschritt || 0)), y0, y1);
     };
     const flach = order.filter((s) => s.type === 'feld' && !s.isBau), stehend = order.filter((s) => !(s.type === 'feld' && !s.isBau));
     // Reihenfolge nach der echten Bodenlinie (Langhäuser reichen schräg nach hinten), Brett nach seinem Fußpunkt einsortiert
@@ -296,6 +310,11 @@ export class Scene {
     mauern(yv, Infinity);
     if (this.mauer) zaunDebug(c);
     this.village.bauPlot = this.baustelle?.plot || null;
+    // Laufraster reicht bis zur letzten freigeschalteten Vorstadtgasse; Mauern gelten auch für die Bewohner
+    Object.assign(this.village.nav, { tief: vst ? QUERGASSEN[[0, 0, 1, 4][vst]] + 14 : 0, mauer: this.mauer, vorstadt: VORSTADT });
+    this.village.siedlung = vst; this.village.mauerStuecke = mauerStuecke(this.mauer);
+    // Große Felsen und Bäume am unteren Bildrand stünden sonst mitten in den Feldern der Vorstadt
+    this.cv.front.style.display = vst ? 'none' : '';
     this.village.setSprites(this.bauSprite ? [...this.sprites, this.bauSprite] : this.sprites);
     this.filterGrass();
     this.drawMarks();
@@ -699,7 +718,7 @@ export class Scene {
   // Feuerkörbe: an den Toren und am Dorfplatz
   kriegFeuer() {
     if (this._kf && this._kfKey === this.mauer) return this._kf;
-    const pts = umfassungPunkte(), tore = []; let last = -99;
+    const pts = umfassungPunkte(this.mauer), tore = []; let last = -99;
     pts.forEach((q, i) => { if (q.tor && !q.hinten && i - last > 12) { tore.push([Math.round(q[0]) + (tore.length % 2 ? 7 : -7), Math.round(q[1]) - 2]); last = i; } });
     this._kfKey = this.mauer; this._kf = [...tore.slice(0, 4), [Math.round(PLAZA.x - 26), Math.round(PLAZA.y + 2)], [Math.round(PLAZA.x + 26), Math.round(PLAZA.y + 4)]];
     return this._kf;
@@ -713,9 +732,9 @@ export class Scene {
       if (this._schuetzenKey !== key) {
         this._schuetzenKey = key; this._schuetzen = [];
         const vc = this.cv.village.getContext('2d', { willReadFrequently: true });
-        umfassungPunkte().forEach((q, i) => {
-          if (q.tor || i % 13 !== 5 || (q.hinten && LAND.lift(q[0], q[1]) > 30)) return;
-          const sc = depthScale(q[1]), h = Math.round((stein ? 12 : 11 + (i % 3)) * sc), x = Math.round(q[0]) + 1, y = Math.round(q[1]) - h;
+        umfassungPunkte(this.mauer).forEach((q, i) => {
+          if (q.tor || q.wasser || i % 13 !== 5) return;
+          const h = mauerHoehe(stein, q[1], i), x = Math.round(q[0]) + 1, y = Math.round(q[1]) - h;
           if (x < WX0 + 2 || x > WX1 - 2 || y < 2 || y > H + VH - 2) return;
           let da = 0; try { da = vc.getImageData(x + RAND, y + 1, 1, 1).data[3]; } catch { /* */ }
           if (!da) return;

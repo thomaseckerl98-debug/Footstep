@@ -1,6 +1,7 @@
 // Landschaft über und unter der eigentlichen Dorfwelt: Himmel oben, Boden mit Wegen, Steinen und Büschen unten.
 // Beides schließt farblich nahtlos an die Weltbilder an (Farben werden aus der obersten bzw. untersten Zeile gelesen).
 import { TIMES, K } from './core.js?v=3';
+import { wegeUnten, baecheUnten, QUER_1, QUERGASSEN } from './unten_wege.js?v=2';
 export const OBEN_H = 360, UNTEN_H = 380;
 // So viele Zeilen reicht der Himmel unter den Rand der Welt; dort blendet das Weltbild weich ein (CSS-Maske)
 export const OBEN_UEBER = 28;
@@ -120,9 +121,11 @@ export function zeichneOben(cv, back, W, { time = 'mittag', weather = 'klar', la
   }
 }
 
-export function zeichneUnten(cv, layers, W, H, { season = 'sommer', land = '', roads = [], ox = 0, frei = [] } = {}) {
+export function zeichneUnten(cv, layers, W, H, { season = 'sommer', land = '', roads = [], ox = 0, frei = [], streams = [], grund = null } = {}) {
   // Bauplätze der Vorstadt bleiben frei von Büschen, Tannen und Steinen
-  const frei0 = (x, y, pad = 6) => !frei.some((p) => Math.hypot((p.x + ox - x) / (p.rad * 1.25 + pad), (p.y - H - y) / (p.rad * 0.6 + pad)) < 1);
+  const bach0 = baecheUnten(streams, H, UNTEN_H, frei), weg0 = wegeUnten(roads, H, UNTEN_H);
+  const amWeg = (x, y, d) => QUERGASSEN.some((q) => Math.abs(y - q) < 11) || [...bach0, ...weg0].some((b) => b.pts.some((q) => Math.abs(q[1] - H - y) < 8 && Math.abs(q[0] + ox - x) < 14 + d));
+  const frei0 = (x, y, pad = 6) => !amWeg(x, y, pad) && !frei.some((p) => Math.hypot((p.x + ox - x) / (p.rad * 1.25 + pad), (p.y - H - y) / (p.rad * 0.6 + pad)) < 1);
   const c = cv.getContext('2d'), R = rng(hstr('unten' + land + season)), UH = UNTEN_H;
   const winter = season === 'winter', herbst = season === 'herbst', fruehling = season === 'fruehling';
   // Bodenfarbe je Spalte aus der untersten Weltzeile (Vordergrund vor Mittelgrund), geglättet
@@ -133,25 +136,39 @@ export function zeichneUnten(cv, layers, W, H, { season = 'sommer', land = '', r
   const saat = hstr(land + season) % 997, zuf = (i, j) => { const h = Math.sin(i * 127.1 + j * 311.7 + saat * 1.37) * 43758.5453; return h - Math.floor(h); };
   const rausch = (x, y, sx, sy) => { const gx = x / sx, gy = y / sy, ix = Math.floor(gx), iy = Math.floor(gy), fx = gx - ix, fy = gy - iy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
     const a = zuf(ix, iy), b = zuf(ix + 1, iy), c2 = zuf(ix, iy + 1), d2 = zuf(ix + 1, iy + 1); return (a + (b - a) * u) * (1 - v) + (c2 + (d2 - c2) * u) * v; };
-  const UEB = 34; // so viele Zeilen läuft das Weltbild gespiegelt weiter und blendet aus
+  // Boden: dieselbe Grasstruktur wie im Dorf (grund), in 2×2-Pixeln – läuft ohne sichtbare Naht unter dem Bildrand weiter
+  const UEB = 10, gw = Math.ceil(W / 2), gh = Math.ceil(UH / 2), tex = new Float32Array(gw * gh * 3), mitte = [0, 0, 0];
+  if (grund) { let n = 0; for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { const g = grund(gx * 2 - ox, H + gy * 2), i = (gy * gw + gx) * 3; for (let k = 0; k < 3; k++) { tex[i + k] = g[k] * 255; mitte[k] += tex[i + k]; } n++; } for (let k = 0; k < 3; k++) mitte[k] /= n; }
   const img = c.createImageData(W, UH), d = img.data;
   for (let x = 0; x < W; x++) for (let y = 0; y < UH; y++) {
-    const t = Math.min(1, y / UH), fl = (rausch(x, y, 70, 16) - 0.5) * (winter ? 22 : 18) + (rausch(x + 999, y, 23, 7) - 0.5) * 8;
-    let col = mix(boden[x], [boden[x][0] * 0.62, boden[x][1] * 0.66, boden[x][2] * 0.7], Math.pow(t, 0.8));
-    col = [col[0] + fl, col[1] + fl, col[2] + fl * (winter ? 1 : 0.8)];
-    if (y < UEB) { const w = pixel(layers, W, x, H - 1 - y) || pixel(layers, W, x, H - 2); if (w) col = mix(w, col, Math.pow(y / UEB, 0.7)); }
-    const n = (((x * 13 + y * 7) ^ (x * y)) % 5) - 2, i = (y * W + x) * 4;
-    d[i] = col[0] + n; d[i + 1] = col[1] + n; d[i + 2] = col[2] + n; d[i + 3] = 255;
+    const t = Math.min(1, y / UH), i = (y * W + x) * 4; let col;
+    if (grund) {
+      const g = ((y >> 1) * gw + (x >> 1)) * 3, dk = 1 - 0.2 * t, nah = Math.max(0, 1 - y / 60) * 0.35, fl = (rausch(x, y, 90, 24) - 0.5) * (winter ? 12 : 14);
+      col = [0, 1, 2].map((k) => (tex[g + k] + (boden[x][k] - mitte[k]) * nah + fl) * dk);
+    } else { col = mix(boden[x], [boden[x][0] * 0.62, boden[x][1] * 0.66, boden[x][2] * 0.7], Math.pow(t, 0.8)); }
+    // angeschnittene Felsen des Vordergrunds laufen ein paar Zeilen rund aus
+    if (y < UEB) { const w = pixel([layers[0]], W, x, H - 1 - y * 2); if (w && pixel([layers[0]], W, x, H - 1)) col = [w[0] * 0.8, w[1] * 0.8, w[2] * 0.8]; }
+    d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
   }
   c.putImageData(img, 0, 0);
-  // Wege, die unten aus dem Dorf führen, laufen weiter (perspektivisch breiter)
-  const wegFarbe = winter ? [196, 204, 214] : herbst ? [140, 112, 78] : [150, 124, 86];
-  for (const r of roads) {
-    const pts = r.pts || []; if (pts.length < 2) continue;
-    const [a, b] = pts[0][1] > pts[pts.length - 1][1] ? [pts[0], pts[1]] : [pts[pts.length - 1], pts[pts.length - 2]];
-    if (a[1] < H - 25) continue;
-    const dx = (a[0] - b[0]) / Math.max(1, Math.abs(a[1] - b[1])) * 0.6;
-    for (let y = 0; y < UH; y++) { const x = a[0] + ox + dx * (y + (H - a[1])), w = 8 + y * 0.12; c.fillStyle = css(mix(wegFarbe, [wegFarbe[0] * 0.7, wegFarbe[1] * 0.7, wegFarbe[2] * 0.7], y / UH)); c.fillRect(Math.round(x - w / 2), y, Math.round(w), 1); if (y % 9 === 0) { c.fillStyle = css(wegFarbe, 0.5); c.fillRect(Math.round(x - w / 3 + R() * w * 0.6), y, 2, 1); } }
+  // Bäche fließen durch die Vorstadt weiter
+  const wasser = winter ? ['#8fb0cc', '#b8d0e2', '#e8f0f6'] : ['#3f74ae', '#6ba2d2', '#d8ecf6'], ufer = winter ? '#a8b4c2' : '#5a5a48', licht = Math.min(1, Math.max(0.3, (mitte[0] + mitte[1] + mitte[2]) / (winter ? 520 : 260)));
+  const dunkel = (hx) => { const n = parseInt(hx.slice(1), 16); return css([(n >> 16) * licht, ((n >> 8) & 255) * licht, (n & 255) * Math.min(1, licht * 1.12)]); };
+  for (const b of bach0) for (const [bx, by] of b.pts) {
+    const x = bx + ox, y = Math.round(by - H), w = b.w + y * 0.012; if (y < 0 || y >= UH) continue;
+    c.fillStyle = dunkel(ufer); c.fillRect(Math.round(x - w / 2 - 2), y, Math.round(w + 4), 2);
+    c.fillStyle = dunkel(wasser[0]); c.fillRect(Math.round(x - w / 2), y, Math.round(w), 2);
+    c.fillStyle = dunkel(wasser[1]); c.fillRect(Math.round(x - w / 4 + Math.sin(by / 5) * 2), y, Math.round(w / 3), 2);
+    if (y % 14 < 3) { c.fillStyle = dunkel(wasser[2]); c.fillRect(Math.round(x + Math.sin(by / 7) * w * 0.3), y, 3, 1); }
+  }
+  // Wege, die unten aus dem Dorf führen, laufen weiter: die Hauptstraße durch die Vorstadt, Nebenwege bis zur ersten Quergasse
+  const wf = winter ? '#c4ccd6' : herbst ? '#8c704e' : '#94785a', wr = winter ? '#98a4b2' : herbst ? '#6a5236' : '#705a40', wh = winter ? '#e4eaf0' : '#b0946c';
+  for (const r of weg0) for (let k = 0; k < r.pts.length - 1; k++) for (let q = 0; q < 4; q++) {
+    const y = Math.round(r.pts[k][1] - H) + q, x = r.pts[k][0] + (r.pts[k + 1][0] - r.pts[k][0]) * q / 4 + ox, w = (r.haupt ? 11 + Math.min(7, y * 0.08) : 6) + ((y * 7) % 3), z = r.haupt ? 1 : Math.min(1, (QUER_1 - y) / 12 + 0.4);
+    c.globalAlpha = 0.6 * z; c.fillStyle = dunkel(wr); c.fillRect(Math.round(x - w / 2 - 1), y, Math.round(w + 2), 1);
+    c.globalAlpha = z; c.fillStyle = dunkel(wf); c.fillRect(Math.round(x - w / 2), y, Math.round(w), 1);
+    if (y % 5 === 2) { c.fillStyle = dunkel(wh); c.fillRect(Math.round(x - w / 3 + ((y * 13) % Math.max(1, Math.round(w * 0.6)))), y, 2, 1); }
+    c.globalAlpha = 1;
   }
   // Grasbüschel / Schneehügel
   const breit = W / 960;
@@ -186,6 +203,6 @@ export function zeichneUnten(cv, layers, W, H, { season = 'sommer', land = '', r
   for (let k = 0; k < 10 * breit; k++) { const y = 30 + R() * (UH - 40), x = R() * W; if (frei0(x, y, 8)) busch(x, y, 4 + y / UH * 7); }
   for (let k = 0; k < 8 * breit; k++) { const y = 60 + R() * (UH - 60), x = R() < 0.5 ? R() * W * 0.15 : W - R() * W * 0.15; if (frei0(x, y, 14)) tanne(x, y, 30 + y / UH * 50); }
   // ein alter Zaun und ein umgestürzter Stamm
-  { const fx = W * (0.3 + R() * 0.4), fy = 40 + R() * 30; if (frei0(fx + 23, fy, 30)) { for (let k = 0; k < 6; k++) { c.fillStyle = '#5a3e24'; c.fillRect(Math.round(fx + k * 9), Math.round(fy - 9), 2, 10); } c.fillStyle = '#7a5634'; c.fillRect(Math.round(fx), Math.round(fy - 7), 47, 2); c.fillRect(Math.round(fx), Math.round(fy - 3), 47, 2); if (winter) { c.fillStyle = '#eef3f8'; c.fillRect(Math.round(fx), Math.round(fy - 8), 47, 1); } } }
-  { const lx = W * (0.1 + R() * 0.8), ly = 120 + R() * 100; if (frei0(lx + 23, ly, 30)) { c.fillStyle = '#5a3e24'; c.fillRect(Math.round(lx), Math.round(ly), 46, 7); c.fillStyle = '#7a5634'; c.fillRect(Math.round(lx), Math.round(ly), 46, 2); c.fillStyle = '#c8a878'; c.beginPath(); c.ellipse(lx + 46, ly + 3.5, 3, 3.5, 0, 0, 7); c.fill(); if (winter) { c.fillStyle = '#eef3f8'; c.fillRect(Math.round(lx), Math.round(ly - 1), 46, 2); } } }
+  { const fx = W * (0.3 + R() * 0.4), fy = 40 + R() * 30; if (frei0(fx + 23, fy, 34)) { for (let k = 0; k < 6; k++) { c.fillStyle = '#5a3e24'; c.fillRect(Math.round(fx + k * 9), Math.round(fy - 9), 2, 10); } c.fillStyle = '#7a5634'; c.fillRect(Math.round(fx), Math.round(fy - 7), 47, 2); c.fillRect(Math.round(fx), Math.round(fy - 3), 47, 2); if (winter) { c.fillStyle = '#eef3f8'; c.fillRect(Math.round(fx), Math.round(fy - 8), 47, 1); } } }
+  { const lx = W * (0.1 + R() * 0.8), ly = 120 + R() * 100; if (frei0(lx + 23, ly, 34)) { c.fillStyle = '#5a3e24'; c.fillRect(Math.round(lx), Math.round(ly), 46, 7); c.fillStyle = '#7a5634'; c.fillRect(Math.round(lx), Math.round(ly), 46, 2); c.fillStyle = '#c8a878'; c.beginPath(); c.ellipse(lx + 46, ly + 3.5, 3, 3.5, 0, 0, 7); c.fill(); if (winter) { c.fillStyle = '#eef3f8'; c.fillRect(Math.round(lx), Math.round(ly - 1), 46, 2); } } }
 }

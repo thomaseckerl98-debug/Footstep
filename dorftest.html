@@ -1,0 +1,16 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"><style>html,body{margin:0;overflow:hidden;background:#222}#stage{position:fixed;inset:0}.herowrap,.grain,.weather,.shade,.fog{display:none!important}</style></head><body><div id="stage"></div>
+<!-- Vorschau aller Dörfer ohne Anmeldung (tools/dorfbilder.py macht davon Bilder). ?land=&s=jahreszeit&t=tageszeit&st=stufe&l=[[typ,platz],…] -->
+<script type="module">
+const p = new URLSearchParams(location.search); window.__err = [];
+addEventListener('error', (e) => __err.push(e.message)); 
+try {
+  localStorage.setItem('mossheart_land', p.get('land') || 'hochtal'); localStorage.setItem('mossheart_grafik', 'schoen');
+  localStorage.setItem('mossheart_test_layout_v2', p.get('l') || '[["langhaus",1]]');
+  const src = await (await fetch('app.js')).text(), v = src.match(/scene\.js\?v=\d+/)[0];
+  const { Scene } = await import('./game/' + v);
+  const y0 = +(p.get('y0') || 150), x0 = +(p.get('x0') || -240), w = +(p.get('w') || 1440);
+  Scene.prototype.computeCam = function () { const rw = innerWidth, rh = innerHeight, scale = rw / w; this.view = { w, cx: x0 + w / 2, cy: y0 + rh / scale / 2 }; return { scale, vx: x0, vy: y0, rw, rh, portrait: false, inset: 0 }; };
+  const s = window.scene = new Scene(document.getElementById('stage'), { onReady: () => { setTimeout(() => { window.__done = true; }, 700); } });
+  s.siedlung = +p.get('st') || 0; s.setMood(p.get('t') || 'mittag', p.get('s') || 'sommer', false);
+} catch (e) { __err.push(e.stack); window.__done = true; }
+</script></body></html>

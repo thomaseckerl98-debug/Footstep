@@ -38,7 +38,7 @@ const GROUND = {
 };
 const ROCK = { hochtal: '#7d8496', seeufer: '#80868e', klamm: '#9a6a52', heide: '#8a8a80', urwald: '#6f7a70', fjord: '#7a8290', moor: '#6e7268', kueste: '#9a9484', aue: '#80868e', weinhang: '#a08c74', kalk: '#a49e8c', birken: '#8a8a80', alm: '#7d8496', flussstadt: '#8c8a84', hafen: '#868c94', seestadt: '#7a7a6a' };
 const WALL = { hochtal: ['#8c877c', '#a49e90', '#6e6a62'], seeufer: ['#90908a', '#aaa89e', '#72726c'], klamm: ['#a07a62', '#b8907a', '#7c5c4a'], heide: ['#8e8c80', '#a8a698', '#6e6c62'], urwald: ['#7a7e74', '#92968a', '#5e6258'], fjord: ['#868c94', '#a0a6ae', '#666c74'], moor: ['#7e8278', '#969a8e', '#62665c'], kueste: ['#a49c88', '#bab2a0', '#86806e'], aue: ['#90908a', '#aaa89e', '#72726c'], weinhang: ['#a8927a', '#c0aa90', '#8a765e'], kalk: ['#aaa490', '#bcb6a2', '#8c8674'], birken: ['#8e8c80', '#a8a698', '#6e6c62'], alm: ['#8c877c', '#a49e90', '#6e6a62'], flussstadt: ['#a49a88', '#bcb2a0', '#867c6c'], hafen: ['#948c7c', '#aca492', '#766e60'], seestadt: ['#8a7e66', '#a2967c', '#6c624e'] };
-function groundCol(L, x, y) {
+export function groundCol(L, x, y) {
   const g = S().grass.map(hex), GP = GROUND[L.id] || {};
   const n = N2.fbm(x * 0.035, y * 0.08, 4), cl = N3.noise(x * 0.3, y * 0.6), v = n * 0.6 + cl * 0.4;
   let col = flat(g[v > 0.6 ? 2 : v > 0.42 ? 1 : 0], 0.75);

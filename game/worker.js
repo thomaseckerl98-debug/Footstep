@@ -1,5 +1,5 @@
 // Zeichnet die große Landschaft im Hintergrund, damit die Seite nicht ruckelt.
-import { renderWorld } from './world.js?v=19';
+import { renderWorld } from './world.js?v=21';
 self.onmessage = (e) => {
   const { time, season, land, id } = e.data;
   try {
