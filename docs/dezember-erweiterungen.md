@@ -302,7 +302,7 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 
 ## 31.12.2026 – Nachhall: Briefe und Besuche nach einer Geschichte (Migration 196)
 - **Was:** Ein bis drei Tage nach einer beendeten Geschichte meldet sich jemand daraus und erzählt, was aus der Entscheidung wurde. Der allererste kommt nach 16 Stunden, danach nie zwei innerhalb von 20 Stunden. Nichts verfällt.
-- **Texte:** Tabelle `nachhall_texte` (Geschichte, Ende, Art, Absender, Text), 51 Enden aus 15 Geschichten, von Hand geschrieben, ohne KI. Neue Texte: Zeile ergänzen, fertig. Regeln stehen oben in `tools/m196.py`.
+- **Texte:** Tabelle `nachhall_texte` (Geschichte, Ende, Art, Absender, Text), 51 Enden aus 18 Geschichten, von Hand geschrieben, ohne KI. Neue Texte: Zeile ergänzen, fertig. Regeln stehen oben in `tools/m196.py`.
 - **Ablauf:** `nachhall_planen()` läuft beim Laden des Wegweisers und des Tagebuchs (Geschichten der letzten 14 Tage), `nachhall_da()` liefert Angekommenes. Ist eine beteiligte Figur gestorben, kommt nichts mehr von ihr. Gelesen steht in `news_gelesen` (Schlüssel `b:<id>`).
 - **Client:** Wegweiser-Karte (`showNachhall()`), zum Nachlesen im Tagebuch unter „Du“. Bild: `python3 tools/appbild.py nachhall`.
 - **Balance:** keine Wirkung auf Lager, Erfahrung, Zuneigung oder Kampf.
