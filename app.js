@@ -1659,6 +1659,7 @@ async function wwTun(s) {
   if (s.art === 'quest' || s.art === 'feuer') { const { data, error } = s.art === 'feuer' ? await db.rpc('erstes_feuer_start') : await db.rpc('quest_start', { p_quest: s.ziel, p_begleiter: [] }); if (error) return fehler(error); if (!data?.ok) return toast(esc(data?.grund || 'Das geht gerade nicht.')); return launchQuest(data.view); }
   if (s.art === 'heim') { const { data, error } = await db.rpc('reise_start', { p_ziel: 'heim' }); if (error) return fehler(error); toast(`Du machst dich auf den Heimweg. Ankunft gegen ${clock(data.ankunft)} Uhr.`, 7000); await loadAmt(false); return wegweiser(true); }
   if (s.art === 'ansehen') { wwMerken(s.id); closePanel(); const sp = scene?.sprites.find((q) => q.plotId === s.ziel); if (sp) scene.select({ kind: 'building', sprite: sp }); else openMenu('dorf'); return wegweiser(true); }
+  if (s.art === 'nachhall') { closePanel(); wwMerken(s.id); showNachhall(s); return wegweiser(true); }
   if (s.art === 'reden') { closePanel(); const w = scene?.village.people.find((q) => q.id === s.ziel); if (!w) { openMenu('bewohner'); return; } wwMerken(s.id); scene.select({ kind: 'villager', person: w }); return startTalk(w, s.thema || null); }
   if (s.art === 'helfen') {
     if (!imDorf()) return; closePanel(); const m = s.spiel, ok = await playMinigame(m.art, { schwer: m.schwer, titel: m.titel, text: m.text });
@@ -2126,6 +2127,13 @@ function showAbschluss({ abschluss: a, weg }) {
     ${wegTxt ? `<p class="abs-weg">${wegTxt}</p>` : ''}`;
   box.append(row(btn('Weiter', true, () => { close(); if (weg && !weg.daheim && !weg.minuten) openOrt(); })));
   loadAmt(false);
+}
+// Nachhall: ein Brief oder Besuch, ein bis drei Tage nach einer Geschichte. Bleibt danach im Tagebuch unter „Du“.
+function showNachhall({ ziel, brief: b }) {
+  const { box, close } = amtOverlay(); box.classList.add('nachhall', b.art === 'brief' ? 'als-brief' : 'als-besuch');
+  box.innerHTML = `<span class="amt-label">${b.art === 'brief' ? 'Ein Brief' : 'Besuch'} · nach „${esc(b.titel)}“</span><h2>${b.art === 'brief' ? 'Von ' : ''}${esc(b.von)}</h2><p class="nh-text">${esc(b.text)}</p><p class="small muted">Zum Nachlesen im Tagebuch unter „Du“.</p>`;
+  box.append(row(btn(b.art === 'brief' ? 'Zusammenfalten' : 'Danke, dass du es erzählst', true, close)));
+  db.rpc('news_lesen', { p_keys: ['b:' + ziel] }).then(({ error }) => { if (error) console.warn('Nachhall:', error.message); else postZaehler(); });
 }
 // Beschäftigung (bis 15 Stunden) und Fertigkeiten
 function fertigkeitenListe(f, segen = []) {

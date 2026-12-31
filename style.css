@@ -610,6 +610,9 @@ body.im-dialog #dock, body.im-dialog #panel, body.im-dialog #unterwegs-banner, b
 
 /* ---------- Popups: Abschluss, Fragen, Ortsbesuch ---------- */
 .amt-rolle.frage { width: min(480px, 94vw); }
+.amt-rolle.nachhall { width: min(500px, 94vw); }
+.amt-rolle.nachhall .nh-text { font-size: 1.08rem; line-height: 1.6; margin: 10px 0 14px; }
+.amt-rolle.als-brief .nh-text { padding: 12px 4px; border-top: 1px solid rgba(90,60,24,.35); border-bottom: 1px solid rgba(90,60,24,.35); }
 .amt-rolle.abschluss h4 { margin: 12px 0 4px; color: #6a3d12; font-size: .95rem; text-transform: uppercase; letter-spacing: .05em; }
 .abs-wege, .abs-ertrag { margin: 0 0 4px 18px; padding: 0; line-height: 1.45; }
 .abs-wege li { color: #3b2a18; font-style: italic; }
