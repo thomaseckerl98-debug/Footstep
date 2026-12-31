@@ -99,7 +99,7 @@ patch('naechster_schritt()', [
 ("  l := spieler_lage(uid); z := l->>'zustand';\n", "  l := spieler_lage(uid); z := l->>'zustand'; perform nachhall_planen(uid);\n"),
 ("    -- 3. etwas ist fertig geworden\n", """    -- Nachhall: jemand aus einer früheren Geschichte meldet sich
     for x in select * from nachhall_da(uid) d where not d.gelesen order by d.at limit 1 loop
-      s := s || jsonb_build_object('p', 2.5, 'id', 'nachhall' || x.id, 'art', 'nachhall', 'ziel', x.id, 'text', case when x.art = 'brief' then 'Ein Brief von ' || x.von || ' ist da. Es geht um „' || x.titel || '“.' else x.von || ' möchte dir erzählen, wie es nach „' || x.titel || '“ weiterging.' end,
+      s := s || jsonb_build_object('p', 2.5, 'id', 'nachhall' || x.id, 'art', 'nachhall', 'ziel', x.id, 'text', case when x.art = 'brief' then replace('Ein Brief von ' || x.von, 'von dem ', 'vom ') || ' ist da. Es geht um „' || x.titel || '“.' else x.von || ' möchte dir erzählen, wie es nach „' || x.titel || '“ weiterging.' end,
         'knopf', case when x.art = 'brief' then 'Lesen' else 'Zuhören' end, 'brief', jsonb_build_object('art', x.art, 'von', x.von, 'titel', x.titel, 'text', x.text));
     end loop;
     -- 3. etwas ist fertig geworden\n"""),
@@ -107,8 +107,10 @@ patch('naechster_schritt()', [
 ])
 patch('news_postfach()', [
 ("  start := (select start_at from news_leser where player_id = uid);\n", "  start := (select start_at from news_leser where player_id = uid); perform nachhall_planen(uid);\n"),
-("      union all\n      select 'dorf', 'v:' || l.id,", "      union all\n      select 'charakter', 'b:' || d.id, case d.art when 'brief' then 'Ein Brief von ' || d.von else d.von || ' erzählt' end, d.text, d.at, false, null::jsonb from nachhall_da(uid) d\n      union all\n      select 'dorf', 'v:' || l.id,"),
+("      union all\n      select 'dorf', 'v:' || l.id,", "      union all\n      select 'charakter', 'b:' || d.id, case d.art when 'brief' then replace('Ein Brief von ' || d.von, 'von dem ', 'vom ') else d.von || ' erzählt' end, d.text, d.at, false, null::jsonb from nachhall_da(uid) d\n      union all\n      select 'dorf', 'v:' || l.id,"),
 ("i.kat = 'charakter' or (i.at < start and i.kat <> 'chronik')", "(i.kat = 'charakter' and i.key not like 'b:%') or (i.at < start and i.kat not in ('chronik', 'charakter'))"),
 ])
+# Grammatik im ersten Tagebucheintrag: „im Land von Die Alte vom Moor“
+patch('startregion_waehlen(text)', [("' liegt im Land von ' || rr.herrscher || '.", "replace(replace(' liegt im Land von ' || rr.herrscher, 'von Die Alte', 'der Alten'), 'von Der Rat', 'des Rates') || '.")])
 (pathlib.Path(__file__).resolve().parent.parent/'migrations'/'196_nachhall.sql').write_text('-- Nachhall: Briefe und Besuche nach einer Geschichte\n'+'\n'.join(_p))
 print(len(T))

@@ -1,6 +1,14 @@
 # Spieltagebuch
 Jeden Tag spielt Claude eine frische Figur („Probe Wanda“, `tools/proben/neuer_spieler.sql`, wird immer zurückgerollt) und schreibt höchstens 8 Zeilen dazu, neueste oben. Fragen: Was habe ich zuerst verstanden? Wo wurde es langweilig oder verwirrend? Was fehlte? Fehler? Worauf habe ich mich für morgen gefreut?
 
+## 31.12.2026 (Nebelmoor, mit einer Woche Pause)
+- **Erlebt:** Moorstamm am Lager, drei Geschichten, Pankraz beim Holz geholfen, am Morgen stand die Holzfällerhütte. Der Junge am Pranger ließ mich nicht los, aber niemand sprach je wieder davon.
+- **Behoben:** Nach einer Pause stand der Willkommensgruß vor jedem einzelnen Vorschlag; „im Land von Die Alte vom Moor“.
+- **Neu:** Nachhall. Nach einer Geschichte meldet sich jemand daraus, am nächsten Tag zum ersten Mal. Darauf freue ich mich morgen.
+- **Schwer:** „Die stille Krankheit“ (Hexenjagd) kann als Erstes kommen, eine leichte Geschichte wäre besser.
+- **Klickweg:** Brief lesen 2 Klicks (Lesen, Zusammenfalten), Nachlesen 3 (Tagebuch, Du, Eintrag).
+- **Nicht geprüft:** echte Klicks mit Anmeldung, Kämpfe, Minispiele von Hand.
+
 ## 30.12.2026, zweite Runde (nur dem Wegweiser gefolgt)
 - Reiter am Lager, Feuer im Langhaus, ein Gespräch, drei kleine Hilfen. Am Morgen stand die Holzfällerhütte. Zum ersten Mal wollte ich wissen, wie es Oda geht.
 - Karoc und FixieHartmann stehen seit ihrer Pause in fremden Orten. Sie bekommen jetzt zuerst den Heimweg angeboten.

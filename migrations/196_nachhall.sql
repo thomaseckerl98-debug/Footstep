@@ -99,7 +99,7 @@ $n0$);
   end if;
   if position($n1$    -- Nachhall: jemand aus einer früheren Geschichte meldet sich
     for x in select * from nachhall_da(uid) d where not d.gelesen order by d.at limit 1 loop
-      s := s || jsonb_build_object('p', 2.5, 'id', 'nachhall' || x.id, 'art', 'nachhall', 'ziel', x.id, 'text', case when x.art = 'brief' then 'Ein Brief von ' || x.von || ' ist da. Es geht um „' || x.titel || '“.' else x.von || ' möchte dir erzählen, wie es nach „' || x.titel || '“ weiterging.' end,
+      s := s || jsonb_build_object('p', 2.5, 'id', 'nachhall' || x.id, 'art', 'nachhall', 'ziel', x.id, 'text', case when x.art = 'brief' then replace('Ein Brief von ' || x.von, 'von dem ', 'vom ') || ' ist da. Es geht um „' || x.titel || '“.' else x.von || ' möchte dir erzählen, wie es nach „' || x.titel || '“ weiterging.' end,
         'knopf', case when x.art = 'brief' then 'Lesen' else 'Zuhören' end, 'brief', jsonb_build_object('art', x.art, 'von', x.von, 'titel', x.titel, 'text', x.text));
     end loop;
     -- 3. etwas ist fertig geworden
@@ -109,7 +109,7 @@ $o1$ in d) = 0 then raise exception 'Patch naechster_schritt(): Ziel 1 fehlt'; e
     d := replace(d, $o1$    -- 3. etwas ist fertig geworden
 $o1$, $n1$    -- Nachhall: jemand aus einer früheren Geschichte meldet sich
     for x in select * from nachhall_da(uid) d where not d.gelesen order by d.at limit 1 loop
-      s := s || jsonb_build_object('p', 2.5, 'id', 'nachhall' || x.id, 'art', 'nachhall', 'ziel', x.id, 'text', case when x.art = 'brief' then 'Ein Brief von ' || x.von || ' ist da. Es geht um „' || x.titel || '“.' else x.von || ' möchte dir erzählen, wie es nach „' || x.titel || '“ weiterging.' end,
+      s := s || jsonb_build_object('p', 2.5, 'id', 'nachhall' || x.id, 'art', 'nachhall', 'ziel', x.id, 'text', case when x.art = 'brief' then replace('Ein Brief von ' || x.von, 'von dem ', 'vom ') || ' ist da. Es geht um „' || x.titel || '“.' else x.von || ' möchte dir erzählen, wie es nach „' || x.titel || '“ weiterging.' end,
         'knopf', case when x.art = 'brief' then 'Lesen' else 'Zuhören' end, 'brief', jsonb_build_object('art', x.art, 'von', x.von, 'titel', x.titel, 'text', x.text));
     end loop;
     -- 3. etwas ist fertig geworden
@@ -133,20 +133,29 @@ $o0$, $n0$  start := (select start_at from news_leser where player_id = uid); pe
 $n0$);
   end if;
   if position($n1$      union all
-      select 'charakter', 'b:' || d.id, case d.art when 'brief' then 'Ein Brief von ' || d.von else d.von || ' erzählt' end, d.text, d.at, false, null::jsonb from nachhall_da(uid) d
+      select 'charakter', 'b:' || d.id, case d.art when 'brief' then replace('Ein Brief von ' || d.von, 'von dem ', 'vom ') else d.von || ' erzählt' end, d.text, d.at, false, null::jsonb from nachhall_da(uid) d
       union all
       select 'dorf', 'v:' || l.id,$n1$ in d) = 0 then
     if position($o1$      union all
       select 'dorf', 'v:' || l.id,$o1$ in d) = 0 then raise exception 'Patch news_postfach(): Ziel 1 fehlt'; end if;
     d := replace(d, $o1$      union all
       select 'dorf', 'v:' || l.id,$o1$, $n1$      union all
-      select 'charakter', 'b:' || d.id, case d.art when 'brief' then 'Ein Brief von ' || d.von else d.von || ' erzählt' end, d.text, d.at, false, null::jsonb from nachhall_da(uid) d
+      select 'charakter', 'b:' || d.id, case d.art when 'brief' then replace('Ein Brief von ' || d.von, 'von dem ', 'vom ') else d.von || ' erzählt' end, d.text, d.at, false, null::jsonb from nachhall_da(uid) d
       union all
       select 'dorf', 'v:' || l.id,$n1$);
   end if;
   if position($n2$(i.kat = 'charakter' and i.key not like 'b:%') or (i.at < start and i.kat not in ('chronik', 'charakter'))$n2$ in d) = 0 then
     if position($o2$i.kat = 'charakter' or (i.at < start and i.kat <> 'chronik')$o2$ in d) = 0 then raise exception 'Patch news_postfach(): Ziel 2 fehlt'; end if;
     d := replace(d, $o2$i.kat = 'charakter' or (i.at < start and i.kat <> 'chronik')$o2$, $n2$(i.kat = 'charakter' and i.key not like 'b:%') or (i.at < start and i.kat not in ('chronik', 'charakter'))$n2$);
+  end if;
+  execute d;
+end $p$;
+
+do $p$ declare d text; begin
+  d := pg_get_functiondef('public.startregion_waehlen(text)'::regprocedure);
+  if position($n0$replace(replace(' liegt im Land von ' || rr.herrscher, 'von Die Alte', 'der Alten'), 'von Der Rat', 'des Rates') || '.$n0$ in d) = 0 then
+    if position($o0$' liegt im Land von ' || rr.herrscher || '.$o0$ in d) = 0 then raise exception 'Patch startregion_waehlen(text): Ziel 0 fehlt'; end if;
+    d := replace(d, $o0$' liegt im Land von ' || rr.herrscher || '.$o0$, $n0$replace(replace(' liegt im Land von ' || rr.herrscher, 'von Die Alte', 'der Alten'), 'von Der Rat', 'des Rates') || '.$n0$);
   end if;
   execute d;
 end $p$;

@@ -299,3 +299,11 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 ## 31.12.2026 – Gespräche nur mit Anlass (Migration 195)
 - Rückmeldung von Thomas: „Das mit dem Zuwinken ist sinnlos.“ Der Wegweiser schlägt keine Plaudereien ohne Grund mehr vor. Ein Gespräch kommt nur noch, wenn ein Bewohner ein Gerücht oder eine Spur kennt, die noch nicht im Tagebuch steht, höchstens einmal in 12 Stunden. „Nachfragen“ beginnt direkt bei diesem Thema (`startTalk(p, thema)`).
 - Regel für alle künftigen Vorschläge: Der Satz muss sagen, was man davon hat.
+
+## 31.12.2026 – Nachhall: Briefe und Besuche nach einer Geschichte (Migration 196)
+- **Was:** Ein bis drei Tage nach einer beendeten Geschichte meldet sich jemand daraus und erzählt, was aus der Entscheidung wurde. Der allererste kommt nach 16 Stunden, danach nie zwei innerhalb von 20 Stunden. Nichts verfällt.
+- **Texte:** Tabelle `nachhall_texte` (Geschichte, Ende, Art, Absender, Text), 51 Enden aus 15 Geschichten, von Hand geschrieben, ohne KI. Neue Texte: Zeile ergänzen, fertig. Regeln stehen oben in `tools/m196.py`.
+- **Ablauf:** `nachhall_planen()` läuft beim Laden des Wegweisers und des Tagebuchs (Geschichten der letzten 14 Tage), `nachhall_da()` liefert Angekommenes. Ist eine beteiligte Figur gestorben, kommt nichts mehr von ihr. Gelesen steht in `news_gelesen` (Schlüssel `b:<id>`).
+- **Client:** Wegweiser-Karte (`showNachhall()`), zum Nachlesen im Tagebuch unter „Du“. Bild: `python3 tools/appbild.py nachhall`.
+- **Balance:** keine Wirkung auf Lager, Erfahrung, Zuneigung oder Kampf.
+- Dazu: Willkommensgruß nur einmal je Besuch; „im Land der Alten vom Moor“ statt „von Die Alte“.

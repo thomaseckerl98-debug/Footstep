@@ -1627,7 +1627,7 @@ function companionPicker(list, blocked = new Set()) {
 }
 // Einmal am Tag: wer im Dorf heute um Hilfe bittet
 // ───────── Wegweiser: immer genau ein Vorschlag, jederzeit wegklickbar ─────────
-let wwListe = [], wwPos = 0, wwGruss = null, wwZeit = 0, wwGesehen = new Set();
+let wwListe = [], wwPos = 0, wwGruss = null, wwZeit = 0, wwGesehen = new Set(), wwGrussAlt = null;
 const wwTag = () => new Date().toLocaleDateString('de-DE');
 const wwAus = () => { try { return localStorage.getItem('mh_ww_aus') === '1'; } catch { return false; } };
 try { const z = JSON.parse(localStorage.getItem('mh_ww_gesehen') || '{}'); if (z.tag === wwTag()) wwGesehen = new Set(z.ids); } catch { /* egal */ }
@@ -1637,7 +1637,7 @@ async function wegweiser(sofort = false) {
   if (!sofort && Date.now() - wwZeit < 2500) return;
   wwZeit = Date.now();
   const { data, error } = await db.rpc('naechster_schritt'); if (error || !data) { if (error) console.warn('Wegweiser:', error.message); return; }
-  if (data.gruss) wwGruss = data.gruss;
+  if (data.gruss && data.gruss !== wwGrussAlt) wwGruss = wwGrussAlt = data.gruss; // nur einmal grüßen, nicht vor jedem Vorschlag
   const vorher = wwListe[wwPos]?.id; wwListe = (data.schritte || []).filter((x) => !wwGesehen.has(x.id)); wwPos = sofort ? 0 : Math.max(0, wwListe.findIndex((x) => x.id === vorher)); wwZeichnen();
 }
 function wwZeichnen() {
@@ -2131,7 +2131,7 @@ function showAbschluss({ abschluss: a, weg }) {
 // Nachhall: ein Brief oder Besuch, ein bis drei Tage nach einer Geschichte. Bleibt danach im Tagebuch unter „Du“.
 function showNachhall({ ziel, brief: b }) {
   const { box, close } = amtOverlay(); box.classList.add('nachhall', b.art === 'brief' ? 'als-brief' : 'als-besuch');
-  box.innerHTML = `<span class="amt-label">${b.art === 'brief' ? 'Ein Brief' : 'Besuch'} · nach „${esc(b.titel)}“</span><h2>${b.art === 'brief' ? 'Von ' : ''}${esc(b.von)}</h2><p class="nh-text">${esc(b.text)}</p><p class="small muted">Zum Nachlesen im Tagebuch unter „Du“.</p>`;
+  box.innerHTML = `<span class="amt-label">${b.art === 'brief' ? 'Ein Brief' : 'Besuch'} · nach „${esc(b.titel)}“</span><h2>${esc(b.art === 'brief' ? `Von ${b.von}`.replace('Von dem ', 'Vom ') : b.von)}</h2><p class="nh-text">${esc(b.text)}</p><p class="small muted">Zum Nachlesen im Tagebuch unter „Du“.</p>`;
   box.append(row(btn(b.art === 'brief' ? 'Zusammenfalten' : 'Danke, dass du es erzählst', true, close)));
   db.rpc('news_lesen', { p_keys: ['b:' + ziel] }).then(({ error }) => { if (error) console.warn('Nachhall:', error.message); else postZaehler(); });
 }
