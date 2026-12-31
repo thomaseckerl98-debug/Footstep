@@ -1,6 +1,6 @@
 # Mossheart – Übergabe (für jeden neuen Chat oder eine neue Person)
 
-Stand: 30.12.2026 (Wegweiser und erster Abend) · Migration 194 · app.js?v=170 · Versionen zählt `tools/versionen.py` · Fahrplan: `docs/PLAN_BIS_30_JANUAR.md` · Aufgaben: `docs/VERBESSERUNGEN.md` · Änderungen: `docs/dezember-erweiterungen.md`
+Stand: 31.12.2026 (Wegweiser: Gespräche nur mit Anlass) · Migration 195 · app.js?v=171 · Versionen zählt `tools/versionen.py` · Fahrplan: `docs/PLAN_BIS_30_JANUAR.md` · Aufgaben: `docs/VERBESSERUNGEN.md` · Änderungen: `docs/dezember-erweiterungen.md`
 
 Dieses Dokument reicht, um ohne Vorwissen am Spiel weiterzuarbeiten. Ausführliche Regeln je Bereich stehen in den Projekt-Dokumenten des Claude-Projekts „Mossheart“ (`claude/mossheart-*.md`). Bei Widerspruch gilt der Code.
 

@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
 import { Scene } from './game/scene.js?v=58';
 import { openCreator } from './game/creator.js?v=23';
-import { buildTalk } from './game/dialog.js?v=9';
+import { buildTalk } from './game/dialog.js?v=10';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, fertOdds, oddsWord } from './game/rules.js?v=2';
 import { planFromLook, portraitSprite, RACES, PW, PH } from './game/chars.js?v=21';
 import { gearFromInventory } from './game/hero.js?v=18';
@@ -1350,7 +1350,7 @@ function showSelCard(obj) {
   }
 }
 const BUILDINGS_NAME = (t) => t;
-async function startTalk(p) {
+async function startTalk(p, thema = null) { // thema: Gerücht, wegen dem man kommt (Wegweiser)
   if (questWin || !imDorf(p)) return;
   const box = $('dialog'); p.talking = true; box.hidden = false; box.innerHTML = '<p class="muted small">…</p>'; $('selcard').hidden = true; clearInterval(selTimer); document.body.classList.add('im-dialog');
   const online = p.id && p.id < 1000, conv = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).slice(0, 36);
@@ -1514,6 +1514,7 @@ async function startTalk(p) {
     t.useTone(); const r = await tone(o.tone, cur?.topic); apply(r);
     setTimeout(() => { say('npc', t.reaction(r.reaktion, o.tone, cur?.topic)); after(); }, 450);
   };
+  if (thema) { cur = t.enterTopic('geruechte', thema); t.resetThread(); say('npc', cur.text); busy = false; offer(); return; }
   say('npc', t.opener());
   // Hat die Figur etwas über dich gehört? Dann spricht sie es vielleicht an.
   const heard = brief?.gehoert?.[0];
@@ -1658,7 +1659,7 @@ async function wwTun(s) {
   if (s.art === 'quest' || s.art === 'feuer') { const { data, error } = s.art === 'feuer' ? await db.rpc('erstes_feuer_start') : await db.rpc('quest_start', { p_quest: s.ziel, p_begleiter: [] }); if (error) return fehler(error); if (!data?.ok) return toast(esc(data?.grund || 'Das geht gerade nicht.')); return launchQuest(data.view); }
   if (s.art === 'heim') { const { data, error } = await db.rpc('reise_start', { p_ziel: 'heim' }); if (error) return fehler(error); toast(`Du machst dich auf den Heimweg. Ankunft gegen ${clock(data.ankunft)} Uhr.`, 7000); await loadAmt(false); return wegweiser(true); }
   if (s.art === 'ansehen') { wwMerken(s.id); closePanel(); const sp = scene?.sprites.find((q) => q.plotId === s.ziel); if (sp) scene.select({ kind: 'building', sprite: sp }); else openMenu('dorf'); return wegweiser(true); }
-  if (s.art === 'reden') { closePanel(); const w = scene?.village.people.find((q) => q.id === s.ziel); if (!w) { openMenu('bewohner'); return; } scene.select({ kind: 'villager', person: w }); return startTalk(w); }
+  if (s.art === 'reden') { closePanel(); const w = scene?.village.people.find((q) => q.id === s.ziel); if (!w) { openMenu('bewohner'); return; } wwMerken(s.id); scene.select({ kind: 'villager', person: w }); return startTalk(w, s.thema || null); }
   if (s.art === 'helfen') {
     if (!imDorf()) return; closePanel(); const m = s.spiel, ok = await playMinigame(m.art, { schwer: m.schwer, titel: m.titel, text: m.text });
     const { data: r, error } = await db.rpc('tagwerk_fertig', { p_id: s.ziel, p_erfolg: ok }); if (error) return fehler(error);

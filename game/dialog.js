@@ -405,18 +405,18 @@ export function buildTalk(ctx) {
     visited: visited.has(tp) && !(tp === 'geruechte' && rumorLeft()),
   }));
   // Ein Thema betreten: die Figur antwortet mit dem Einstieg, danach gibt es Folgefragen
-  const enterTopic = (tp) => {
+  const enterTopic = (tp, thema = null) => {
     visited.add(tp);
     if (tp === 'geruechte') {
       // Neuigkeiten aus der Welt zuerst – was im Land geschehen ist und hier schon angekommen ist
       const nw = news()[0];
-      if (nw && usedRumors.size < 3) {
+      if (nw && !thema && usedRumors.size < 3) {
         usedRumors.add('w' + nw.id);
         const nodes = [N('wn' + nw.id, 'Woher weißt du das?', [nw.quelle], []), N('wn' + nw.id + 'b', 'Was heißt das für uns?', [nw.folge], [])];
         for (const n of nodes) unlocked.add(n.id);
         return { topic: tp, text: (nw.frisch ? 'Hast du schon gehört? ' : 'Man erzählt sich: ') + nw.text, nodes };
       }
-      const r = pick(RUMORS.filter((x) => known(x.key) && !usedRumors.has(x.key)));
+      const r = RUMORS.find((x) => x.key === thema) || pick(RUMORS.filter((x) => known(x.key) && !usedRumors.has(x.key)));
       if (!r || usedRumors.size >= 3) { usedRumors.add('_'); return { topic: 'geruechte', text: pick(NO_RUMOR), nodes: [] }; }
       usedRumors.add(r.key);
       const nodes = r.follow.map(([q, a], k) => N(r.key + k, q, a, k === 0 ? [r.key + '_wer'] : [], { journal: k === 0 ? r.j : null }));

@@ -295,3 +295,7 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - **Erster Bau** (`erster_bau()`): neue Dörfer beginnen am ersten Abend ein kleines Gebäude aus dem Startlager, Arbeit auf 8 Stunden begrenzt. Bestehende Dörfer unverändert.
 - `heute()`: keine zwei gleichen Bitten am selben Tag.
 - Proben: `tools/proben/wegweiser.sql` (folgt nur den Vorschlägen), `tools/appbild.py` (echte App mit Musterdaten, Handy und PC).
+
+## 31.12.2026 – Gespräche nur mit Anlass (Migration 195)
+- Rückmeldung von Thomas: „Das mit dem Zuwinken ist sinnlos.“ Der Wegweiser schlägt keine Plaudereien ohne Grund mehr vor. Ein Gespräch kommt nur noch, wenn ein Bewohner ein Gerücht oder eine Spur kennt, die noch nicht im Tagebuch steht, höchstens einmal in 12 Stunden. „Nachfragen“ beginnt direkt bei diesem Thema (`startTalk(p, thema)`).
+- Regel für alle künftigen Vorschläge: Der Satz muss sagen, was man davon hat.
