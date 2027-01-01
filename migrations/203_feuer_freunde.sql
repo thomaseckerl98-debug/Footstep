@@ -135,22 +135,22 @@ on conflict (quest_id, ende) do nothing;
 
 -- Wer erzählt heute weiter? Ein Kapitel am Tag; wer fehlt, hört später weiter. Ist die erzählende Person fort, übernimmt jemand anderes.
 create or replace function public.feuer_naechstes(p_uid uuid) returns table (geschichte text, kapitel int, titel text, npc_id bigint, name text, erster text) language plpgsql stable security definer set search_path to 'public' as $f$
-declare vid bigint := mein_dorf(p_uid); g feuer_gehoert; n record; neu text;
+declare vid bigint := mein_dorf(p_uid); g feuer_gehoert; nid bigint; nname text; neu text;
 begin
   if vid is null or exists (select 1 from feuer_gehoert f where f.player_id = p_uid and (f.at at time zone 'Europe/Berlin')::date = (now() at time zone 'Europe/Berlin')::date) then return; end if;
   select f.* into g from feuer_gehoert f where f.player_id = p_uid and exists (select 1 from feuer_geschichten x where x.id = f.geschichte and x.kapitel = f.kapitel + 1) order by f.at desc limit 1;
   if g.geschichte is not null then
-    select q.id, q.name into n from npcs q where q.id = g.npc_id and q.village_id = vid and q.tot_at is null and q.travel_to is null;
+    select q.id, q.name into nid, nname from npcs q where q.id = g.npc_id and q.village_id = vid and q.tot_at is null and q.travel_to is null;
   else
     select x.id into neu from feuer_geschichten x where x.kapitel = 1 and not exists (select 1 from feuer_gehoert f where f.player_id = p_uid and f.geschichte = x.id) order by md5(p_uid::text || x.id) limit 1;
     if neu is null then return; end if;
   end if;
-  if n.id is null then
-    select q.id, q.name into n from npcs q left join npc_relations r on r.npc_id = q.id and r.player_id = p_uid where q.village_id = vid and q.tot_at is null and q.travel_to is null and not q.namenlos and coalesce(q.zustand, 'gesund') = 'gesund'
+  if nid is null then
+    select q.id, q.name into nid, nname from npcs q left join npc_relations r on r.npc_id = q.id and r.player_id = p_uid where q.village_id = vid and q.tot_at is null and q.travel_to is null and not q.namenlos and coalesce(q.zustand, 'gesund') = 'gesund'
       order by (select count(*) from feuer_gehoert f where f.player_id = p_uid and f.npc_id = q.id), coalesce(r.sympathy, 0) desc, q.id limit 1;
   end if;
-  if n.id is null then return; end if;
-  return query select x.id, x.kapitel, x.titel, n.id, n.name, case when g.npc_id is not null and g.npc_id <> n.id then g.erster end from feuer_geschichten x where x.id = coalesce(g.geschichte, neu) and x.kapitel = coalesce(g.kapitel, 0) + 1;
+  if nid is null then return; end if;
+  return query select x.id, x.kapitel, x.titel, nid, nname, case when g.npc_id is not null and g.npc_id <> nid then g.erster end from feuer_geschichten x where x.id = coalesce(g.geschichte, neu) and x.kapitel = coalesce(g.kapitel, 0) + 1;
 end $f$;
 revoke all on function public.feuer_naechstes(uuid) from public, anon, authenticated;
 create or replace function public.feuer_hoeren() returns json language plpgsql security definer set search_path to 'public' as $f$
