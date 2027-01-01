@@ -6,8 +6,8 @@ import { WELT, BESCHRIFTUNG, ORT_ZIEL, WAELDER, MOORE, HEIDEN, GEBIRGE } from '.
 import { punkt, hash2, zeichneAusschnitt, jahreszeit } from './welt_gelaende.js?v=11';
 import { wetterLaden, wetterJetzt, wetterDaten, wetterAb, sturmAufSee, zeichneWetterBild, WETTER_NAME, ZONEN, ZONEN_FELD, STURM } from './wetter.js?v=2';
 import { Leben } from './leben.js?v=3';
-import { seeReise, landmasse, windBei } from './seewege.js?v=4';
-import { flussVerbindung } from './fluesse.js?v=9';
+import { seeReise, landmasse, windBei } from './seewege.js?v=5';
+import { flussVerbindung, bootVonHier } from './fluesse.js?v=10';
 import { wegPaare } from './strassen.js?v=9';
 
 const MITTE = (WELT.x0 + WELT.w) / 2; // Kartenmitte von West nach Ost
@@ -461,7 +461,7 @@ export function setzeWegnetz(wege, orte, extra = {}) {
   }
   // Seereisen zwischen Küstenorten: Der Kurs wird erst gerechnet, wenn ihn jemand fährt
   for (const [a, b, kab, kba] of extra.see || []) { const A = knoten.get(a), B = knoten.get(b); if (A && B) dazu(A, B, { a, b, pts: [[A.x, A.y], [B.x, B.y]], boot: [true], L: 1, cab: +kab, cba: +kba, typ: 'see' }); }
-  NETZ = { knoten, kanten, liste: [...knoten.values()], sperr: extra.sperr || new Set(), winter }; QF = winter ? 1.725 : 1.5; ROUTEN.clear();
+  NETZ = { knoten, kanten, orte, liste: [...knoten.values()], sperr: extra.sperr || new Set(), winter }; QF = winter ? 1.725 : 1.5; ROUTEN.clear();
 }
 const gesperrt = (a, b) => NETZ.sperr.has(a < b ? a + '|' + b : b + '|' + a);
 // Querfeldein von einem freien Punkt aus: nicht übers Meer, über Seen nur im Winter
@@ -505,7 +505,8 @@ export function route(x0, y0, x1, y1, ab = Date.now()) {
       return out;
     };
     const dist = new Map(), vor = new Map(), fertig = new Set();
-    for (const a of anschluesse(x0, y0)) if (a.c < (dist.get(a.zu) ?? Infinity)) { dist.set(a.zu, a.c); vor.set(a.zu, { von: null, t: a.t }); }
+    const start = anschluesse(x0, y0); if (!NETZ.liste.some((n) => Math.hypot(n.x - x0, n.y - y0) < n.r * 1.1)) start.push(...bootVonHier(x0, y0, NETZ.orte, NETZ.winter).map((b) => ({ zu: b.zu, c: b.c, t: { pts: b.pts, boot: b.boot } })));
+    for (const a of start) if (a.c < (dist.get(a.zu) ?? Infinity)) { dist.set(a.zu, a.c); vor.set(a.zu, { von: null, t: a.t }); }
     const ziel = new Map(); for (const a of anschluesse(x1, y1)) if (a.c < (ziel.get(a.zu)?.c ?? Infinity)) ziel.set(a.zu, { c: a.c, t: umgedreht(a.t) });
     let bestC = D <= QUER && querOk(x0, y0, x1, y1) ? D * QF : Infinity, bestId = null;
     for (;;) {
@@ -570,6 +571,31 @@ export function wegeBerechnen(daten) {
 }
 
 /* ───────── Position eines Spielers unterwegs ───────── */
+// Der Server kennt nur Anfang und Ende einer Reise. Damit man beim Umplanen genau dort weitergeht, wo die Figur steht,
+// bekommt er den gezeichneten Weg einmal je Reise gemeldet: [x, y, Anteil, 0 Land | 1 Fluss | 2 Meer]
+let gemeldet = null;
+export async function streckeMelden(db, daten) {
+  const me = daten?.spieler?.find((p) => p.ich), u = me?.unterwegs; if (!u) return false;
+  const quest = u.start_pos && u.ziel_pos && u.u0 != null, a = quest ? u.start_pos : u.von_pos, b = quest ? u.ziel_pos : u.nach_pos; if (!a || !b) return false;
+  const ab = u.ab ? Date.parse(u.ab) : undefined, key = [a.x, a.y, b.x, b.y, ab].join('|'); if (gemeldet === key) return true;
+  if (Math.hypot(a.x - b.x, a.y - b.y) < 40) return false;
+  if (!NETZ && !(await wegeBerechnen(daten))) return false;
+  const pts = streckePunkte(route(a.x, a.y, b.x, b.y, ab)), { data, error } = await db.rpc('reise_strecke', { p_von: [a.x, a.y], p_nach: [b.x, b.y], p_pts: pts });
+  if (!error && data) gemeldet = key; else console.warn('Strecke:', error?.message || 'nicht angenommen');
+  return !error && !!data;
+}
+// Route auf höchstens 240 Punkte eindampfen; die Anteile stammen vom vollen Weg, damit die Stelle auf den Schritt stimmt
+export function streckePunkte(r) {
+  const n = r.length, L = r.cum[n - 1] || 1, art = (i) => r.boot?.[i] ? (punkt((r[i][0] + r[Math.min(n - 1, i + 1)][0]) / 2, (r[i][1] + r[Math.min(n - 1, i + 1)][1]) / 2).wasser === 1 ? 2 : 1) : 0, K = r.map((_, i) => art(Math.min(i, n - 2)));
+  for (let eps = 1.5; ; eps *= 1.6) {
+    const keep = new Set([0, n - 1]); for (let i = 1; i < n - 1; i++) if (K[i] !== K[i - 1]) keep.add(i);
+    const teile = [...keep].sort((p, q) => p - q).map((v, i, l) => [v, l[i + 1]]).filter((t) => t[1] != null);
+    while (teile.length) { const [s, e] = teile.pop(); let m = -1, md = eps; const [ax, ay] = r[s], dx = r[e][0] - ax, dy = r[e][1] - ay, c = r.cum[e] - r.cum[s] || 1;
+      for (let i = s + 1; i < e; i++) { const t = (r.cum[i] - r.cum[s]) / c, d = Math.hypot(ax + dx * t - r[i][0], ay + dy * t - r[i][1]); if (d > md) { md = d; m = i; } } // Abstand zur Stelle bei gleichem Anteil, nicht nur zur Linie
+      if (m > 0) { keep.add(m); teile.push([s, m], [m, e]); } }
+    if (keep.size <= 240) return [...keep].sort((p, q) => p - q).map((i) => [+r[i][0].toFixed(1), +r[i][1].toFixed(1), i === n - 1 ? 1 : +(r.cum[i] / L).toFixed(5), K[i]]);
+  }
+}
 // Ein Ort in Worten statt in Zahlenreihen
 const ZAHL = ['keine', 'eine', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf'];
 function leuteText(o) {
@@ -862,6 +888,7 @@ export class Weltkarte {
     const rk = data.orte.map((o) => o.reich).join() + Object.keys(data.reiche || {}).join();
     if (!alt) { this.reicheBild(); this.berechneWege(); } else if (rk !== this.reichKey) this.reicheBild();
     this.reichKey = rk;
+    streckeMelden(this.db, data).catch(() => {});
     if (this.sel) { const o = this.byId.get(this.sel); if (o) this.karte(o); }
     if (!this.el.querySelector('.wk-chronik').hidden) this.chronik();
   }

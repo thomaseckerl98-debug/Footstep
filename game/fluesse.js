@@ -102,6 +102,16 @@ export function flussVerbindung(orte, a, b) {
   return best && flussLinie(best);
 }
 
+// Wer schon im Boot sitzt: von einer Stelle auf dem Fluss zu allen Orten mit Anleger am selben Flussnetz (ohne neues Einsteigen)
+export function bootVonHier(x, y, orte, winter = false) {
+  const { fl } = netz(); let h = null;
+  for (const f of fl) if (!winter || OFFEN.has(f.id)) { const a = amFluss(f, x, y); if (a && a.d <= 16 && (!h || a.d < h.d)) h = a; }
+  if (!h) return [];
+  const out = [];
+  for (const b of anleger(orte)) { const f = fahrt(h, b); if (!f || (winter && !f.offen)) continue; const pts = [[x, y], ...f.pts, [b.x, b.y]]; out.push({ zu: b.ort, c: f.ab * BOOT.ab + f.auf * BOOT.auf + b.d * BOOT.zufuss, pts, boot: pts.slice(1).map((_, i) => i < pts.length - 2) }); }
+  return out;
+}
+
 // Nächste Flussstelle, von der aus ein Boot bis ans Meer kommt: Uferpunkt und Lauf bis zur letzten Mündung
 let ZUR_SEE = null;
 export function flussZurSee(x, y, winter = false) {

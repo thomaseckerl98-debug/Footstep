@@ -17,7 +17,7 @@ import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=23';
 import { naturBild, werkBild } from './game/fundbilder.js?v=1';
 import { selbstAus } from './game/ausblenden.js?v=2';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=52';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=52';
+import { Weltkarte, reiseDaten, reiseZeichner, streckeMelden, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=53';
 let weltkarte = null;
 import { koennenLaden } from './game/koennen.js?v=2';
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=5';
@@ -1940,6 +1940,7 @@ async function aufbruchOk(id, titel) {
 let zieleCache = null, zieleAt = 0;
 async function reiseZiele(neu = false) {
   if (!neu && zieleCache && Date.now() - zieleAt < 20000) return zieleCache;
+  if (unterwegs) await wegGemeldet();
   const { data, error } = await db.rpc('reise_ziele'); if (error) { console.warn('Reiseziele:', error.message); return null; }
   zieleCache = data; zieleAt = Date.now(); return data;
 }
@@ -1951,6 +1952,7 @@ async function reisen(ziel, z) {
   const ok = await bestaetige({ titel: ziel.heim ? `Heim nach ${ziel.name}` : `Reise nach ${ziel.name}`,
     text: `${z.zustand === 'weg' ? 'Du drehst ab und gehst von deiner jetzigen Stelle aus weiter: ' : `Von ${z.von_name || 'hier'} aus `}bist du ca. ${dauerText(ziel.minuten)} ${ziel.see ? 'unterwegs, erst zum Wasser und dann mit dem Schiff' : 'zu Fuß unterwegs'} – Ankunft gegen ${clock(an)} Uhr.${ziel.heim ? '' : ' Solange du fort bist, kannst du daheim nichts tun und dein Platz im Dorf bleibt leer.'}${liste ? ` Achtung: Du stehst in der Kampfliste von ${liste.ort_name}. Bist du zum Kampfbeginn gegen ${clock(liste.prep_bis)} Uhr nicht dort, zählst du nicht mit und verlierst etwas Ansehen.` : ''}`, ja: 'Aufbrechen' });
   if (!ok) return;
+  if (unterwegs) await wegGemeldet();
   const { data, error } = await db.rpc('reise_start', { p_ziel: ziel.heim ? 'heim' : ziel.id });
   if (error) { toast(esc(error.message)); return; }
   zieleCache = null; document.querySelector('.ort-overlay')?.remove();
@@ -2334,8 +2336,18 @@ function imDorf(p) {
     : `<b>Du bist unterwegs</b> („${esc(u.titel)}“). Im Dorf kannst du erst wieder etwas tun, wenn du zurück bist.`, 6000);
   return false;
 }
+// Unterwegs: dem Server einmal je Reise den echten Weg melden, damit man beim Umplanen genau von der jetzigen Stelle weitergeht
+let wegKey = null, wegLauf = Promise.resolve(false);
+function wegMelden() {
+  const u = unterwegs; if (!u) return Promise.resolve(false);
+  const k = JSON.stringify([u.zustand, u.von, u.nach, u.ab, u.bis, u.run, u.phase]); if (k === wegKey) return wegLauf;
+  wegKey = k; wegLauf = reiseDaten(db, true).then((d) => streckeMelden(db, d)).catch((e) => { console.warn('Weg:', e); wegKey = null; return false; });
+  return wegLauf;
+}
+const wegGemeldet = () => Promise.race([wegMelden(), new Promise((r) => setTimeout(r, 8000))]);
 function setUnterwegs(neu) {
   unterwegs = neu || null;
+  if (unterwegs) wegMelden();
   document.body.classList.toggle('unterwegs', !!unterwegs);
   scene?.setAway?.(!!unterwegs);
   if (!unterwegs) { hudWeg('unterwegs-banner'); return; }
