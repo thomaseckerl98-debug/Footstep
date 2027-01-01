@@ -390,3 +390,10 @@ Thomas: „ich hab das Ziel geändert als ich auf see war und wurde plötzlich g
 - **Fehler behoben:** `dorf_layout_speichern` nahm beim Umstellen die Ausbaustufen nicht mit (Tannhöhe: Feld 3 und Langhaus 2 waren verloren, zurückgegeben). Zufällig geerbte Stufen (Markt 2, Fischteich 3) blieben.
 - **Balance:** jedes Dorf hat einen Bauplatz mehr, Kosten und Ertrag des Feldes gleich. Tannhöhe Nahrung 12,1 → 12,8 je Stunde durch die zurückgegebenen Stufen.
 - **Weltkarte:** Wolken, Regen, Schnee und Nebel sind immer und in jedem Zoom zu sehen; der Knopf heißt „Vorhersage“ und schaltet nur die Zeichen.
+
+## Gemaltes Dorfbild (01.01.2027, ohne Migration): zuerst nur Tannhöhe
+- **Schalter:** `scene.setStil(true)`, in `app.js` nur für Dorf 2. Alle anderen Dörfer sehen aus wie vorher. Nächster Schritt nach Thomas' Ja: alle 16 Landschaften mit eigener Vegetation (`JZ`, `LB` in `game/malerisch.js`).
+- **Maler** `game/malerisch.js` (`rechneDorf`, ohne Zeichenfläche) läuft in `game/malworker.js`, Ergebnis liegt in IndexedDB (`mal`). Wird nur neu gemalt, wenn sich Dorf oder Jahreszeit ändern; die Tageszeit ist ein Farbton (`malTon`). Bei sichtbaren Änderungen am Maler `MAL_VERSION` in `game/scene.js` hochzählen.
+- **Nutzflächen** (`flaechenListe`, `legeFlaechen`): Obstwiese, Teich, Bienenkörbe, Weiden mit Tieren, Beete, Holzschlag, Schonung liegen vor der innersten Mauer; Steinbruch, Gruben, Festwiese und Turnierplatz rücken als Ganzes nach draußen. Betriebe bleiben auf ihrem Platz. Reine Flächen belegen auf dem Server weiter ihren Bauplatz (Lösung wie Feld/Platz 92 folgt mit der großen Umstellung).
+- **Wege** entstehen aus den Türen, **Häuser** leicht versetzt (`setzePlaetze`, Original in `p.o`; die Mauer rechnet mit dem Original), Bewohner gehen auf den neuen Pfaden (`nav.geh`).
+- **Geprüft:** vier Jahreszeiten, Mittag/Abend/Nacht, Dorfstufen 0 bis 3, alle Arbeitsplätze erreichbar, Umstellen, Baustelle. Keine Änderung an Ertrag und Kosten.

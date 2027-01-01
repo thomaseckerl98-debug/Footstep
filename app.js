@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene } from './game/scene.js?v=64';
+import { Scene } from './game/scene.js?v=65';
 import { openCreator } from './game/creator.js?v=27';
 import { buildTalk } from './game/dialog.js?v=11';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, fertOdds, oddsWord } from './game/rules.js?v=2';
@@ -4308,7 +4308,7 @@ async function startGame() {
   const { data } = await db.rpc('get_my_village');
   village = Array.isArray(data) ? data[0] : data;
   $('who').textContent = village ? `Angemeldet als ${village.character_name}` : '';
-  if (village) scene.setLand(landFor(village));
+  if (village) { scene.setLand(landFor(village)); scene.setStil(Number(village.id) === 2); } // gemaltes Dorfbild: zuerst nur Tannhöhe zum Ausprobieren
 }
 function stopGame() { $('game').hidden = true; $('auth-screen').hidden = false; $('password').value = ''; setPwVisible($('pw-toggle'), false); $('gear-menu').hidden = true; }
 db.auth.onAuthStateChange((ev, session) => {

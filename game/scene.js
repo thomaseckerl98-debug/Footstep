@@ -1,16 +1,17 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
 import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND, groundCol, STREAMS } from './world.js?v=25';
-import { Nature } from './nature.js?v=21';
+import { Nature } from './nature.js?v=22';
 import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=24';
 import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=21';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village } from './life.js?v=42';
-import { ackerPlaetze, ackerBild, FLUR } from './aecker.js?v=2';
+import { Village } from './life.js?v=43';
+import { rechneDorf, einwachsen, malLicht, Weidevieh } from './malerisch.js?v=2';
+import { ackerPlaetze, ackerBild, flaechenMaske, FLUR } from './aecker.js?v=3';
 import './buildings.js?v=21'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=19'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=3';
 import { drawExtra, drawScaffold } from './extras.js?v=4';
-import { zeichneUmfassung, umfassungPunkte, zaunDebug, mauerHoehe, mauerStuecke, istAussen } from './umfassung.js?v=30';
+import { ringPunkte, zeichneUmfassung, umfassungPunkte, zaunDebug, mauerHoehe, mauerStuecke, istAussen } from './umfassung.js?v=31';
 import { baecheUnten, QUERGASSEN } from './unten_wege.js?v=2';
 import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=10';
 
@@ -74,6 +75,8 @@ function idb() { return new Promise((res) => { try { const r = indexedDB.open('m
 async function cacheGet(key) { const db = await idb(); if (!db) return null; return new Promise((res) => { try { const t = db.transaction('worlds').objectStore('worlds').get(key); t.onsuccess = () => res(t.result || null); t.onerror = () => res(null); } catch { res(null); } }); }
 async function cachePut(key, val) { const db = await idb(); if (!db) return; try { db.transaction('worlds', 'readwrite').objectStore('worlds').put(val, key); } catch { /* egal */ } }
 
+// Nutzflächen am Dorfrand: reine Flächen ohne Haus, große Plätze und Weiden
+const MAL_VERSION = 1, NUR_FLAECHE = new Set(['fischteich', 'obstgarten', 'zitrusgarten', 'gemuesegarten', 'kraeutergarten']), PLATZ_DRAUSSEN = new Set(['steinbruch', 'lehmgrube', 'erzgrube', 'festwiese', 'turnierplatz', 'schiessplatz']), WEIDE = { stall: 'kuh', pferdestall: 'pferd', schweinekoben: 'schwein', huehnerhof: 'huhn' };
 export class Scene {
   constructor(root, hooks = {}) {
     this.root = root; this.hooks = hooks;
@@ -204,7 +207,7 @@ export class Scene {
     this.drawHero(0, true);
     this.makeGrass();
     this.drawShade();
-    this.loader.style.display = 'none';
+    if (!this.malWartet || this.mal) this.loader.style.display = 'none';
     this.ready = true;
     this.hooks.onReady?.();
   }
@@ -261,15 +264,97 @@ export class Scene {
     const zaun = this.extras.some((e) => e.gebaeude === 'feld' && e.zusatz === 'zaun' && e.status !== 'bau');
     this.sprites = [...this.ackerPl.map((f, i) => ackerBild(f, i, { zaun, anteil: i < stufe ? 1 : 0.15 + 0.8 * Math.max(0, Math.min(1, B.fortschritt || 0)) })), ...this.sprites];
   }
+  /* ---------- Gemaltes Dorfbild (game/malerisch.js) ---------- */
+  setStil(an) { an = !!an; if (an === !!this.stil) return; this.stil = an; this.mal = null; if (this.ready) { this.rebuildSprites(); this.makeGrass(); } }
+  // Häuser stehen leicht versetzt und sind nicht alle gleich groß; die Plätze selbst bleiben dieselben
+  setzePlaetze() {
+    const z = (n) => { const h = Math.sin(n * 127.1) * 43758.5453; return h - Math.floor(h); };
+    for (const p of new Set([...PLOTS, ...VORSTADT, ...(LAND.SEITE || [])])) { p.o ??= { x: p.x, y: p.y, s: p.s }; Object.assign(p, p.o); if (!this.stil) continue; const aus = p.y > H || p.ab != null, x = p.x + Math.round((z(p.id) - 0.5) * (aus ? 30 : 11)), y = p.y + Math.round((z(p.id + 50) - 0.5) * (aus ? 20 : 7)); p.s = p.o.s * (0.94 + z(p.id + 90) * 0.13); if (aus || (!LAND.inFace(x, y, 5) && !LAND.onStream(x, y, 7))) { p.x = x; p.y = y; } }
+  }
+  // Was draußen liegt: [Bauplatz, Gebäudeart, Flächenart, Wünsche an Form und Lage]
+  flaechenListe(dabei) {
+    const out = [], stufe = (id) => Math.max(1, this.stufen?.[id] || 1), nah = (x, y) => Math.max(0, y - horizonY(x) - 70) * 0.25; // möglichst am Waldrand
+    const mittel = [[120, 44], [100, 38], [84, 32]], klein = [[92, 34], [76, 30], [62, 26]], gross = [[168, 56], [140, 50], [112, 42]];
+    for (const [t, id] of this.layout) { if (id >= 90) continue; const s = stufe(id), add = (art, m, mehr = {}) => out.push({ id, typ: t, art, stufe: s, formen: m, voll: 0.74, ...mehr });
+      if (PLATZ_DRAUSSEN.has(t)) { const rad = PLOTS.find((p) => p.id === id)?.rad || 28; add('platz', [[rad * 2.9, rad * 1.5], [rad * 2.5, rad * 1.3]], { voll: 0.86, vor: -3 }); }
+      else if (t === 'fischteich') add('teich', s > 2 ? [[138, 42], [116, 38], [96, 32]] : klein, { voll: 0.9, vor: -2 });
+      else if (t === 'obstgarten' || t === 'zitrusgarten') for (let k = 0; k < 1 + (s > 2); k++) add(t === 'obstgarten' ? 'obst' : 'zitrus', mittel, { vor: k });
+      else if (t === 'gemuesegarten' || t === 'kraeutergarten') add(t === 'gemuesegarten' ? 'beet' : 'kraut', klein, { vor: 0 });
+      else if (WEIDE[t]) add('weide', t === 'huehnerhof' ? klein : gross, { tier: WEIDE[t], zahl: t === 'huehnerhof' ? 4 + s : t === 'schweinekoben' ? 3 + s : 2 + s, vor: 1 });
+      else if (t === 'imkerei') add('bienen', klein, { vor: 2 });
+      else if (t === 'holzfaeller') add('schlag', klein, { wert: nah, vor: 3 });
+      else if (t === 'foersterei') add('schonung', klein, { wert: nah, vor: 3 });
+    }
+    return out.filter((q) => dabei(q.id)).sort((a, b) => a.vor - b.vor);
+  }
+  legeFlaechen(vst, bau) {
+    const B = this.baustelle, hat = this.layout.some((l) => l[0] === 'feld'), fs = hat ? Math.min(8, this.stufen?.[FLUR] || 1) : 0, neu = B && B.gebaeude === 'feld' ? 1 : 0, nF = fs + neu, liste = this.flaechenListe((id) => PLOTS.some((p) => p.id === id));
+    const haeuser = bau ? [...this.sprites, bau] : this.sprites, gesperrt = [...VORSTADT, ...(LAND.SEITE || [])].filter((p) => p.ab > vst), nav = this.village.nav; nav.geh = null;
+    const key = [LAND.id, vst, this.mauer, nF, JSON.stringify(liste), haeuser.map((s) => s.plotId + s.type + s.x + ',' + s.y + ',' + s.h).join()].join('|');
+    if (this.flKey !== key) {
+      nav.build(haeuser); const wuensche = []; liste.forEach((q, k) => { wuensche[nF + k] = { ...q, min: -46 }; }); const alle = ackerPlaetze(nav, haeuser, nF + liste.length, gesperrt, wuensche), fehlt = nF + liste.length - alle.length; // ohne Platz für ein Feld rücken die übrigen auf
+      for (const f of alle) if (f) f.natur = true; this.ackerPl = alle.slice(0, nF - fehlt); this.flPl = alle.slice(nF - fehlt).map((f, k) => ({ q: liste[k], f })); this.flKey = key;
+    }
+    this.flaechen = [];
+    for (const { q, f } of this.flPl) {
+      const p = PLOTS.find((z) => z.id === q.id); if (!f) { if (q.art === 'platz' || NUR_FLAECHE.has(q.typ)) this.sprites.push(buildingSprite(q.typ, p, this.pal, q.stufe)); continue; }
+      if (q.art === 'platz' || NUR_FLAECHE.has(q.typ)) { if (!this.flaechen.some((z) => z.plotId === q.id)) { p.x = Math.round(f.x); p.y = Math.round(f.y + f.h * 0.34); p.s = depthScale(Math.min(H, p.y)) * (p.y > H ? 0.92 : 1); } }
+      if (q.art === 'platz') { this.sprites.push(buildingSprite(q.typ, p, this.pal, q.stufe)); continue; }
+      const m = flaechenMaske(f, q.art === 'teich'); if (!m) continue;
+      this.flaechen.push(Object.assign(m, { type: q.typ, plotId: q.id, art: q.art, stufe: q.stufe, tier: q.tier, zahl: q.zahl, f, flaeche: true, info: { chimneys: [], windows: [], forge: null } }));
+    }
+    const zaun = this.extras.some((e) => e.gebaeude === 'feld' && e.zusatz === 'zaun' && e.status !== 'bau');
+    const aecker = this.ackerPl.map((f, i) => ackerBild(f, i, { zaun, anteil: i < fs ? 1 : 0.15 + 0.8 * Math.max(0, Math.min(1, B?.fortschritt || 0)) }));
+    this.beete = this.flaechen.filter((m) => m.art === 'beet' || m.art === 'kraut').map((m) => ackerBild(m.f, m.art === 'kraut' ? 4 : 1, { zaun: true }));
+    this.sprites = [...aecker, ...this.sprites];
+    this.vieh ??= new Weidevieh(); this.vieh.setze(this.flaechen.filter((m) => m.art === 'weide'), key);
+  }
+  // Alles, worin oder worauf gearbeitet wird: Häuser, Baustelle und reine Nutzflächen
+  dorfSprites() { return [...this.sprites, ...(this.bauSprite ? [this.bauSprite] : []), ...(this.flaechen || []).filter((m) => NUR_FLAECHE.has(m.type))]; }
+  // Auftrag für den Maler im Hintergrund; bis er fertig ist, bleibt das bisherige Bild stehen
+  bestelleBild(vst, bau) {
+    const jz = this.mood.season, hs = [...this.sprites.filter((s) => s.type !== 'feld'), ...(bau && !this.sprites.includes(bau) ? [bau] : [])], ring = this.mauer ? (this.mauer === 'steinmauer' ? ['innen', 'aussen'] : ['aussen']).flatMap((w) => ringPunkte(w)).map((q) => [q[0], q[1], !!q.tor || q.torEnde != null]) : [];
+    const wild = this.wild ?? [0.9, 0.65, 0.45, 0.3][vst], fl = (m) => ({ art: m.art, stufe: m.stufe, x: m.x, y: m.y, w: m.w, h: m.h, maske: m.maske }), ac = this.sprites.filter((s) => s.acker);
+    const key = [MAL_VERSION, this.land, jz, vst, wild, hs.map((s) => [s.type, s.plotId, s.x, s.y, s.w, s.h]), this.flaechen.map((m) => [m.art, m.stufe, m.x, m.y, m.w, m.h]), ac.map((s) => [s.x, s.y, s.w, s.h]), this.mauer].join('|');
+    if (this.mal?.key === key || this.malWartet === key) return;
+    this.malWartet = key; if (!this.mal) { this.loader.textContent = 'Dein Dorf wird gemalt …'; this.loader.style.display = 'grid'; setTimeout(() => { if (this.malWartet) this.loader.style.display = 'none'; }, 25000); }
+    const E = { land: this.land, jz, st: vst, wild, ring, frei: PLOTS.filter((p) => p.id < 90 && !this.layout.some((l) => l[1] === p.id)).map((p) => ({ x: p.x, y: p.y, rad: p.rad })), plaetzeUnten: VORSTADT.map((p) => ({ x: p.o?.x ?? p.x, y: p.o?.y ?? p.y })),
+      haeuser: hs.map((s) => { const a = new Uint8Array(s.w * s.h); for (let i = 0; i < a.length; i++) a[i] = s.data[i * 4 + 3] > 100 ? 1 : 0; return { type: s.type, x: s.x, y: s.y, w: s.w, h: s.h, a, px: PLOTS.find((p) => p.id === s.plotId)?.x }; }),
+      aecker: ac.map((s) => { const m = new Uint8Array(s.w * s.h); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) m[y * s.w + x] = s.drin(s.x + x, s.y + y) ? 1 : 0; return { x: s.x, y: s.y, w: s.w, h: s.h, maske: m }; }), nutz: this.flaechen.map(fl) };
+    const fertig = (r, merken) => { if (this.malWartet !== key) return; this.malWartet = null; this.mal = { key, r, land: E.land }; if (merken) cachePut('mal', { key, r }); this.loader.style.display = 'none'; this.loader.textContent = 'Die Welt wird gezeichnet …'; this.rebuildSprites(); this.makeGrass(); };
+    const selbst = () => { try { fertig(rechneDorf(E), true); } catch (e) { console.warn('Dorfbild', e); this.stil = false; this.malWartet = null; this.loader.style.display = 'none'; this.rebuildSprites(); this.makeGrass(); } };
+    cacheGet('mal').then((c) => {
+      if (this.malWartet !== key) return; if (c?.key === key) return fertig(c.r, false);
+      if (!this.maler) { try { this.maler = new Worker(new URL('./malworker.js?v=2', import.meta.url), { type: 'module' }); this.maler.onmessage = (e) => { const a = this.malAuftrag; if (!a || e.data.id !== a.id) return; if (e.data.ok) a.fertig(e.data.r, true); else { console.warn('Dorfbild', e.data.error); a.selbst(); } }; this.maler.onerror = () => { this.maler = null; this.malAuftrag?.selbst(); }; } catch { this.maler = null; } }
+      if (!this.maler) return selbst(); this.malAuftrag = { id: (this.malAuftrag?.id || 0) + 1, fertig, selbst }; this.maler.postMessage({ id: this.malAuftrag.id, E });
+    });
+  }
+  // Gemaltes in die Farben der Tageszeit tauchen (gemalt wird bei Mittagslicht)
+  malTon() { const t = () => CORE.add(CORE.AMB, CORE.sc(CORE.LIGHT, 0.75)); setMood('mittag', this.mood.season); const a = t(); setMood(this.mood.time, this.mood.season); const b = t(); return b.map((v, i) => +(v / a[i]).toFixed(3)); }
+  // Dorfbrunnen und Laternen gehörten bisher zum Hintergrundbild
+  brunnenUndLaternen(m) {
+    if (m.extra) return m.extra; const ton = m.ton.split(',').map(Number), mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); return [c, (hex, x, y, b, hh) => { const n = parseInt(hex.slice(1), 16); g.fillStyle = `rgb(${[n >> 16, (n >> 8) & 255, n & 255].map((v, i) => Math.min(255, v * ton[i]) | 0)})`; g.fillRect(x, y, b, hh); }]; }, winter = this.mood.season === 'winter', out = [];
+    { const [c, P] = mk(30, 34); for (let y = 0; y < 9; y++) for (let x = 0; x < 22; x++) { const u = (x - 10.5) / 11, o = Math.sqrt(Math.max(0, 1 - u * u)) * 4; if (Math.abs(u) > 1) continue; if (y < 4 - o || y > 4 + o + 5 * (Math.abs(u) < 1)) continue; P((x + (y >> 1) * 3) % 5 === 0 || y % 3 === 2 ? '#5a5c60' : u < -0.2 ? '#b0aca0' : '#8e8c86', 4 + x, 22 + y, 1, 1); } for (let x = 0; x < 16; x++) P('#1c2c34', 7 + x, 24 + (x < 2 || x > 13 ? 1 : 0), 1, x < 2 || x > 13 ? 1 : 3); P('#5a4029', 5, 8, 2, 17); P('#43301f', 23, 8, 2, 17); P('#7a5938', 6, 13, 18, 2); P('#c8b088', 14, 15, 1, 7); P('#7a5938', 12, 20, 5, 4); for (let k = 0; k < 8; k++) for (let x = 3 - 0; x < 27; x++) { const a = Math.abs(x - 14.5); if (a > 2 + k * 1.5) continue; P(winter ? '#eef3f9' : (x + k * 2) % 4 === 0 ? '#6a4a2c' : k % 2 ? '#a87c4a' : '#8f683c', x, 1 + k, 1, 1); } out.push({ canvas: c, x: PLAZA.x - 15, y: PLAZA.y - 26, w: 30, h: 34, fuss: PLAZA.y + 4 }); }
+    for (const [lx, ly] of LANTERNS) { const [c, P] = mk(7, 15); P('#4a3424', 1, 3, 1, 12); P('#3a2a1e', 1, 3, 4, 1); P('#2c2622', 3, 4, 3, 1); P('#e8c87a', 3, 5, 3, 3); P('#2c2622', 3, 8, 3, 1); out.push({ canvas: c, x: lx - 1, y: ly - 14, w: 7, h: 15, fuss: ly }); }
+    return (m.extra = out);
+  }
+  malEbenen() {
+    const m = this.mal, ton = this.malTon(), tk = ton.join(); if (m.ton === tk) return m; m.ton = tk; m.an = {}; m.extra = null;
+    const leinwand = (d, w, h) => { const o = new Uint8ClampedArray(d); if (ton.some((v) => v !== 1)) for (let i = 0; i < o.length; i += 4) if (o[i + 3]) { o[i] = d[i] * ton[0]; o[i + 1] = d[i + 1] * ton[1]; o[i + 2] = d[i + 2] * ton[2]; } const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(o, w, h), 0, 0); return c; };
+    m.boden = leinwand(m.r.boden, WW, H + VH); for (const [k, b] of Object.entries(m.r.bilder)) m.an[k] = leinwand(b.data, b.w, b.h);
+    m.stehend = m.r.stehend.map((s) => { const b = m.r.bilder[s.key]; return { canvas: m.an[s.key], x: s.x - Math.round(b.cx), y: s.y - Math.round(b.fuss), w: b.w, h: b.h, fuss: s.y, baum: s.baum, fx: s.x }; }); return m;
+  }
   rebuildSprites() {
     if (!this.pal) return;
-    const vst = this.ensureVorstadt();
+    if (this.mal && this.mal.land !== this.land) this.mal = null;
+    const vst = this.ensureVorstadt(); this.setzePlaetze();
     setMood(this.mood.time, this.mood.season);
     this.mauer = this.layout.some((l) => l[0] === 'steinmauer') ? 'steinmauer' : this.layout.some((l) => l[0] === 'palisade') ? 'palisade' : null;
     if (this.village) { this.village.mauer = this.mauer; this.village._kp = null; }
-    this.sprites = this.layout.filter(([, plotId]) => plotId < 90 && PLOTS.some((p) => p.id === plotId)).map(([type, plotId]) => { const plot = PLOTS.find((p) => p.id === plotId); return buildingSprite(type, plot, this.pal, this.stufen?.[plotId] || 1); }).sort((a, b) => (a.type === 'feld' ? -1 : 0) - (b.type === 'feld' ? -1 : 0) || tiefeVon(a) - tiefeVon(b));
+    this.sprites = this.layout.filter(([t]) => !this.stil || (!PLATZ_DRAUSSEN.has(t) && !NUR_FLAECHE.has(t))).filter(([, plotId]) => plotId < 90 && PLOTS.some((p) => p.id === plotId)).map(([type, plotId]) => { const plot = PLOTS.find((p) => p.id === plotId); return buildingSprite(type, plot, this.pal, this.stufen?.[plotId] || 1); }).sort((a, b) => (a.type === 'feld' ? -1 : 0) - (b.type === 'feld' ? -1 : 0) || tiefeVon(a) - tiefeVon(b));
     const c = this.cv.village.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, WW, H + VH); c.setTransform(1, 0, 0, 1, RAND, 0);
-    this.zeichneVorstadt(c, vst);
+    if (!this.stil) this.flaechen = this.beete = null;
+    if (!this.stil || !this.mal) this.zeichneVorstadt(c, vst);
     // Baustelle eines neuen Gebäudes: wächst mit dem Fortschritt von unten nach oben (kein echtes Gebäude, nur Bild)
     const B = this.baustelle, bplot = B && PLOTS.find((p) => p.id === B.plot);
     let bau = null;
@@ -279,7 +364,9 @@ export class Scene {
     this.bauSprite = bau;
     // Laufraster reicht bis zur letzten freigeschalteten Vorstadtgasse; Mauern gelten auch für die Bewohner
     Object.assign(this.village.nav, { tief: vst ? QUERGASSEN[[0, 0, 1, 4][vst]] + 14 : 0, mauer: this.mauer, vorstadt: VORSTADT });
-    this.legeAecker(vst, bau);
+    if (this.stil) { this.legeFlaechen(vst, bau); this.sprites.sort((a, b) => (a.type === 'feld' ? -1 : 0) - (b.type === 'feld' ? -1 : 0) || tiefeVon(a) - tiefeVon(b)); this.bestelleBild(vst, bau); } else { this.village.nav.geh = null; this.legeAecker(vst, bau); }
+    const mal = this.stil && this.mal ? this.malEbenen() : null;
+    if (mal) { c.drawImage(mal.boden, WX0, 0); const wild = this.wild ?? [0.9, 0.65, 0.45, 0.3][vst]; for (const s of this.sprites) if (s.type !== 'feld' && !s.alt) { s.alt = true; s.data = einwachsen(s, wild, this.mood.season, mal.ton.split(',').map(Number)); } }
     const order = bau ? [...this.sprites, bau].sort((a, b) => tiefeVon(a) - tiefeVon(b)) : this.sprites;
     const wallBau = B && B.art === 'neu' && (B.plot === 90 || B.plot === 91) ? B : null;
     // Mauerstücke werden zwischen die Gebäude sortiert: was weiter vorne steht (größeres y am Fuß), wird später gezeichnet
@@ -289,15 +376,18 @@ export class Scene {
       if (this.mauer === 'steinmauer') zeichneUmfassung(c, 'steinmauer', 1, y0, y1);
       if (wallBau && wallBau.gebaeude !== this.mauer) zeichneUmfassung(c, wallBau.gebaeude, 0.08 + 0.92 * Math.max(0, Math.min(1, wallBau.fortschritt || 0)), y0, y1);
     };
-    const flach = order.filter((s) => s.type === 'feld' && !s.isBau), stehend = order.filter((s) => !(s.type === 'feld' && !s.isBau));
+    const flach = [...order.filter((s) => s.type === 'feld' && !s.isBau), ...(this.beete || [])], stehend = order.filter((s) => !(s.type === 'feld' && !s.isBau));
     // Reihenfolge nach der echten Bodenlinie (Langhäuser reichen schräg nach hinten), Brett nach seinem Fußpunkt einsortiert
     const brettY = PLAZA.y + 4 * depthScale(PLAZA.y), reihe = nachBoden(stehend);
     const tiefe = []; let brettDrin = false;
     for (const s2 of reihe) { if (!brettDrin && tiefeVon(s2) > brettY) { tiefe.push({ y: brettY, brett: true }); brettDrin = true; } tiefe.push({ y: tiefeVon(s2), s: s2 }); }
     if (!brettDrin) tiefe.push({ y: brettY, brett: true });
+    // Bäume, Körbe, Holzstapel, Brunnen und Laternen nach ihrem Fußpunkt zwischen die Häuser einreihen
+    if (mal) { const dazu = [...mal.stehend, ...this.brunnenUndLaternen(mal)].sort((a, b) => a.fuss - b.fuss), alt = tiefe.splice(0); let k = 0; for (const it of alt) { while (k < dazu.length && dazu[k].fuss < it.y) tiefe.push({ y: dazu[k].fuss, ding: dazu[k++] }); tiefe.push(it); } while (k < dazu.length) tiefe.push({ y: dazu[k].fuss, ding: dazu[k++] }); this.malDazu = dazu; }
     let yv = -Infinity;
     for (const it of [...flach.map((s) => ({ s, flach: true })), ...tiefe]) {
       if (!it.flach && it.y > yv) { mauern(yv, it.y); yv = it.y; }
+      if (it.ding) { c.drawImage(it.ding.canvas, it.ding.x, it.ding.y); continue; }
       if (it.brett) { this.brett = zeichneBrett(c); continue; }
       const s = it.s;
       const tmp = document.createElement('canvas'); tmp.width = s.w; tmp.height = s.h;
@@ -317,12 +407,14 @@ export class Scene {
       if (B && B.art === 'ausbau' && B.plot === s.plotId && plot) drawScaffold(c, s, plot, 'ausbau', 1);
     }
     mauern(yv, Infinity);
+    if (mal) malLicht(c, this.mood.time);
     if (this.mauer) zaunDebug(c);
     this.village.bauPlot = this.baustelle?.plot || null;
-    this.village.siedlung = vst; this.village.mauerStuecke = mauerStuecke(this.mauer);
+    this.village.siedlung = vst; this.village.mauerStuecke = [...(mauerStuecke(this.mauer) || []), ...(mal ? this.malDazu : [])]; this.village.flaechen = this.flaechen;
+    this.nature.gemalt = !!mal; this.village.nav.geh = mal ? { ...mal.r, x0: WX0 } : null;
     // Große Felsen und Bäume am unteren Bildrand stünden sonst mitten in den Feldern der Vorstadt
-    this.cv.front.style.display = vst ? 'none' : '';
-    this.village.setSprites(this.bauSprite ? [...this.sprites, this.bauSprite] : this.sprites);
+    this.cv.front.style.display = vst || this.stil ? 'none' : ''; for (const k of ['vorn', 'mid', 'unten']) this.cv[k].style.display = mal ? 'none' : ''; this.cv.roads.style.display = mal && !this.showRoads ? 'none' : ''; // das gemalte Bild deckt sie ganz zu
+    this.village.setSprites(this.dorfSprites());
     this.filterGrass();
     this.drawMarks();
     this.hooks.onLayout?.(this.layout);
@@ -422,6 +514,7 @@ export class Scene {
       const s = this.sprites[i], x = Math.floor(wx - s.x), y = Math.floor(wy - s.y);
       if (x >= 0 && y >= 0 && x < s.w && y < s.h && s.data[(y * s.w + x) * 4 + 3]) return s;
     }
+    for (const f of this.flaechen || []) if (f.drin(wx, wy)) return f;
     return null;
   }
   plotAt(wx, wy) { return PLOTS.find((p) => Math.hypot((wx - p.x) / (p.rad * 0.7), (wy - p.y) / (p.rad * 0.35)) < 1) || null; }
@@ -475,7 +568,7 @@ export class Scene {
     const s = this.spriteAt(wx, wy); if (s) return this.hooks.onKontext?.({ kind: 'building', sprite: s, x: cx, y: cy });
   }
   togglePlots(v) { this.showPlots = v ?? !this.showPlots; this.selected = null; this.selPlot = null; this.drawMarks(); this.hooks.onPlots?.(this.showPlots); }
-  toggleRoads(v) { this.showRoads = v ?? !this.showRoads; this.cv.roads.style.opacity = this.showRoads ? 1 : 0; }
+  toggleRoads(v) { this.showRoads = v ?? !this.showRoads; this.cv.roads.style.opacity = this.showRoads ? 1 : 0; this.cv.roads.style.display = ''; }
   drawMarks() {
     const c = this.cv.marks.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, WW * 2, (H + VH) * 2); c.setTransform(1, 0, 0, 1, RAND * 2, 0);
     if (!this.showPlots) return;
@@ -531,7 +624,7 @@ export class Scene {
     if (!list) { const pick = VILLAGERS.slice(0, 16).filter((_, i) => i % 2 === 0); list = pick.map((v, i) => ({ id: 1000 + i, name: v.name, job: v.beruf, look: v, stimmung: ['freundlich', 'herzlich', 'zurückhaltend'][i % 3], freund: null, erinnerung: null })); wand = VILLAGERS.slice(30, 34).map((v, i) => ({ id: 2000 + i, name: v.name, job: v.beruf, look: v })); }
     setMood(this.mood.time, this.mood.season);
     this.village.setPeople(list, wand);
-    if (this.sprites.length) this.village.setSprites(this.bauSprite ? [...this.sprites, this.bauSprite] : this.sprites);
+    if (this.sprites.length) this.village.setSprites(this.dorfSprites());
   }
   sceneHour() { if (this.auto) { const d = new Date(); return d.getHours() + d.getMinutes() / 60; } return MOOD_HOUR[this.mood.time]; }
   toggleNames(v) { this.showNames = v ?? !this.showNames; }
@@ -703,6 +796,7 @@ export class Scene {
     this.drawSelection(c, t);
     this.nature.update(dt, t, { hour, weather: this.weather.kind, season: this.mood.season, people: this.village.visible(), sprites: this.sprites });
     this.nature.drawAnimals(c, t);
+    if (this.stil && this.mal && this.vieh) this.vieh.zeichne(c, dt, this.mal.ton || '1,1,1', hour >= 21 || hour < 6 || ['schneesturm', 'sturm', 'gewitter'].includes(this.weather.kind));
     this.village.update(dt, hour, t, this.weather.kind);
     const vis = this.village.draw(c, t);
     if (this.krieg) this.drawKrieg(c, t, dt);

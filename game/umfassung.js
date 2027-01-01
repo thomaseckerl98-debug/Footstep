@@ -23,7 +23,7 @@ const istVorstadt = (p) => p.id > KERN_BIS && p.id < 90 && !istAussen(p.id);
 const caches = {};
 // welche: 'innen' = Stadtkern, 'aussen' = Kern und freigeschaltete Vorstadt
 export function ringPunkte(welche) {
-  const pl = PLOTS.filter((p) => istKern(p) || (welche === 'aussen' && istVorstadt(p)));
+  const pl = PLOTS.filter((p) => istKern(p) || (welche === 'aussen' && istVorstadt(p))).map((p) => p.o ? { ...p, x: p.o.x, y: p.o.y } : p); // verlegte Plätze (gemaltes Dorf) verschieben die Mauer nicht
   const key = LAND.id + '|' + pl.length + '|' + pl.reduce((s, p) => s + p.x * 3 + p.y, 0);
   if (caches[welche]?.key === key) return caches[welche].pts;
   const aus = welche === 'aussen', roh = [];

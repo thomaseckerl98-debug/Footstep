@@ -9,11 +9,12 @@ Mehrere Claude-Chats arbeiten gleichzeitig an diesem Repo. Sie können sich nich
 | Chat | Seit | Thema | Migrationen | Dateien |
 |---|---|---|---|---|
 | A „Verbesserungsliste“ | 01.01. 15:20 | Proben, Anmeldung, Doku | 206 bis 209 | `app.js` (Wegweiser, Fundbuch, Nachhall), `game/gerede.js`, `game/questui.js`, `game/lands.js` (nur `makePlots`), `game/buildings.js`, `game/gebaeude_neu.js` |
-| B „Lebendige Welt“ | 01.01. 15:45 | Weltkarte, Länder, Wetter, Geschichten zwischen Orten, Kampfarten | ab 213 | `game/weltkarte.js`, `game/leben.js`, `game/wetter.js`, `game/welt_*.js`, `game/seewege.js`, `game/horde.js`, heute auch `game/scene.js`, `game/life.js`, `game/aecker.js`; Dorfbild-Prototyp auf Branch `prototyp-malerisch` (nicht live, `docs/DORFBILD.md` dort) |
+| B „Lebendige Welt“ | 01.01. 15:45 | Weltkarte, Länder, Wetter, Geschichten zwischen Orten, Kampfarten | ab 213 | `game/weltkarte.js`, `game/leben.js`, `game/wetter.js`, `game/welt_*.js`, `game/seewege.js`, `game/horde.js`, heute auch `game/scene.js`, `game/life.js`, `game/aecker.js`, `game/malerisch.js`, `game/malworker.js`, `game/umfassung.js` |
 
 Chat B gehören deshalb auch diese Punkte aus `VERBESSERUNGEN.md`: 8 (Kampf), 9 (Karte auf dem Handy), 11 (KI-Dörfer auf der Karte), Startheimaten und Geschichten für Osten und Inseln, Wetter in Schlachten.
 
 ## Erledigt
+- 01.01. (Chat B): Gemaltes Dorfbild, nur Dorf 2 (`docs/DORFBILD.md`). In `app.js` eine Zeile in `startGame`-Nähe (`scene.setStil`).
 - 212 (Chat B, Wunsch von Thomas): Feld auf Platz 92 ohne Bauplatz, `game/aecker.js`; berührt `game/scene.js`, `game/life.js`, `game/nature.js`. Platznummern ab 90 sind keine Bauplätze.
 - 211 (Chat B): Umplanen immer vom aktuellen Punkt. In `app.js` nur `setUnterwegs`, `reiseZiele`, `reisen` berührt (`wegMelden`).
 - 204, 205 (Chat A): Rechte aller Server-Funktionen, Pflanzen und Tiere im Fundbuch, gemeinsames Werk (`werke`, `showWerk()`). **Für Chat B:** Fertige Werke (`werke.status = 'fertig'`) könnten auf der Weltkarte stehen; Bilder liefert `werkBild()` in `game/fundbilder.js`.

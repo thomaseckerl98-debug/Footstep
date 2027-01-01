@@ -90,7 +90,7 @@ export class Nature {
         c.fillStyle = k % 3 ? 'rgba(220,235,245,.55)' : 'rgba(255,255,255,.8)'; c.fillRect(Math.round(x - (by - ay) / len * off), Math.round(y), k % 4 ? 1 : 2, 1);
       }
     }
-    for (const cs of CASCADES) {
+    if (!this.gemalt) for (const cs of CASCADES) {
       for (let k = 0; k < 10; k++) { const u = ((t / 900) + k / 10) % 1; c.fillStyle = 'rgba(255,255,255,.75)'; c.fillRect(Math.round(cs.x + ((k % 5) - 2) * cs.w * 0.18), Math.round(cs.y0 + (cs.y1 - cs.y0) * u), 1, 2); }
       for (let k = 0; k < 6; k++) { const a = (t / 700 + k) % 6.28, rr = 2 + ((t / 400 + k * 0.7) % 1) * cs.w; c.fillStyle = 'rgba(240,248,250,.5)'; c.fillRect(Math.round(cs.x + Math.cos(a) * rr), Math.round(cs.y1 + 2 + Math.sin(a) * rr * 0.3), 1, 1); }
     }
