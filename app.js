@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene } from './game/scene.js?v=61';
+import { Scene } from './game/scene.js?v=62';
 import { openCreator } from './game/creator.js?v=25';
 import { buildTalk } from './game/dialog.js?v=11';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, fertOdds, oddsWord } from './game/rules.js?v=2';
@@ -1662,6 +1662,8 @@ async function wwTun(s) {
   if (s.art === 'ansehen') { wwMerken(s.id); closePanel(); const sp = scene?.sprites.find((q) => q.plotId === s.ziel); if (sp) scene.select({ kind: 'building', sprite: sp }); else openMenu('dorf'); return wegweiser(true); }
   if (s.art === 'ort') { closePanel(); return openOrt(); }
   if (s.art === 'ausflug') { const z = await reiseZiele(true), ziel = (z?.ziele || []).find((q) => q.id === s.ziel); if (!ziel || !ziel.minuten) return toast('Das geht gerade nicht.'); await reisen(ziel, z); return wegweiser(true); }
+  if (s.art === 'lagerfeuer') { closePanel(); wwMerken(s.id); await showFeuerabend(); return wegweiser(true); }
+  if (s.art === 'freund') { closePanel(); wwMerken(s.id); await showFreund(); return wegweiser(true); }
   if (s.art === 'nachhall') { closePanel(); wwMerken(s.id); showNachhall(s); return wegweiser(true); }
   if (s.art === 'reden') { closePanel(); const w = scene?.village.people.find((q) => q.id === s.ziel); if (!w) { openMenu('bewohner'); return; } wwMerken(s.id); scene.select({ kind: 'villager', person: w }); return startTalk(w, s.thema || null); }
   if (s.art === 'helfen') {
@@ -2016,6 +2018,9 @@ async function showFundbuch() {
   const { data: d, error } = await db.rpc('fundbuch_liste'); if (error || !d) { toast(esc(error?.message || 'Das Fundbuch klemmt gerade.')); return; }
   const { box, close } = amtOverlay(); box.classList.add('nachhall');
   box.innerHTML = `<span class="amt-label">Dein Fundbuch</span><h2>${d.funde.length} von ${d.gesamt} Funden</h2>` + (d.funde.length ? d.funde.map((f) => `<div class="fund"><h3>${esc(f.titel)}</h3><p>${esc(f.text)}</p><p class="small muted">${esc(f.ort)}</p></div>`).join('') : '<p>Noch leer. An stillen Orten auf der Karte gibt es etwas zu entdecken, zum Beispiel am Steg oder beim hohlen Baum.</p>');
+  const teil = (titel, html) => { const x = document.createElement('div'); x.innerHTML = `<h2 class="fund-teil">${titel}</h2>${html}`; box.append(x); };
+  if (d.geschichten?.length) teil('Am Feuer gehört', d.geschichten.map((g) => `<details class="fund"><summary><b>${esc(g.titel)}</b> <span class="small muted">${esc(g.name || '')} · ${g.gehoert < g.gesamt ? `${g.gehoert} von ${g.gesamt} Abenden` : 'ganz gehört'}</span></summary>${(g.kapitel || []).map((k) => `<p>${esc(k)}</p>`).join('')}</details>`).join(''));
+  if (d.freunde?.length) teil('Von Freunden', d.freunde.map((f) => `<div class="fund"><h3>${esc(f.titel)}</h3><p>${esc(f.text)}</p><p class="small muted">${esc(f.name)}</p></div>`).join(''));
   box.append(row(btn('Zuklappen', true, close)));
 }
 // Ein fremder Ort: Leute, Spieler, Aufgaben, Weiterreise
@@ -2146,10 +2151,43 @@ function showAbschluss({ abschluss: a, weg }) {
   box.append(row(btn('Weiter', true, () => { close(); if (weg && !weg.daheim && !weg.minuten) openOrt(); })));
   loadAmt(false);
 }
+const BRIEF_SAETZE = ['Ich habe oft an Euch gedacht.', 'Schreibt wieder, wenn Ihr mögt.', 'Hier ist immer ein Platz für Euch.'];
+// Geschichten am Feuer: ein Kapitel am Tag, wer fehlt, hört später weiter
+async function showFeuerabend() {
+  const { data: f, error } = await db.rpc('feuer_hoeren'); if (error) return toast(esc(error.message)); if (!f?.ok) return toast(esc(f?.grund || 'Heute ist es still am Feuer.'));
+  const { box, close } = amtOverlay(); box.classList.add('nachhall', 'am-feuer'); const bild = ortBildCanvas('feuer'); bild.classList.add('feuer-bild'); feuerFlackern(bild);
+  const kopf = document.createElement('div'); kopf.className = 'freund-kopf'; kopf.append(portraitCanvas(planFromLook(f.look, f.name), 64)); const t = document.createElement('div'); t.innerHTML = `<span class="amt-label">${esc(f.name)} erzählt · ${f.kapitel}. Abend</span><h2>${esc(f.titel)}</h2>`; kopf.append(t);
+  box.append(bild, kopf); if (f.vorher) box.append(p(esc(f.vorher), 'small muted')); const x = p(`„${esc(f.text)}“`, 'nh-text'); box.append(x, p(f.letzt ? 'Die ganze Geschichte steht in deinem Fundbuch.' : 'Morgen geht es weiter. Und wenn du erst später kommst, wartet die Geschichte.', 'small muted'));
+  box.append(row(btn(f.letzt ? 'Danke für die Geschichte' : 'Bis morgen am Feuer', true, close)));
+}
+function feuerFlackern(cv) {
+  const c = cv.getContext('2d'), grund = c.getImageData(0, 0, cv.width, cv.height), ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const zeichne = () => {
+    c.putImageData(grund, 0, 0); const x = cv.width / 2, y = 90, g = c.createRadialGradient(x, y - 6, 3, x, y - 6, 74); g.addColorStop(0, `rgba(255,170,80,${0.34 + Math.random() * 0.08})`); g.addColorStop(1, 'rgba(255,170,80,0)'); c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height);
+    c.fillStyle = '#4a3020'; c.fillRect(x - 9, y - 1, 18, 2); c.fillRect(x - 6, y - 3, 12, 2);
+    for (let i = 0; i < 26; i++) { const h = 4 + Math.random() * 15, xx = x - 6 + Math.random() * 12; c.fillStyle = h > 14 ? '#ffe08a' : h > 8 ? '#f0a040' : '#c04a20'; c.fillRect(Math.round(xx), Math.round(y - 2 - h), 1, Math.round(h * 0.6)); }
+    if (!ruhig && (cv.isConnected || !cv._an)) { cv._an = cv._an || cv.isConnected; setTimeout(zeichne, 120); }
+  };
+  zeichne();
+}
+// Freundschaft: ein eigener Augenblick, wenn man sich nahe genug ist
+async function showFreund() {
+  const { data: f, error } = await db.rpc('freund_moment'); if (error) return toast(esc(error.message)); if (!f?.ok) return;
+  const { box, close } = amtOverlay(); box.classList.add('nachhall'); const kopf = document.createElement('div'); kopf.className = 'freund-kopf'; kopf.append(portraitCanvas(planFromLook(f.look, f.name), 72));
+  const t = document.createElement('div'); t.innerHTML = `<span class="amt-label">${['', 'Ein Augenblick', 'Unter vier Augen', 'Ein Andenken'][f.stufe]}</span><h2>${esc(f.titel || f.name)}</h2>`; kopf.append(t); const text = p(esc(f.text), 'nh-text'), unten = document.createElement('div'); box.append(kopf, text, unten);
+  const ende = () => { unten.innerHTML = ''; unten.append(row(btn(f.stufe === 2 ? 'Es bleibt unter uns' : f.stufe === 3 ? 'Gut aufheben' : 'Weitergehen', true, close))); };
+  if (!f.optionen) return ende();
+  unten.className = 'nh-antwort'; f.optionen.forEach((o, i) => unten.append(btn(o, false, async () => { const { data: d, error: e } = await db.rpc('freund_moment', { p_wahl: i + 1 }); if (e) return toast(esc(e.message)); if (d?.ok) text.textContent = d.text; unten.className = ''; ende(); })));
+}
 // Nachhall: ein Brief oder Besuch, ein bis drei Tage nach einer Geschichte. Bleibt danach im Tagebuch unter „Du“.
 function showNachhall({ ziel, brief: b }) {
   const { box, close } = amtOverlay(); box.classList.add('nachhall', b.art === 'brief' ? 'als-brief' : 'als-besuch');
   box.innerHTML = `<span class="amt-label">${b.art === 'brief' ? 'Ein Brief' : 'Besuch'} · nach „${esc(b.titel)}“</span><h2>${esc(b.art === 'brief' ? `Von ${b.von}`.replace('Von dem ', 'Vom ') : b.von)}</h2><p class="nh-text">${esc(b.text)}</p><p class="small muted">Zum Nachlesen im Tagebuch unter „Du“.</p>`;
+  if (b.antwort) { // zwei bis vier Tage später kommt noch ein Brief
+    const a = document.createElement('div'); a.className = 'nh-antwort'; a.append(p('Ein Satz zurück?', 'small muted'));
+    BRIEF_SAETZE.forEach((satz, i) => a.append(btn(`„${satz}“`, false, async () => { const { error } = await db.rpc('brief_antworten', { p_id: ziel, p_wahl: i + 1 }); if (error) return toast(esc(error.message)); a.innerHTML = ''; a.append(p('Die Taube ist unterwegs.', 'small')); })));
+    box.append(a);
+  }
   box.append(row(btn(b.art === 'brief' ? 'Zusammenfalten' : 'Danke, dass du es erzählst', true, close)));
   db.rpc('news_lesen', { p_keys: ['b:' + ziel] }).then(({ error }) => { if (error) console.warn('Nachhall:', error.message); else postZaehler(); });
 }

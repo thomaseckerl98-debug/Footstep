@@ -14,6 +14,11 @@ if 'fund' in sys.argv:  # stiller Ort und Fundbuch
     schritte.insert(0, dict(id='ort', art='ort', text='Du bist angekommen: Steg am Klarbach. Sieh dich in Ruhe um.', knopf='Umsehen'))
     A['ort_besuch'] = dict(id='steg', name='Steg am Klarbach', art='sonder', text='Ein schmaler Holzsteg über den Klarbach. Manchmal steht jemand dort und verlangt Zoll.', spezial=['steg'], reich=None, bild=json.loads(os.environ.get('ORTBILD', '{}')), heim=dict(id='v1', name='Wolfsschlucht', minuten=11), bewohner=[], spieler=[], quests=[], neuigkeiten=[])
     A['ort_umsehen'] = dict(neu=True, stimmung='Feiner Reif liegt auf allem.', rest=1, gefunden=2, gesamt=40, **{k: fu[0][k] for k in ('titel', 'text')}); A['fundbuch_liste'] = dict(gesamt=40, funde=fu); A['news_postfach'] = dict(zaehler={}, items=[], kapitel=None, offen=0)
+LK = dict(w=1, top='#5a6a3a', legs='#4a3e30', hair='#6b4528', skin='#e4b48c', boots='#3a2a1e', belt='#3a2618')
+if 'feuer' in sys.argv:  # Geschichte am Feuer, Freundschaft, Brief mit Antwort
+    schritte[:] = [dict(id='l1', art='lagerfeuer', text='Oda sitzt am Feuer und hat eine Geschichte für dich: „Das Boot, das keinem gehörte“.', knopf='Dazusetzen'), dict(id='f1', art='freund', text='Oda winkt dich heran.', knopf='Hingehen'), dict(id='n1', art='nachhall', ziel=5, text='Ein Brief ist da.', knopf='Lesen', brief=dict(art='brief', von='dem alten Winzer', titel='Wein und Grenzsteine', antwort=True, text='„Mein Enkel sagt, es gefällt ihm bei Euch. Danke fürs Zuhören.“'))]
+    A['feuer_hoeren'] = dict(ok=True, titel='Das Boot, das keinem gehörte', kapitel=1, letzt=False, name='Oda', look=LK, text='Ich war noch fast ein Kind, da trieb ein Boot den Fluss herunter. Leer. Ruder ordentlich eingelegt, ein Apfel auf der Bank, halb gegessen und noch nicht braun. Wer lässt denn so etwas los? Ich bin hineingewatet und habe es festgehalten. Und dann kam flussaufwärts jemand gerannt und schrie. Aber nicht: Haltet das Boot. Sondern: Lasst es fahren!')
+    A['freund_moment'] = dict(ok=True, stufe=1, name='Oda', look=LK, text='Oda bricht ein Brot in der Mitte durch und hält dir die größere Hälfte hin, ohne hinzusehen.', optionen=['Die kleinere nehmen', 'Die größere nehmen'])
 STUB = 'const A=%s;window.RPC=[];const q=()=>{const o=new Proxy(function(){}, {get:(t,k)=>k==="then"?(f)=>Promise.resolve({data:null,error:null}).then(f):()=>o, apply:()=>o});return o};export const createClient=()=>({rpc:(f,a)=>{window.RPC.push([f,a]);return Promise.resolve({data:f in A?A[f]:null,error:null})},from:q,channel:q,removeChannel(){},functions:{invoke:async()=>({data:null})},auth:{onAuthStateChange:(f)=>{setTimeout(()=>f("SIGNED_IN",{user:{id:"x"}}),50);return{data:{subscription:{unsubscribe(){}}}}},getSession:async()=>({data:{session:{user:{id:"x"}}}}),getUser:async()=>({data:{user:{id:"x"}}}),signOut:async()=>({})}});' % json.dumps(A)
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *k): pass
@@ -30,6 +35,11 @@ with sync_playwright() as p:
     for n, w, h in (('handy', 400, 860), ('pc', 1280, 760)):
         g = b.new_page(viewport=dict(width=w, height=h)); er = []; g.on('pageerror', lambda e: er.append(str(e)[:120] + ' ' + ' '.join((getattr(e, 'stack', '') or '').split('\n')[1:3])[:200])); g.goto(f'http://127.0.0.1:{s.server_port}/index.html'); g.wait_for_timeout(12000); g.screenshot(path=f'/tmp/dorf/app_{n}.png')
         if 'wetter' in sys.argv: g.evaluate("document.getElementById('wegweiser')?.remove()"); g.wait_for_timeout(1500); g.screenshot(path=f'/tmp/dorf/app_{n}_wetter0.png'); g.click('#mood-chip'); g.wait_for_timeout(700); g.screenshot(path=f'/tmp/dorf/app_{n}_wetter.png'); print(n, er[:5]); continue
+        if 'feuer' in sys.argv:
+            for k in ('feuer', 'freund', 'brief'):
+                g.click('#wegweiser .px-btn'); g.wait_for_timeout(1000); g.screenshot(path=f'/tmp/dorf/app_{n}_{k}.png'); g.locator('.amt-rolle .row .px-btn, .amt-rolle .nh-antwort .px-btn').last.click(); g.wait_for_timeout(600)
+                if g.locator('.amt-rolle').count(): g.locator('.amt-rolle .row .px-btn').last.click(); g.wait_for_timeout(500)
+            print(n, er[:5]); continue
         if 'fund' in sys.argv:
             g.click('#wegweiser .px-btn'); g.wait_for_timeout(1500); g.screenshot(path=f'/tmp/dorf/app_{n}_fund.png'); g.click('.ort-overlay .px-btn'); g.wait_for_timeout(300)
             g.click('[data-menu=quest]'); g.wait_for_timeout(700); g.click('.post-tab:has-text("Du")'); g.wait_for_timeout(300); g.click('text=Fundbuch aufschlagen'); g.wait_for_timeout(900); g.screenshot(path=f'/tmp/dorf/app_{n}_fundbuch.png'); print(n, er[:5]); continue

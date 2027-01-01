@@ -174,7 +174,7 @@ create or replace function public.freund_naechster(p_uid uuid) returns table (np
    where n.village_id = mein_dorf(p_uid) and n.tot_at is null and n.travel_to is null and not n.namenlos and r.sympathy >= s.ab
      and not exists (select 1 from freund_momente m where m.player_id = p_uid and m.npc_id = n.id and m.stufe = s.stufe) and not exists (select 1 from freund_momente m where m.player_id = p_uid and m.at > now() - interval '20 hours')
      and (s.stufe <> 2 or exists (select 1 from npc_profiles p where p.npc_id = n.id and p.geheimnis ~ '(^| )(Ich|ich|Mein|mein|mir)( |$)'))
-   order by s.stufe, r.sympathy desc, n.id limit 1 $f$;
+   order by r.sympathy desc, n.id, s.stufe limit 1 $f$;
 revoke all on function public.freund_naechster(uuid) from public, anon, authenticated;
 create or replace function public.freund_moment(p_wahl int default null) returns json language plpgsql security definer set search_path to 'public' as $f$
 declare uid uuid := auth.uid(); f record; s freund_szenen; a freund_andenken; g text; t text; tit text;

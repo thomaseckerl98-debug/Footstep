@@ -1598,3 +1598,11 @@ body:has(#panel:not([hidden])) #wegweiser, body:has(.amt-overlay) #wegweiser, bo
   .wk-mehr { display: inline-block; } .wk-chips { display: none; order: 3; flex-basis: 100%; } .wk-offen .wk-chips { display: flex; }
   .wk-zoom [data-z="in"], .wk-zoom [data-z="out"] { display: none; }
 }
+.nh-antwort { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin: 4px 0 14px; }
+.nh-antwort .px-btn { white-space: normal; text-align: left; line-height: 1.35; }
+.nh-antwort p { margin: 0; }
+.freund-kopf { display: flex; gap: 12px; align-items: center; margin: 4px 0; }
+.freund-kopf h2 { margin: 2px 0 0; }
+.feuer-bild { width: 100%; height: auto; max-height: 30vh; object-fit: cover; image-rendering: pixelated; border: 3px solid #6b4a2e; display: block; margin: -6px 0 8px; }
+.fund-teil { margin-top: 20px; }
+details.fund summary { cursor: pointer; padding: 6px 0; min-height: 32px; }

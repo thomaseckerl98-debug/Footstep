@@ -29,6 +29,32 @@ const TAG = {
   abend: ['Feierabend. Endlich.', 'Schau dir diesen Himmel an.', 'Kommst du noch mit ins Gasthaus?'],
   nacht: ['Leise, die Kinder schlafen.', 'So viele Sterne heute.', 'Ich dreh noch eine Runde, dann ist Schluss.'],
 };
+// Nach Beruf (Teil des Berufsnamens) und nach Wesen; {n} = Nachbar, der danebensteht
+const BERUF = [
+  [/Schmied|Waffen|Rüst|Plattner|Werkzeug/, ['Eisen verzeiht viel. Aber nicht alles.', 'Die Glut ist heute launisch.', 'Wer hat schon wieder meinen Hammer?', 'Ich höre nichts mehr. Was hast du gesagt?']],
+  [/Bauer|Bäuerin|Großbauer|Gärtner|Obstbauer/, ['Der Boden sagt mir, was er braucht. Meistens Ruhe.', 'Meine Rüben sind krumm, aber ehrlich.', 'Die Krähen kennen mich inzwischen beim Namen.']],
+  [/Hirt|Stall|Pferde|Geflügel|Schwein/, ['Eins fehlt. Nein, doch nicht. Ich habe mich selbst mitgezählt.', 'Die Ziege schaut mich so an. Ich habe nichts getan.', 'Tiere lügen nicht. Sie tun nur so, als hätten sie nichts gefressen.']],
+  [/Holzf|Zimmer|Dachdeck|Tischler|Wagner|Förster/, ['Diese Bretter haben mehr Geschichten als ich.', 'Zweimal messen. Trotzdem daneben.', 'Riechst du das Harz? Besser als jede Seife.']],
+  [/Stein|Bergmann|Erz|Lehm|Ziegler|Töpfer/, ['Der Stein war schon da, als hier noch keiner geschimpft hat.', 'Heute einen schönen gefunden. Zu schade zum Verbauen.', 'Staub ist auch nur fleißiger Stein.']],
+  [/Fisch|Fähr|Teich|Räucher/, ['So groß war er! Nein, größer. Frag nicht nach Zeugen.', 'Das Netz hat ein Loch, und die Fische wissen es.', 'Am Wasser denkt es sich langsamer. Das ist gut so.']],
+  [/Jäger|Falkner|Fallen|Pfeil|Bogner|Schütz/, ['Der Wald war heute so still, dass ich leiser geatmet habe.', 'Ich habe ein Reh gesehen. Es hat mich zuerst gesehen.', 'Frische Spuren am Rand. Nur ein Fuchs.']],
+  [/Bäcker|Müller|Koch|Käser|Metzger|Imker/, ['Wer zu spät kommt, kriegt den Kanten. Der Kanten ist das Beste.', 'Mehl im Haar steht mir, sagt man.', 'Drei haben heute schon genascht. Ich zähle mit.']],
+  [/Wirt|Schank|Brauer|Barde|Spielmann/, ['Heute Abend neues Fass. Ihr habt es nicht von mir.', 'Ich kenne ein Lied dazu. Ich kenne zu allem ein Lied.', 'Wer zuletzt geht, trägt die Bänke rein.']],
+  [/Heiler|Kräuter|Bader|Alchem|Pilz/, ['Tee, Ruhe und weniger Ärger. Macht drei Eier.', 'Das ist kein Unkraut. Das ist nur noch nicht berühmt.', 'Zeig mal die Zunge. Nein, nicht allen.']],
+  [/Wache|Hauptmann|Söldner|Torwä|Zeug/, ['Alles ruhig. So mag ich es.', 'Heute Nacht hat nur der Wind gerüttelt.', 'Ich habe den Busch dort im Auge. Seit Stunden.']],
+  [/Web|Schneider|Gerber|Schuster|Färber|Seiler|Korb|Kürsch|Wäsch|Kerzen/, ['Diese Naht hält länger als mancher Schwur.', 'Wer hat rote Socken zu den Hemden gelegt?', 'Zieh das mal an. Steht dir. Kostet trotzdem.']],
+  [/Händler|Kauf|Schreiber|Gelehr|Lehrer|Biblio/, ['Ich habe nachgerechnet. Zweimal. Es stimmt leider.', 'Tinte am Ärmel heißt: Es wurde gearbeitet.', 'Ein gutes Geschäft ist, wenn beide ein bisschen seufzen.']],
+  [/Mönch|Priester|Toten|Dorfält|Seher/, ['Früher war es auch kalt. Wir haben nur mehr darüber gelacht.', 'Man muss nicht alles sagen. Aber man darf alles fragen.', 'Setz dich ruhig. Die Zeit läuft hier nicht weg.']],
+];
+const WESEN = [
+  [/gesellig|herzlich|fröhlich|freundlich/, ['{n}, komm rüber, hier ist noch Platz!', 'Heute mag ich alle. Sogar {n}.', 'Wer hat Lust auf eine Runde Würfeln?']],
+  [/mutig|kühn|furcht|tapfer/, ['Angst hab ich nur vor {n}s Kochkünsten.', 'Ich geh heute mal den langen Weg. Nur so.']],
+  [/ängst|vorsicht|scheu|still/, ['Hast du das auch gehört? Nein? Gut.', 'Ich bleib lieber in der Nähe vom Licht.']],
+  [/fleiß|arbeitsam/, ['{n}, hast du nichts zu tun? Ich hätte was.', 'Noch schnell das hier, dann ist Pause. Ganz sicher.']],
+  [/gierig|geizig|geschäft/, ['{n} schuldet mir noch zwei Eier. Ich sag ja nur.', 'Umsonst? Was ist denn mit dir los?']],
+  [/treu|verläss/, ['Wenn was ist: Du weißt, wo ich wohne.', 'Auf {n} lasse ich nichts kommen.']],
+];
+const NACHBAR = ['Na, {n}, wie geht es dem Rücken?', '{n}, du hast da etwas im Haar. Jetzt ist es weg. Jetzt ist es wieder da.', 'Ich sag es dir im Vertrauen, {n}. Also weißt es jetzt das halbe Dorf.', '{n}, leihst du mir dein Sieb? Das andere Sieb.', 'Weißt du noch, {n}, damals mit dem Karren?', '{n}! Genau dich habe ich gesucht. Wozu, ist mir entfallen.', 'Heute siehst du ausgeruht aus, {n}. Was hast du falsch gemacht?', '{n}, hör auf zu grinsen, sonst muss ich auch.'];
 const ANTWORT = ['Sag bloß!', 'Hab ich auch gehört.', 'Na, wenn du das sagst.', 'Schön war das.', 'Ach was!', 'Darauf einen Apfelmost.', 'Das erzähl ich zu Hause.', 'Recht hast du.', 'Mal sehen, wie das weitergeht.'];
 
 export class Gerede {
@@ -39,7 +65,17 @@ export class Gerede {
     for (const e of log || []) { if (Date.parse(e.at) < ab) continue; for (const [m, saetze] of AUS_CHRONIK) { const t = m.exec(e.text || ''); if (!t) continue; out.push(saetze.map((s) => s.replace(/\$(\d)/g, (_, n) => t[+n] || ''))); break; } }
     this.chronik = out.slice(0, 14);
   }
-  satz(mood) {
+  // {n} ersetzt durch den Nachbarn; ohne namentlich bekannten Nachbarn fallen diese Sätze weg
+  eigen(p, nachbar) {
+    const aus = [], name = nachbar && !nachbar.namenlos && !nachbar.crowd && nachbar.name ? String(nachbar.name).split(' ')[0] : null;
+    for (const [m, s] of BERUF) if (m.test(p.job || '')) { aus.push(...s); break; }
+    for (const [m, s] of WESEN) if (m.test(p.wesen || '')) aus.push(...s);
+    if (name) aus.push(...NACHBAR, ...NACHBAR);
+    const ok = aus.filter((s) => name || !s.includes('{n}')); if (!ok.length) return null;
+    return wahl(ok).replace(/\{n\}s /g, name && /[sxzß]$/.test(name) ? name + '’ ' : (name || '') + 's ').replace(/\{n\}/g, name || '');
+  }
+  satz(mood, p, nachbar) {
+    if (p && Math.random() < 0.45) { const s = this.eigen(p, nachbar); if (s && !this.zuletzt.includes(s)) { this.zuletzt.push(s); if (this.zuletzt.length > 14) this.zuletzt.shift(); return s; } }
     for (let k = 0; k < 8; k++) {
       const r = Math.random(), s = r < 0.6 && this.chronik.length ? wahl(wahl(this.chronik)) : r < 0.82 ? wahl(JAHR[mood.season] || JAHR.sommer) : wahl(TAG[mood.time] || TAG.mittag);
       if (!this.zuletzt.includes(s)) { this.zuletzt.push(s); if (this.zuletzt.length > 14) this.zuletzt.shift(); return s; }
@@ -53,9 +89,9 @@ export class Gerede {
     if (t < this.next) return;
     this.next = t + (mood.time === 'nacht' ? 20000 : 11000) + Math.random() * 7000;
     const da = leute.filter((p) => !p.wanderer && p.alpha > 0.9); if (!da.length) return;
-    const p = wahl(da), text = this.satz(mood); if (!text) return;
+    const p = wahl(da), q = da.filter((o) => o !== p && Math.hypot(o.x - p.x, o.y - p.y) < 42)[0], text = this.satz(mood, p, q); if (!text) return;
     p.sagt = { text, ab: t, bis: t + 5600 };
-    const q = da.filter((o) => o !== p && Math.hypot(o.x - p.x, o.y - p.y) < 42)[0]; if (q) this.antwort = { p: q, ab: t + 3300 };
+    if (q) this.antwort = { p: q, ab: t + 3300 };
   }
   zeichne(c, leute, k) {
     const t = performance.now(); c.save(); c.font = '600 15px "Alegreya Sans", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
