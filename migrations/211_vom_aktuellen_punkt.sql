@@ -29,16 +29,16 @@ revoke all on function public.reise_strecke(jsonb, jsonb, jsonb) from public, an
 
 -- Wo steht man nach dem Anteil p_t auf dem Weg von (x0,y0) nach (x1,y1)? k = 0 Land, 1 Fluss, 2 Meer; ohne gemeldeten Weg die gerade Linie
 create or replace function public.strecke_punkt(p_uid uuid, p_x0 numeric, p_y0 numeric, p_x1 numeric, p_y1 numeric, p_t numeric) returns jsonb language plpgsql stable security definer set search_path to 'public' as $f$
-declare s reise_strecken; a record; t numeric := least(1, greatest(0, coalesce(p_t, 0))); u numeric;
+declare s reise_strecken; a record; ft numeric := least(1, greatest(0, coalesce(p_t, 0))); u numeric;
 begin
   select * into s from reise_strecken r where r.player_id = p_uid and abs(r.x0 - p_x0) < 3 and abs(r.y0 - p_y0) < 3 and abs(r.x1 - p_x1) < 3 and abs(r.y1 - p_y1) < 3;
   if s.player_id is not null then
     select * into a from (select (e->>0)::numeric x, (e->>1)::numeric y, (e->>2)::numeric t, (e->>3)::int k, lead((e->>0)::numeric) over (order by i) nx, lead((e->>1)::numeric) over (order by i) ny, lead((e->>2)::numeric) over (order by i) nt from jsonb_array_elements(s.pts) with ordinality z(e, i)) q
-      where q.nt is not null and q.nt >= t order by q.t limit 1;
-    if a.x is not null then u := case when a.nt > a.t then greatest(0, least(1, (t - a.t) / (a.nt - a.t))) else 0 end;
+      where q.nt is not null and q.nt >= ft order by q.t limit 1;
+    if a.x is not null then u := case when a.nt > a.t then greatest(0, least(1, (ft - a.t) / (a.nt - a.t))) else 0 end;
       return jsonb_build_object('x', round(a.x + (a.nx - a.x) * u), 'y', round(a.y + (a.ny - a.y) * u), 'k', a.k); end if;
   end if;
-  return jsonb_build_object('x', round(p_x0 + (p_x1 - p_x0) * t), 'y', round(p_y0 + (p_y1 - p_y0) * t));
+  return jsonb_build_object('x', round(p_x0 + (p_x1 - p_x0) * ft), 'y', round(p_y0 + (p_y1 - p_y0) * ft));
 end $f$;
 revoke all on function public.strecke_punkt(uuid, numeric, numeric, numeric, numeric, numeric) from public, anon, authenticated;
 
