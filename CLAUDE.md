@@ -3,6 +3,7 @@
 Mossheart ist das Browser-Multiplayer-Spiel von Thomas („Tommi“) und seinen Freunden. Antworte immer **komplett auf Deutsch**, Thomas ist technisch unerfahren: Schritte, die er selbst machen muss, Klick für Klick erklären.
 
 ## Zuerst lesen
+0. `docs/ABSTIMMUNG.md` – welcher Chat gerade woran arbeitet, reservierte Migrationsnummern und Dateien. Vor dem Anfangen eintragen.
 1. `docs/UEBERGABE.md` – wo alles liegt, wie Updates eingespielt werden, Hintergrund-Abläufe.
 2. `docs/dezember-erweiterungen.md` – alle Änderungen seit Migration 145, neueste unten.
 3. Die neueste Datei in `migrations/` zeigt den aktuellen Stand der Datenbank (nächste Nummer = höchste + 1).
