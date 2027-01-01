@@ -379,3 +379,8 @@ Thomas: „ich hab das Ziel geändert als ich auf see war und wurde plötzlich g
 - Auf dem Fluss bleibt man im Boot, wenn das neue Ziel am selben Fluss liegt (`bootVonHier`).
 - **Geprüft:** Abweichung zwischen Karte und Server höchstens 2 Schritte (vorher mehrere hundert). Auf halber Strecke Tannhöhe–Sonnhafen (55 %): weiter 36 Min., Tangfurt 6, Salzwacht 24, umkehren 22.
 - Probe: `node tools/proben/strecke.mjs 2445 905 -1010 1610`.
+
+## Karte (01.01.2027, ohne Migration): Mündungen und Küste
+- Flüsse laufen in einem Bogen bis ins offene Meer und werden dabei breiter (`trichter`), ihr Wasser mischt sich mit dem Meer. Bäche haben eine Mindestbreite (keine Lücken mehr). An Einmündungen bleibt der Strom im Winter eisfrei.
+- Relief aus weichgezeichneten Feldern (`tal`, `kweich`): keine harten Schattenkanten mehr. Küstenlinie und Ortslagen unverändert.
+- Neue Werkzeuge: `tools/weltpruefung.mjs` (findet solche Fehler automatisch), `tools/gelaendebild.mjs` (nahe Ausschnitte ohne Browser). Wöchentliche Durchsicht: `docs/WOCHENPRUEFUNG.md`.

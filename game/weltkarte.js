@@ -3,12 +3,12 @@
 // Straßen, Reiche, Beziehungen, Ereignisse (Feuer, Feste, Fehden, Handelszüge) und Spieler unterwegs.
 import { selbstAus } from './ausblenden.js?v=2';
 import { WELT, BESCHRIFTUNG, ORT_ZIEL, WAELDER, MOORE, HEIDEN, GEBIRGE } from './welt_daten.js?v=8';
-import { punkt, hash2, zeichneAusschnitt, jahreszeit } from './welt_gelaende.js?v=11';
+import { punkt, hash2, zeichneAusschnitt, jahreszeit } from './welt_gelaende.js?v=12';
 import { wetterLaden, wetterJetzt, wetterDaten, wetterAb, sturmAufSee, zeichneWetterBild, WETTER_NAME, ZONEN, ZONEN_FELD, STURM } from './wetter.js?v=2';
-import { Leben } from './leben.js?v=3';
-import { seeReise, landmasse, windBei } from './seewege.js?v=5';
-import { flussVerbindung, bootVonHier } from './fluesse.js?v=10';
-import { wegPaare } from './strassen.js?v=9';
+import { Leben } from './leben.js?v=4';
+import { seeReise, landmasse, windBei } from './seewege.js?v=6';
+import { flussVerbindung, bootVonHier } from './fluesse.js?v=11';
+import { wegPaare } from './strassen.js?v=10';
 
 const MITTE = (WELT.x0 + WELT.w) / 2; // Kartenmitte von West nach Ost
 export const ART_NAME = { dorf: 'Dorf', stadt: 'Stadt', grossstadt: 'Großstadt', burg: 'Burg', kloster: 'Kloster', sonder: 'Ort' };
@@ -39,7 +39,7 @@ let worker = null, wid = 0; const wait = new Map();
 function startWorker() {
   if (worker !== null) return;
   try {
-    worker = new Worker(new URL('./welt_worker.js?v=19', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./welt_worker.js?v=20', import.meta.url), { type: 'module' });
     worker.onmessage = (e) => { const r = wait.get(e.data.id); wait.delete(e.data.id); r?.(e.data); };
     worker.onerror = () => { worker = false; for (const [, r] of wait) r({ fehler: 'worker' }); wait.clear(); };
   } catch { worker = false; }

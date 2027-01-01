@@ -2,8 +2,8 @@
 // Auf dem Meer gibt es keine Straßen: Der Kurs umfährt Land und schwingt je nach Wind. Reine Funktionen (Browser, Worker, Node);
 // der Server bekommt die Kosten aus tools/orte_inseln.mjs, die Karte rechnet dieselben Linien.
 import { WELT, SONNENINSELN, INSELN } from './welt_daten.js?v=8';
-import { punkt } from './welt_gelaende.js?v=11';
-import { BOOT, flussZurSee } from './fluesse.js?v=10';
+import { punkt } from './welt_gelaende.js?v=12';
+import { BOOT, flussZurSee } from './fluesse.js?v=11';
 
 export const SEE = { kosten: 0.5, einsteigen: 120, zufuss: 1.5 };
 const S = 20, OX = Math.floor(WELT.x0 / S) * S;

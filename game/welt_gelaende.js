@@ -47,7 +47,25 @@ export const FLUSSLINIEN = FLUESSE.map((f) => {
 for (let k = 1; k < FLUSSLINIEN.length; k++) {
   const L = FLUSSLINIEN[k].line, [ex, ey] = L[L.length - 1]; let best = null, bd = 160;
   for (let j = 0; j < FLUSSLINIEN.length; j++) { if (j === k) continue; for (const q of FLUSSLINIEN[j].line) { const d = Math.hypot(q[0] - ex, q[1] - ey); if (d < bd) { bd = d; best = q; } } }
-  if (best) { L.push([(ex + best[0]) / 2, (ey + best[1]) / 2], [best[0], best[1]]); }
+  if (best) { if (bd < 16) L[L.length - 1] = [best[0], best[1]]; else L.push([(ex + best[0]) / 2, (ey + best[1]) / 2], [best[0], best[1]]); } // ganz nah: kein kleiner Haken
+}
+// Küstenabstand mit denselben Buchten wie in punkt(), ohne die vorberechneten Felder (Festland)
+function kuesteBei(x, y) {
+  let d = polyEdge(x, y, KUESTE) * (inPoly(x, y, KUESTE) ? 1 : -1); for (const is of INSELN) d = Math.max(d, is.r - Math.hypot(x - is.x, y - is.y));
+  return d + fbm(x / 520, y / 520, 4) * 55 + fbm(x / 70, y / 70, 3) * 16;
+}
+// Mündungen: Jeder Fluss, der an der Küste endet, läuft in einem sanften Bogen bis ins offene Wasser und wird dabei breiter
+for (const f of FLUSSLINIEN) {
+  const L = f.line, n0 = L.length - 1, [ex, ey] = L[n0], k0 = kuesteBei(ex, ey); f.trichter = null;
+  if (k0 > 120 || k0 < -60 || FLUSSLINIEN.some((g) => g !== f && g.line.some(([x, y]) => x === ex && y === ey))) continue;
+  const [vx, vy] = L[Math.max(0, n0 - 5)], lauf = Math.atan2(ey - vy, ex - vx); let best = null;
+  for (let w = -1.3; w <= 1.31; w += 0.1) for (let d = 10; d <= 260; d += 6) {
+    const x = ex + Math.cos(lauf + w) * d, y = ey + Math.sin(lauf + w) * d; if (kuesteBei(x, y) > -34) continue;
+    const c = d * (1 + Math.abs(w) * 0.5); if (!best || c < best.c) best = { c, d, x, y }; break;
+  }
+  f.trichter = Math.max(1, n0 - 7); if (!best) continue;
+  const mx = ex + Math.cos(lauf) * best.d * 0.45, my = ey + Math.sin(lauf) * best.d * 0.45, n = Math.max(3, Math.round(best.d / 12)); L[n0] = [ex, ey];
+  for (let i = 1; i <= n; i++) { const t = i / n, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t; L.push([a * ex + b * mx + c * best.x, a * ey + b * my + c * best.y]); }
 }
 /* ---------- Felder (einmal vorberechnet) ---------- */
 const OX = WELT.x0, G = 8, GW = Math.ceil(WELT.b / G) + 1, GH = Math.ceil(WELT.h / G) + 1;
@@ -84,20 +102,26 @@ export function felder() {
       }
     }
   }
-  const river = new Float32Array(RW * RH).fill(999), bach = new Uint8Array(RW * RH); // bach: schmal genug, um im Winter zuzufrieren
+  const river = new Float32Array(RW * RH).fill(999), bach = new Uint8Array(RW * RH), strom = new Uint8Array(RW * RH); // bach: schmal genug, um im Winter zuzufrieren
   for (const f of FLUSSLINIEN) {
-    const L = f.line, n = L.length - 1;
+    const L = f.line, n = L.length - 1, br = (k) => Math.max(3.2, f.b * (0.3 + 0.7 * (k / n)) / 2) * (f.trichter ? 1 + 1.1 * Math.pow(Math.max(0, (k - f.trichter) / (n - f.trichter)), 1.6) : 1);
     for (let k = 0; k < n; k++) {
-      const [ax, ay] = L[k], [bx, by] = L[k + 1], w0 = f.b * (0.3 + 0.7 * (k / n)) / 2, w1 = f.b * (0.3 + 0.7 * ((k + 1) / n)) / 2, R = 175;
+      const [ax, ay] = L[k], [bx, by] = L[k + 1], w0 = br(k), w1 = br(k + 1), R = 175;
       const x0 = Math.max(0, Math.floor((Math.min(ax, bx) - R - OX) / RG)), x1 = Math.min(RW - 1, Math.ceil((Math.max(ax, bx) + R - OX) / RG));
       const y0 = Math.max(0, Math.floor((Math.min(ay, by) - R) / RG)), y1 = Math.min(RH - 1, Math.ceil((Math.max(ay, by) + R) / RG));
       for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
         const [d, t] = segDist(gx * RG + OX, gy * RG, ax, ay, bx, by), v = d - (w0 + (w1 - w0) * t), i = gy * RW + gx;
+        if (f.b >= STROM && v < 3) strom[i] = 1; // wo ein Bach in den Strom mündet, bleibt das Wasser offen
         if (v < river[i]) { river[i] = v; bach[i] = f.b < STROM ? 1 : 0; }
       }
     }
   }
-  F = { coast, ridge, forest, laub, moor, heide, weite, koog, boden, river, bach };
+  for (let i = 0; i < bach.length; i++) if (strom[i]) bach[i] = 0;
+  // Talform: weichgezeichneter Abstand zum Fluss, sonst entstehen zwischen zwei Armen harte Schattenkanten
+  const weich = (a0, R, runden) => { let a = a0; for (let r = 0; r < runden; r++) for (const [n, m, sn, sm] of [[GH, GW, GW, 1], [GW, GH, 1, GW]]) { const out = new Float32Array(GW * GH), q = a; for (let l = 0; l < n; l++) { const at = (b) => q[l * sn + Math.max(0, Math.min(m - 1, b)) * sm]; let s = 0; for (let b = -R; b <= R; b++) s += at(b); for (let b = 0; b < m; b++) { out[l * sn + b * sm] = s / (2 * R + 1); s += at(b + R + 1) - at(b - R); } } a = out; } return a; };
+  const tal0 = new Float32Array(GW * GH); for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) tal0[gy * GW + gx] = Math.min(150, river[Math.min(RH - 1, gy * 2) * RW + Math.min(RW - 1, gx * 2)]);
+  const tal = weich(tal0, 3, 3), kweich = weich(coast, 5, 3);
+  F = { tal, kweich, coast, ridge, forest, laub, moor, heide, weite, koog, boden, river, bach };
   return F;
 }
 function samp(a, w, h, g, x, y) {
@@ -124,13 +148,14 @@ export function punkt(x, y) {
   const wi = x < 60 ? sstep(60, -140, x) : 0, warm = x < 300 ? sstep(300, -420, x) : 0, insel = x < 0;
   const coast = samp(f.coast, GW, GH, G, x, y) + n1 * (55 - 40 * wi) + fbm(x / 70, y / 70, 3) * (16 + 14 * wi) + (wi > 0 ? fbm(x / 150 + 9, y / 150, 2) * 44 * wi : 0);
   const ridge = samp(f.ridge, GW, GH, G, x, y);
-  const land = sstep(0, 200, coast);
+  const khoch = coast + samp(f.kweich, GW, GH, G, x, y) - samp(f.coast, GW, GH, G, x, y); // weiche Form fürs Relief, die Küstenlinie selbst bleibt
+  const land = sstep(0, 200, khoch);
   const hills = fbm(x / 680 + 3, y / 680 - 7, 4) * 0.5 + 0.5;
   const roll = fbm(x / 240 + 40, y / 240 - 20, 3) * 0.5 + 0.5;
   const rn = ridge > 0.0005 ? ridged(x / 230, y / 230, 5) : 0;
-  let h = sstep(-20, 340, coast) * 0.13 + hills * 0.12 * land + roll * 0.07 * land * (1 - Math.min(1, ridge * 2)) + ridge * (0.48 + 0.7 * rn) + fbm(x / 90, y / 90, 2) * 0.012;
+  let h = sstep(-20, 340, khoch) * 0.13 + hills * 0.12 * land + roll * 0.07 * land * (1 - Math.min(1, ridge * 2)) + ridge * (0.48 + 0.7 * rn) + fbm(x / 90, y / 90, 2) * 0.012;
   const rsd = samp(f.river, RW, RH, RG, x, y) + fbm(x / 34, y / 34, 2) * 2.5;
-  h -= 0.08 * sstep(140, -10, rsd) * (1 - Math.min(1, ridge * 1.5));
+  h -= 0.08 * sstep(140, -10, samp(f.tal, GW, GH, G, x, y)) * (1 - Math.min(1, ridge * 1.5));
   const lsd = seeSD(x, y);
   const moor = samp(f.moor, GW, GH, G, wx, wy), heide = samp(f.heide, GW, GH, G, wx, wy);
   let wasser = 0; // 0 Land · 1 Meer · 2 Fluss · 3 See · 4 Tümpel
@@ -175,7 +200,7 @@ const SCHNEEGRENZE = { fruehling: 0.68, sommer: 0.74, herbst: 0.72, winter: 0.6 
 function saisonGrund(c, p, x, y, jz) {
   if (jz === 'sommer') return c;
   if (jz === 'winter') {
-    if (p.wasser === 1) return mix(c, [58, 78, 92], 0.25 * (1 - p.warm));
+    if (p.wasser === 1) return p.tiefe < 7 && p.rsd > 2 && fbm(x / 8, y / 8, 1) > -0.2 ? mix(c, SZ.eis, (p.tiefe < 3.5 ? 0.45 : 0.15) * (1 - p.warm)) : mix(c, [58, 78, 92], 0.25 * (1 - p.warm) * (p.rsd < 14 ? 1 - sstep(14, -4, p.rsd) * sstep(46, 4, p.tiefe) : 1));
     if (p.wasser === 3 || p.wasser === 4 || p.bach) { const n = fbm(x / 18, y / 18, 2), riss = Math.abs(fbm(x / 7 + 3, y / 7, 2)) < 0.03; let e = mix(SZ.eisD, SZ.eis, n * 0.5 + 0.5); if (p.bach ? p.rsd > -1.5 : p.tiefe < 5) e = mix(e, SZ.schnee, 0.6); return riss ? mix(e, [120, 150, 165], 0.5) : e; }
     if (p.wasser === 2) return p.rsd > -2 ? mix(SZ.eis, SZ.schnee, 0.3) : mix(c, SZ.eis, 0.08);
     const fels = p.h > 0.47 ? sstep(0.47, 0.62, p.h) : 0, steil = fels * (fbm(x / 14, y / 40, 2) > 0.25 ? 0.45 : 0.1);
@@ -262,7 +287,7 @@ function koogFarbe(c, p, x, y) {
   return mix(c, r < 0.3 ? PAL.koog2 : PAL.koog, p.koog * 0.5);
 }
 function grund0(p, x, y, jz) {
-  if (p.wasser === 1) { const t = Math.min(1, p.tiefe / 260); let c = t < 0.15 ? mix(PAL.flach, PAL.meer, t / 0.15) : mix(PAL.meer, PAL.tief, (t - 0.15) / 0.85); if (p.tiefe < 7 && fbm(x / 8, y / 8, 1) > -0.2) c = mix(c, PAL.schaum, 0.6); return c; }
+  if (p.wasser === 1) { const t = Math.min(1, p.tiefe / 260); let c = t < 0.15 ? mix(PAL.flach, PAL.meer, t / 0.15) : mix(PAL.meer, PAL.tief, (t - 0.15) / 0.85); if (p.rsd < 14) c = mix(c, PAL.fluss, sstep(14, -4, p.rsd) * sstep(46, 4, p.tiefe)); if (p.tiefe < 7 && p.rsd > 2 && fbm(x / 8, y / 8, 1) > -0.2) c = mix(c, PAL.schaum, p.tiefe < 3.5 ? 0.62 : 0.3); return c; }
   if (p.wasser === 3) return p.tiefe < 6 ? mix(PAL.see, PAL.schaum, 0.35) : mix(PAL.see, PAL.tief, Math.min(0.5, p.tiefe / 200));
   if (p.wasser === 2) return p.rsd > -2 ? mix(PAL.fluss, PAL.schaum, 0.3) : PAL.fluss;
   if (p.wasser === 4) return PAL.tuempel;

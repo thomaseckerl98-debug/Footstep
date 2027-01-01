@@ -1,6 +1,6 @@
 // Alltag auf der Weltkarte: Tag und Nacht, Lichter, Fischerboote, Zugvögel und das, was jedes Reich ausmacht.
 // Alles wird aus Uhrzeit und Ort berechnet, darum sehen alle Spieler dasselbe. Nichts davon ist eine Meldung, man sieht es nur, wenn man hinsieht.
-import { punkt } from './welt_gelaende.js?v=11';
+import { punkt } from './welt_gelaende.js?v=12';
 const TAU = Math.PI * 2;
 const zz = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 const hs = (t) => { let h = 7; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) % 99991; return h; };

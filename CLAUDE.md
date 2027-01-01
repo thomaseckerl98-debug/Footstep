@@ -20,6 +20,7 @@ Mossheart ist das Browser-Multiplayer-Spiel von Thomas („Tommi“) und seinen 
 - **Ruhiger Takt:** Neue Meldungen nur über `geschichten_tick()` (höchstens ein Schritt alle fünf Stunden). Leben auf der Karte lieber als Bild in `game/leben.js`.
 - **Balance** bei jeder Änderung mitprüfen und mit Zahlen berichten.
 - Am Ende **immer visuell prüfen** (Screenshot) und ob es zum Spielstil passt.
+- **Selbst nach Fehlern suchen:** Optische und andere Fehler ohne Aufforderung finden und beheben, auch neben der eigentlichen Aufgabe. Jede Woche das ganze Spiel nach `docs/WOCHENPRUEFUNG.md` durchsehen.
 
 ## Ablauf je Änderung
 Migration per `tools/mNNN.py` (`from m036 import A, patch, parts as _p; _p.clear()`) → Commit → Push → Rückroll-Test (Raw-Datei per `http_get` über Commit-SHA, md5 prüfen, ausführen, `raise exception`) → `apply_migration` → Client-`?v=` hochzählen → Push → Render `trigger_deploy` für `srv-dc03jg2jnfac738scf7g` → Screenshot.
