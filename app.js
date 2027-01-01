@@ -14,7 +14,7 @@ import { lehenBild } from './game/lehenbild.js?v=1';
 import { SW, SH } from './game/chars.js?v=21';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=20';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=47';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=44';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=45';
 let weltkarte = null;
 import { koennenLaden } from './game/koennen.js?v=2';
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=5';
@@ -3398,6 +3398,7 @@ function renderReiche(body) {
       if (h) {
         const hb = document.createElement('div'); hb.className = 'herrscher-box small';
         hb.innerHTML = `<b>${esc(h.herrscher)}</b> – ${esc(h.worte)}${h.wesen ? `<div class="muted">${esc(h.wesen)}</div>` : ''}${h.haltung ? `<div class="herrscher-haltung">${esc(h.haltung)}.</div>` : ''}` +
+          (h.eigenheit ? `<div class="reich-eigen"><b>⚔ ${esc(h.eigenheit.taktik)}:</b> ${esc(h.eigenheit.taktik_text)}</div><div class="reich-eigen"><b>❧ ${esc(h.eigenheit.brauch)}:</b> ${esc(h.eigenheit.brauch_text)}</div>` : '') +
           (h.taten?.length ? `<ul class="herrscher-taten">${h.taten.map((t) => `<li><span class="pi-zeit">${esc(agoText(t.at))}</span> ${esc(t.text)}</li>`).join('')}</ul>` : '<div class="muted">Hat noch keine Entscheidung getroffen.</div>');
         zeile.append(hb);
       }

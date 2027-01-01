@@ -1566,3 +1566,5 @@ body.panel-breit #hud-stack { top: auto; bottom: 112px; }
 body:has(#panel:not([hidden])) #wegweiser, body:has(.amt-overlay) #wegweiser, body:has(#questbox:not([hidden])) #wegweiser, body:has(#creator:not([hidden])) #wegweiser { display: none !important; }
 @media (max-width: 700px) { #hud-stack { top: 66px; } }
 .ort-box .ort-bild { max-height: 30vh; object-fit: cover; }
+
+.reich-eigen { margin-top: 5px; line-height: 1.4; }

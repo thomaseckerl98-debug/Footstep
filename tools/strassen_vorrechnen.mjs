@@ -4,5 +4,5 @@ import fs from 'fs';
 import { strassenNetz, wegPaare } from '../game/strassen.js?v=1';
 const { orte } = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const wege = fs.readFileSync(process.argv[3], 'utf8').trim().split('|').map((s) => { const [a, b, typ] = s.split(' '); return { a, b, typ }; });
-const r = strassenNetz(orte, wegPaare(orte, wege), 4000, 3000);
+const r = strassenNetz(orte, wegPaare(orte, wege), 5600, 3000);
 process.stdout.write(JSON.stringify(r.map((w) => ({ a: w.a, b: w.b, typ: w.typ, umweg: w.umweg, halte: w.halte }))));

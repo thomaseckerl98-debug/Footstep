@@ -1,7 +1,7 @@
 // Gelände der Weltkarte: reine Funktionen (laufen im Worker, im Browser und in Node).
 // Aus den Formen in welt_daten.js entstehen Felder (Küstenabstand, Gebirge, Flüsse, Wälder …),
 // daraus Höhe, Wasser und Farbe für jeden Punkt – immer gleich, für alle Spieler.
-import { WELT, KUESTE, INSELN, GEBIRGE, FLUESSE, SEEN, WAELDER, MOORE, HEIDEN } from './welt_daten.js?v=4';
+import { WELT, KUESTE, INSELN, GEBIRGE, FLUESSE, SEEN, WAELDER, MOORE, HEIDEN, WEITEN, KOOGE } from './welt_daten.js?v=5';
 
 /* ---------- Rauschen ---------- */
 const P = new Uint8Array(512);
@@ -55,7 +55,7 @@ const RG = 4, RW = Math.ceil(WELT.w / RG) + 1, RH = Math.ceil(WELT.h / RG) + 1;
 let F = null;
 export function felder() {
   if (F) return F;
-  const coast = new Float32Array(GW * GH), ridge = new Float32Array(GW * GH), forest = new Float32Array(GW * GH), laub = new Float32Array(GW * GH), moor = new Float32Array(GW * GH), heide = new Float32Array(GW * GH);
+  const coast = new Float32Array(GW * GH), ridge = new Float32Array(GW * GH), forest = new Float32Array(GW * GH), laub = new Float32Array(GW * GH), moor = new Float32Array(GW * GH), heide = new Float32Array(GW * GH), weite = new Float32Array(GW * GH), koog = new Float32Array(GW * GH);
   for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
     const x = gx * G, y = gy * G, i = gy * GW + gx;
     let d = polyEdge(x, y, KUESTE) * (inPoly(x, y, KUESTE) ? 1 : -1);
@@ -63,6 +63,8 @@ export function felder() {
     coast[i] = d;
     for (const w of WAELDER) if (inPoly(x, y, w.pts)) { const e = sstep(0, 90, polyEdge(x, y, w.pts)) * w.d; if (e > forest[i]) { forest[i] = e; laub[i] = w.laub; } }
     for (const m of MOORE) if (inPoly(x, y, m.pts)) moor[i] = Math.max(moor[i], sstep(0, 120, polyEdge(x, y, m.pts)));
+    for (const q of WEITEN) if (inPoly(x, y, q.pts)) weite[i] = Math.max(weite[i], sstep(0, 160, polyEdge(x, y, q.pts)));
+    for (const q of KOOGE) if (inPoly(x, y, q.pts)) koog[i] = Math.max(koog[i], sstep(0, 110, polyEdge(x, y, q.pts)));
     for (const h of HEIDEN) if (inPoly(x, y, h.pts)) heide[i] = Math.max(heide[i], sstep(0, 100, polyEdge(x, y, h.pts)));
   }
   for (const g of GEBIRGE) {
@@ -92,7 +94,7 @@ export function felder() {
       }
     }
   }
-  F = { coast, ridge, forest, laub, moor, heide, river };
+  F = { coast, ridge, forest, laub, moor, heide, weite, koog, river };
   return F;
 }
 function samp(a, w, h, g, x, y) {
@@ -132,9 +134,12 @@ export function punkt(x, y) {
   wald = Math.max(wald, Math.max(0, fbm(x / 300 - 11, y / 300 + 4, 4) - 0.18) * 1.4 * (1 - heide) * sstep(40, 200, coast));
   if (h > 0.46) wald *= Math.max(0, 1 - (h - 0.46) * 7);
   if (moor > 0.2) wald *= 0.4;
+  const weite = x > 3900 ? samp(f.weite, GW, GH, G, wx, wy) : 0, koog = x > 3900 ? samp(f.koog, GW, GH, G, wx, wy) : 0;
+  if (weite > 0) wald *= 1 - weite * 0.85;
+  if (koog > 0) { wald *= 1 - koog * 0.75; if (!wasser) h = Math.min(h, h * (1 - koog * 0.55) + 0.05 * koog); }
   const frost = sstep(470, 90, y + fbm(x / 200, 3, 2) * 70);
   if (frost > 0) wald *= 1 - frost * 0.9;
-  return { h, coast, wasser, tiefe: wasser === 1 ? -coast : wasser === 3 ? lsd : 0, ridge, wald: Math.max(0, Math.min(1, wald)), laub: samp(f.laub, GW, GH, G, wx, wy) * (1 - frost), moor, heide, rsd, frost };
+  return { h, coast, wasser, tiefe: wasser === 1 ? -coast : wasser === 3 ? lsd : 0, ridge, wald: Math.max(0, Math.min(1, wald)), laub: samp(f.laub, GW, GH, G, wx, wy) * (1 - frost), moor, heide, weite, koog, rsd, frost };
 }
 
 /* ---------- Farben ---------- */
@@ -144,7 +149,7 @@ const PAL = {
   sand: C('#cdbd8c'), fels_k: C('#6f6a5d'), gras: C('#6e9a45'), gras2: C('#5f8b3b'), wiese: C('#8db35a'), huegel: C('#7f9148'), oliv: C('#8b8b52'),
   fels: C('#7b7366'), fels2: C('#958c7d'), schnee: C('#e9edf0'), schnee2: C('#c9d3dc'), moor: C('#4f5b37'), tuempel: C('#3e5449'), heide: C('#8a6c6c'), ginster: C('#c9b04a'),
   baum: C('#2f5a2c'), baum2: C('#3f6c33'), baumhell: C('#5d8d3f'), tanne: C('#24452c'), tanne2: C('#2f5636'), stamm: C('#4a3424'),
-  tundra: C('#a3ab90'),
+  tundra: C('#a3ab90'), weite: C('#b3a75c'), weiteF: C('#8fae58'), weiteH: C('#cdbd78'), koog: C('#6fa152'), koog2: C('#93a858'), graben: C('#4f8790'), deich: C('#a9b56a'),
   feld: [C('#c9b45a'), C('#a9b852'), C('#b89a52'), C('#93a84c'), C('#d1c06a')],
 };
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -171,6 +176,8 @@ function saisonGrund(c, p, x, y, jz) {
     let w = mix(SZ.schneeS, SZ.schnee, fbm(x / 30, y / 30, 2) * 0.5 + 0.6);
     w = mix(w, c, steil); if (fleck) w = mix(w, [150, 146, 128], 0.18);
     if (p.moor > 0.2) w = mix(w, [150, 160, 150], p.moor * 0.35);
+    if (p.weite > 0.1 && fbm(x / 70 + y / 260, y / 24, 2) > 0.2) w = mix(w, PAL.weite, p.weite * 0.3);
+    if (p.koog > 0.1) { const t = koogTeil(p, x, y); if (t === 1) w = SZ.eisD; else if (t === 2) w = mix(w, [176, 180, 160], 0.6); }
     return w;
   }
   if (p.wasser) return jz === 'fruehling' && p.wasser === 2 ? mix(c, [96, 160, 170], 0.2) : c;
@@ -208,6 +215,19 @@ function feldFarbe(r, jz) {
   return PAL.feld[(r * 37 | 0) % 5];
 }
 function grund(p, x, y, jz = 'sommer') { return saisonGrund(grund0(p, x, y, jz), p, x, y, jz); }
+// Köge: fettes Grün zwischen geraden Gräben, am Ufer der Deich
+function koogTeil(p, x, y) {
+  if (p.koog < 0.35 || p.h > 0.3) return 0;
+  if (p.coast > 30 && p.coast < 40) return 2;
+  if (p.coast <= 40 || p.rsd < 12) return 0;
+  const u = x * 0.96 + y * 0.28, v = y * 0.96 - x * 0.28, r = Math.floor(u / 150), m = (a, n) => ((a % n) + n) % n;
+  return m(u, 150) < 3 || m(v + (r & 1) * 30, 62) < 2 ? 1 : 0;
+}
+function koogFarbe(c, p, x, y) {
+  const t = koogTeil(p, x, y); if (t === 1) return PAL.graben; if (t === 2) return PAL.deich;
+  const r = hash2(Math.floor((x * 0.96 + y * 0.28) / 150), Math.floor((y * 0.96 - x * 0.28 + (Math.floor((x * 0.96 + y * 0.28) / 150) & 1) * 30) / 62));
+  return mix(c, r < 0.3 ? PAL.koog2 : PAL.koog, p.koog * 0.5);
+}
 function grund0(p, x, y, jz) {
   if (p.wasser === 1) { const t = Math.min(1, p.tiefe / 260); let c = t < 0.15 ? mix(PAL.flach, PAL.meer, t / 0.15) : mix(PAL.meer, PAL.tief, (t - 0.15) / 0.85); if (p.tiefe < 7 && fbm(x / 8, y / 8, 1) > -0.2) c = mix(c, PAL.schaum, 0.6); return c; }
   if (p.wasser === 3) return p.tiefe < 6 ? mix(PAL.see, PAL.schaum, 0.35) : mix(PAL.see, PAL.tief, Math.min(0.5, p.tiefe / 200));
@@ -228,6 +248,12 @@ function grund0(p, x, y, jz) {
   if (p.frost > 0) { c = mix(c, PAL.tundra, Math.min(1, p.frost * 1.2)); if (p.frost > 0.6) c = mix(c, PAL.schnee, sstep(0.6, 1, p.frost) * 0.9); }
   if (p.heide > 0.1) { c = mix(c, PAL.heide, p.heide * 0.75); if (hash2(x | 0, y | 0) < 0.06 * p.heide) c = PAL.ginster; }
   if (p.moor > 0.1) c = mix(c, PAL.moor, p.moor * 0.85);
+  if (p.weite > 0.05) {
+    // Hohes Gras in Bahnen, wie der Wind es legt
+    const b = fbm(x / 70 + y / 260, y / 24, 2);
+    c = mix(c, jz === 'fruehling' ? PAL.weiteF : PAL.weite, p.weite * 0.72); if (b > 0.12) c = mix(c, PAL.weiteH, p.weite * 0.4); else if (b < -0.3) c = mix(c, PAL.gras2, p.weite * 0.3);
+  }
+  if (p.koog > 0.1) c = koogFarbe(c, p, x, y);
   return c;
 }
 

@@ -5,7 +5,7 @@ const inPoly = (x, y, pts) => { let c = false; for (let i = 0, j = pts.length - 
 const naechster = (liste, x, y) => { let best = null, bd = 1e9; for (const g of liste) for (const [gx, gy] of g.pts) { const d = Math.hypot(gx - x, gy - y); if (d < bd) { bd = d; best = g; } } return [best, bd]; };
 const out = { berg: [], wald: [], moor: [], offen: [], wasser: [] };
 const orte = [...D.ORTE, ...D.SPIELERPLAETZE];
-for (let y = 120; y < 2900; y += 70) for (let x = 120; x < 3900; x += 70) {
+for (let y = 120; y < 2900; y += 70) for (let x = 120; x < 5500; x += 70) {
   const p = G.punkt(x, y); if (p.wasser) continue;
   if (orte.some((o) => Math.hypot(o.x - x, o.y - y) < 90)) continue;
   const schnee = y < 430;
