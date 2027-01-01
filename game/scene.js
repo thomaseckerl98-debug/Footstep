@@ -1,11 +1,11 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
 import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND, groundCol, STREAMS } from './world.js?v=25';
-import { Nature } from './nature.js?v=20';
+import { Nature } from './nature.js?v=21';
 import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=24';
 import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=21';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village } from './life.js?v=41';
-import { ackerPlaetze, ackerBild, FLUR } from './aecker.js?v=1';
+import { Village } from './life.js?v=42';
+import { ackerPlaetze, ackerBild, FLUR } from './aecker.js?v=2';
 import './buildings.js?v=21'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=19'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=3';

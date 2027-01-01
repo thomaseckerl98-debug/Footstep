@@ -2,6 +2,7 @@
 // Die Stücke schmiegen sich in die freien Flächen zwischen Gebäuden, Wegen, Bächen und Geländestufen; wächst das Dorf, wandern sie mit hinaus.
 import * as CORE from './core.js?v=3';
 import { PLOTS, PLAZA, LAND, depthScale, WX0, WX1, horizonY } from './world.js?v=25';
+import { ringPunkte } from './umfassung.js?v=30';
 
 export const FLUR = 92; // Platznummer des Feldes (wie 90/91 bei den Mauern: kein Bauplatz)
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -32,6 +33,7 @@ export function ackerPlaetze(nav, haeuser, n, gesperrt = []) {
   for (const p of gesperrt) sperr(p.x, p.y - 4, p.rad * 1.15, p.rad * 0.6);
   for (const [tx, ty, ts] of LAND.TREES || []) sperr(tx, ty, ts * 0.3, ts * 0.14);
   sperr(PLAZA.x, PLAZA.y, 52, 24);
+  if (nav.mauer) for (const w of nav.mauer === 'steinmauer' ? ['innen', 'aussen'] : ['aussen']) for (const q of ringPunkte(w)) sperr(q[0], q[1], 6, 5); // auch in den Toröffnungen
   // Was Häuser verdecken, und die Flächen direkt vor ihren Türen
   const verdeckt = new Uint8Array(cols * rows), pts = [];
   for (const s of haeuser) {
@@ -98,6 +100,7 @@ export function ackerBild(f, k, { anteil = 1, zaun = false } = {}) {
   const quer = k % 3 === 1, [fu, fo, hoch, dicht] = FRUCHT[k % FRUCHT.length][jz === 'fruehling' ? 0 : jz === 'sommer' ? 1 : 2];
   // Furchen: quer zum Hang oder in die Tiefe laufend, je Stück anders
   const reihe = (X, Y) => quer ? Math.round(Y) + Math.round(Math.sin(X * 0.03 + k) * 1.2) : Math.round((X - f.x - f.sch * 1.6 * (Y - f.y)) / (0.86 + (Y - f.y) / f.h * 0.28)) + 3000;
+  const bluete = jz === 'sommer' && (k % 6 === 3 || k % 6 === 4); // Flachs und Klee blühen nur getupft
   const abstand = quer ? 3 : 4;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d(x, y)) {
     const X = x0 + x, Y = y0 + y, n = N(X * 0.7, Y * 1.1), r = ((reihe(X, Y) % abstand) + abstand) % abstand, furche = r === 0, kante = !d(x - 1, y) || !d(x + 1, y) || !d(x, y - 1) || !d(x, y + 1);
@@ -110,7 +113,7 @@ export function ackerBild(f, k, { anteil = 1, zaun = false } = {}) {
     if (!d(x, y) || !d(x, y + 1) || !d(x - 1, y) || !d(x + 1, y)) continue; const X = x0 + x, Y = y0 + y, r = ((reihe(X, Y) % abstand) + abstand) % abstand, n = N(X * 1.7 + k * 3, Y * 2.3);
     if (r === 0 || (quer ? r !== 1 : y % 2) || n > 0.25 + dicht * 0.75) continue;
     const H = Math.max(1, Math.round(hoch * (0.75 + (Y - f.y) / f.h * 0.5) * (0.8 + n * 0.5)));
-    for (let q = 0; q < H; q++) set(x, y - q, lit(q >= H - 1 ? fo : fu, q >= H - 1 ? 1 : 0.68 + q * 0.07));
+    for (let q = 0; q < H; q++) set(x, y - q, lit(q >= H - 1 ? (bluete && n > 0.42 ? '#7aa552' : fo) : fu, q >= H - 1 ? 1 : 0.68 + q * 0.07));
     if (k % 6 === 1 && hoch > 2 && x % 4 === 0) { set(x - 1, y - 1, lit(fo, 0.9)); set(x + 1, y - 1, lit(fu, 0.8)); }
   }
   // Herbst: Garben auf den Kornfeldern; Frühjahr: eine Karre Mist; Bau: Pflug am Rand

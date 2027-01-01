@@ -27,7 +27,7 @@ os.makedirs('/tmp/dorf', exist_ok=True)
 if o.was == 'spieler':
     J = json.load(open(ROOT + '/tools/dorf_layouts.json')); jobs = [(d['name'], d['land'], d['st'], d['layout'], d.get('stufen') or {}) for d in J if not o.dorf or d['name'] == o.dorf]
 else:
-    jobs = [(x, x, o.st, stadt(None if o.mauer == 'keine' else o.mauer, o.st, x), {}) for x in ([o.land] if o.was == 'eins' else LANDE)]
+    jobs = [(x, x, o.st, stadt(None if o.mauer == 'keine' else o.mauer, o.st, x), {'92': 5}) for x in ([o.land] if o.was == 'eins' else LANDE)]
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *k): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, directory=ROOT)); threading.Thread(target=srv.serve_forever, daemon=True).start()

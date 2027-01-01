@@ -384,3 +384,9 @@ Thomas: „ich hab das Ziel geändert als ich auf see war und wurde plötzlich g
 - Flüsse laufen in einem Bogen bis ins offene Meer und werden dabei breiter (`trichter`), ihr Wasser mischt sich mit dem Meer. Bäche haben eine Mindestbreite (keine Lücken mehr). An Einmündungen bleibt der Strom im Winter eisfrei.
 - Relief aus weichgezeichneten Feldern (`tal`, `kweich`): keine harten Schattenkanten mehr. Küstenlinie und Ortslagen unverändert.
 - Neue Werkzeuge: `tools/weltpruefung.mjs` (findet solche Fehler automatisch), `tools/gelaendebild.mjs` (nahe Ausschnitte ohne Browser). Wöchentliche Durchsicht: `docs/WOCHENPRUEFUNG.md`.
+
+## Migration 212 (01.01.2027): Äcker am Dorfrand, Wetter immer sichtbar
+- **Feld ohne Bauplatz** (`game/aecker.js`): Das Feld steht im Layout auf Platz 92 („Flur“, wie 90/91 bei den Mauern). Jede Stufe legt ein weiteres Ackerstück an den äußersten Rand, in die freien Flächen zwischen Gebäuden, Wegen, Bächen, Stufen und Mauern. Wächst das Dorf, rücken die Äcker mit hinaus. Sechs Feldfrüchte, alle Jahreszeiten, Ausbau ist als wachsender Acker zu sehen. `feld` ist nicht mehr mehrfach baubar; die Zierfelder auf freien Außenplätzen sind weg.
+- **Fehler behoben:** `dorf_layout_speichern` nahm beim Umstellen die Ausbaustufen nicht mit (Tannhöhe: Feld 3 und Langhaus 2 waren verloren, zurückgegeben). Zufällig geerbte Stufen (Markt 2, Fischteich 3) blieben.
+- **Balance:** jedes Dorf hat einen Bauplatz mehr, Kosten und Ertrag des Feldes gleich. Tannhöhe Nahrung 12,1 → 12,8 je Stunde durch die zurückgegebenen Stufen.
+- **Weltkarte:** Wolken, Regen, Schnee und Nebel sind immer und in jedem Zoom zu sehen; der Knopf heißt „Vorhersage“ und schaltet nur die Zeichen.

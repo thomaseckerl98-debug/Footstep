@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene } from './game/scene.js?v=63';
+import { Scene } from './game/scene.js?v=64';
 import { openCreator } from './game/creator.js?v=27';
 import { buildTalk } from './game/dialog.js?v=11';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, fertOdds, oddsWord } from './game/rules.js?v=2';
@@ -17,7 +17,7 @@ import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=23';
 import { naturBild, werkBild } from './game/fundbilder.js?v=1';
 import { selbstAus } from './game/ausblenden.js?v=2';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=52';
-import { Weltkarte, reiseDaten, reiseZeichner, streckeMelden, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=54';
+import { Weltkarte, reiseDaten, reiseZeichner, streckeMelden, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=55';
 let weltkarte = null;
 import { koennenLaden } from './game/koennen.js?v=2';
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=5';
