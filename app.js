@@ -2050,7 +2050,7 @@ async function openOrt() {
       for (const a of si.aktionen) {
         const r = document.createElement('div'); r.className = 'sonder-row';
         r.innerHTML = `<div><b>${esc(a.titel)}</b>${a.gut ? ' <span class="small rang-auf">guter Kurs</span>' : ''}${a.text ? `<br><span class="small muted">${esc(a.text)}</span>` : ''}</div>`;
-        r.append(btn(typ === 'markt' ? 'Tauschen' : typ === 'hexe' ? 'Brauen lassen' : typ === 'faehre' || typ === 'leuchtturm' ? 'Übersetzen' : 'Los', true, () => tun(a.id, a.titel)));
+        r.append(btn(typ === 'markt' || typ === 'inselmarkt' ? 'Tauschen' : typ === 'hexe' ? 'Brauen lassen' : typ === 'faehre' || typ === 'leuchtturm' ? 'Übersetzen' : 'Los', true, () => tun(a.id, a.titel)));
         ak.append(r);
       }
     }

@@ -324,3 +324,13 @@ Wunsch von Thomas: nicht mehr so dominant sein, ohne etwas abzugeben. Darum ist 
 - Tabelle `reich_eigenheit`, `sch_eigenheit()` in `sch_faktoren`, `brauch_tick()` in `herrscher_tick`, `brauch_anwenden()`. Einladung je Reich alle 14 Tage, nur an Dörfer mit Spielern der letzten 7 Tage; keine Antwort kostet nichts.
 - **Balance:** Anteil der Welligen Gesellen an allen Siedlungen 31 % → 17,4 % (12 Orte, nichts verloren). Macht: Gesellen 1337, Falbenbund 1599, Deichbund 2486, Moosherz 4083. `wege_berechnen` 0,8 s bei 100 Orten.
 - Offen: Als Startheimat sind die neuen Reiche noch nicht wählbar (dafür fehlen Auftakt-Geschichten).
+
+## Migration 199 (01.01.2027): Die Sonneninseln und Seereisen
+- **Karte** reicht jetzt nach Westen bis x = −1536 (`WELT.x0`, `SONNENINSELN` in `game/welt_daten.js`). Acht warme Inseln, das ganze Jahr grün; Schnee nur auf dem Vulkan Feuerhaupt. Alte Koordinaten sind unverändert.
+- **22 Orte** (`tools/orte_inseln.mjs/.json`): **Kapitänsrat der Sonneninseln** (Ilaria Windfang, Sonnhafen; „Landung im Morgengrauen“ Küste +6, Inland −4, belagert +5; Brauch: Nacht der Laternen) und **Freibeuter vom Zackeneiland** (Jorna Dreifinger, Klippennest; „Falsche Flagge“ Angriff +5, belagert +4, Feldschlacht −5; Brauch: Schatzkarten). Kundschafter oder Spion helfen.
+- **Seereisen** ohne Straßen: `game/seewege.js` sucht die nächste Fluss- oder Küstenstelle, dann geht es mit dem Boot in Bögen je nach Wind (`windBei`, alle 6 Stunden neu). Im Winter sind Flüsse zu, dann ab der Küste. Server: `welt_seewege` (Kosten je Ortspaar, vorberechnet), eingerechnet in `wege_berechnen()`. Neuer Küstenort: `tools/orte_inseln.mjs` neu rechnen.
+- **Freibeuter auf See:** `kaper_tick()` überfällt etwa alle fünf Tage einen KI-Küstenort, nie Spielerdörfer oder Lehen. Lieferungen übers Meer: 12 % Risiko, ein Fünftel der Ladung, entfällt ab Gunst 60.
+- **Urlaub:** Heiße Quellen (+35 Leben im nächsten Kampf, Stimmung +4), Goldstrand (Stimmung +6, +6 Vorräte), Bunter Markt (Holz/Stein gegen Inselwaren, Kurs 1,10 bis 1,35). Je einmal pro Woche. Zehn Funde fürs Fundbuch.
+- **Landschaft `insel`** für Dörfer und Lehen (immer Sommer, Kalkwände, Ziegel, Palmen). Vier Gebäude nur dort (`eco_buildings.nur_land`): Zitrusgarten (Nahrung +10 %), Purpurküche (Waren +14 %), Aschereben (Stimmung 3, Waren +5 %), Bootswerft (Reisetempo 1,8, Nahrung +5 %).
+- **Balance:** Inseldorf im Winter: Nahrung 16,4 statt 12,1, kein Heizholz, dafür 35 % weniger Holz. Wege: Tannhöhe–Sonnhafen 190 Min., Salzwacht–Goldstrand 41 Min. `wege_berechnen` 1,2 s bei 123 Orten, Karte 164 kB.
+- Bilder: `python3 tools/kartenbild.py winter inseln,sonnhafen,zacken`, `python3 tools/dorfbilder.py eins insel --s winter`.
