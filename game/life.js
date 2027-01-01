@@ -10,6 +10,7 @@ import { wegeUnten, baecheUnten, QUERGASSEN } from './unten_wege.js?v=2';
 const FEM = new Set(['huette', 'muehle', 'baeckerei', 'brauerei', 'imkerei', 'jagdhuette', 'holzfaeller', 'steinmetz', 'koehlerei', 'schmiede', 'gerberei', 'weberei', 'toepferei', 'scheune', 'kaserne', 'schreibstube']);
 const ORT = (t) => t === 'feld' ? 'auf dem Feld' : t === 'markt' ? 'auf dem Marktplatz' : ((CATALOG[t]?.genus ? CATALOG[t].genus === 'f' : FEM.has(t)) ? 'in der ' : 'im ') + (CATALOG[t]?.name || t);
 
+const UNWETTER = new Set(['gewitter', 'sturm', 'schneesturm']);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const meadowY = (x) => horizonY(x);
 function distSeg(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? clamp(((px - ax) * dx + (py - ay) * dy) / l, 0, 1) : 0; return Math.hypot(px - ax - dx * t, py - ay - dy * t); }
@@ -165,7 +166,7 @@ export class Village {
   }
   crowdTarget(hour) {
     const r = Math.random(), houses = this.sprites.filter((s) => s.type !== 'feld'), fields = this.byType('feld');
-    if ((hour >= 21.5 || hour < 6) || this.weather === 'regen') return houses.length ? { door: houses[Math.floor(r * houses.length)] } : { spot: this.workSpot('platz') };
+    if ((hour >= 21.5 || hour < 6) || this.weather === 'regen' || UNWETTER.has(this.weather)) return houses.length ? { door: houses[Math.floor(r * houses.length)] } : { spot: this.workSpot('platz') };
     if (r < 0.35) return { spot: this.workSpot('platz') };
     if (r < 0.65 && houses.length) { const h = houses[Math.floor(Math.random() * houses.length)]; return Math.random() < 0.3 ? { door: h } : { spot: this.door(h) }; }
     if (r < 0.78 && fields.length) return { spot: this.workSpot('b:' + fields[Math.floor(Math.random() * fields.length)].plotId) };
@@ -173,9 +174,11 @@ export class Village {
     return { spot: this.workSpot('wald') };
   }
   stepCrowd(p, dt, hour) {
+    // Zieht ein Unwetter auf, lassen alle alles stehen und gehen zur nächsten Tür
+    const uw = UNWETTER.has(this.weather); if (uw && !p.sturm && !p.inside && !p.leaving) { p.sturm = true; if (!p.goDoor) { p.path = []; p.wait = Math.random() * 3; } } else if (!uw) p.sturm = false;
     if (p.inside > 0) { p.inside -= dt; if (p.inside <= 0) { p.alpha = 0; p.fadeIn = true; } return; }
     if (p.fadeIn) { p.alpha = Math.min(1, p.alpha + dt * 1.5); if (p.alpha >= 1) p.fadeIn = false; }
-    if (p.leaving) { p.alpha -= dt * 1.5; if (p.alpha <= 0) { p.alpha = 0; p.leaving = false; p.inside = 20 + Math.random() * 60 + ((hour >= 21.5 || hour < 6) ? 400 : 0); } return; }
+    if (p.leaving) { p.alpha -= dt * 1.5; if (p.alpha <= 0) { p.alpha = 0; p.leaving = false; p.inside = 20 + Math.random() * 60 + ((hour >= 21.5 || hour < 6) ? 400 : UNWETTER.has(this.weather) ? 300 : 0); } return; }
     if (p.path.length) { this.walk(p, dt); if (!p.path.length) { if (p.goDoor) { p.goDoor = false; p.leaving = true; p.dir = 'up'; } else { p.wait = 4 + Math.random() * 14; if (Math.random() < 0.5) p.dir = Math.random() < 0.5 ? 'left' : 'right'; } } return; }
     p.wait -= dt; if (p.wait > 0) return;
     const tg = this.crowdTarget(hour), [tx, ty] = tg.door ? this.door(tg.door) : tg.spot;
@@ -234,6 +237,15 @@ export class Village {
     // Mitspieler: Was sie gerade wirklich tun, sieht man dort, wo es passiert – sonst leben sie wie alle anderen (auch schlafen)
     if (p.spieler && p.taetig) return { kind: 'work', place: p.taetig === 'bau' && this.bauPlot && this.sprites.some((q) => q.plotId === this.bauPlot) ? 'b:' + this.bauPlot : this.placeFor(p), task: p.taetigkeit };
     const ph = phaseOf(hour - p.shift);
+    // Unwetter: Kaum jemand geht vor die Tür. Werkstätten arbeiten drinnen weiter, abends sitzt ein Teil im Gasthaus
+    if (UNWETTER.has(this.weather) && ph !== 'schlaf' && ph !== 'heim') {
+      const schnee = this.weather === 'schneesturm', r = hash(p.id * 13 + Math.floor(hour / 2)), inn = this.byType('gasthaus')[0], daheim = p.home || this.byType('langhaus')[0] || inn;
+      if (p.job === 'Wache' && r < (schnee ? 0.3 : 0.6)) return { kind: 'work', place: this.placeFor(p) };
+      const ws = ph === 'arbeit' ? this.spriteOf(this.placeFor(p)) : null;
+      if (ws && !['feld', 'markt', 'weide', 'bienen', 'imkerei'].includes(ws.type)) return { kind: 'inside', where: ws, text: 'arbeitet drinnen, draußen ' + (schnee ? 'tobt der Schneesturm' : 'stürmt es') };
+      if (inn && r > (ph === 'feierabend' ? 0.35 : 0.72)) return { kind: 'inside', where: inn, text: 'wartet im Gasthaus, bis sich das Wetter beruhigt' };
+      if (daheim) return { kind: 'inside', where: daheim, text: schnee ? 'sitzt am Ofen und wartet den Schneesturm ab' : 'wartet drinnen das Unwetter ab' };
+    }
     if (this.weather === 'regen' && (ph === 'arbeit' || ph === 'feierabend' || ph === 'mittag')) {
       const pl = ph === 'arbeit' ? this.placeFor(p) : 'platz', ws = this.spriteOf(pl), outdoor = !ws || ['feld', 'markt'].includes(ws.type);
       if (outdoor && p.job !== 'Wache') { const where = p.home || this.byType('langhaus')[0] || this.byType('gasthaus')[0]; if (where) return { kind: 'inside', where, text: 'wartet den Regen ab' }; }

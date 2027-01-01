@@ -1568,3 +1568,21 @@ body:has(#panel:not([hidden])) #wegweiser, body:has(.amt-overlay) #wegweiser, bo
 .ort-box .ort-bild { max-height: 30vh; object-fit: cover; }
 
 .reich-eigen { margin-top: 5px; line-height: 1.4; }
+
+/* ---------- Wetter ---------- */
+#mood-chip { font: inherit; font-size: .9rem; color: var(--text); display: flex; align-items: center; gap: 6px; cursor: pointer; text-align: left; }
+#mood-chip.warnung { outline: 2px solid #e0603c; outline-offset: -3px; }
+.wetter-bild { image-rendering: pixelated; flex: none; }
+.wetter-kopf { display: flex; gap: 14px; align-items: center; text-align: left; }
+.wetter-kopf h2 { margin: 2px 0; } .wetter-kopf p { margin: 0; }
+.wetter-warn { border-left: 4px solid #e0603c; padding: 4px 10px; margin: 10px 0 0; text-align: left; }
+.wetter-wirkung { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 12px 0; font-size: .92rem; }
+.wetter-liste { max-height: 38vh; overflow: auto; text-align: left; border-top: 1px solid rgba(216,165,49,.35); border-bottom: 1px solid rgba(216,165,49,.35); }
+.wetter-tag { font-family: var(--font-pixel); color: #7a5416; padding: 8px 2px 2px; }
+.wetter-zeile { display: grid; grid-template-columns: 34px 52px 1fr auto; gap: 8px; align-items: center; padding: 3px 2px; }
+.wetter-zeile.sturm b { color: #a8321c; }
+.wetter-wirkung .rang-auf { color: #2f6a24; } .wetter-wirkung .rang-ab { color: #a8321c; }
+.wetter-zonen { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.wetter-zonen .wk-chip { display: inline-flex; align-items: center; gap: 4px; }
+#mood-chip { white-space: nowrap; }
+@media (max-width: 700px) { .wetter-wort { display: none; } }

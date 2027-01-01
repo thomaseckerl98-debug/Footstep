@@ -1,0 +1,10 @@
+# Musterwetter: Sturm auf See, Schneesturm in der Mitte in einigen Stunden (Aufruf: appbild.py wetter)
+def musterwetter(jetzt='heiter', see='wolkig'):
+    import datetime as D
+    j = D.datetime.now(D.timezone.utc).replace(minute=0, second=0, microsecond=0); f = lambda l: (lambda o, t: [o.append([a, t[0].isoformat(), (t[0] + D.timedelta(hours=h)).isoformat()]) or t.__setitem__(0, t[0] + D.timedelta(hours=h)) for a, h in l] and o)([], [j - D.timedelta(hours=3)])
+    rest = [('wolkig', 9), ('schnee', 6), ('sonne', 12), ('nebel', 5), ('wolkig', 20), ('regen', 6), ('heiter', 14)]
+    w = {a: dict(name=n, text=t, nahrung=x[0], holz=x[1], stein=x[2], waren=x[3], bau=x[4], stimmung=x[5], heizen=x[6], reise=x[7], sturm=x[8]) for a, n, t, x in [
+        ('sonne', 'Sonnig', 'Auf den Feldern geht es gut voran.', (1.1, 1.06, 1.06, 1, 1.08, 2, .9, 1, False)), ('heiter', 'Heiter', 'Ein paar Wolken, sonst nichts auszusetzen.', (1.03, 1.03, 1.03, 1, 1.04, 1, 1, 1, False)), ('wolkig', 'Wolkig', 'Grau, aber trocken.', (1, 1, 1, 1, 1, 0, 1, 1, False)), ('regen', 'Regen', 'Draußen geht es langsamer.', (.98, .9, .9, 1.06, .85, -1, 1, 1, False)),
+        ('nebel', 'Nebel', 'Man hört mehr, als man sieht.', (.95, .94, .96, 1.02, .95, -1, 1, 1, False)), ('schnee', 'Schneefall', 'Die Kinder freut es.', (.94, .92, .92, 1.05, .88, 1, 1.1, 1, False)), ('sturm', 'Sturm', 'Fensterläden zu.', (.75, .65, .7, 1.05, .45, -3, 1.1, 1.1, True)), ('gewitter', 'Gewitter', 'Alle sind drinnen.', (.8, .75, .75, 1.05, .6, -2, 1, 1.1, True)),
+        ('schneesturm', 'Schneesturm', 'Kaum jemand geht vor die Tür, höchstens bis ins Gasthaus. Es wird mehr Holz verheizt.', (.55, .35, .4, 1.1, .2, -3, 1.4, 1.2, True)), ('hitze', 'Hitze', 'Mittags ruht das Dorf.', (.92, .92, .9, .96, .9, 1, 1, 1, False))]}
+    return dict(zone='mitte', jetzt=D.datetime.now(D.timezone.utc).isoformat(), arten=w, zonen=dict(mitte=f([(jetzt, 7), ('schneesturm', 5)] + rest), norden=f([('schnee', 8)] + rest), sueden=f([('sonne', 9)] + rest), osten=f([('nebel', 8)] + rest), inseln=f([('sonne', 20)] + rest), meer=f([(see, 7)] + rest)))

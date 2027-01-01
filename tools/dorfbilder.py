@@ -21,7 +21,7 @@ def stadt(mauer='steinmauer', st=2, land=''):
     return l
 a = argparse.ArgumentParser(); a.add_argument('was'); a.add_argument('land', nargs='?')
 a.add_argument('--s', default='sommer'); a.add_argument('--t', default='mittag'); a.add_argument('--mauer', default='steinmauer'); a.add_argument('--st', type=int, default=2)
-a.add_argument('--w', type=int, default=1440); a.add_argument('--x', type=int, default=-240); a.add_argument('--y', type=int, default=300); a.add_argument('--h', type=int, default=0); a.add_argument('--px', type=int, default=1440); a.add_argument('--bogen', action='store_true'); a.add_argument('--held', action='store_true', help='echte Spielansicht mit eigener Figur (--px Breite, --h Höhe des Bildschirms)'); a.add_argument('--dorf'); a.add_argument('--warte', type=int, default=300)
+a.add_argument('--w', type=int, default=1440); a.add_argument('--x', type=int, default=-240); a.add_argument('--y', type=int, default=300); a.add_argument('--h', type=int, default=0); a.add_argument('--px', type=int, default=1440); a.add_argument('--bogen', action='store_true'); a.add_argument('--held', action='store_true', help='echte Spielansicht mit eigener Figur (--px Breite, --h Höhe des Bildschirms)'); a.add_argument('--dorf'); a.add_argument('--wt', default='', help='Wetter: klar, wolkig, regen, nebel, schnee, gewitter, sturm, schneesturm'); a.add_argument('--warte', type=int, default=300)
 o = a.parse_args()
 os.makedirs('/tmp/dorf', exist_ok=True)
 if o.was == 'spieler':
@@ -37,9 +37,9 @@ with sync_playwright() as p:
     for name, land, st, lay in jobs:
         h = o.h or int((540 + [100, 172, 380, 380][st] - o.y))
         pg = b.new_page(viewport={'width': o.px, 'height': h if o.held else int(h * o.px / o.w)})
-        q = urllib.parse.urlencode({'land': land, 's': o.s, 't': o.t, 'st': st, 'l': json.dumps(lay), 'w': o.w, 'x0': o.x, 'y0': o.y, **({'held': 1} if o.held else {})})
+        q = urllib.parse.urlencode({'land': land, 's': o.s, 't': o.t, 'st': st, 'l': json.dumps(lay), 'w': o.w, 'x0': o.x, 'y0': o.y, **({'held': 1} if o.held else {}), **({'wt': o.wt} if o.wt else {})})
         pg.goto(f'http://127.0.0.1:{srv.server_port}/dorftest.html?{q}'); pg.wait_for_function('window.__done||window.__err?.length', timeout=120000); pg.wait_for_timeout(o.warte)
-        f = f'/tmp/dorf/{name}_{o.s}_{o.t}.png'; pg.screenshot(path=f); files.append((name, f)); e = pg.evaluate('window.__err'); print(f, e or 'ok'); pg.close()
+        f = f'/tmp/dorf/{name}_{o.s}_{o.t}{'_' + o.wt if o.wt else ''}.png'; pg.screenshot(path=f); files.append((name, f)); e = pg.evaluate('window.__err'); print(f, e or 'ok'); pg.close()
     b.close()
 if o.bogen:
     from PIL import Image, ImageDraw

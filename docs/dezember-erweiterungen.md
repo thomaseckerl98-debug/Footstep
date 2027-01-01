@@ -334,3 +334,12 @@ Wunsch von Thomas: nicht mehr so dominant sein, ohne etwas abzugeben. Darum ist 
 - **Landschaft `insel`** für Dörfer und Lehen (immer Sommer, Kalkwände, Ziegel, Palmen). Vier Gebäude nur dort (`eco_buildings.nur_land`): Zitrusgarten (Nahrung +10 %), Purpurküche (Waren +14 %), Aschereben (Stimmung 3, Waren +5 %), Bootswerft (Reisetempo 1,8, Nahrung +5 %).
 - **Balance:** Inseldorf im Winter: Nahrung 16,4 statt 12,1, kein Heizholz, dafür 35 % weniger Holz. Wege: Tannhöhe–Sonnhafen 190 Min., Salzwacht–Goldstrand 41 Min. `wege_berechnen` 1,2 s bei 123 Orten, Karte 164 kB.
 - Bilder: `python3 tools/kartenbild.py winter inseln,sonnhafen,zacken`, `python3 tools/dorfbilder.py eins insel --s winter`.
+
+## Migration 200 (01.01.2027): Wetter
+- **Server:** `welt_wetter` (Gegend, Stunde, Art), gefüllt von `wetter_tick()` (stündlich, Aufgabe `mossheart-wetter`), immer mindestens drei Tage im Voraus. Eine Wetterlage („front“) zieht von Westen nach Osten: Sonneninseln −4 Std., Meer −3, Norden und Mitte 0, Süden +2, Osten +5. Zehn Arten je nach Jahreszeit, Sturm höchstens sechs Stunden, dazwischen mindestens ein Tag.
+- **Wirkung** (`wetter_wirkung`, Faktor auf die Arbeit je Stunde in `eco_tick`): Sonne Nahrung +10 %, Holz/Stein +6 %, Bauen +8 %, Stimmung +2. Regen Holz/Stein −10 %, Bauen −15 %, Waren +6 %. Schneesturm Nahrung −45 %, Holz −65 %, Bauen −80 %, Heizen +40 %, Waren +10 %, Wege +20 %.
+- **Balance:** Über eine ganze Jahreszeit gleicht es sich aus (gerechnet: Nahrung 0,99 bis 1,05, Holz/Stein 0,97 bis 1,02, Bauen 0,96 bis 1,03).
+- **Stürme auf See:** `reise_start()` lässt niemanden ablegen, wenn in die Überfahrt ein Sturm fällt, und nennt die nächste ruhige Abfahrt (`see_frei_ab`). `welt_reisezeit.see` = Weg führt übers Meer (`see_kennzeichnen()`, läuft mit `wege_berechnen()`). Aufbruch zur Schlacht wird vor den Sturm gelegt (`see_los_vor`), Lieferungen und Karren warten. Auf der Karte liegen Schiffe bei Sturm im Hafen (`imHafen` in `game/weltkarte.js`).
+- **Client:** `game/wetter.js`; Anzeige oben links (antippen: Vorhersage, Wirkung, alle Gegenden), Dorfszene mit Gewitter, Sturm und Schneesturm, Bewohner bleiben bei Unwetter drinnen oder sitzen im Gasthaus, Wolken und Wetterzeichen auf der Weltkarte (Schalter „Wetter“).
+- Bilder: `python3 tools/appbild.py wetter schneesturm`, `python3 tools/dorfbilder.py spieler --dorf Tannhoehe --s winter --wt schneesturm`, `python3 tools/kartenbild.py winter ganz seesturm`.
+- Noch offen: Wetter wirkt nicht auf Schlachten, Lehen und KI-Dörfer.

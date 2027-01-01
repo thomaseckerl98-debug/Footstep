@@ -1,17 +1,17 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
 import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND, groundCol, STREAMS } from './world.js?v=24';
-import { Nature } from './nature.js?v=18';
+import { Nature } from './nature.js?v=19';
 import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=23';
 import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=20';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=38';
+import { Village, fieldSprite } from './life.js?v=39';
 import './buildings.js?v=20'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=18'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=3';
 import { drawExtra, drawScaffold } from './extras.js?v=4';
 import { zeichneUmfassung, umfassungPunkte, zaunDebug, mauerHoehe, mauerStuecke, istAussen } from './umfassung.js?v=29';
 import { baecheUnten, QUERGASSEN } from './unten_wege.js?v=2';
-import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=9';
+import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=10';
 
 const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 }, umland: { w: 1440, cx: 480, cy: 330 } };
 const LAYOUT_KEY = 'mossheart_test_layout_v2';
@@ -494,7 +494,8 @@ export class Scene {
   placeBuilding(type, plotId) { const cur = this.layout.find((l) => l[1] === plotId); if (cur) cur[0] = type; else this.layout.push([type, plotId]); this.selPlot = null; this.selected = null; this.saveLayout(); this.rebuildSprites(); this.hooks.onSelect?.(null); }
   removeBuilding(plotId) { this.layout = this.layout.filter((l) => l[1] !== plotId); this.selPlot = null; this.selected = null; this.saveLayout(); this.rebuildSprites(); this.hooks.onSelect?.(null); }
   typeAt(plotId) { return this.layout.find((l) => l[1] === plotId)?.[0] || null; }
-  setWeather(kind) { this.weather.target = kind; this.weather.forced = kind !== 'auto'; if (kind === 'auto') { this.weather.forced = false; this.weather.target = 'klar'; } this.hooks.onWeather?.(this.weather.target); }
+  // Das Wetter kommt vom Server (game/wetter.js); „auto“ nur noch ohne Verbindung
+  setWeather(kind, sofort = false) { if (sofort && kind !== 'auto') { this.weather.kind = kind; this.weather.mix = 1; } this.weather.target = kind; this.weather.forced = kind !== 'auto'; if (kind === 'auto') { this.weather.forced = false; this.weather.target = 'klar'; } this.hooks.onWeather?.(this.weather.target); }
 
   /* ---------- Auswahl: hineinzoomen, folgen, Ring ---------- */
   select(obj) {
@@ -648,14 +649,27 @@ export class Scene {
     if (this.krieg && !w.forced && w.target === 'klar') w.target = 'wolkig';   // vor der Schlacht zieht der Himmel zu
     if (w.kind !== w.target) { w.mix -= dt / 12; if (w.mix <= 0) { w.mix = 0; w.kind = w.target; } } else w.mix = Math.min(1, w.mix + dt / 12);
     const k = w.kind, m = w.mix;
-    const dim = Math.max(this.krieg ? 0.14 : 0, { klar: 0, wolkig: 0.1, regen: 0.2, nebel: 0.08, schnee: 0.12 }[k] * m);
+    const dim = Math.max(this.krieg ? 0.14 : 0, ({ wolkig: 0.1, regen: 0.2, nebel: 0.08, schnee: 0.12, gewitter: 0.34, sturm: 0.26, schneesturm: 0.16 }[k] || 0) * m);
     const wf = this.spar ? '' : (dim ? `brightness(${(1 - dim).toFixed(2)}) saturate(${(1 - dim * (this.krieg ? 2.2 : 0.8)).toFixed(2)})` : '') + (this.krieg ? ' contrast(1.06) sepia(0.12)' : '');
     if (wf !== this._wf) { this._wf = wf; this.world.style.filter = wf; }
     const dop = this.spar ? (dim * 0.9).toFixed(2) : '0'; if (dop !== this._dop) { this._dop = dop; this.dimEl.style.opacity = dop; }
-    this.fogEl.style.opacity = (k === 'nebel' ? 0.55 : k === 'regen' ? 0.18 : 0) * m;
-    this.wind = 1 + (k === 'regen' ? 1.4 : k === 'wolkig' ? 0.5 : k === 'schnee' ? 0.3 : 0) * m;
+    this.fogEl.style.opacity = ({ nebel: 0.55, regen: 0.18, gewitter: 0.2, sturm: 0.22, schneesturm: 0.62 }[k] || 0) * m;
+    this.wind = 1 + ({ regen: 1.4, wolkig: 0.5, schnee: 0.3, gewitter: 2, sturm: 3.2, schneesturm: 2.6 }[k] || 0) * m;
     // Regen/Schnee auf dem Bildschirm
     const c = this.cv.weather.getContext('2d'); c.clearRect(0, 0, 480, 270);
+    const sturm = k === 'sturm' || k === 'schneesturm' || k === 'gewitter';
+    if (sturm && m > 0.02) {
+      // Sturm treibt Regen und Schnee schräg durchs Bild, in Böen mal dichter, mal dünner
+      const weiss = k === 'schneesturm', boe = 0.78 + 0.22 * Math.sin(t / 2300) * Math.sin(t / 900), n = Math.round((weiss ? 520 : k === 'gewitter' ? 380 : 340) * m * boe * (this.spar ? 0.5 : 1));
+      for (let i = 0; i < n; i++) {
+        const sp = weiss ? 1500 + (i % 9) * 170 : 640 + (i % 7) * 50, ph = ((t / sp) + i * 0.6180339) % 1, zug = weiss ? 330 : k === 'sturm' ? 190 : 110;
+        const x = ((i * 97.3 + ph * zug + (weiss ? Math.sin(t / 500 + i) * 5 : 0)) % 500) - 10, y = ph * 290 - 10;
+        if (weiss) { c.fillStyle = i % 5 ? 'rgba(244,248,255,.9)' : 'rgba(214,226,242,.75)'; c.fillRect(x | 0, y | 0, i % 3 ? 2 : 3, i % 4 ? 1 : 2); }
+        else { c.fillStyle = 'rgba(190,210,235,.42)'; c.fillRect(x | 0, y | 0, 1, 3); c.fillRect((x + (k === 'sturm' ? 2 : 1)) | 0, (y + 3) | 0, 1, 3); }
+      }
+      // Wetterleuchten: ein einzelnes, weiches Aufhellen alle 9 bis 20 Sekunden
+      if (k === 'gewitter') { if (!this.blitz || t > this.blitz + 900) { if (!this.blitz || t > this.blitzNext) { this.blitz = t; this.blitzNext = t + 9000 + Math.random() * 11000; } } const q = (t - this.blitz) / 700; if (q >= 0 && q < 1) { c.fillStyle = `rgba(226,234,255,${(0.3 * (1 - q) * m).toFixed(3)})`; c.fillRect(0, 0, 480, 270); } }
+    }
     if ((k === 'regen' || k === 'schnee') && m > 0.02) {
       const n = Math.round((k === 'regen' ? 260 : 160) * m * (this.spar ? 0.5 : 1));
       for (let i = 0; i < n; i++) {
@@ -669,7 +683,7 @@ export class Scene {
   drawAnim(t, dt) {
     const c = this.cv.anim.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, WW, H + VH); c.setTransform(1, 0, 0, 1, RAND, 0);
     // Wolkenschatten bei bewölktem Himmel
-    if (this.weather.kind === 'wolkig' || this.weather.kind === 'regen') {
+    if (['wolkig', 'regen', 'sturm', 'gewitter'].includes(this.weather.kind)) {
       // weiche, unregelmäßige Flecken in groben Pixeln (vorher harte Ellipsen, die wie runde Schatten aussahen)
       if (!this.wolkenFlecken) this.wolkenFlecken = [0, 1, 2].map((k) => wolkenFleck(k));
       c.save(); c.globalAlpha = Math.min(1, 0.85 * this.weather.mix); c.imageSmoothingEnabled = false;
@@ -717,7 +731,7 @@ export class Scene {
       c.globalAlpha = p.life > 11 ? Math.max(0, (14 - p.life) / 3) : 1; c.fillStyle = p.col; c.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); c.globalAlpha = 1;
     }
     // Vögel ab und zu
-    if (!this.birds && t > this.nextBirds && (this.krieg || (!night && this.weather.kind !== 'regen'))) { this.birds = { t0: t, y: 110 + Math.random() * 120, n: this.krieg ? 6 + Math.floor(Math.random() * 5) : 3 + Math.floor(Math.random() * 4), dir: Math.random() < 0.5 ? 1 : -1, dur: 32000 + Math.random() * 14000 }; }
+    if (!this.birds && t > this.nextBirds && (this.krieg || (!night && !['regen', 'sturm', 'gewitter', 'schneesturm'].includes(this.weather.kind)))) { this.birds = { t0: t, y: 110 + Math.random() * 120, n: this.krieg ? 6 + Math.floor(Math.random() * 5) : 3 + Math.floor(Math.random() * 4), dir: Math.random() < 0.5 ? 1 : -1, dur: 32000 + Math.random() * 14000 }; }
     if (this.birds) {
       const b = this.birds, ph = (t - b.t0) / b.dur;
       if (ph > 1) { this.birds = null; this.nextBirds = t + (this.krieg ? 9000 + Math.random() * 12000 : 40000 + Math.random() * 80000); }
@@ -779,7 +793,7 @@ export class Scene {
     c.globalAlpha = 1;
   }
   drawSails(c, [hx, hy, len], t) {
-    const wind = this.weather.kind === 'regen' ? 1.8 : this.weather.kind === 'klar' ? 0.8 : 1.2, a0 = (t / 5200) * wind;
+    const wind = ['sturm', 'schneesturm'].includes(this.weather.kind) ? 2.6 : ['regen', 'gewitter'].includes(this.weather.kind) ? 1.8 : this.weather.kind === 'klar' ? 0.8 : 1.2, a0 = (t / 5200) * wind;
     const tone = (hx) => { const m = CORE.mul(CORE.hex(hx), CORE.add(CORE.AMB, CORE.sc(CORE.LIGHT, 0.75))); return `rgb(${Math.min(255, m[0] * 255) | 0},${Math.min(255, m[1] * 255) | 0},${Math.min(255, m[2] * 255) | 0})`; };
     const C1 = tone('#4a3424'), C2 = tone('#6b5038'), C3 = tone('#d8d0bc'), C4 = tone('#ece6d6');
     for (let b = 0; b < 4; b++) {
@@ -795,7 +809,7 @@ export class Scene {
     const c = this.cv.glow.getContext('2d'), S2 = 2; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, WW * 2, (H + OBEN_H) * 2); c.setTransform(1, 0, 0, 1, RAND * S2, OBEN_H * S2);
     const glow = (x, y, r, col, a) => { const g = c.createRadialGradient(x * S2, y * S2, 0, x * S2, y * S2, r * S2); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect((x - r) * S2, (y - r) * S2, r * 2 * S2, r * 2 * S2); };
     const T = CORE.TIMES[this.mood.time], [sx, sy] = T.sun.map((v) => v * CORE.K);
-    const wf = 1 - ({ klar: 0, wolkig: 0.5, regen: 0.85, nebel: 0.6, schnee: 0.6 }[this.weather.kind] || 0) * this.weather.mix;
+    const wf = 1 - ({ klar: 0, wolkig: 0.5, regen: 0.85, nebel: 0.6, schnee: 0.6, gewitter: 0.95, sturm: 0.9, schneesturm: 0.95 }[this.weather.kind] || 0) * this.weather.mix;
     if (T.body === 'sun') { glow(sx, sy, 230, this.mood.time === 'abend' ? '255,190,130' : '255,240,210', (this.mood.time === 'mittag' ? 0.22 : 0.42) * wf);
       // Staub im Licht
       for (let i = 0; i < 26; i++) { const ph = ((t / 16000) + i / 26) % 1; const x = 260 + ((i * 53) % 520) - ph * 40, y = 220 + ((i * 97) % 250) - ph * 25; c.fillStyle = `rgba(255,240,200,${(0.4 * wf * Math.sin(ph * Math.PI)).toFixed(2)})`; c.fillRect(x * S2, y * S2, S2, S2); }

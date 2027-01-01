@@ -55,6 +55,10 @@ const WEATHER = {
   wolkig: ['Die Wolken hängen tief.', 'Sieht nach Regen aus, oder?', 'Grau heute, aber wenigstens trocken.'],
   regen: ['Dieser Regen hört gar nicht mehr auf.', 'Gut für die Felder, schlecht für meine Laune.', 'Ich bin bis auf die Knochen nass.'],
   nebel: ['Man sieht kaum die Hand vor Augen.', 'Der Nebel kriecht aus dem Wald.', 'Bei Nebel erzählen die Alten Geistergeschichten.'],
+  gewitter: ['Zähl mal mit: eins, zwei … da!', 'Der Hund liegt unterm Tisch. Ich wäre auch gern da.', 'Nach dem Gewitter riecht alles wie neu.'],
+  sturm: ['Halt deinen Hut fest. Meiner ist schon in Salzwacht.', 'Bei dem Wind läuft kein Schiff aus.', 'Die Balken knarren, aber sie halten.'],
+  schneesturm: ['Mach die Tür zu, schnell!', 'Bei dem Schneesturm geht man höchstens ins Gasthaus.', 'Ich habe ein Seil von der Tür bis zum Stall gespannt.'],
+  hitze: ['Im Schatten geht es gerade so.', 'Der Brunnen ist heute der schönste Ort im Dorf.', 'Mittags arbeitet bei der Hitze keiner.'],
   schnee: ['Der Schnee knirscht so schön.', 'Hoffentlich reicht das Brennholz.', 'Die Kinder würden jetzt Schneeburgen bauen.'],
 };
 const SEASON = { fruehling: ['Der Frühling riecht nach Neuanfang.', 'Überall blüht es.'], sommer: ['Lange Tage, kurze Nächte.', 'Im Sommer ist das Leben leichter.'], herbst: ['Die Blätter färben sich schon.', 'Bald ist Erntezeit.'], winter: ['Der Winter ist lang hier oben.', 'Die Vorräte müssen reichen.'] };

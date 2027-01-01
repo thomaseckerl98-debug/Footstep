@@ -49,3 +49,4 @@ E. **Gemeinsames Werk der Freunde:** Eine Brücke oder Kapelle auf der Weltkarte
 - [ ] Kapitänsrat und Freibeuter als Startheimat (wie Falbenbund/Deichbund, Landschaft `insel`)
 - [ ] Falbenbund und Deichbund als Startheimat: je eine Auftakt-Geschichte (`auftakt_falbenbund`, `auftakt_deichbund`) und Plätze in `welt_plaetze` (Vorschläge rechnet `tools/orte_osten.mjs` aus).
 - [ ] Eigene Geschichten im Osten: Der Große Ritt zum Mitreiten, eine Sturmnacht am Deich.
+- [ ] Wetter in Schlachten (Regen und Sturm schwächen Bogenschützen) und bei Lehen-Abgaben

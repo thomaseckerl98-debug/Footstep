@@ -3,6 +3,7 @@
 // Straßen, Reiche, Beziehungen, Ereignisse (Feuer, Feste, Fehden, Handelszüge) und Spieler unterwegs.
 import { WELT, BESCHRIFTUNG, ORT_ZIEL, WAELDER, MOORE, HEIDEN, GEBIRGE } from './welt_daten.js?v=8';
 import { punkt, hash2, zeichneAusschnitt, jahreszeit } from './welt_gelaende.js?v=10';
+import { wetterLaden, wetterJetzt, wetterDaten, wetterAb, sturmAufSee, zeichneWetterBild, WETTER_NAME, ZONEN, ZONEN_FELD, STURM } from './wetter.js?v=2';
 import { seeReise, landmasse, windBei } from './seewege.js?v=3';
 import { flussVerbindung } from './fluesse.js?v=8';
 import { wegPaare } from './strassen.js?v=8';
@@ -568,6 +569,14 @@ export function wegeBerechnen(daten) {
 }
 
 /* ───────── Position eines Spielers unterwegs ───────── */
+// Bei Sturm segelt niemand: Wer gerade auf See wäre, liegt im Hafen am näheren Ufer
+function imHafen(q, r, i) {
+  if (!q.boot || q.gegend !== 'auf See' || !sturmAufSee()) return q;
+  const M = r.meer || (r.meer = r.map((p) => punkt(p[0], p[1]).wasser === 1)); // Flussfahrten zählen nicht: der Hafen liegt an der Mündung
+  let a = i, b = i; while (a > 0 && r.boot[a - 1] && M[a]) a--; while (b < r.boot.length - 1 && r.boot[b + 1] && M[b + 1]) b++;
+  const d = (p) => Math.hypot(p[0] - q.x, p[1] - q.y), P = d(r[a]) <= d(r[b + 1]) ? r[a] : r[b + 1];
+  return { ...q, x: P[0], y: P[1], gegend: 'im Hafen, wartet den Sturm ab', hafen: true };
+}
 export function spielerPos(sp, orte, jetzt = Date.now()) {
   const home = orte.find((o) => o.id === sp.ort); if (!home) return null;
   const u = sp.unterwegs; if (!u || u.daheim) return { x: home.x, y: home.y + 8, home, unterwegs: false, daheim: true, gegend: 'zu Hause in ' + home.name };
@@ -579,12 +588,12 @@ export function spielerPos(sp, orte, jetzt = Date.now()) {
     const t = live ? Math.max(0, Math.min(1, (jetzt - ab) / (bis - ab))) : 1;
     if (u0 === u1 || !live) { const a = aufRoute(ganz, Math.max(0, Math.min(1, u1))); return { x: a.x, y: a.y, richtung: a.dx < -0.01 ? -1 : 1, home, ziel: [a.x, a.y], t: 1, route: ganz, pfad: a.gegangen, unterwegs: true, gegend: gegend(a.x, a.y, orte) }; }
     const r = teilRoute(ganz, u0, u1), a = aufRoute(r, t), e = r[r.length - 1];
-    return { x: a.x, y: a.y, richtung: a.dx < -0.01 ? -1 : 1, boot: !!r.boot?.[a.i] && t < 1, home, ziel: [e[0], e[1]], von: [r[0][0], r[0][1]], t, live: t < 1, bis, route: r, gegangen: a.gegangen, rest: a.rest, pfad: a.gegangen, unterwegs: true, gegend: r.boot?.[a.i] && t < 1 ? (punkt(a.x, a.y).wasser === 1 ? 'auf See' : 'im Boot') : gegend(a.x, a.y, orte) };
+    return imHafen({ x: a.x, y: a.y, richtung: a.dx < -0.01 ? -1 : 1, boot: !!r.boot?.[a.i] && t < 1, home, ziel: [e[0], e[1]], von: [r[0][0], r[0][1]], t, live: t < 1, bis, route: r, gegangen: a.gegangen, rest: a.rest, pfad: a.gegangen, unterwegs: true, gegend: r.boot?.[a.i] && t < 1 ? (punkt(a.x, a.y).wasser === 1 ? 'auf See' : 'im Boot') : gegend(a.x, a.y, orte) }, r, a.i);
   }
   if (u.von_pos && u.nach_pos && u.ab && u.bis) {
     const ab = Date.parse(u.ab), bis = Date.parse(u.bis), t = bis > ab ? Math.max(0, Math.min(1, (jetzt - ab) / (bis - ab))) : 1;
     const r = route(u.von_pos.x, u.von_pos.y, u.nach_pos.x, u.nach_pos.y, ab), a = aufRoute(r, t);
-    return { x: a.x, y: a.y, richtung: a.dx < -0.01 ? -1 : 1, boot: !!r.boot?.[a.i] && t < 1, home, ziel: [u.nach_pos.x, u.nach_pos.y], von: [u.von_pos.x, u.von_pos.y], t, live: t < 1, bis, route: r, gegangen: a.gegangen, rest: a.rest, pfad: a.gegangen, unterwegs: true, gegend: r.boot?.[a.i] && t < 1 ? (punkt(a.x, a.y).wasser === 1 ? 'auf See' : 'im Boot') : gegend(a.x, a.y, orte) };
+    return imHafen({ x: a.x, y: a.y, richtung: a.dx < -0.01 ? -1 : 1, boot: !!r.boot?.[a.i] && t < 1, home, ziel: [u.nach_pos.x, u.nach_pos.y], von: [u.von_pos.x, u.von_pos.y], t, live: t < 1, bis, route: r, gegangen: a.gegangen, rest: a.rest, pfad: a.gegangen, unterwegs: true, gegend: r.boot?.[a.i] && t < 1 ? (punkt(a.x, a.y).wasser === 1 ? 'auf See' : 'im Boot') : gegend(a.x, a.y, orte) }, r, a.i);
   }
   if (u.pos) { const x = u.pos.x, y = u.pos.y; return { x, y, home, ziel: [x, y], t: 1, pfad: [[x, y]], unterwegs: true, gegend: gegend(x, y, orte) }; }
   const seed = u.seed || 0.5, a = seed * Math.PI * 2, dist = u.dist || 150;
@@ -742,7 +751,7 @@ function esel(c, m, t, res, ich) {
 export class Weltkarte {
   constructor({ db, onClose, aktion, kontext }) {
     this.db = db; this.onClose = onClose; this.aktion = aktion; this.kontext = kontext; this.daten = null; this.bilder = new Map(); this.kacheln = new Map(); this.queue = []; this.busy = 0;
-    this.zeige = { reiche: true, handel: false, spannung: true, ereignisse: true, spieler: true, wege: true };
+    this.zeige = { reiche: true, handel: false, spannung: true, ereignisse: true, spieler: true, wege: true, wetter: true };
     try { Object.assign(this.zeige, JSON.parse(localStorage.getItem('mh_karte_zeige') || '{}')); if (!localStorage.getItem('mh_karte_v2')) { this.zeige.reiche = true; localStorage.setItem('mh_karte_v2', '1'); } } catch { /* egal */ }
     this.cx = MITTE; this.cy = WELT.h / 2; this.s = 0.3; this.sel = null; this.offen = false; this.pointers = new Map();
     globalThis.__weltkarte = this;
@@ -761,7 +770,7 @@ export class Weltkarte {
     el.querySelector('.wk-wo').onclick = (e) => { const z = e.target.closest('[data-z]')?.dataset.z; if (z === 'home') { this.folgen = false; this.zuMeinemDorf(); } else if (z === 'ich') this.michZentrieren(); };
     el.querySelector('.wk-zoom').onclick = (e) => { const z = e.target.closest('[data-z]')?.dataset.z; if (!z) return; if (z === 'in') this.zoomUm(1.6); else if (z === 'out') this.zoomUm(1 / 1.6); else if (z === 'home') { this.folgen = false; this.zuMeinemDorf(); } else if (z === 'ich') this.michZentrieren(); else { this.folgen = false; this.alles(); } };
     const chips = el.querySelector('.wk-chips');
-    const CH = [['reiche', 'Reiche'], ['handel', 'Handel & Bündnisse'], ['spannung', 'Spannungen'], ['ereignisse', 'Ereignisse'], ['spieler', 'Spieler'], ['wege', 'Straßen']];
+    const CH = [['reiche', 'Reiche'], ['handel', 'Handel & Bündnisse'], ['spannung', 'Spannungen'], ['ereignisse', 'Ereignisse'], ['spieler', 'Spieler'], ['wege', 'Straßen'], ['wetter', 'Wetter']];
     for (const [k, n] of CH) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wk-chip' + (this.zeige[k] ? ' on' : ''); b.textContent = n; b.onclick = () => { this.zeige[k] = !this.zeige[k]; b.classList.toggle('on', this.zeige[k]); try { localStorage.setItem('mh_karte_zeige', JSON.stringify(this.zeige)); } catch { /* egal */ } }; chips.append(b); }
     const ch = document.createElement('button'); ch.type = 'button'; ch.className = 'wk-chip'; ch.textContent = 'Weltgeschehen'; ch.onclick = () => { const p = el.querySelector('.wk-chronik'); p.hidden = !p.hidden; ch.classList.toggle('on', !p.hidden); if (!p.hidden) this.chronik(); }; chips.append(ch);
     // Bedienung: ziehen, Mausrad, zwei Finger, tippen
@@ -804,6 +813,7 @@ export class Weltkarte {
   sx(x) { return (x - this.cx) * this.s + this.W / 2; } sy(y) { return (y - this.cy) * this.s + this.H / 2; }
 
   async oeffnen() {
+    wetterLaden(this.db);
     this.baue(); this.el.hidden = false; this.offen = true; this.groesse();
     const erst = !this.daten; if (erst) { this.s = this.minS(); this.cx = MITTE; this.cy = WELT.h / 2; }
     await this.laden();
@@ -1013,6 +1023,7 @@ export class Weltkarte {
     if (this.zeige.spieler || this.zeige.ereignisse) this.zeichneUnterwegs(c, s, t, jetzt);
     if (this.zeige.ereignisse || this.zeige.handel) this.zeichneZuege(c, s, t, jetzt);
     if (this.zeige.spieler) this.zeichneSpieler(c, s, t);
+    if (this.zeige.wetter !== false) this.zeichneWetter(c, s, t);
     this.zeichneNamen(c, s);
     this.zeichneRose(c);
     this.ichPfeil = null; this.zeichneIch(c, t, jetzt);
@@ -1426,6 +1437,29 @@ export class Weltkarte {
       this.schild(c, o.name + (o.herr ? ' ♛' : ''), x, y, gr, o.herr_ich ? '#ffd27a' : o.spieler?.ich ? '#ffe08a' : o.spieler ? '#d8e8ff' : o.art === 'sonder' ? '#e6dcc0' : '#f4ecd8');
     }
     function o2(o) { return (o.spieler?.ich ? -1 : rang[o.art]); }
+  }
+  // Wetter: ziehende Wolken, Regen und Schnee je Gegend, dazu ein Zeichen in der Mitte (weit herausgezoomt)
+  zeichneWetter(c, s, t) {
+    if (!wetterDaten()) return;
+    if (!this.wolkenBild) this.wolkenBild = [['#ffffff', 0.5], ['#5a6478', 0.62]].map(([f, a]) => { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 30; const g = cv.getContext('2d'); g.fillStyle = f; for (const [x, y, rx, ry] of [[20, 18, 18, 8], [40, 17, 20, 9], [30, 11, 14, 8], [46, 20, 15, 6]]) for (let yy = -ry; yy <= ry; yy++) { const w = Math.round(rx * Math.sqrt(1 - (yy / ry) ** 2) / 2) * 2; g.fillRect(x - w, Math.round((y + yy) / 2) * 2, w * 2, 2); } cv.a = a; return cv; });
+    const b = (x) => x * s;
+    for (const z of Object.keys(ZONEN_FELD)) {
+      const art = wetterJetzt(z), [x0, y0, x1, y1, mx, my] = ZONEN_FELD[z]; if (!art) continue;
+      const dunkel = STURM.has(art) || art === 'regen', dicht = { heiter: 0.25, wolkig: 0.8, regen: 1, schnee: 0.9, nebel: 1, gewitter: 1.3, sturm: 1.3, schneesturm: 1.4 }[art] || 0;
+      const n = Math.round((x1 - x0) * (y1 - y0) / 190000 * dicht), tempo = STURM.has(art) ? 0.03 : 0.011, bild = this.wolkenBild[dunkel ? 1 : 0], deck = Math.max(0, Math.min(1, (2.4 - s) / 1.2)) * (art === 'nebel' ? 0.7 : 1);
+      if (deck > 0.02) for (let i = 0; i < n; i++) {
+        const q = (i * 0.754877 + 0.13) % 1, p = (i * 0.569840 + 0.37) % 1, B = x1 - x0, x = x0 + ((q * B + t * tempo) % B), y = y0 + p * (y1 - y0), g = (170 + (i % 5) * 34) * (art === 'nebel' ? 1.5 : 1), X = this.sx(x), Y = this.sy(y); if (X < -b(g) || X > this.W + b(g) || Y < -b(g) || Y > this.H + b(g)) continue;
+        const rand = Math.min(1, (x - x0) / 160, (x1 - x) / 160); c.globalAlpha = Math.max(0, bild.a * deck * rand); c.drawImage(bild, Math.round(X - b(g) / 2), Math.round(Y - b(g) * 0.23), Math.round(b(g)), Math.round(b(g) * 0.47));
+        if (art !== 'wolkig' && art !== 'heiter' && art !== 'nebel' && b(g) > 26) { const weiss = art === 'schnee' || art === 'schneesturm'; c.globalAlpha = 0.75 * deck * rand; c.fillStyle = weiss ? '#f6f9ff' : '#a8c8ea'; for (let k = 0; k < 9; k++) { const f = ((t / (weiss ? 1700 : 520)) + k * 0.37 + i * 0.21) % 1, rx = X - b(g) * 0.36 + k * b(g) * 0.085 + f * b(g) * (STURM.has(art) ? 0.14 : 0.03), ry = Y + b(g) * (0.14 + f * 0.26); c.fillRect(Math.round(rx), Math.round(ry), weiss ? 2 : 1, weiss ? 2 : 4); } }
+      }
+      c.globalAlpha = 1;
+      const X = this.sx(mx), Y = this.sy(my), k = this.W < 700 ? 1.5 : 2;
+      if (s < 1.1 && X > -30 && X < this.W + 30 && Y > -30 && Y < this.H + 30) {
+        c.fillStyle = 'rgba(28,20,12,.82)'; c.fillRect(Math.round(X - 10 * k), Math.round(Y - 10 * k), 20 * k, 20 * k); c.strokeStyle = STURM.has(art) ? '#e0603c' : '#8a6a3a'; c.lineWidth = 2; c.strokeRect(Math.round(X - 10 * k), Math.round(Y - 10 * k), 20 * k, 20 * k); zeichneWetterBild(c, art, Math.round(X - 8 * k), Math.round(Y - 8 * k), k);
+        const l = wetterAb(z), f = l[1], st = l.slice(1).find(([a]) => STURM.has(a)), uhr = (ms) => new Date(ms).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+        this.uwTreffer.push({ wx: mx, wy: my, html: `<b>${ZONEN[z]}: ${WETTER_NAME[art]}</b> <span class="small">· bis ${uhr(l[0][2])} Uhr${f ? `, dann ${WETTER_NAME[f[0]]}` : ''}${z === 'meer' && STURM.has(art) ? ' · kein Schiff läuft aus' : st ? ` · Sturm ab ${uhr(st[1])} Uhr` : ''}</span>` });
+      }
+    }
   }
   zeichneRose(c) {
     const x = 54, y = this.H - 64;

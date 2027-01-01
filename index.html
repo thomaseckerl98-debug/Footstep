@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <!-- Ziffern aus Silkscreen (nur 0–9 geladen); alle anderen Zeichen bleiben Pixelify Sans -->
   <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&text=0123456789&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=104">
+  <link rel="stylesheet" href="style.css?v=105">
 </head>
 <body>
   <!-- Anmeldung -->
@@ -59,7 +59,7 @@
     <div id="stage" class="stage"></div>
 
     <header class="ui topbar">
-      <div class="chip px-frame small" id="mood-chip">…</div>
+      <button type="button" class="chip px-frame small" id="mood-chip" aria-label="Wetter und Vorhersage">…</button>
       <div class="banner"><span id="banner-title">Dorf</span></div>
       <div class="top-right">
         <button type="button" class="px-btn icon" id="gear-btn" aria-label="Einstellungen">⚙</button>
@@ -88,6 +88,6 @@
     <section class="ui quest px-frame" id="questbox" hidden></section>
   </div>
 
-  <script type="module" src="app.js?v=178"></script>
+  <script type="module" src="app.js?v=179"></script>
 </body>
 </html>

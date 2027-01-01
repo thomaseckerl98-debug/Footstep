@@ -23,7 +23,7 @@ export class Nature {
   spawn(kind, x, y, extra = {}) { this.animals.push({ kind, x, y, dir: R() < 0.5 ? 1 : -1, state: 'idle', t: 0, life: 120 + R() * 120, tx: x, ty: y, a: 0, ...extra }); }
   update(dt, t, { hour, weather, season, people, sprites }) {
     const day = hour >= 7 && hour < 18, dusk = (hour >= 5 && hour < 8.5) || (hour >= 17.5 && hour < 21.5), night = hour >= 21 || hour < 5;
-    const count = (k) => this.animals.filter((a) => a.kind === k).length, rain = weather === 'regen';
+    const count = (k) => this.animals.filter((a) => a.kind === k).length, rain = ['regen', 'gewitter', 'sturm', 'schneesturm'].includes(weather);
     // Rehe in der Dämmerung am Waldrand
     if (dusk && !rain && count('reh') < 3 && t > this.next.reh) { const x = R() < 0.5 ? 260 + R() * 460 : (R() < 0.5 ? -170 + R() * 180 : 970 + R() * 180); this.spawn('reh', x, meadowY(x) + 4, { a: 0 }); this.next.reh = t + 25000 + R() * 40000; }
     // Fuchs nachts

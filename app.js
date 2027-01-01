@@ -1,20 +1,21 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene } from './game/scene.js?v=60';
+import { Scene } from './game/scene.js?v=61';
 import { openCreator } from './game/creator.js?v=25';
-import { buildTalk } from './game/dialog.js?v=10';
+import { buildTalk } from './game/dialog.js?v=11';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, fertOdds, oddsWord } from './game/rules.js?v=2';
 import { planFromLook, portraitSprite, RACES, PW, PH } from './game/chars.js?v=23';
 import { gearFromInventory } from './game/hero.js?v=20';
 import { landFor } from './game/lands.js?v=13';
 import { setMood } from './game/core.js?v=3';
 import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=20';
+import { wetterLaden, wetterDaten, wetterJetzt, wetterAb, naechsterSturm, wetterBild, szeneArt, grad, WETTER_NAME, ZONEN, STURM } from './game/wetter.js?v=2';
 import { drawIcon } from './game/icons.js?v=7';
 import { lehenBild } from './game/lehenbild.js?v=2';
 import { SW, SH } from './game/chars.js?v=23';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=22';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=49';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=48';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=49';
 let weltkarte = null;
 import { koennenLaden } from './game/koennen.js?v=2';
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=5';
@@ -117,7 +118,7 @@ const MENUS = [
 ];
 const TIME_NAMES = { morgen: 'Morgen', mittag: 'Mittag', abend: 'Abend', nacht: 'Nacht' };
 const SEASON_NAMES = { fruehling: 'Frühling', sommer: 'Sommer', herbst: 'Herbst', winter: 'Winter' };
-const WEATHER_NAMES = { klar: 'Klar', wolkig: 'Wolkig', regen: 'Regen', nebel: 'Nebel', schnee: 'Schnee' };
+const WEATHER_NAMES = { klar: 'Klar', wolkig: 'Wolkig', regen: 'Regen', nebel: 'Nebel', schnee: 'Schnee', gewitter: 'Gewitter', sturm: 'Sturm', schneesturm: 'Schneesturm', hitze: 'Hitze' };
 let scene = null, active = 'dorf', village = null, weatherNow = 'klar', me = null;
 
 function buildDock() {
@@ -1447,7 +1448,7 @@ async function startTalk(p, thema = null) { // thema: Gerücht, wegen dem man ko
     busy = true; ideas = []; opts.innerHTML = '<li class="muted small">…</li>'; say('me', text);
     let res = null;
     try {
-      const { data, error } = await db.functions.invoke('npc-talk', { body: { npc: p.id, conv, text, verlauf: history.slice(-11, -1), gebaeude: gebaeude.map((g) => g.nom), umgebung: `${TIME_NAMES[scene.mood.time]}, ${SEASON_NAMES[scene.mood.season]}, ${WEATHER_NAMES[weatherNow] || 'klar'}` } });
+      const { data, error } = await db.functions.invoke('npc-talk', { body: { npc: p.id, conv, text, verlauf: history.slice(-11, -1), gebaeude: gebaeude.map((g) => g.nom), umgebung: `${TIME_NAMES[scene.mood.time]}, ${SEASON_NAMES[scene.mood.season]}, ${WETTER_NAME[wetterJetzt()] || WEATHER_NAMES[weatherNow] || 'klar'}` } });
       if (error) console.warn('KI:', error.message); else res = data;
     } catch (e) { console.warn('KI:', e); }
     if (!res || res.fallback || !res.antwort) {
@@ -1939,8 +1940,9 @@ async function reisen(ziel, z) {
   const an = new Date(Date.now() + ziel.minuten * 60000).toISOString();
   // Steht man in einer Kampfliste, die noch nicht begonnen hat: zum Beginn zählt nur, wer dort ist
   const liste = (schlachtCache || []).find((x) => x.meine && ['angekuendigt', 'vorbereitung'].includes(x.status) && x.ort_name !== ziel.name);
+  if (ziel.sturm_ab) { toast(`<b>Sturm auf See.</b> Kein Seemann fährt jetzt hinaus. Nächste ruhige Abfahrt: ${uhrzeit(ziel.sturm_ab)} Uhr.`, 8000); return; }
   const ok = await bestaetige({ titel: ziel.heim ? `Heim nach ${ziel.name}` : `Reise nach ${ziel.name}`,
-    text: `${z.zustand === 'weg' ? 'Du drehst ab und gehst von deiner jetzigen Stelle aus weiter: ' : `Von ${z.von_name || 'hier'} aus `}bist du ca. ${dauerText(ziel.minuten)} zu Fuß unterwegs – Ankunft gegen ${clock(an)} Uhr.${ziel.heim ? '' : ' Solange du fort bist, kannst du daheim nichts tun und dein Platz im Dorf bleibt leer.'}${liste ? ` Achtung: Du stehst in der Kampfliste von ${liste.ort_name}. Bist du zum Kampfbeginn gegen ${clock(liste.prep_bis)} Uhr nicht dort, zählst du nicht mit und verlierst etwas Ansehen.` : ''}`, ja: 'Aufbrechen' });
+    text: `${z.zustand === 'weg' ? 'Du drehst ab und gehst von deiner jetzigen Stelle aus weiter: ' : `Von ${z.von_name || 'hier'} aus `}bist du ca. ${dauerText(ziel.minuten)} ${ziel.see ? 'unterwegs, erst zum Wasser und dann mit dem Schiff' : 'zu Fuß unterwegs'} – Ankunft gegen ${clock(an)} Uhr.${ziel.heim ? '' : ' Solange du fort bist, kannst du daheim nichts tun und dein Platz im Dorf bleibt leer.'}${liste ? ` Achtung: Du stehst in der Kampfliste von ${liste.ort_name}. Bist du zum Kampfbeginn gegen ${clock(liste.prep_bis)} Uhr nicht dort, zählst du nicht mit und verlierst etwas Ansehen.` : ''}`, ja: 'Aufbrechen' });
   if (!ok) return;
   const { data, error } = await db.rpc('reise_start', { p_ziel: ziel.heim ? 'heim' : ziel.id });
   if (error) { toast(esc(error.message)); return; }
@@ -4093,7 +4095,45 @@ function renderPeople(body) {
     }
   });
 }
-function updateChip() { if (!scene) return; $('mood-chip').textContent = `${SEASON_NAMES[scene.mood.season]} · ${TIME_NAMES[scene.mood.time]} · ${WEATHER_NAMES[weatherNow] || 'Klar'}`; }
+const istNacht = () => scene?.mood?.time === 'nacht';
+function updateChip() {
+  if (!scene) return;
+  const art = wetterJetzt(), jz = scene.echteZeit || scene.mood.season, chip = $('mood-chip'), name = WETTER_NAME[art] || WEATHER_NAMES[weatherNow] || 'Klar';
+  chip.innerHTML = ''; if (art) chip.append(wetterBild(art, istNacht(), 2));
+  const sp = document.createElement('span'); const gr = art && String(grad(wetterDaten().zone, art, undefined, jz)).replace('-', '−');
+  sp.innerHTML = art ? `${gr}°<span class="wetter-wort"> · ${esc(istNacht() && art === 'sonne' ? 'Klar' : name)}</span>` : `${esc(TIME_NAMES[scene.mood.time])}`; chip.append(sp);
+  const st = naechsterSturm(wetterDaten()?.zone); chip.classList.toggle('warnung', !!st && st[1] - Date.now() < 6 * 3600e3);
+  chip.title = `${SEASON_NAMES[jz]} · ${TIME_NAMES[scene.mood.time]} · ${name}`;
+}
+// Wetter vom Server holen und in der Dorfszene zeigen (alle zehn Minuten neu, jede Minute geprüft)
+async function wetterZeigen(sofort = false) {
+  await wetterLaden(db); const a = wetterJetzt(); if (!a || !scene) return;
+  const k = szeneArt(a); if (scene.weather.target !== k || !scene.weather.forced) scene.setWeather(k, sofort); updateChip();
+}
+setInterval(() => { if (scene && !$('game').hidden) wetterZeigen(); }, 60000);
+// Das Wetterfenster: jetzt, die nächsten drei Tage, was es bewirkt, und wie es auf See aussieht
+async function wetterOeffnen() {
+  const d = await wetterLaden(db); if (!d) { toast('Das Wetter lässt sich gerade nicht lesen.'); return; }
+  const { box, close } = amtOverlay(); box.classList.add('wetter'); const jz = scene?.echteZeit || scene?.mood.season || 'winter';
+  const uhr = (ms) => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }), tag = (ms) => { const a = new Date(ms).toDateString(), h = new Date(), m = new Date(Date.now() + 864e5); return a === h.toDateString() ? 'Heute' : a === m.toDateString() ? 'Morgen' : new Date(ms).toLocaleDateString('de-DE', { weekday: 'long' }); };
+  const zeige = (zone) => {
+    box.innerHTML = ''; const l = wetterAb(zone), art = l[0]?.[0] || 'wolkig', A = d.arten[art], st = l.find(([a]) => STURM.has(a)), eigen = zone === d.zone;
+    const kopf = document.createElement('div'); kopf.className = 'wetter-kopf'; kopf.append(wetterBild(art, istNacht(), 4)); const t = document.createElement('div');
+    t.innerHTML = `<span class="amt-label">${esc(ZONEN[zone])}${eigen ? ' · dein Dorf' : ''}</span><h2>${esc(A.name)}, ${String(grad(zone, art, undefined, jz)).replace("-", "−")}°</h2><p class="small">${esc(zone === 'meer' ? (A.sturm ? 'Die Schiffe liegen fest. Bei Sturm fährt kein Seemann hinaus.' : 'Die Schiffe fahren.') : A.text)}</p>`; kopf.append(t); box.append(kopf);
+    if (st && st !== l[0]) box.append(Object.assign(document.createElement('p'), { className: 'wetter-warn', textContent: `${WETTER_NAME[st[0]]} ab ${tag(st[1])}, ${uhr(st[1])} Uhr, etwa ${Math.round((st[2] - st[1]) / 3600e3)} Std. lang.` }));
+    if (zone !== 'meer') {
+      const w = document.createElement('div'); w.className = 'wetter-wirkung'; const pz = (n, f, um = false) => { const q = Math.round((f - 1) * 100); return q ? `<span class="${(q > 0) !== um ? 'rang-auf' : 'rang-ab'}">${n} ${q > 0 ? '+' : '−'}${Math.abs(q)} %</span>` : ''; };
+      const teile = [pz('Nahrung', A.nahrung), pz('Holz', A.holz), pz('Stein', A.stein), pz('Waren', A.waren), pz('Bauen', A.bau), pz('Heizen', A.heizen, true), pz('Wege', A.reise, true), A.stimmung ? `<span class="${A.stimmung > 0 ? 'rang-auf' : 'rang-ab'}">Stimmung ${A.stimmung > 0 ? '+' : '−'}${Math.abs(A.stimmung)}</span>` : ''].filter(Boolean);
+      w.innerHTML = teile.length ? teile.join('') : '<span class="muted">Ganz normales Arbeitswetter.</span>'; box.append(w);
+    }
+    const v = document.createElement('div'); v.className = 'wetter-liste'; let letzter = '';
+    for (const [a, von, bis] of l) { const tg = tag(Math.max(von, Date.now())); if (tg !== letzter) { v.append(Object.assign(document.createElement('div'), { className: 'wetter-tag', textContent: tg })); letzter = tg; } const z = document.createElement('div'); z.className = 'wetter-zeile' + (STURM.has(a) ? ' sturm' : ''); const h = new Date(Math.max(von, Date.now())).getHours(); z.append(wetterBild(a, h >= 20 || h < 6, 2)); const s1 = document.createElement('span'); s1.textContent = von <= Date.now() ? 'jetzt' : uhr(von); const s2 = document.createElement('b'); s2.textContent = WETTER_NAME[a]; const s3 = document.createElement('span'); s3.className = 'muted'; s3.textContent = `bis ${uhr(bis)}`; z.append(s1, s2, s3); v.append(z); }
+    box.append(v);
+    const g = document.createElement('div'); g.className = 'wetter-zonen'; for (const z of Object.keys(ZONEN)) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wk-chip' + (z === zone ? ' on' : ''); b.append(wetterBild(wetterJetzt(z) || 'wolkig', istNacht(), 1), document.createTextNode(' ' + ZONEN[z])); b.onclick = () => zeige(z); g.append(b); } box.append(g, row(btn('Schließen', true, close)));
+  };
+  zeige(d.zone);
+}
+$('mood-chip').onclick = () => wetterOeffnen();
 
 $('gear-btn').onclick = () => { $('gear-menu').hidden = !$('gear-menu').hidden; };
 $('mg-erk-btn').onclick = () => { erklaerungenZuruecksetzen(); $('gear-menu').hidden = true; toast('Vor jedem Minispiel kommt wieder die Erklärung.'); };
@@ -4156,6 +4196,7 @@ async function startGame() {
   pushAuffrischen();
   klappLaden();
   buildDock();
+  wetterLaden(db).then(() => wetterZeigen(true));
   if (!scene) {
     scene = new Scene($('stage'), {
       onMood: () => setTimeout(updateChip),
@@ -4168,7 +4209,7 @@ async function startGame() {
         if (h.kind === 'baustelle') return showTip(`<b>Baustelle</b><br>Hier entsteht ${esc(CATALOG[h.baustelle.gebaeude]?.name || '')}.<div class="tt-actions">${esc(villageState?.dorf?.bau?.baumeister || 'Die Bewohner')} bauen daran.</div>`, { x: h.x, y: h.y });
         else showTip(`<b>Bauplatz ${h.plot.id}</b><br>Platz bis Größe ${h.plot.size}${h.plot.shadow ? ' · im Bergschatten' : ''}<div class="tt-actions">frei</div>`, { x: h.x, y: h.y });
       },
-      onReady: () => updateChip(),
+      onReady: () => { updateChip(); wetterZeigen(true); },
       onSelectObject: (obj) => showSelCard(obj),
       onPlots: (on) => $('game').classList.toggle('placing', on),
       onSelect: () => { if (!$('panel').hidden && active === 'dorf') renderPanel('dorf'); },

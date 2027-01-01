@@ -103,7 +103,7 @@ export function zeichneOben(cv, back, W, { time = 'mittag', weather = 'klar', la
   // Sterne in der Nacht
   if (nacht && weather === 'klar') for (let k = 0; k < 160; k++) { const x = R() * W, y = R() * H * 0.85, a = 0.35 + R() * 0.6; c.fillStyle = `rgba(255,250,235,${a})`; c.fillRect(x | 0, y | 0, R() < 0.12 ? 2 : 1, 1); }
   // Wolken: Pixel-Ballen, bei trübem Wetter mehr und dichter
-  const trueb = ['wolkig', 'regen', 'schnee', 'nebel', 'sturm', 'gewitter'].includes(weather);
+  const trueb = ['wolkig', 'regen', 'schnee', 'nebel', 'sturm', 'gewitter', 'schneesturm'].includes(weather);
   const wolken = trueb ? 16 : nacht ? 4 : 8;
   for (let k = 0; k < wolken; k++) {
     const cx = R() * W, cy = H * (0.25 + R() * 0.7), w = 40 + R() * 110, h = 8 + R() * 14, b = basis[Math.max(0, Math.min(W - 1, cx | 0))];
@@ -115,7 +115,7 @@ export function zeichneOben(cv, back, W, { time = 'mittag', weather = 'klar', la
     }
   }
   // Vögel am Tag
-  if (!nacht && !['regen', 'sturm', 'gewitter'].includes(weather)) for (let k = 0; k < 7; k++) {
+  if (!nacht && !['regen', 'sturm', 'gewitter', 'schneesturm'].includes(weather)) for (let k = 0; k < 7; k++) {
     const x = R() * W, y = H * (0.4 + R() * 0.5); c.fillStyle = 'rgba(40,40,50,.6)';
     c.fillRect(x | 0, y | 0, 1, 1); c.fillRect((x - 1) | 0, (y - 1) | 0, 1, 1); c.fillRect((x + 1) | 0, (y - 1) | 0, 1, 1); c.fillRect((x - 2) | 0, (y - 1) | 0, 1, 1); c.fillRect((x + 2) | 0, (y - 1) | 0, 1, 1);
   }
