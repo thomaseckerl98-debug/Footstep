@@ -1,7 +1,7 @@
 // Bootsfahrten auf den Flüssen: Anleger, Flussnetz und Wege zwischen zwei Orten am Wasser.
 // Reine Funktionen (Browser und Node) – der Server bekommt die Ergebnisse aus tools/flusswege.mjs,
 // die Karte rechnet dieselben Linien, damit Figur und Reisezeit zusammenpassen.
-import { FLUSSLINIEN } from './welt_gelaende.js?v=8';
+import { FLUSSLINIEN, punkt } from './welt_gelaende.js?v=10';
 
 export const BOOT = { ab: 0.38, auf: 0.85, einsteigen: 120, zufuss: 1.5 };
 // Wie weit ein Ort vom Ufer weg sein darf, um einen Anleger zu haben
@@ -98,4 +98,16 @@ export function flussVerbindung(orte, a, b) {
     if (!best || f.L + x.d + y.d < best.k) best = { k: f.L + x.d + y.d, an_a: x, an_b: y };
   }
   return best && flussLinie(best);
+}
+
+// Nächste Flussstelle, von der aus ein Boot bis ans Meer kommt: Uferpunkt und Lauf bis zur letzten Mündung
+let ZUR_SEE = null;
+export function flussZurSee(x, y) {
+  const { fl, byId } = netz();
+  if (!ZUR_SEE) { ZUR_SEE = new Map(); for (const f of fl) { let g = f, n = 0; while (g.muendung && n++ < 6) g = byId.get(g.muendung.in); const e = g.line[g.line.length - 1]; ZUR_SEE.set(f.id, punkt(e[0], e[1]).coast < 75); } }
+  let best = null; for (const f of fl) if (ZUR_SEE.get(f.id)) { const a = amFluss(f, x, y); if (a && (!best || a.d < best.d)) best = a; }
+  if (!best) return null;
+  const pts = []; let f = byId.get(best.fluss), s0 = best.s, L = 0;
+  for (let n = 0; n < 7; n++) { const ende = f.muendung ? f.L : f.L; pts.push(...stueck(f, s0, ende)); L += ende - s0; if (!f.muendung) break; s0 = f.muendung.s; f = byId.get(f.muendung.in); }
+  return { d: best.d, L, name: byId.get(best.fluss).name, pts };
 }

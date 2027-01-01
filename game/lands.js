@@ -3,8 +3,8 @@
 // Bauplätze: immer 23 Stück mit festen Größen je Nummer (1–8 groß, 9–19 mittel, 20–23 klein), passend zum Server.
 import { N1, N2, N3, clamp, WX0, WX1 } from './core.js?v=3';
 
-export const LAND_IDS = ['hochtal', 'seeufer', 'klamm', 'heide', 'urwald', 'fjord', 'moor', 'kueste', 'aue', 'weinhang', 'kalk', 'birken', 'alm', 'flussstadt', 'hafen', 'seestadt'];
-export const LAND_NAMES = { hochtal: 'Hochtal', seeufer: 'Seeufer', klamm: 'Felsklamm', heide: 'Heidehügel', urwald: 'Moosurwald', fjord: 'Fjordküste', moor: 'Moor', kueste: 'Dünenküste', aue: 'Flussaue', weinhang: 'Weinhang', kalk: 'Kalkbruch', birken: 'Birkenhain', alm: 'Alm', flussstadt: 'Stadt am Fluss', hafen: 'Hafenstadt', seestadt: 'Stadt am See' };
+export const LAND_IDS = ['hochtal', 'seeufer', 'klamm', 'heide', 'urwald', 'fjord', 'moor', 'kueste', 'aue', 'weinhang', 'kalk', 'birken', 'alm', 'flussstadt', 'hafen', 'seestadt', 'insel'];
+export const LAND_NAMES = { hochtal: 'Hochtal', seeufer: 'Seeufer', klamm: 'Felsklamm', heide: 'Heidehügel', urwald: 'Moosurwald', fjord: 'Fjordküste', moor: 'Moor', kueste: 'Dünenküste', aue: 'Flussaue', weinhang: 'Weinhang', kalk: 'Kalkbruch', birken: 'Birkenhain', alm: 'Alm', flussstadt: 'Stadt am Fluss', hafen: 'Hafenstadt', seestadt: 'Stadt am See', insel: 'Sonneninsel' };
 export const LAND_DESC = {
   hochtal: 'Unter einem verschneiten Gipfel, das Dorf steigt nach rechts zu einem Felsrücken an.',
   seeufer: 'Am Ufer eines stillen Bergsees mit kleiner Insel, Terrassen fallen zum Wasser ab.',
@@ -21,6 +21,7 @@ export const LAND_DESC = {
   alm: 'Auf einer weiten Bergwiese mit Almhütten, die Gipfel stehen weit hinten.',
   flussstadt: 'Am Ufer eines großen Flusses, drüben Stadtmauer, Türme und eine Steinbrücke.',
   hafen: 'Über einem Hafen mit Molen, Schiffen und einem Leuchtturm am Ende der Mole.',
+  insel: 'Weiße Häuser zwischen Palmen über einer hellen Bucht, weit draußen der Vulkan mit seiner Schneehaube. Hier wird es nie Winter.',
   seestadt: 'Auf Terrassen über einem tiefen See zwischen steilen grünen Hängen, aus den Essen steigt Rauch.',
 };
 export const PLOT_SIZES = (id) => (id <= 8 ? 'L' : id <= 19 ? 'M' : 'S');
@@ -390,6 +391,29 @@ const DEFS = {
     trees: [[100, 500, 46], [900, 506, 50], [330, 410, 30], [700, 406, 32], [44, 534, 60]],
     lanterns: [[468, 532], [450, 510], [474, 492], [448, 480], [518, 476], [478, 446], [380, 470], [570, 470]],
     sea: true,
+  },
+  insel: {
+    // Terrassen aus Lavagestein über einer Bucht; rechts ein Hang mit Agaven
+    horizon: (x) => 356 + Math.sin(x * 0.008) * 3 + N2.fbm(x * 0.012, 7, 3) * 4,
+    plaza: [470, 474],
+    steps: [
+      { x0: 120, x1: 840, kind: 'mauer', edge: (x) => 408 + Math.sin(x * 0.009) * 4, h: (x) => 14 * tap(x, 120, 840, 50) },
+      { x0: 0, x1: 360, kind: 'fels', edge: (x) => 466 - sm((360 - x) / 360) * 30, h: (x) => 17 * tap(x, -600, 360, 60) },
+      { x0: 600, x1: 965, kind: 'mauer', edge: (x) => 478 - sm((x - 600) / 365) * 40, h: (x) => 17 * tap(x, 600, 1600, 60) },
+    ],
+    streams: [{ pts: [[842, 358], [828, 388], [846, 416], [830, 446], [850, 478], [834, 512], [846, 548]], w0: 2.5, w1: 6 }],
+    roads: [
+      { id: 'haupt', pts: [[464, 548], [466, 510], [470, 474]], built: true, w: 1 },
+      { id: 'ost', pts: [[470, 474], [570, 468], [670, 456], [770, 438], [860, 424], [940, 414]], w: 0.9 },
+      { id: 'west', pts: [[470, 474], [380, 470], [290, 460], [190, 448], [60, 436]], w: 0.9 },
+      { id: 'nord', pts: [[470, 474], [474, 444], [478, 412], [482, 378]], w: 0.7 },
+      { id: 'suedost', pts: [[570, 468], [620, 508], [660, 548]], w: 0.8 },
+      { id: 'suedwest', pts: [[290, 460], [262, 504], [240, 548]], w: 0.8 },
+    ],
+    forests: [],
+    trees: [[92, 500, 62], [124, 506, 48], [902, 508, 64], [262, 404, 40], [690, 400, 44], [716, 403, 34], [40, 536, 74], [936, 540, 70]],
+    lanterns: [[468, 532], [450, 510], [474, 490], [448, 478], [518, 474], [478, 444], [380, 470], [570, 468]],
+    sea: true, palme: true,
   },
   seestadt: {
     // vier Ebenen übereinander: Uferterrasse, Marktebene, Oberstadt auf dem Fels, dazu ein Hang links

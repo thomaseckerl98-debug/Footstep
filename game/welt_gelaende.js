@@ -1,7 +1,7 @@
 // Gelände der Weltkarte: reine Funktionen (laufen im Worker, im Browser und in Node).
 // Aus den Formen in welt_daten.js entstehen Felder (Küstenabstand, Gebirge, Flüsse, Wälder …),
 // daraus Höhe, Wasser und Farbe für jeden Punkt – immer gleich, für alle Spieler.
-import { WELT, KUESTE, INSELN, GEBIRGE, FLUESSE, SEEN, WAELDER, MOORE, HEIDEN, WEITEN, KOOGE } from './welt_daten.js?v=6';
+import { WELT, KUESTE, INSELN, GEBIRGE, FLUESSE, SEEN, WAELDER, MOORE, HEIDEN, WEITEN, KOOGE, SONNENINSELN } from './welt_daten.js?v=8';
 
 /* ---------- Rauschen ---------- */
 const P = new Uint8Array(512);
@@ -50,16 +50,17 @@ for (let k = 1; k < FLUSSLINIEN.length; k++) {
   if (best) { L.push([(ex + best[0]) / 2, (ey + best[1]) / 2], [best[0], best[1]]); }
 }
 /* ---------- Felder (einmal vorberechnet) ---------- */
-const G = 8, GW = Math.ceil(WELT.w / G) + 1, GH = Math.ceil(WELT.h / G) + 1;
-const RG = 4, RW = Math.ceil(WELT.w / RG) + 1, RH = Math.ceil(WELT.h / RG) + 1;
+const OX = WELT.x0, G = 8, GW = Math.ceil(WELT.b / G) + 1, GH = Math.ceil(WELT.h / G) + 1;
+const RG = 4, RW = Math.ceil(WELT.b / RG) + 1, RH = Math.ceil(WELT.h / RG) + 1;
 let F = null;
 export function felder() {
   if (F) return F;
-  const coast = new Float32Array(GW * GH), ridge = new Float32Array(GW * GH), forest = new Float32Array(GW * GH), laub = new Float32Array(GW * GH), moor = new Float32Array(GW * GH), heide = new Float32Array(GW * GH), weite = new Float32Array(GW * GH), koog = new Float32Array(GW * GH);
+  const coast = new Float32Array(GW * GH), ridge = new Float32Array(GW * GH), forest = new Float32Array(GW * GH), laub = new Float32Array(GW * GH), moor = new Float32Array(GW * GH), heide = new Float32Array(GW * GH), weite = new Float32Array(GW * GH), koog = new Float32Array(GW * GH), boden = new Uint8Array(GW * GH);
   for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
-    const x = gx * G, y = gy * G, i = gy * GW + gx;
+    const x = gx * G + OX, y = gy * G, i = gy * GW + gx;
     let d = polyEdge(x, y, KUESTE) * (inPoly(x, y, KUESTE) ? 1 : -1);
     for (const is of INSELN) d = Math.max(d, is.r - Math.hypot(x - is.x, y - is.y));
+    if (x < 0) for (const q of SONNENINSELN) { const e = polyEdge(x, y, q.pts) * (inPoly(x, y, q.pts) ? 1 : -1); if (e > d) d = e; if (e > -60) boden[i] = q.art === 'lava' ? 1 : q.art === 'duene' ? 2 : q.art === 'gruen' ? 3 : 0; }
     coast[i] = d;
     for (const w of WAELDER) if (inPoly(x, y, w.pts)) { const e = sstep(0, 90, polyEdge(x, y, w.pts)) * w.d; if (e > forest[i]) { forest[i] = e; laub[i] = w.laub; } }
     for (const m of MOORE) if (inPoly(x, y, m.pts)) moor[i] = Math.max(moor[i], sstep(0, 120, polyEdge(x, y, m.pts)));
@@ -71,10 +72,10 @@ export function felder() {
     const line = smoothLine(g.pts, 6), R = g.breite * 1.4;
     for (let k = 0; k < line.length - 1; k++) {
       const [ax, ay] = line[k], [bx, by] = line[k + 1];
-      const x0 = Math.max(0, Math.floor((Math.min(ax, bx) - R) / G)), x1 = Math.min(GW - 1, Math.ceil((Math.max(ax, bx) + R) / G));
+      const x0 = Math.max(0, Math.floor((Math.min(ax, bx) - R - OX) / G)), x1 = Math.min(GW - 1, Math.ceil((Math.max(ax, bx) + R - OX) / G));
       const y0 = Math.max(0, Math.floor((Math.min(ay, by) - R) / G)), y1 = Math.min(GH - 1, Math.ceil((Math.max(ay, by) + R) / G));
       for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
-        const x = gx * G, y = gy * G, [d] = segDist(x, y, ax, ay, bx, by); if (d > R) continue;
+        const x = gx * G + OX, y = gy * G, [d] = segDist(x, y, ax, ay, bx, by); if (d > R) continue;
         let v = Math.pow(Math.max(0, 1 - d / g.breite), 1.6) * g.hoehe;
         for (const s of g.senken) { const ds = Math.hypot(x - s.x, y - s.y); if (ds < s.r * 2) v *= 1 - (1 - s.f) * (1 - sstep(s.r * 0.6, s.r * 2, ds)); }
         const i = gy * GW + gx; if (v > ridge[i]) ridge[i] = v;
@@ -86,19 +87,19 @@ export function felder() {
     const L = f.line, n = L.length - 1;
     for (let k = 0; k < n; k++) {
       const [ax, ay] = L[k], [bx, by] = L[k + 1], w0 = f.b * (0.3 + 0.7 * (k / n)) / 2, w1 = f.b * (0.3 + 0.7 * ((k + 1) / n)) / 2, R = 175;
-      const x0 = Math.max(0, Math.floor((Math.min(ax, bx) - R) / RG)), x1 = Math.min(RW - 1, Math.ceil((Math.max(ax, bx) + R) / RG));
+      const x0 = Math.max(0, Math.floor((Math.min(ax, bx) - R - OX) / RG)), x1 = Math.min(RW - 1, Math.ceil((Math.max(ax, bx) + R - OX) / RG));
       const y0 = Math.max(0, Math.floor((Math.min(ay, by) - R) / RG)), y1 = Math.min(RH - 1, Math.ceil((Math.max(ay, by) + R) / RG));
       for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
-        const [d, t] = segDist(gx * RG, gy * RG, ax, ay, bx, by), v = d - (w0 + (w1 - w0) * t), i = gy * RW + gx;
+        const [d, t] = segDist(gx * RG + OX, gy * RG, ax, ay, bx, by), v = d - (w0 + (w1 - w0) * t), i = gy * RW + gx;
         if (v < river[i]) river[i] = v;
       }
     }
   }
-  F = { coast, ridge, forest, laub, moor, heide, weite, koog, river };
+  F = { coast, ridge, forest, laub, moor, heide, weite, koog, boden, river };
   return F;
 }
 function samp(a, w, h, g, x, y) {
-  const fx = Math.max(0, Math.min(w - 1.001, x / g)), fy = Math.max(0, Math.min(h - 1.001, y / g)), ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy, i = iy * w + ix;
+  const fx = Math.max(0, Math.min(w - 1.001, (x - OX) / g)), fy = Math.max(0, Math.min(h - 1.001, y / g)), ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy, i = iy * w + ix;
   return (a[i] * (1 - tx) + a[i + 1] * tx) * (1 - ty) + (a[i + w] * (1 - tx) + a[i + w + 1] * tx) * ty;
 }
 function seeSD(x, y) {
@@ -117,7 +118,9 @@ export function punkt(x, y) {
   const n1 = fbm(x / 520, y / 520, 4);
   // Verwirbelung, damit Wälder, Heide und Moor natürliche Ränder bekommen
   const wx = x + fbm(x / 310 + 7, y / 310, 3) * 130, wy = y + fbm(x / 310, y / 310 - 9, 3) * 130;
-  const coast = samp(f.coast, GW, GH, G, x, y) + n1 * 55 + fbm(x / 70, y / 70, 3) * 16;
+  // Sonneninseln: eigenes Klima ab dem alten Kartenrand, mit weichem Übergang im Meer. Inselküsten sind kleinteiliger.
+  const wi = x < 60 ? sstep(60, -140, x) : 0, warm = x < 300 ? sstep(300, -420, x) : 0, insel = x < 0;
+  const coast = samp(f.coast, GW, GH, G, x, y) + n1 * (55 - 40 * wi) + fbm(x / 70, y / 70, 3) * (16 + 14 * wi) + (wi > 0 ? fbm(x / 150 + 9, y / 150, 2) * 44 * wi : 0);
   const ridge = samp(f.ridge, GW, GH, G, x, y);
   const land = sstep(0, 200, coast);
   const hills = fbm(x / 680 + 3, y / 680 - 7, 4) * 0.5 + 0.5;
@@ -139,7 +142,9 @@ export function punkt(x, y) {
   if (koog > 0) { wald *= 1 - koog * 0.75; if (!wasser) h = Math.min(h, h * (1 - koog * 0.55) + 0.05 * koog); }
   const frost = sstep(470, 90, y + fbm(x / 200, 3, 2) * 70);
   if (frost > 0) wald *= 1 - frost * 0.9;
-  return { h, coast, wasser, tiefe: wasser === 1 ? -coast : wasser === 3 ? lsd : 0, ridge, wald: Math.max(0, Math.min(1, wald)), laub: samp(f.laub, GW, GH, G, wx, wy) * (1 - frost), moor, heide, weite, koog, rsd, frost };
+  let boden = 0;
+  if (insel) { const bx = Math.max(0, Math.min(GW - 1, Math.round((x - OX) / G))), by = Math.max(0, Math.min(GH - 1, Math.round(y / G))); boden = f.boden[by * GW + bx]; if (boden === 1) wald *= 0.25; else if (boden === 2) wald *= 0.12; else if (boden === 0) wald = Math.max(wald * (0.3 + 0.7 * sstep(0.2, 0.32, h)), h < 0.3 ? Math.max(0, fbm(x / 80 + 21, y / 80, 3) - 0.02) * 0.9 : 0); if (coast < 45) wald *= 0.4; }
+  return { h, coast, warm, insel, boden, wasser, tiefe: wasser === 1 ? -coast : wasser === 3 ? lsd : 0, ridge, wald: Math.max(0, Math.min(1, wald)), laub: insel ? 1 : samp(f.laub, GW, GH, G, wx, wy) * (1 - frost), moor, heide, weite, koog, rsd, frost };
 }
 
 /* ---------- Farben ---------- */
@@ -168,7 +173,7 @@ const SCHNEEGRENZE = { fruehling: 0.68, sommer: 0.74, herbst: 0.72, winter: 0.6 
 function saisonGrund(c, p, x, y, jz) {
   if (jz === 'sommer') return c;
   if (jz === 'winter') {
-    if (p.wasser === 1) return mix(c, [58, 78, 92], 0.25);
+    if (p.wasser === 1) return mix(c, [58, 78, 92], 0.25 * (1 - p.warm));
     if (p.wasser === 3 || p.wasser === 4) { const n = fbm(x / 18, y / 18, 2), riss = Math.abs(fbm(x / 7 + 3, y / 7, 2)) < 0.03; let e = mix(SZ.eisD, SZ.eis, n * 0.5 + 0.5); if (p.tiefe < 5) e = mix(e, SZ.schnee, 0.6); return riss ? mix(e, [120, 150, 165], 0.5) : e; }
     if (p.wasser === 2) return p.rsd > -2 ? mix(SZ.eis, SZ.schnee, 0.3) : mix(c, SZ.eis, 0.3);
     const fels = p.h > 0.47 ? sstep(0.47, 0.62, p.h) : 0, steil = fels * (fbm(x / 14, y / 40, 2) > 0.25 ? 0.45 : 0.1);
@@ -208,13 +213,39 @@ function waldFarbe(c, p, t, cn, x, y, jz) {
   if (cn < -0.45) r = mix(r, [24, 38, 22], 0.4 * t);
   return r;
 }
+// Terrassen mit Reben in schwarzer Asche, Zitrus, Mandeln, Kaktusfeigen
+const inselFeld = (r, b) => (b === 1 ? [[44, 40, 42], [70, 110, 52], [52, 46, 46], [110, 60, 90], [60, 54, 52]] : [[120, 160, 66], [226, 178, 80], [92, 138, 60], [206, 132, 96], [168, 176, 90]])[(r * 37 | 0) % 5];
 function feldFarbe(r, jz) {
   if (jz === 'winter') return mix(SZ.schnee, SZ.schneeS, r);
   if (jz === 'herbst') return [C('#8a6640'), C('#a5824e'), C('#c9a95a'), C('#7a5c3c'), C('#b39255')][(r * 37 | 0) % 5];
   if (jz === 'fruehling') return [SZ.keim, SZ.acker, C('#9cc85e'), C('#86ad4c'), SZ.acker][(r * 37 | 0) % 5];
   return PAL.feld[(r * 37 | 0) % 5];
 }
-function grund(p, x, y, jz = 'sommer') { return saisonGrund(grund0(p, x, y, jz), p, x, y, jz); }
+function grund(p, x, y, jz = 'sommer') { if (p.insel || (p.warm > 0 && p.wasser === 1)) { const c = inselGrund(p, x, y); return p.wasser === 1 ? saisonGrund(c, p, x, y, jz) : c; } return saisonGrund(grund0(p, x, y, jz), p, x, y, jz); }
+// Sonneninseln: helles Wasser, Lava, Dünen, rote Hänge, Lorbeergrün; am Feuerhaupt liegt ganz oben Schnee
+function inselGrund(p, x, y) {
+  const w = p.warm, n = fbm(x / 45, y / 45, 2), n2 = fbm(x / 13, y / 13, 2), h = p.h;
+  if (p.wasser === 1) {
+    const c0 = grund0(p, x, y, 'sommer'), t = Math.min(1, p.tiefe / 150), riff = fbm(x / 22, y / 22, 2);
+    let c = t < 0.35 ? mix([104, 212, 200], [44, 158, 178], t / 0.35) : mix([44, 158, 178], [26, 92, 128], (t - 0.35) / 0.65);
+    if (p.tiefe < 55 && riff > 0.25) c = mix(c, [52, 128, 140], 0.45); if (p.tiefe < 6 && n2 > -0.25) c = mix(c, [236, 248, 240], 0.7);
+    return mix(c0, c, w);
+  }
+  if (p.wasser === 3) return p.tiefe < 6 ? [150, 214, 200] : [64, 168, 168];
+  const lava = p.boden === 1, duene = p.boden === 2;
+  let c;
+  if (p.coast < 24 && h < 0.24) c = lava ? mix([58, 54, 56], [82, 76, 74], n * 0.5 + 0.5) : mix([236, 214, 158], [224, 196, 136], n * 0.5 + 0.5);
+  else if (h > 0.8 + n * 0.05) c = mix([214, 222, 230], [244, 247, 250], Math.min(1, (h - 0.8) * 6));
+  else if (h > 0.46 + n * 0.04) { c = mix([128, 84, 62], [92, 76, 72], sstep(0.46, 0.72, h) + n * 0.25); if (fbm(x / 14, y / 40, 2) > 0.3) c = mix(c, [64, 52, 52], 0.45); if (hash2(Math.floor(x / 3), Math.floor(y / 3)) > 0.985) c = [178, 110, 70]; }
+  else if (lava) { c = mix([66, 60, 60], [92, 78, 72], n * 0.5 + 0.5); const g = fbm(x / 60 + 4, y / 60, 3); if (g > 0.12) c = mix(c, [112, 132, 70], Math.min(0.75, (g - 0.12) * 3)); else if (g < -0.35) c = mix(c, [140, 70, 50], 0.5); if (h > 0.3) c = mix(c, [150, 84, 58], sstep(0.3, 0.46, h) * 0.7); }
+  else if (duene) { c = mix([228, 202, 146], [242, 222, 172], n * 0.5 + 0.5); const b = Math.sin((x * 0.8 + y * 0.5) / 7 + fbm(x / 60, y / 60, 2) * 6); if (b > 0.72) c = mix(c, [204, 172, 116], 0.5); const g = fbm(x / 80 - 7, y / 80, 3); if (g > 0.18) c = mix(c, [150, 160, 84], Math.min(0.6, (g - 0.18) * 2.5)); }
+  else if (p.boden === 3) c = mix([74, 140, 62], [108, 166, 74], n * 0.5 + 0.5);
+  else { c = mix([168, 166, 88], [112, 156, 70], sstep(0.14, 0.27, h) + n * 0.35); if (fbm(x / 90 + 8, y / 90, 2) > 0.2) c = mix(c, [196, 148, 92], 0.35); if (h > 0.33) c = mix(c, [158, 96, 66], sstep(0.33, 0.47, h)); }
+  c = [c[0] * (1 + n2 * 0.06), c[1] * (1 + n2 * 0.06), c[2] * (1 + n2 * 0.05)];
+  // Blüten und Opuntien
+  const hs = hash2(Math.floor(x / 2), Math.floor(y / 2)); if (h < 0.4 && p.coast > 30 && p.wald < 0.3) { if (hs < 0.003) c = [214, 70, 110]; else if (hs < 0.006) c = [240, 190, 70]; else if (hs < 0.0085) c = [88, 128, 74]; }
+  return c;
+}
 // Köge: fettes Grün zwischen geraden Gräben, am Ufer der Deich
 function koogTeil(p, x, y) {
   if (p.koog < 0.35 || p.h > 0.3) return 0;
@@ -277,7 +308,7 @@ export function zeichneAusschnitt(x0, y0, w, h, u, orte = [], jz = 'sommer') {
       if (d < o.r * 1.75 && d > o.r * 0.55) {
         const a = (o.x * 0.013) % 1.5, cx = (x - o.x) * Math.cos(a) - (y - o.y) * Math.sin(a), cy = (x - o.x) * Math.sin(a) + (y - o.y) * Math.cos(a);
         const fx = Math.floor(cx / 16), fy = Math.floor(cy / 11), r = hash2(fx + o.x | 0, fy + o.y | 0);
-        if (r < 0.78 * (1 - sstep(o.r * 1.2, o.r * 1.75, d))) { c = mix(c, feldFarbe(r, jz), 0.85); if (((cx % 16) + 16) % 16 < u || ((cy % 11) + 11) % 11 < u * 0.7) c = mix(c, jz === 'winter' ? [150, 165, 180] : [90, 80, 50], jz === 'winter' ? 0.25 : 0.35); }
+        if (r < 0.78 * (1 - sstep(o.r * 1.2, o.r * 1.75, d))) { c = mix(c, p.insel ? inselFeld(r, p.boden) : feldFarbe(r, jz), 0.85); if (p.insel) { if (((cy % 11) + 11) % 11 < u) c = mix(c, [226, 214, 190], 0.5); break; } if (((cx % 16) + 16) % 16 < u || ((cy % 11) + 11) % 11 < u * 0.7) c = mix(c, jz === 'winter' ? [150, 165, 180] : [90, 80, 50], jz === 'winter' ? 0.25 : 0.35); }
         break;
       }
     }
@@ -288,7 +319,7 @@ export function zeichneAusschnitt(x0, y0, w, h, u, orte = [], jz = 'sommer') {
     if (sl < 0) c = mix(c, [44, 62, 88], -sl * 0.45); else c = mix(c, [246, 232, 170], sl * 0.25);
     if (!p.wasser && p.wald > 0.22 && u > 1.8) {
       const t = Math.min(1, (p.wald - 0.22) * 1.7), cn = fbm(x / 9, y / 9, 2);
-      c = waldFarbe(c, p, t, cn, x, y, jz);
+      c = waldFarbe(c, p, t, cn, x, y, p.insel ? 'sommer' : jz);
     }
     const o4 = (j * w + i) * 4; buf[o4] = c[0] * s; buf[o4 + 1] = c[1] * s; buf[o4 + 2] = c[2] * s; buf[o4 + 3] = 255;
   }
@@ -301,11 +332,11 @@ export function zeichneAusschnitt(x0, y0, w, h, u, orte = [], jz = 'sommer') {
       const p = Pt[Math.max(0, Math.min(h - 1, pj)) * w + Math.max(0, Math.min(w - 1, pi))]; if (!p || p.wasser) continue;
       let dens = p.wald; for (const o of near) if (Math.hypot(tx - o.x, ty - o.y) < o.r * 1.9) dens *= 0.1;
       if (r > dens * 0.9) {
-        if (r < 0.06 + p.wald * 0.3 && p.h < 0.42 && !p.frost) { const b = Math.max(1, Math.round(1.6 / u)), bc = busch(r, jz); for (let jj = -b; jj <= 0; jj++) for (let ii = -b; ii <= b; ii++) if (ii * ii + (jj + b / 2) * (jj + b / 2) * 2 <= b * b + 1) put(buf, w, h, pi + ii, pj + jj, jj === -b && jz === 'winter' ? SZ.schnee : bc, 0.9); }
+        if (r < 0.06 + p.wald * 0.3 && p.h < 0.42 && !p.frost) { const b = Math.max(1, Math.round(1.6 / u)), bc = p.insel ? (r < 0.02 ? [206, 84, 120] : [104, 132, 62]) : busch(r, jz); for (let jj = -b; jj <= 0; jj++) for (let ii = -b; ii <= b; ii++) if (ii * ii + (jj + b / 2) * (jj + b / 2) * 2 <= b * b + 1) put(buf, w, h, pi + ii, pj + jj, jj === -b && jz === 'winter' && !p.insel ? SZ.schnee : bc, 0.9); }
         continue;
       }
       const tanne = p.laub < hash2(cx + 5, cy - 3), sz = Math.max(1, Math.round((tanne ? 3.2 : 2.6) / u));
-      stampTree(buf, w, h, pi, pj, sz, tanne, r, jz);
+      if (p.insel && p.h < 0.3 && p.boden !== 3) palme(buf, w, h, pi, pj, Math.max(2, Math.round(4 / u)), r); else stampTree(buf, w, h, pi, pj, sz, tanne, r, p.insel ? 'sommer' : jz);
     }
   }
   return buf;
@@ -316,6 +347,12 @@ function busch(r, jz) {
   if (jz === 'herbst') return SZ.herbst[(r * 97 | 0) % 5];
   if (jz === 'fruehling') return r < 0.02 ? SZ.bluete[0] : r < 0.035 ? SZ.frisch : PAL.baum2;
   return r < 0.03 ? PAL.baumhell : PAL.baum2;
+}
+function palme(buf, w, h, x, y, s, r) {
+  for (let i = -s; i <= s; i++) put(buf, w, h, x + i + 1, y + 1, [30, 40, 30], 0.3);
+  const k = r < 0.5 ? 1 : -1; for (let j = 0; j <= s * 1.6; j++) put(buf, w, h, x + Math.round(k * (j / s) ** 2 * 0.5), y - j, j % 2 ? [132, 98, 62] : [108, 78, 48]);
+  const tx = x + Math.round(k * 1.28), ty = y - Math.round(s * 1.6);
+  for (const [dx, dy] of [[-1, 0], [1, 0], [-1, -0.6], [1, -0.6], [-0.3, -1], [0.3, -1]]) for (let t = 1; t <= s; t++) put(buf, w, h, tx + Math.round(dx * t), ty + Math.round(dy * t + (t / s) ** 2 * s * 0.55), t < s * 0.5 ? [72, 132, 58] : [104, 160, 70]);
 }
 function stampTree(buf, w, h, x, y, s, tanne, r, jz = 'sommer') {
   const winter = jz === 'winter';

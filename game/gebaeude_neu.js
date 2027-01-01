@@ -1,7 +1,7 @@
 // Mossheart: die 50 Gebäude aus Migration 077 – Katalogtexte und Pixel-Bausätze.
 // Daten kommen aus tools/gebaeude77.py (dort ändern und diesen Block neu erzeugen).
-import { CATALOG, house, dome, box, pole, tower, MAT, gableOf } from './buildings.js?v=18';
-import { BUILDINGS, EXTRA_DRAW, KIT_COLORS, thatch, timberFront, timberSide } from './world.js?v=22';
+import { CATALOG, house, dome, box, pole, tower, MAT, gableOf } from './buildings.js?v=20';
+import { BUILDINGS, EXTRA_DRAW, KIT_COLORS, thatch, timberFront, timberSide } from './world.js?v=24';
 import { hex, lit, N3, N4, S, SEASONS } from './core.js?v=3';
 // Gärten, Bäume und Teiche folgen der Jahreszeit
 const winter = () => !!S.groundSnow, SCHNEE = (a, b) => (N4.noise(a * 0.25, b * 0.5) > 0.62 ? '#c8d4e4' : '#eef3f8');
@@ -57,6 +57,10 @@ export const NEU = {
   wassergraben: {"name": "Wassergraben", "kat": "schutz", "size": "L", "genus": "m", "kosten": {"Holz": 40, "Stein": 60}, "folgen": ["Ein Graben voll Wasser vor der Palisade.", "Angreifer kommen nur schwer an die Mauern."], "schutz": 5, "benoetigt": ["palisade"]},
   pferdestall: {"name": "Pferdestall", "kat": "schutz", "size": "L", "genus": "m", "kosten": {"Holz": 140, "Stein": 20}, "folgen": ["Pferde ziehen Wagen und tragen Reiter: Alle aus dem Dorf reisen doppelt so schnell – auf Wegen, Quests, Anwerbe- und Gildenreisen, dazu Karren, Handelszüge und Hilfstruppen.", "Mit einem Pferdeknecht im Stall sogar 2,5-mal so schnell. Reiter geben in Feldschlachten einen starken Vorteil (bei Belagerungen nicht). Etwas schneller gebaut wird auch."], "arbeit": {"Pferdeknecht": 1}, "bonus": {"bau": 5}, "benoetigt": ["stall"]},
   belagerungswerkstatt: {"name": "Belagerungswerkstatt", "kat": "schutz", "size": "L", "genus": "f", "kosten": {"Holz": 180, "Stein": 40, "Waren": 10}, "folgen": ["Hier entstehen Rammböcke, Sturmleitern und Schutzdächer. Bei eigenen Angriffen kannst du sie für 60 Holz mitnehmen: stark gegen Tore und Mauern.", "Das Gerät ist schwer und langsam – der Kampf beginnt erst nach 18 statt 12 Stunden. Ein Zeugmeister baut wuchtigeres Gerät."], "arbeit": {"Zeugmeister": 1}, "schutz": 1, "benoetigt": ["zimmerei"]},
+  zitrusgarten: {"name": "Zitrusgarten", "kat": "nahrung", "size": "M", "genus": "m", "kosten": {"Holz": 40, "Stein": 50}, "folgen": ["Zitronen und Orangen das ganze Jahr, hinter einer Mauer gegen den Wind.", "Nur auf den Sonneninseln: alle Vorräte wachsen schneller."], "stimmung": 1, "bonus": {"nahrung": 10}},
+  purpurkueche: {"name": "Purpurküche", "kat": "handwerk", "size": "M", "genus": "f", "kosten": {"Holz": 60, "Stein": 60}, "folgen": ["Aus Flechten und Schildläusen wird roter Farbstoff, so teuer wie Silber.", "Nur auf den Sonneninseln: alle Waren entstehen schneller. Wer hier arbeitet, hat rote Hände."], "bonus": {"waren": 14}},
+  aschereben: {"name": "Aschereben", "kat": "gemeinschaft", "size": "M", "genus": "f", "kosten": {"Holz": 15, "Stein": 90}, "folgen": ["Jede Rebe steht in ihrer eigenen Mulde aus schwarzer Asche.", "Nur auf den Sonneninseln: Der süße Wein hebt die Stimmung und lockt Gäste an."], "stimmung": 3, "zuzug": 0.5, "bonus": {"waren": 5}},
+  bootswerft: {"name": "Bootswerft", "kat": "lager", "size": "L", "genus": "f", "kosten": {"Holz": 150, "Stein": 30}, "folgen": ["Eigene Boote: Alle aus dem Dorf reisen fast doppelt so schnell (1,8-mal), ganz ohne Pferde.", "Nur auf den Sonneninseln: dazu mehr Fisch und mehr Platz für Vorräte."], "zuzug": 0.5, "bonus": {"nahrung": 5}},
   kontor: {"name": "Handelskontor", "kat": "lager", "size": "M", "genus": "n", "kosten": {"Holz": 90, "Stein": 60, "Waren": 10}, "folgen": ["Hier werden Verträge geschlossen und Waren verbucht.", "Bringt regelmäßig Waren ins Dorf."], "zuzug": 0.5, "arbeit": {"Kaufmann": 1}, "benoetigt": ["markt"]},
   gildenhaus: {"name": "Gildenhaus", "kat": "gemeinschaft", "size": "L", "genus": "n", "kosten": {"Holz": 160, "Stein": 100, "Waren": 15}, "folgen": ["Die Handwerker des Dorfs haben ein eigenes Haus.", "Alle Waren im Dorf entstehen etwas schneller."], "stimmung": 2, "zuzug": 1, "bonus": {"waren": 10}, "benoetigt": ["markt", "schreibstube"]},
 };
@@ -483,6 +487,42 @@ D.belagerungswerkstatt = (L, x, y, o) => {
   const lx = Math.round(x + g.W2 + 6 * s);
   for (let k = 0; k < 22 * s; k++) { g.P(lx + k * 0.25, y - k, g.LT('#a8804a', FR)); g.P(lx + 5 * s + k * 0.25, y - k, g.LT('#a8804a', FR)); if (k % Math.max(3, Math.round(4 * s)) === 0) for (let i = 0; i <= 5 * s; i++) g.P(lx + i + k * 0.25, y - k, g.LT('#c9a26a', FR)); }
   logs(g, x + g.W2 + 22 * s, y + 3, s * 0.8, 2);
+};
+// ── Sonneninseln ──
+const lavaM = (i, k) => (k % 4 === 0 || (i + (Math.floor(k / 4) % 2) * 3) % 7 === 0 ? '#3a3232' : N4.noise(i * 0.3, k) > 0.5 ? '#6a5c58' : '#584c4a');
+const mauerRing = (g, x, y, rx, ry, s, a0, a1, h = 5) => { for (let a = a0; a < a1; a += 0.5 / rx) { const px = x + Math.cos(a) * rx, py = y + Math.sin(a) * ry; for (let k = 0; k < h * s; k++) g.P(px, py - k, g.LT(k > h * s - 2 ? '#f0e8d4' : lavaM(Math.round(px), k), k > h * s - 2 ? TP : FR)); } };
+D.zitrusgarten = (L, x, y, o) => {
+  const g = flatG(L, o), s = o.s; patch(g, x, y, Math.round(44 * s), 10, (xx, yy) => (N4.noise(xx * 0.3, yy * 0.5) > 0.5 ? '#a8824e' : '#96703e'));
+  mauerRing(g, x, y, 44 * s, 10, s, Math.PI, Math.PI * 2, 7);
+  for (const [dx, dy, f] of [[-28, -3, '#f0c040'], [-9, -4, '#f08a30'], [11, -4, '#f0c040'], [29, -2, '#f08a30'], [-19, 5, '#f0c040'], [1, 6, '#f08a30'], [21, 5, '#f0c040']]) tree(g, x + dx * s, y + dy, s, f, 6.5);
+  crate(g, x - 40 * s, y + 8, 7 * s, 4 * s); for (let i = 0; i < 5; i++) g.P(x - 39 * s + i * 1.4 * s, y + 7 - 4 * s, g.LT(i % 2 ? '#f08a30' : '#f0c040', TP));
+  mauerRing(g, x, y, 44 * s, 10, s, 0.12, 1.25, 4); mauerRing(g, x, y, 44 * s, 10, s, 1.9, Math.PI - 0.12, 4);
+};
+D.purpurkueche = (L, x, y, o) => {
+  const g = house(L, x + 8 * o.s, y, o, { scale: 0.9, front: 17, wallH: 15, roofH: 12, depth: 26, wallF: MAT.plasterF, wallS: MAT.plasterS, gable: gable('#f0e8d4'), winF: [[9, 10]], winS: [{ y: 10, n: 2 }], chim: [16], doorCol: '#3a8a9a' });
+  const s = o.s;
+  for (const [dx, dy, c] of [[-38, 2, '#a8305a'], [-26, 6, '#c8405a'], [-14, 3, '#7a2048']]) { const cx = x + dx * s, r = 6 * s; for (let k = 0; k < 6 * s; k++) for (let i = -r; i <= r; i++) g.P(cx + i, y + dy - k, g.LT(lavaM(Math.round(i + dx), Math.round(k)), i > r * 0.3 ? SD : FR)); for (let yy = -2.4 * s; yy <= 2.4 * s; yy++) for (let i = -r; i <= r; i++) if ((i / r) ** 2 + (yy / (2.4 * s)) ** 2 < 1) g.P(cx + i, y + dy - 6 * s + yy, g.LT((i / r) ** 2 + (yy / (2.4 * s)) ** 2 > 0.7 ? '#8a7a70' : c, TP)); }
+  rack(g, x + g.W2 + 20 * s, y + 3, s, ['#a8305a', '#d8507a', '#7a2048'], 8);
+};
+D.aschereben = (L, x, y, o) => {
+  const g = flatG(L, o), s = o.s; patch(g, x, y, Math.round(46 * s), 12, (xx, yy) => (N4.noise(xx * 0.5, yy * 0.8) > 0.55 ? '#4a4242' : '#383234'));
+  for (const [dx, dy] of [[-30, -5], [-11, -6], [9, -6], [29, -5], [-37, 2], [-19, 2], [0, 1], [20, 2], [37, 2], [-27, 8], [-8, 9], [12, 9], [29, 8]]) {
+    const cx = x + dx * s, cy = y + dy, rx = 7.5 * s;
+    for (let a = Math.PI * 0.95; a < Math.PI * 2.05; a += 0.5 / rx) for (let k = 0; k < 3 * s; k++) g.P(cx + Math.cos(a) * rx, cy + Math.sin(a) * 3 * s - k, g.LT(k > 2 * s - 1 ? '#8a7c76' : '#5e5250', k > 2 * s - 1 ? TP : FR));
+    for (let i = -4 * s; i <= 4 * s; i++) for (let k = 0; k < (3.4 - Math.abs(i) / (1.5 * s)) * s; k++) if (N4.noise((cx + i) * 0.7, (cy - k) * 0.9) > 0.32) g.P(cx + i, cy - k, g.LT(k > 1.8 * s ? '#8ab04e' : '#5a8a3a', k > 1.8 * s ? TP : FR));
+    for (const i of [-2, 1, 3]) g.P(cx + i * s, cy - s, g.LT('#7a3a6a', FR));
+  }
+};
+D.bootswerft = (L, x, y, o) => {
+  const post = (i, k, W2) => (Math.abs(i) > W2 - 2 || k > 15 ? '#4a3424' : '#a0805a');
+  const g = house(L, x + 14 * o.s, y, o, { front: 22, wallH: 18, roofH: 13, depth: 34, wallF: post, wallS: MAT.plasterS, gable: gable('#f0e8d4'), doorW: 12, doorH: 14, doorCol: '#2a2420' }), s = g.s;
+  // Boot auf Böcken, halb beplankt, daneben Mast, Planken und ein Segel zum Trocknen
+  const bx = x - 30 * s, by = y + 4;
+  for (const dx of [-12, 10]) for (let k = 0; k < 6 * s; k++) { g.P(bx + dx * s - k * 0.4, by - k, g.LT('#6a4a2e', FR)); g.P(bx + dx * s + k * 0.4, by - k, g.LT('#5a3e28', FR)); }
+  for (let k = 0; k < 9 * s; k++) { const w = (13 + k * 0.9 / s * 1.0) * s, v = k / (9 * s); for (let i = -w; i <= w; i++) { const offen = i > 2 * s && v > 0.45 && Math.round(i) % Math.max(3, Math.round(4 * s)) > 1; if (!offen) g.P(bx + i, by - 5 * s - k + Math.abs(i / w) ** 3 * -3 * s, g.LT(Math.round(k) % Math.max(2, Math.round(3 * s)) === 0 ? '#6a4628' : i < 0 ? '#b07a48' : '#96643a', FR)); } }
+  for (let k = 0; k < 34 * s; k++) g.P(bx - 2 * s, by - 13 * s - k, g.LT('#6a4a2e', FR));
+  for (let k = 0; k < 20 * s; k++) for (let i = 0; i < (20 * s - k) * 0.75; i++) g.P(bx - s + i, by - 18 * s - k, g.LT(Math.round(k / s) % 6 < 1 ? '#e0b050' : '#f4ead0', FR));
+  logStack(g, x + g.W2 + 22 * s, y + 5, 22 * s, 3, s);
 };
 // ── Handel ──
 D.kontor = (L, x, y, o) => {

@@ -190,12 +190,19 @@ export function zeichneUnten(cv, layers, W, H, { season = 'sommer', land = '', r
   }
   // Büsche und kleine Tannen am Rand und verstreut
   const busch = (x, y, s) => {
-    const g = herbst ? ['#5a4a22', '#7a5a2a', '#9a6a2a'] : ['#1f3a22', '#2c4c2c', '#3f6a36'];
+    const g = herbst ? ['#5a4a22', '#7a5a2a', '#9a6a2a'] : land === 'insel' ? (Math.round(x) % 3 === 0 ? ['#8a2850', '#c84a78', '#e884a4'] : ['#4a6a34', '#6a8a44', '#96ac5a']) : ['#1f3a22', '#2c4c2c', '#3f6a36'];
     c.fillStyle = 'rgba(20,24,16,.35)'; c.beginPath(); c.ellipse(x + 2, y + s * 0.2, s * 1.3, s * 0.35, 0, 0, 7); c.fill();
     for (let j = 0; j < 3; j++) { c.fillStyle = g[j]; c.beginPath(); c.arc(x + (j - 1) * s * 0.55, y - s * (0.35 + j * 0.12), s * (0.65 - j * 0.1), 0, 7); c.fill(); }
     if (winter) { c.fillStyle = '#eef3f8'; c.beginPath(); c.ellipse(x, y - s * 0.85, s * 0.8, s * 0.22, 0, 0, 7); c.fill(); }
   };
   const tanne = (x, y, h) => {
+    if (land === 'insel') { // Palme statt Tanne
+      const nx = (k) => x + Math.sin(x) * h * 0.14 * (k / h) ** 2, o = Math.round(h * 0.8);
+      c.fillStyle = 'rgba(20,24,16,.3)'; c.beginPath(); c.ellipse(x + 3, y, h * 0.2, h * 0.05, 0, 0, 7); c.fill();
+      for (let k = 0; k < o; k++) { c.fillStyle = k % 4 === 0 ? '#6a4c34' : '#8a6848'; c.fillRect(Math.round(nx(k) - 1), Math.round(y - k), 3, 1); }
+      for (let f = 0; f < 9; f++) { const a = -Math.PI * (0.02 + 0.96 * f / 8), l = h * 0.36; for (let t = 0; t <= l; t++) { const u = t / l, b = Math.max(1, Math.round(Math.sin(Math.PI * Math.min(1, u * 1.05)) * h * 0.06)), fx = Math.round(nx(o) + Math.cos(a) * t * 1.15), fy = Math.round(y - o + Math.sin(a) * t * 0.75 + u * u * l * 0.62); c.fillStyle = '#4f8040'; c.fillRect(fx, fy, 1, b); c.fillStyle = '#9ab85a'; c.fillRect(fx, fy, 1, 1); } }
+      return;
+    }
     const w = h * 0.38; c.fillStyle = '#3a2a1a'; c.fillRect(Math.round(x - 1), Math.round(y - h * 0.12), 3, Math.round(h * 0.12));
     for (let j = 0; j < h * 0.9; j++) { const ww = (j / (h * 0.9)) * w; c.fillStyle = j % 4 === 0 ? '#1a3220' : '#24422a'; c.fillRect(Math.round(x - ww), Math.round(y - h + j), Math.round(ww * 2) || 1, 1); if (winter && j % 7 === 2) { c.fillStyle = '#e8eef4'; c.fillRect(Math.round(x - ww), Math.round(y - h + j), Math.round(ww * 1.2) || 1, 1); } }
   };

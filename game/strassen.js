@@ -1,21 +1,23 @@
 // Straßen der Weltkarte: Verlauf über das Gelände (A* auf 20er-Raster), für Karte (Worker) und Server-Vorrechnung (Node) gleich.
-import { kosten, punkt, hash2 } from './welt_gelaende.js?v=8';
+import { kosten, punkt, hash2 } from './welt_gelaende.js?v=10';
+import { WELT } from './welt_daten.js?v=8';
 
+const OX = Math.floor(WELT.x0 / 20) * 20; // linker Kartenrand auf dem Raster
 const S = 20; // Rastergröße für Straßen
 let cost = null, wcost = null, GW = 0, GH = 0;
 function kostenRaster(w, h) {
-  if (cost) return; GW = Math.ceil(w / S); GH = Math.ceil(h / S); cost = new Float32Array(GW * GH);
-  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) cost[y * GW + x] = kosten(x * S + S / 2, y * S + S / 2);
+  if (cost) return; GW = Math.ceil((w - OX) / S); GH = Math.ceil(h / S); cost = new Float32Array(GW * GH);
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) cost[y * GW + x] = kosten(x * S + S / 2 + OX, y * S + S / 2);
 }
 // Für Fähren: Wasser ist billig, Land teuer (nur um an den Anleger zu kommen)
 function wasserRaster() {
   if (wcost) return; wcost = new Float32Array(GW * GH);
-  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const p = punkt(x * S + S / 2, y * S + S / 2); wcost[y * GW + x] = p.wasser === 1 || p.wasser === 3 ? 1 : p.wasser === 2 ? 1.3 : 25; }
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const p = punkt(x * S + S / 2 + OX, y * S + S / 2); wcost[y * GW + x] = p.wasser === 1 || p.wasser === 3 ? 1 : p.wasser === 2 ? 1.3 : 25; }
 }
 // A*: Geländekosten hoch e (Pfade folgen dem Gelände stärker), vorhandene Straßen sind billig (reuse),
 // das Feld direkt daneben halb so billig – so münden neue Wege in die Straße statt daneben herzulaufen
 function astar(ax, ay, bx, by, bonus, cost = globalThis.__kosten, e = 1, reuse = 0.5) {
-  const s = Math.floor(ay / S) * GW + Math.floor(ax / S), g = Math.floor(by / S) * GW + Math.floor(bx / S);
+  const s = Math.floor(ay / S) * GW + Math.floor((ax - OX) / S), g = Math.floor(by / S) * GW + Math.floor((bx - OX) / S);
   const best = new Float64Array(GW * GH).fill(Infinity), from = new Int32Array(GW * GH).fill(-1), heap = [];
   const gx = g % GW, gy = (g / GW) | 0, hfn = (i) => Math.hypot((i % GW) - gx, ((i / GW) | 0) - gy) * reuse * 0.9;
   const push = (f, i, gg = 0) => { heap.push([f, i, gg]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
@@ -96,7 +98,7 @@ const ART = {
   trampel: { e: 1.25, look: 3, glatt: 1, amp: 13, reuse: 0.45 },
   faehre: { e: 1, look: 5, glatt: 2, amp: 0, reuse: 1 },
 };
-const zelle = (x, y) => Math.max(0, Math.min(GH - 1, Math.floor(y / S))) * GW + Math.max(0, Math.min(GW - 1, Math.floor(x / S)));
+const zelle = (x, y) => Math.max(0, Math.min(GH - 1, Math.floor(y / S))) * GW + Math.max(0, Math.min(GW - 1, Math.floor((x - OX) / S)));
 const pl = (pts) => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; };
 // Ergebnis je Weg: pts (ganzer Weg, so wie man ihn geht – auf gemeinsamen Stücken genau auf der älteren Straße),
 // teile (nur das, was dieser Weg neu zeichnet: Zubringer und eigene Abschnitte, bis an die Einmündung), umweg (Weglänge / Luftlinie)
@@ -118,7 +120,7 @@ export function strassenNetz(orte, paare, w, h) {
     const cc = wasser ? wcost : cost;
     // Linie durch Rasterzellen: gerade ziehen, glätten, leicht unregelmäßig (ortsfestes Rauschen, an den Enden ausgeblendet)
     const glatt = (cells, p0, p1) => {
-      const q = ziehen(cells, cc, P.look).map((i) => [(i % GW) * S + S / 2, ((i / GW) | 0) * S + S / 2]);
+      const q = ziehen(cells, cc, P.look).map((i) => [(i % GW) * S + S / 2 + OX, ((i / GW) | 0) * S + S / 2]);
       if (p0) q[0] = p0; if (p1) q[q.length - 1] = p1; if (q.length === 1 && p1) q.push(p1);
       let sm = q; for (let it = 0; it < P.glatt; it++) { const o = [sm[0]]; for (let k = 0; k < sm.length - 1; k++) { const [x0, y0] = sm[k], [x1, y1] = sm[k + 1]; o.push([x0 * 0.75 + x1 * 0.25, y0 * 0.75 + y1 * 0.25], [x0 * 0.25 + x1 * 0.75, y0 * 0.25 + y1 * 0.75]); } o.push(sm[sm.length - 1]); sm = o; }
       if (P.amp) { const L = sm.length; let acc = 0; const lang = [0]; for (let k = 1; k < L; k++) { acc += Math.hypot(sm[k][0] - sm[k - 1][0], sm[k][1] - sm[k - 1][1]); lang.push(acc); }
@@ -131,7 +133,7 @@ export function strassenNetz(orte, paare, w, h) {
     // Abschnitte: eigene (zeichnen) und gemeinsame (auf der älteren Linie gehen)
     const abschnitte = []; for (let k = 0; k < p.length;) { let m = k; while (m + 1 < p.length && auf[m + 1] === auf[k]) m++; abschnitte.push({ von: k, bis: m, auf: auf[k] }); k = m + 1; }
     // Punkt auf einer älteren Straße, der einer Zelle am nächsten liegt
-    const naechster = (cellIdx) => { const r = res[besitzer[cellIdx]], cx = (cellIdx % GW) * S + S / 2, cy = ((cellIdx / GW) | 0) * S + S / 2; let bk = 0, bd = Infinity; r.pts.forEach(([x, y], k) => { const d = (x - cx) ** 2 + (y - cy) ** 2; if (d < bd) { bd = d; bk = k; } }); return { r, k: bk }; };
+    const naechster = (cellIdx) => { const r = res[besitzer[cellIdx]], cx = (cellIdx % GW) * S + S / 2 + OX, cy = ((cellIdx / GW) | 0) * S + S / 2; let bk = 0, bd = Infinity; r.pts.forEach(([x, y], k) => { const d = (x - cx) ** 2 + (y - cy) ** 2; if (d < bd) { bd = d; bk = k; } }); return { r, k: bk }; };
     const pts = [], teile = [], add = (q) => { for (const pt of q) { const l = pts[pts.length - 1]; if (!l || Math.hypot(l[0] - pt[0], l[1] - pt[1]) > 0.5) pts.push(pt); } };
     for (let s2 = 0; s2 < abschnitte.length; s2++) {
       const t = abschnitte[s2];

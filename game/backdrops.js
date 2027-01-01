@@ -585,6 +585,40 @@ function terrassenStadt(L, r, cx, by, fogT) {
   // Essen mit Rauch
   for (const [dx, dy, l] of [[-70, 30, 80], [0, 48, 110], [70, 22, 70]]) { kasten(L, cx + dx - 2, by - dy - 12, cx + dx + 3, by - dy, '#5a4a40', fogT); if (!nacht()) L.set(cx + dx, by - dy - 12, hex('#ffb04a')); rauch(L, cx + dx, by - dy - 13, l, fogT * 0.5, 700 + dx); }
 }
+// ── Sonneninsel ──
+export function palme(L, x, by, h, fogT = 0) {
+  const r = rng(Math.round(x * 17 + by * 3)), neig = (r() - 0.5) * 0.5, cxAt = (k) => x + neig * h * 0.5 * (k / h) ** 2 * 1.4, tw = Math.max(1, h * 0.035), oben = Math.round(h * 0.78);
+  for (let k = 0; k <= oben; k++) { const w = tw * (1.3 - 0.5 * k / oben) * (k < 3 ? 1.5 : 1), c = cxAt(k); for (let i = -w; i <= w; i += 0.5) L.set(c + i, by - k, fog(lit(hex(k % 4 < 1 ? '#6a4c34' : '#93704c'), i / (w || 1) * 0.9, 0, 0.6, 3), fogT)); }
+  const tx = cxAt(oben), ty = by - oben, n = 9, len = h * 0.36;
+  for (let f = 0; f < n; f++) {
+    const a = -Math.PI * (0.02 + 0.96 * f / (n - 1)), l = len * (0.85 + r() * 0.3);
+    for (let t = 0; t <= l; t++) { const u = t / l, fx = tx + Math.cos(a) * t * 1.15, fy = ty + Math.sin(a) * t * 0.75 + u * u * l * 0.62;
+      const breit = Math.max(1, Math.sin(Math.PI * Math.min(1, u * 1.05)) * h * 0.045); for (let j = 0; j <= breit; j++) L.set(fx, fy + j, fog(lit(hex(j < 1 ? '#a8c060' : u > 0.7 ? '#7a9a44' : '#4f8040'), Math.cos(a) * 0.7, j < 1 ? -0.9 : 0.1, 0.5, 3), fogT)); }
+  }
+  for (const d of [-1.5, 1, 2.5]) for (let yy = 0; yy < 2; yy++) for (let xx = 0; xx < 2; xx++) L.set(tx + d + xx, ty + 1 + yy, fog(flat(hex('#b06a34'), 0.8), fogT));
+}
+function agave(L, x, y, s, fogT = 0) { for (let f = 0; f < 7; f++) { const a = -Math.PI * (0.08 + 0.84 * f / 6); for (let t = 0; t < s; t++) for (let j = 0; j < (t < s * 0.6 ? 2 : 1); j++) L.set(x + Math.cos(a) * t * 1.1 + j, y + Math.sin(a) * t * 0.85, fog(lit(hex(j ? '#5a8468' : '#8ab08c'), Math.cos(a), -0.6, 0.6, 3), fogT)); } }
+function kaktus(L, x, y, s) { for (const [dx, dy, r] of [[0, 0, 1], [-0.9, -1.2, 0.8], [0.8, -1.4, 0.85], [0.1, -2.3, 0.7]]) { const R = s * r; for (let yy = -R; yy <= R; yy++) for (let xx = -R * 0.75; xx <= R * 0.75; xx++) if ((xx / (R * 0.75)) ** 2 + (yy / R) ** 2 < 1) L.set(x + dx * s + xx, y - s + dy * s + yy, lit(hex('#6a9450'), xx / R, yy / R, 0.6, 3)); L.set(x + dx * s, y - s + dy * s - R, flat(hex('#e0503a'), 0.95)); L.set(x + dx * s + 1, y - s + dy * s - R, flat(hex('#f0c040'), 0.95)); } }
+export { agave, kaktus };
+BACKDROP.insel = function insel(back, L, r) {
+  drawSky(back);
+  const seaY = 306;
+  for (let y = seaY - 2; y < H; y++) for (let x = WX0; x < WX1; x++) back.set(x, y, HZ());
+  // der Vulkan auf der Nachbarinsel: gleichmäßige Flanken, oben Schnee, am Fuß grün
+  mountain(back, (x) => { const d = Math.abs(x - 700); return d > 330 ? 999 : 306 - Math.pow(1 - d / 330, 1.55) * 232 + Math.max(0, 14 - d) * 0.6; }, { seed: 61, fogBase: 0.3, fogGain: 0.3, rock: '#8a6a62', snow: '#f4f6fa', yEnd: seaY, faceX: 700 });
+  for (let x = 380; x < 1020; x++) { const d = Math.abs(x - 700), h0 = 20 * Math.pow(Math.max(0, 1 - d / 320), 0.5) + N2.fbm(x * 0.04, 2, 3) * 8; for (let k = 0; k < h0; k++) if (d < 322) back.set(x, seaY - k, fog(flat(hex(N3.noise(x * 0.3, k * 0.5) > 0.5 ? '#5a8a4a' : '#7a9a50'), 0.8), 0.35)); }
+  for (const [ix, iw, ih] of [[120, 90, 15], [260, 46, 7]]) for (let x = ix - iw; x <= ix + iw; x++) { const h = Math.pow(1 - Math.abs(x - ix) / iw, 0.7) * ih + N2.noise(x * 0.2, 4) * 2; for (let y = seaY - h; y <= seaY; y++) back.set(x, y, fog(flat(hex('#7a6a5c'), 0.7), 0.5)); }
+  waterBand(back, seaY, H, WX0, WX1, { deep: '#1c9ab4', shallow: '#2f7ea8' });
+  for (let y = 334; y < H; y++) for (let x = WX0; x < WX1; x++) if (back.has(x, y)) back.set(x, y, mix(back.get(x, y), flat(hex('#5fd0c4'), 0.85), clamp((y - 334) / 26) * 0.6));
+  for (const [x, y, s] of [[220, 320, 0.42], [470, 314, 0.3], [620, 326, 0.55]]) schiff(back, x, y, s, 0.25);
+  // heller Strand mit Brandung
+  for (let x = WX0; x < WX1; x++) { const ys = 346 + Math.sin(x * 0.016) * 5 + N2.noise(x * 0.05, 2) * 3; for (let y = Math.round(ys); y < 384; y++) back.set(x, y, flat(hex(N4.noise(x * 0.5, y) > 0.6 ? '#f2e0b0' : '#e8d09a'), 0.9)); for (let k = 0; k < 2; k++) if (N3.noise(x * 0.12, 5) > 0.3) back.set(x, Math.round(ys) - k, flat(hex('#f4faf6'), 1)); }
+  for (const [x, h] of [[-120, 40], [40, 46], [66, 36], [330, 34], [560, 38], [586, 30], [820, 42], [1010, 46]]) palme(back, x, 362, h, 0.08);
+};
+FRINGE.insel = function (mid, L, r) {
+  saumMit(mid, L, r, [5, 9], (x, y, k) => { if (k < 0.34) bush(mid, x, y, 3 + r() * 4, 2 + r() * 3, k < 0.1 ? ['#a8305a', '#d8507a', '#f0909a'] : ['#5a7a3a', '#84a04e', '#b0bc6a'], 0.04); else if (k < 0.52) agave(mid, x, y, 5 + r() * 4, 0.04); else if (k < 0.62) kaktus(mid, x, y, 2 + r() * 1.4); else if (k < 0.72) boulder(mid, x, y, 3 + r() * 5, 2 + r() * 3, '#5a4e4c', 0.04); else if (k < 0.78) palme(mid, x, y + 1, 26 + r() * 14, 0.04); });
+};
+FRONT.insel = function (front, L, r) { boulder(front, 890, 556, 66, 26, '#4e4442'); boulder(front, 34, 552, 52, 22, '#4e4442'); palme(front, 942, 566, 190, 0); agave(front, 846, 548, 22); agave(front, 74, 546, 18); bush(front, 880, 536, 20, 12, ['#a8305a', '#d8507a', '#f0909a']); };
 BACKDROP.seestadt = function seestadt(back, L, r) {
   drawSky(back);
   mountain(back, (x) => 250 - N3.ridged(x * 0.006 + 5, 1.7, 5) * 60 - Math.pow(Math.max(0, 1 - Math.abs(x - 500) / 220), 1.3) * 30, { seed: 101, fogBase: 0.62, fogGain: 0.25, rock: '#6a7aa0', snow: '#eef0f4', yEnd: 320, faceX: 500 });

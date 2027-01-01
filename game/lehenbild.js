@@ -11,6 +11,7 @@ const sc = (c, f) => c.map((v) => v * f);
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 const JZ = {
+  insel: { himmel: ['#4a9ad4', '#d4eef0'], berg: '#8c86a0', huegel: ['#8a9a58', '#b0ac68'], boden: ['#d0bc80', '#9a8a58'], nadel: '#4f8040', laub: ['#5a8a3a', '#88a850'], bluete: '#d8507a', schnee: false },
   fruehling: { himmel: ['#7fb4dc', '#d6ebf2'], berg: '#8aa0b8', huegel: ['#86a85e', '#a2c070'], boden: ['#93b55f', '#5f7f3c'], nadel: '#2f5634', laub: ['#7fb050', '#a8cf6a'], bluete: '#f0c0d0', schnee: false },
   sommer: { himmel: ['#6aa8da', '#cfe6f3'], berg: '#7d95ad', huegel: ['#6f9a48', '#8db458'], boden: ['#88ad52', '#55753a'], nadel: '#284e2c', laub: ['#4f8a3a', '#6fa64a'], bluete: '#f0e070', schnee: false },
   herbst: { himmel: ['#9cb0c0', '#eadcc0'], berg: '#8e94a0', huegel: ['#a08a4a', '#bc9c54'], boden: ['#a49052', '#6e6034'], nadel: '#34503a', laub: ['#c8702a', '#e0a040'], bluete: null, schnee: false },
@@ -22,10 +23,12 @@ const STIL = {
   holz: { dach: '#6a4a34', wand: '#8a6440', balken: '#4a3220', fach: false },
   ziegel: { dach: '#a05a3a', wand: '#ddccb0', balken: '#6a4a30', fach: true },
   ziegelrot: { dach: '#b0482e', wand: '#e2d2b4', balken: '#6a3a26', fach: false },
+  insel: { dach: '#c9704a', wand: '#f4eddc', balken: '#d8ccb0', fach: false },
   schiefer: { dach: '#4c5664', wand: '#a29e94', balken: '#4a4a48', fach: false },
 };
 
 export function lehenBild(l, jz = 'sommer') {
+  const insel = l.stil === 'insel' || l.landschaft === 'insel'; if (insel) jz = 'insel'; // Sonneninseln: immer Sommer
   const cv = document.createElement('canvas'); cv.width = LB_W; cv.height = LB_H; cv.className = 'lehen-bild';
   const c = cv.getContext('2d'), R = rng(hstr(l.id || l.name)), J = JZ[jz] || JZ.sommer, S = STIL[l.stil] || STIL.stroh;
   const sp = new Set(l.spezial || []), W = LB_W, H = LB_H, winter = J.schnee;
@@ -47,14 +50,19 @@ export function lehenBild(l, jz = 'sommer') {
   for (let i = 0; i < 3; i++) { const x = R() * W, y = 6 + R() * 16, w = 18 + R() * 26; px(x, y, w, 2, 'rgba(255,255,255,.6)'); px(x + 4, y - 2, w * 0.55, 2, 'rgba(255,255,255,.45)'); }
   const kamm = (y0, amp, f, ph, col, zack = 0) => { c.fillStyle = typeof col === 'string' ? col : css(col); for (let x = 0; x < W; x++) { const y = y0 - amp * (0.55 * Math.sin(x * f + ph) + 0.3 * Math.sin(x * f * 2.7 + ph * 1.3) + zack * Math.abs(Math.sin(x * f * 6 + ph))); c.fillRect(x, Math.round(y), 1, H - Math.round(y)); } };
   const berg = hex(J.berg);
+  if (insel) { // Vulkan mit Schneehaube und Meer
+    const vx = 60 + R() * 130; for (let x = 0; x < W; x++) { const d = Math.abs(x - vx), h = d < 74 ? Math.pow(1 - d / 74, 1.5) * 40 : 0; if (h > 0) { px(x, 54 - h, 1, h, mix(berg, h1, 0.25)); if (h > 27) px(x, 54 - h, 1, (h - 27) * 0.7 + x % 3, '#f4f6fa'); } }
+    px(0, 52, W, 8, '#2a86b0'); px(0, 58, W, 6, '#4cc0c0'); for (let i = 0; i < 18; i++) px(R() * W, 53 + R() * 9, 6, 1, 'rgba(255,255,255,.45)');
+  } else {
   kamm(50, 18, 0.022, R() * 6, mix(berg, h1, 0.35), 0.25);
   kamm(58, 10, 0.03, R() * 6, mix(hex(J.huegel[0]), h1, 0.25));
+  }
   // Spezialität im Hintergrund
   if (sp.has('steinbruch') || sp.has('kalk')) {
     const x0 = 14 + R() * 20; poly([[x0, 70], [x0 + 10, 44], [x0 + 46, 42], [x0 + 58, 70]], '#b8b4a8'); poly([[x0 + 12, 70], [x0 + 18, 50], [x0 + 40, 49], [x0 + 46, 70]], '#d6d2c6');
     for (let k = 0; k < 6; k++) px(x0 + 16 + k * 5, 52 + (k % 3) * 5, 1, 6, '#8e8a80'); px(x0 + 20, 64, 18, 2, '#9a958a');
   }
-  kamm(66, 6, 0.045, R() * 6, J.huegel[1]);
+  kamm(insel ? 67 : 66, insel ? 3 : 6, 0.045, R() * 6, J.huegel[1]);
   if (sp.has('wein')) for (let r = 0; r < 5; r++) for (let x = 150; x < 246; x += 5) px(x + r * 2, 52 + r * 3 + (x - 150) * 0.04, 3, 2, jz === 'herbst' ? '#7a3450' : winter ? '#9a8c7a' : '#3c6a2c');
   if (sp.has('korn')) for (let r = 0; r < 4; r++) px(8, 62 + r * 2, 70, 1, winter ? '#dfe5ee' : jz === 'sommer' ? '#d8b850' : '#9a8a4a');
 
@@ -71,7 +79,7 @@ export function lehenBild(l, jz = 'sommer') {
   if (!winter) for (let i = 0; i < 2; i++) { const x = R() * W, y = 72 + R() * 30; for (let k = 0; k < 6; k++) px(x + k * 3, y + (k % 2), 30 - k * 2, 3, 'rgba(20,30,20,.05)'); }
 
   // ── Bäume
-  const nadel = (x, y, s) => { const col = hex(J.nadel); for (let k = 0; k < 4; k++) { const w = (3 + k * 2.2) * s, yy = y - (14 - k * 3.4) * s; poly([[x, yy - 4 * s], [x + w, yy + 3 * s], [x - w, yy + 3 * s]], sc(col, 0.85 + k * 0.06)); if (winter) poly([[x, yy - 4 * s], [x + w * 0.5, yy], [x - w * 0.6, yy]], '#f2f5f9'); } px(x - 0.5, y - 2 * s, 1.5, 2 * s, '#4a3424'); };
+  const nadel = insel ? (x, y, s) => { const h = 15 * s; for (let k = 0; k < h; k++) px(x + 2 * s * (k / h) ** 2, y - k, 1.5, 1, k % 3 ? '#8a6848' : '#6a4c34'); for (let f = 0; f < 7; f++) { const a = -Math.PI * (0.03 + 0.94 * f / 6); for (let q = 0; q < 6.5 * s; q++) px(x + 2 * s + Math.cos(a) * q, y - h + Math.sin(a) * q * 0.7 + q * q * 0.07 / s, 1, 1.6, q < 4 * s ? '#4f8040' : '#8ab04e'); } } : (x, y, s) => { const col = hex(J.nadel); for (let k = 0; k < 4; k++) { const w = (3 + k * 2.2) * s, yy = y - (14 - k * 3.4) * s; poly([[x, yy - 4 * s], [x + w, yy + 3 * s], [x - w, yy + 3 * s]], sc(col, 0.85 + k * 0.06)); if (winter) poly([[x, yy - 4 * s], [x + w * 0.5, yy], [x - w * 0.6, yy]], '#f2f5f9'); } px(x - 0.5, y - 2 * s, 1.5, 2 * s, '#4a3424'); };
   const laub = (x, y, s) => {
     px(x - 0.5, y - 8 * s, 2, 8 * s, '#5a4028');
     if (!J.laub) { for (let k = 0; k < 4; k++) { const a = -1.2 + k * 0.8; px(x + Math.cos(a) * 3 * s, y - 9 * s + Math.sin(a) * 3 * s, 1, 3 * s, '#5a4632'); } if (winter) px(x - 3 * s, y - 11 * s, 6 * s, 1, '#f2f5f9'); return; }

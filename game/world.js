@@ -4,11 +4,11 @@ import {
   conifer, blobTree, buildPalette, toImage,
 } from './core.js?v=3';
 import * as CORE from './core.js?v=3';
-import { buildLand, roadPoint, distPoly, LAND_IDS } from './lands.js?v=11';
-import { BACKDROP, FRINGE, FRONT, bush, birch, boulder } from './backdrops.js?v=9';
+import { buildLand, roadPoint, distPoly, LAND_IDS } from './lands.js?v=13';
+import { BACKDROP, FRINGE, FRONT, bush, birch, boulder, palme, agave, kaktus } from './backdrops.js?v=11';
 export { W, H, setMood, LAND_IDS, WX0, WX1, WW, RAND };
 
-export const WORLD_VERSION = 7;
+export const WORLD_VERSION = 8;
 const S = () => CORE.S, T = () => CORE.T;
 const flat = (base, k = 0.75) => mul(base, add(CORE.AMB, sc(CORE.LIGHT, k)));
 
@@ -34,12 +34,12 @@ export const depthScale = (y) => 0.72 + clamp((y - 370) / 170) * 0.55;
    ====================================================================== */
 const GROUND = {
   hochtal: { dryK: 0.82 }, seeufer: { dryK: 0.86, lush: 0.1 }, klamm: { dryK: 0.7, gravel: 0.18 }, heide: { dryK: 0.8, heather: 0.18 }, urwald: { dryK: 0.92, moss: 0.35 }, fjord: { dryK: 0.78, gravel: 0.1 },
-  moor: { dryK: 0.9, moss: 0.25, lush: 0.08 }, kueste: { dryK: 0.7, gravel: 0.08 }, aue: { dryK: 0.9, lush: 0.15 }, weinhang: { dryK: 0.76 }, kalk: { dryK: 0.72, gravel: 0.22 }, birken: { dryK: 0.84 }, alm: { dryK: 0.88, lush: 0.12 }, flussstadt: { dryK: 0.8, gravel: 0.14 }, hafen: { dryK: 0.76, gravel: 0.16 }, seestadt: { dryK: 0.86, lush: 0.14 },
+  moor: { dryK: 0.9, moss: 0.25, lush: 0.08 }, kueste: { dryK: 0.7, gravel: 0.08 }, aue: { dryK: 0.9, lush: 0.15 }, weinhang: { dryK: 0.76 }, kalk: { dryK: 0.72, gravel: 0.22 }, birken: { dryK: 0.84 }, alm: { dryK: 0.88, lush: 0.12 }, flussstadt: { dryK: 0.8, gravel: 0.14 }, hafen: { dryK: 0.76, gravel: 0.16 }, seestadt: { dryK: 0.86, lush: 0.14 }, insel: { dryK: 0.6, gravel: 0.08 },
 };
-const ROCK = { hochtal: '#7d8496', seeufer: '#80868e', klamm: '#9a6a52', heide: '#8a8a80', urwald: '#6f7a70', fjord: '#7a8290', moor: '#6e7268', kueste: '#9a9484', aue: '#80868e', weinhang: '#a08c74', kalk: '#a49e8c', birken: '#8a8a80', alm: '#7d8496', flussstadt: '#8c8a84', hafen: '#868c94', seestadt: '#7a7a6a' };
-const WALL = { hochtal: ['#8c877c', '#a49e90', '#6e6a62'], seeufer: ['#90908a', '#aaa89e', '#72726c'], klamm: ['#a07a62', '#b8907a', '#7c5c4a'], heide: ['#8e8c80', '#a8a698', '#6e6c62'], urwald: ['#7a7e74', '#92968a', '#5e6258'], fjord: ['#868c94', '#a0a6ae', '#666c74'], moor: ['#7e8278', '#969a8e', '#62665c'], kueste: ['#a49c88', '#bab2a0', '#86806e'], aue: ['#90908a', '#aaa89e', '#72726c'], weinhang: ['#a8927a', '#c0aa90', '#8a765e'], kalk: ['#aaa490', '#bcb6a2', '#8c8674'], birken: ['#8e8c80', '#a8a698', '#6e6c62'], alm: ['#8c877c', '#a49e90', '#6e6a62'], flussstadt: ['#a49a88', '#bcb2a0', '#867c6c'], hafen: ['#948c7c', '#aca492', '#766e60'], seestadt: ['#8a7e66', '#a2967c', '#6c624e'] };
+const ROCK = { hochtal: '#7d8496', seeufer: '#80868e', klamm: '#9a6a52', heide: '#8a8a80', urwald: '#6f7a70', fjord: '#7a8290', moor: '#6e7268', kueste: '#9a9484', aue: '#80868e', weinhang: '#a08c74', kalk: '#a49e8c', birken: '#8a8a80', alm: '#7d8496', flussstadt: '#8c8a84', hafen: '#868c94', seestadt: '#7a7a6a', insel: '#5e504c' };
+const WALL = { hochtal: ['#8c877c', '#a49e90', '#6e6a62'], seeufer: ['#90908a', '#aaa89e', '#72726c'], klamm: ['#a07a62', '#b8907a', '#7c5c4a'], heide: ['#8e8c80', '#a8a698', '#6e6c62'], urwald: ['#7a7e74', '#92968a', '#5e6258'], fjord: ['#868c94', '#a0a6ae', '#666c74'], moor: ['#7e8278', '#969a8e', '#62665c'], kueste: ['#a49c88', '#bab2a0', '#86806e'], aue: ['#90908a', '#aaa89e', '#72726c'], weinhang: ['#a8927a', '#c0aa90', '#8a765e'], kalk: ['#aaa490', '#bcb6a2', '#8c8674'], birken: ['#8e8c80', '#a8a698', '#6e6c62'], alm: ['#8c877c', '#a49e90', '#6e6a62'], flussstadt: ['#a49a88', '#bcb2a0', '#867c6c'], hafen: ['#948c7c', '#aca492', '#766e60'], seestadt: ['#8a7e66', '#a2967c', '#6c624e'], insel: ['#5e5250', '#7a6c66', '#463c3a'] };
 export function groundCol(L, x, y) {
-  const g = S().grass.map(hex), GP = GROUND[L.id] || {};
+  const g = (L.id === 'insel' ? ['#7c9048', '#a4a458', '#c8b878'] : S().grass).map(hex), GP = GROUND[L.id] || {};
   const n = N2.fbm(x * 0.035, y * 0.08, 4), cl = N3.noise(x * 0.3, y * 0.6), v = n * 0.6 + cl * 0.4;
   let col = flat(g[v > 0.6 ? 2 : v > 0.42 ? 1 : 0], 0.75);
   const snow = S().groundSnow;
@@ -236,16 +236,17 @@ export function renderWorld(time, season, landId) {
     const s = depthScale(y);
     if (k < 0.4) boulder(mid, x, y, (2.5 + r() * 3.5) * s, (2 + r() * 2.5) * s, ROCK[L.id], 0, L.id === 'urwald' ? 0.35 : 0);
     else if (k < 0.7) bush(mid, x, y, (3 + r() * 3) * s, (2 + r() * 2.5) * s, S().groundSnow ? ['#24382c', '#34503e', '#4a6650'] : ['#2f5a34', '#4f7f3c', '#7fa652'], 0, !!S().groundSnow);
+    else if (L.palme) { if (k < 0.82) agave(mid, x, y, (4 + r() * 3) * s); else if (k < 0.9) kaktus(mid, x, y, (1.6 + r()) * s); else palme(mid, x, y, (26 + r() * 14) * s); }
     else if (L.birch) birch(mid, x, y, (16 + r() * 10) * s);
     else conifer(mid, x, y, (10 + r() * 8) * s, 3 * s, { dark: '#2c4a2a', mid: '#3d5f35', litC: '#577a43' });
   }
-  for (const [x, y, s] of L.TREES) { if (L.birch) birch(mid, x, y, s * 1.1); else blobTree(mid, x, y, s); }
+  for (const [x, y, s] of L.TREES) { if (L.palme) palme(mid, x, y, s * 1.25); else if (L.birch) birch(mid, x, y, s * 1.1); else blobTree(mid, x, y, s); }
   // Vordergrund-Bäume: stehen vor der Dorfmauer (unterer Bereich) und vor keinem Haus, dessen Fuß weiter vorn liegt.
   // Sie werden in eigener Ebene 'vorn' nach der Mauer gezeichnet, damit die Mauer sie nicht verdeckt.
   for (const [x, y, s] of L.TREES) {
     if (y <= L.PLAZA.y) continue;
     if (L.PLOTS.some((p) => Math.abs(p.x - x) < 45 && p.y > y - 2)) continue;
-    if (L.birch) birch(vorn, x, y, s * 1.1); else blobTree(vorn, x, y, s);
+    if (L.palme) palme(vorn, x, y, s * 1.25); else if (L.birch) birch(vorn, x, y, s * 1.1); else blobTree(vorn, x, y, s);
   }
   // Trampelpfade zu allen Bauplätzen, darüber Hauptweg + Dorfplatz
   for (const road of ROADS.slice(1)) drawRoad(mid, L, road, 1, true);
@@ -303,7 +304,13 @@ export const EXTRA_DRAW = {};   // weitere Bausätze (game/buildings.js) melden 
 export const KIT_COLORS = [];   // Zusatzfarben dieser Bausätze (werden pro Stimmung beleuchtet)
 // Grundrisse der zuletzt gezeichneten Gebäude (für die Zeichenreihenfolge): Front x±W2 auf y, Seitenwand bis x+W2+depth, steigt um dd je Pixel
 let FUSS = null;
+// Auf den Sonneninseln werden dieselben Häuser anders gebaut: weiß gekalkte Wände, helle Balken, rote Tonziegel
+const hell = (h) => { const n = parseInt(h.slice(1), 16); return (((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; };
+const KALK = ['#b8a888', '#d8ccb0', '#ece2cc', '#f8f2e4'], ZIEGEL = ['#8e4630', '#b05a3a', '#c9704a', '#dc8858'];
+const kalk = (f) => f && ((...a) => { const v = hell(f(...a)); return KALK[v < 0.2 ? 0 : v < 0.38 ? 2 : v < 0.55 ? 2 : 3]; });
+const tonziegel = (xx, yy) => (Math.floor(yy) % 4 === 0 ? ZIEGEL[0] : Math.floor(xx) % 4 === 0 ? ZIEGEL[1] : ZIEGEL[2 + (N4.noise(Math.floor(xx / 4), Math.floor(yy / 4)) > 0.6 ? 1 : 0)]);
 export function boxBuilding(L, x, y, c) {
+  if (LAND.id === 'insel' && !c.eigen) c = { ...c, wallFront: kalk(c.wallFront), wallSide: kalk(c.wallSide), gable: kalk(c.gable) || (() => KALK[3]), roof: tonziegel, moss: false, ridge: '#dc8858', base: '#5a4e4c' };
   // c: s, wallH, roofH, front (half width), depth, wallFront(i,k), wallSide(i,k), roof(xx,yy,n,i), shadow, moss
   const { s, shadow = 0, moss = false } = c, snow = S().groundSnow;
   const ls = 1 - shadow * 0.72;
@@ -344,7 +351,7 @@ export const timberFront = (i, k, W2, wallH) => (Math.abs(i) > W2 - 2 || k < 2 |
 export const timberSide = (i, k, wallH) => (i % 10 < 2 || k < 2 || k > wallH - 3 ? '#4a3424' : '#9b8467');
 
 const mixHex = (h, k) => (N4.noise(k * 0.7, 3) > 0.7 ? '#a8906c' : h);
-KIT_COLORS.push('#c8b48c', '#b08a68', '#a8a494', '#c0a070', '#b8a07c', '#7e4a34', '#6e3e2c', '#4a6a58', '#3f5878', '#7a3a2e', '#7f97a8', '#d85a6a', '#5e8a3a', '#e8c050');
+KIT_COLORS.push('#f8f2e4', '#ece2cc', '#d8ccb0', '#b8a888', '#c9704a', '#dc8858', '#b05a3a', '#8e4630', '#a8305a', '#3a8a9a', '#f0c040', '#5a8a3a', '#c8b48c', '#b08a68', '#a8a494', '#c0a070', '#b8a07c', '#7e4a34', '#6e3e2c', '#4a6a58', '#3f5878', '#7a3a2e', '#7f97a8', '#d85a6a', '#5e8a3a', '#e8c050');
 export function drawBuilding(L, type, x, y, opts = {}) {
   const s = opts.s || 1, shadow = opts.shadow || 0, moss = opts.moss || false, night = T().body === 'moon';
   const info = { chimneys: [], windows: [], forge: null };

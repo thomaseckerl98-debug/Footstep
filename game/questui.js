@@ -1,8 +1,8 @@
 // Quest-Fenster: Szenenbild (Held + Begleiter), bei Reisen ein Ausschnitt der Weltkarte mit deiner Position, Wahlmöglichkeiten, Würfelzeilen.
 // Gewürfelt und entschieden wird nur auf dem Server (quest_choose); hier wird nur gezeigt.
-import { sheetData, SW, SH } from './chars.js?v=21';
+import { sheetData, SW, SH } from './chars.js?v=23';
 import { playMinigame } from './minigames.js?v=5';
-import { playBattle } from './horde.js?v=35';
+import { playBattle } from './horde.js?v=37';
 import { iconURL } from './kampf_icons.js?v=4';
 
 const LW = 240, LH = 100, GROUND = 88;
@@ -11,7 +11,7 @@ function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0
 const sheetCanvas = (plan) => { const sh = sheetData(plan), cv = document.createElement('canvas'); cv.width = sh.w; cv.height = sh.h; cv.getContext('2d').putImageData(new ImageData(sh.data, sh.w, sh.h), 0, 0); return cv; };
 
 /* ───────── Hintergründe (einfache Pixel-Formen, schnell genug für jedes Bild) ───────── */
-const SKY = { dorf: ['#9cb8c8', '#e8d8b0'], wald: ['#7fa0a8', '#c8d0a8'], mine: ['#8a98a8', '#c8c0a8'], stollen: ['#0c0a0a', '#1a1412'], feuer: ['#0a1020', '#24304a'], berg: ['#a8b8c8', '#e8eef0'], fluss: ['#8cb0c0', '#d8e0c8'], ruine: ['#8a94a0', '#c8c4b0'], hoehle: ['#0c0a0a', '#1a1412'], stadt: ['#9ab4c8', '#e8dcc0'], burg: ['#1c1814', '#2e2620'] };
+const SKY = { dorf: ['#9cb8c8', '#e8d8b0'], wald: ['#7fa0a8', '#c8d0a8'], mine: ['#8a98a8', '#c8c0a8'], stollen: ['#0c0a0a', '#1a1412'], feuer: ['#0a1020', '#24304a'], berg: ['#a8b8c8', '#e8eef0'], fluss: ['#8cb0c0', '#d8e0c8'], ruine: ['#8a94a0', '#c8c4b0'], hoehle: ['#0c0a0a', '#1a1412'], stadt: ['#9ab4c8', '#e8dcc0'], burg: ['#1c1814', '#2e2620'], insel: ['#4a9ad4', '#d4eef0'] };
 function grad(c, a, b) { const g = c.createLinearGradient(0, 0, 0, LH); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, LW, LH); }
 function conifer(c, x, base, h, col) { c.fillStyle = col; for (let i = 0; i < h; i++) { const w = Math.max(1, Math.round((i / h) * h * 0.42)); c.fillRect(Math.round(x - w / 2), base - h + i, w, 1); } }
 function treeRow(c, off, seed, base, hMin, hMax, col, gap) {
@@ -38,6 +38,20 @@ function drawBackground(c, ort, t, travel) {
     for (const x of [95, 145]) { const f = 0.6 + 0.4 * Math.sin(t * 0.012 + x); c.fillStyle = `rgba(255,170,70,${0.18 * f})`; c.beginPath(); c.arc(x, 30, 22, 0, 7); c.fill(); c.fillStyle = '#5a3a22'; c.fillRect(x - 1, 30, 2, 8); c.fillStyle = f > 0.7 ? '#ffd060' : '#ff8a30'; c.fillRect(x - 2, 25, 4, 5); }
     c.fillStyle = '#6a1e1a'; c.fillRect(100, GROUND - 2, 40, LH - GROUND + 2); c.fillStyle = '#2a221a'; c.fillRect(0, GROUND, 100, LH - GROUND); c.fillRect(140, GROUND, LW - 140, LH - GROUND);
     c.fillStyle = '#8a6a2a'; c.fillRect(112, 40, 16, 22); c.fillStyle = '#d8a531'; c.fillRect(110, 36, 20, 5); c.fillRect(112, 62, 16, 4);
+    return;
+  }
+  if (ort === 'insel') {
+    // Sonneninsel: Vulkan mit Schneehaube, türkises Meer, weiße Häuser, Palmen
+    const vx = 168 - off * 0.05;
+    for (let x = 0; x < LW; x++) { const d = Math.abs(x - vx), h = d < 72 ? Math.pow(1 - d / 72, 1.5) * 46 : 0; if (h > 0) { c.fillStyle = '#8c86a0'; c.fillRect(x, Math.round(58 - h), 1, Math.ceil(h)); if (h > 30) { c.fillStyle = '#f4f6fa'; c.fillRect(x, Math.round(58 - h), 1, Math.ceil((h - 30) * 0.7 + (x % 3))); } } }
+    c.fillStyle = '#2a86b0'; c.fillRect(0, 56, LW, 14); c.fillStyle = '#4cc0c0'; c.fillRect(0, 66, LW, 10);
+    for (let i = 0; i < 16; i++) { const x = (i * 37 + t * 0.006) % (LW + 20) - 10; c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(Math.round(x), 58 + (i * 5) % 14, 6, 1); }
+    { const sx = (t * 0.003) % (LW + 40) - 20; c.fillStyle = '#6a4628'; c.fillRect(sx, 60, 10, 2); c.fillStyle = '#f4ead0'; for (let i = 0; i < 8; i++) c.fillRect(sx + 5, 52 + i, 1 + i * 0.6, 1); }
+    c.fillStyle = '#efdca6'; c.fillRect(0, 74, LW, LH - 74); c.fillStyle = '#f8f4e6'; c.fillRect(0, 74, LW, 1);
+    const r = rng(21), hx = (x) => ((x - off) % 420 + 420) % 420 - 60;
+    for (const [x0, w, h, dach] of [[20, 24, 16, 0], [50, 18, 12, 1], [196, 26, 18, 1], [300, 22, 15, 0]]) { const x = Math.round(hx(x0)); c.fillStyle = '#f8f2e4'; c.fillRect(x, GROUND - h, w, h); c.fillStyle = '#dccfb4'; c.fillRect(x + w - 5, GROUND - h, 5, h); if (dach) { c.fillStyle = '#c9704a'; for (let i = 0; i < 6; i++) c.fillRect(x - 2 + i, GROUND - h - 6 + i, w + 4 - i * 2 + 0, 1); } else { c.fillStyle = '#e8dcc2'; c.fillRect(x - 1, GROUND - h - 2, w + 2, 3); } c.fillStyle = '#3a8a9a'; c.fillRect(x + 4, GROUND - 9, 5, 9); c.fillRect(x + 12, GROUND - h + 5, 3, 4); }
+    for (const [x0, h] of [[86, 42], [148, 34], [244, 46], [352, 38]]) { const x = hx(x0), nx = (k) => x + 5 * (k / h) ** 2; for (let k = 0; k < h; k++) { c.fillStyle = k % 4 ? '#93704c' : '#6a4c34'; c.fillRect(Math.round(nx(k)), GROUND - k, 2, 1); } for (let f = 0; f < 8; f++) { const a = -Math.PI * (0.03 + 0.94 * f / 7); for (let q = 0; q < 15; q++) { c.fillStyle = q < 10 ? '#5a8a42' : '#86a84e'; c.fillRect(Math.round(nx(h) + Math.cos(a) * q), Math.round(GROUND - h + Math.sin(a) * q * 0.7 + q * q * 0.05 + Math.sin(t * 0.001 + f) * q * 0.05), 1, 2); } } }
+    c.fillStyle = '#d8c088'; c.fillRect(0, GROUND, LW, LH - GROUND); for (let i = 0; i < 60; i++) { c.fillStyle = r() < 0.5 ? '#c8ae78' : '#e8d29c'; c.fillRect((r() * LW) | 0, GROUND + 1 + ((r() * 10) | 0), 3, 1); }
     return;
   }
   if (ort === 'stadt') {

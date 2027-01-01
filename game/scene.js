@@ -1,17 +1,17 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
-import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND, groundCol, STREAMS } from './world.js?v=22';
-import { Nature } from './nature.js?v=16';
-import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=21';
-import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=18';
+import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND, groundCol, STREAMS } from './world.js?v=24';
+import { Nature } from './nature.js?v=18';
+import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=23';
+import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=20';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=36';
-import './buildings.js?v=18'; // meldet die zusätzlichen Bausätze an
-import './gebaeude_neu.js?v=16'; // die 50 Gebäude aus Migration 077
+import { Village, fieldSprite } from './life.js?v=38';
+import './buildings.js?v=20'; // meldet die zusätzlichen Bausätze an
+import './gebaeude_neu.js?v=18'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=3';
 import { drawExtra, drawScaffold } from './extras.js?v=4';
-import { zeichneUmfassung, umfassungPunkte, zaunDebug, mauerHoehe, mauerStuecke, istAussen } from './umfassung.js?v=27';
+import { zeichneUmfassung, umfassungPunkte, zaunDebug, mauerHoehe, mauerStuecke, istAussen } from './umfassung.js?v=29';
 import { baecheUnten, QUERGASSEN } from './unten_wege.js?v=2';
-import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=8';
+import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=9';
 
 const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 }, umland: { w: 1440, cx: 480, cy: 330 } };
 const LAYOUT_KEY = 'mossheart_test_layout_v2';
@@ -103,9 +103,9 @@ export class Scene {
     { let l0 = 'hochtal'; try { l0 = localStorage.getItem('mossheart_land') || l0; } catch { /* */ } this.land = LAND_IDS.includes(l0) ? l0 : 'hochtal'; setLand(this.land); }
     this.village = new Village(); this.nature = new Nature(); this.showNames = false; this.residentsSet = false; this.selection = null; this.camTarget = null;
     this.build();
-    this.worker = new Worker(new URL('./worker.js?v=19', import.meta.url), { type: 'module' });
+    this.worker = new Worker(new URL('./worker.js?v=21', import.meta.url), { type: 'module' });
     this.worker.onmessage = (e) => this.onWorld(e.data);
-    this.loadMood(this.mood.time, this.mood.season);
+    this.loadMood(this.mood.time, this.echteZeit || this.mood.season);
     window.addEventListener('resize', () => this.applyCamera(true));
     root.addEventListener('pointermove', (e) => this.onMove(e));
     root.addEventListener('pointerleave', () => { this.mouse = [0, 0]; this.hooks.onHover?.(null); });
@@ -119,7 +119,7 @@ export class Scene {
     this.initGestures();
     window.addEventListener('deviceorientation', (e) => { if (e.gamma != null) this.mouse = [Math.max(-1, Math.min(1, e.gamma / 25)), Math.max(-1, Math.min(1, (e.beta - 40) / 25))]; });
     requestAnimationFrame((t) => this.loop(t));
-    setInterval(() => { if (this.auto) { const m = realMood(); if (m.time !== this.mood.time || m.season !== this.mood.season) this.setMood(m.time, m.season, true); } }, 60000);
+    setInterval(() => { if (this.auto) { const m = realMood(); if (m.time !== this.mood.time || m.season !== (this.echteZeit || this.mood.season)) this.setMood(m.time, m.season, true); } }, 60000);
   }
   loadLayout() { try { const v = JSON.parse(localStorage.getItem(LAYOUT_KEY)); if (Array.isArray(v) && v.length) return v; } catch { /* */ } return DEFAULT_LAYOUT.map((x) => x.slice()); }
   saveLayout() { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(this.layout)); } catch { /* */ } }
@@ -175,9 +175,11 @@ export class Scene {
     if (!LAND_IDS.includes(id) || id === this.land) return;
     this.land = id; setLand(id); if (persist) try { localStorage.setItem('mossheart_land', id); } catch { /* */ }
     this.selection = null; this.camTarget = null; this.nature = new Nature();
-    this.loadMood(this.mood.time, this.mood.season);
+    this.loadMood(this.mood.time, this.echteZeit || this.mood.season);
   }
   async loadMood(time, season) {
+    // Auf den Sonneninseln ist immer Sommer; die wirkliche Jahreszeit bleibt für andere Dörfer gemerkt
+    this.echteZeit = season; if (this.land === 'insel') season = 'sommer';
     this.mood = { time, season };
     this.hooks.onMood?.(this.mood, this.auto);
     const land = this.land, key = `${WORLD_VERSION}|${land}|${time}|${season}`;
@@ -227,7 +229,12 @@ export class Scene {
     const laub = w ? ['#4a3e34', '#5e4e40', '#e8eef4'] : se === 'herbst' ? ['#8a3a26', '#cf6a35', '#f2a75a'] : se === 'fruehling' ? ['#3a6a34', '#5a8a44', '#e8b8c4'] : ['#2f5a34', '#4f7f3c', '#7fa652'];
     const stein = w ? ['#7a808a', '#a8b0ba', '#eef2f6'] : ['#5e6268', '#7e8288', '#a4a8ac'];
     const px = (x, y, wd, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(wd)), 1); };
-    const tanne = (x, y, h) => { c.fillStyle = '#3a2a1e'; c.fillRect(Math.round(x) - 1, Math.round(y) - 3, 2, 4); for (let k = 0; k < h; k++) { const t = k / h, band = (k % Math.max(4, Math.round(h / 4))) / Math.max(4, Math.round(h / 4)), hw = h * 0.3 * (1 - t) * (0.65 + band * 0.35); px(x - hw, y - 3 - k, hw * 2 + 1, nadel[0]); px(x - hw, y - 3 - k, hw * 0.9, nadel[1]); if (w && band < 0.2) px(x - hw + 1, y - 3 - k, hw * 1.6, nadel[2]); } };
+    const palme = (x, y, h) => {
+      const nx = (k) => x + Math.sin(x) * h * 0.14 * (k / h) ** 2, o = Math.round(h * 0.8);
+      for (let k = 0; k < o; k++) { c.fillStyle = k % 4 === 0 ? '#6a4c34' : '#8a6848'; c.fillRect(Math.round(nx(k) - 1), Math.round(y - k), 2, 1); }
+      for (let f = 0; f < 9; f++) { const a = -Math.PI * (0.02 + 0.96 * f / 8), l = h * 0.36; for (let t = 0; t <= l; t++) { const u = t / l, b = Math.max(1, Math.round(Math.sin(Math.PI * Math.min(1, u * 1.05)) * h * 0.06)), fx = Math.round(nx(o) + Math.cos(a) * t * 1.15), fy = Math.round(y - o + Math.sin(a) * t * 0.75 + u * u * l * 0.62); c.fillStyle = '#4f8040'; c.fillRect(fx, fy, 1, b); c.fillStyle = '#9ab85a'; c.fillRect(fx, fy, 1, 1); } }
+    };
+    const tanne = this.land === 'insel' ? (x, y, h) => palme(x, y, h * 1.15) : (x, y, h) => { c.fillStyle = '#3a2a1e'; c.fillRect(Math.round(x) - 1, Math.round(y) - 3, 2, 4); for (let k = 0; k < h; k++) { const t = k / h, band = (k % Math.max(4, Math.round(h / 4))) / Math.max(4, Math.round(h / 4)), hw = h * 0.3 * (1 - t) * (0.65 + band * 0.35); px(x - hw, y - 3 - k, hw * 2 + 1, nadel[0]); px(x - hw, y - 3 - k, hw * 0.9, nadel[1]); if (w && band < 0.2) px(x - hw + 1, y - 3 - k, hw * 1.6, nadel[2]); } };
     const busch = (x, y, r) => { for (const [ox, oy, rr] of [[-r * 0.5, 0, r * 0.7], [r * 0.5, 0, r * 0.65], [0, -r * 0.45, r * 0.75]]) for (let dy = -rr; dy <= rr * 0.6; dy++) { const hw = Math.sqrt(Math.max(0, rr * rr - dy * dy)); px(x + ox - hw, y + oy + dy - rr * 0.6, hw * 2, dy < -rr * 0.3 ? laub[1] : laub[0]); if (dy < -rr * 0.5 && ((x + dy) | 0) % 3 === 0) px(x + ox - hw * 0.3, y + oy + dy - rr * 0.6, 1, laub[2]); } };
     const fels = (x, y, r) => { for (let dy = -r * 0.6; dy <= 0; dy++) { const hw = r * Math.sqrt(Math.max(0, 1 - (dy / (r * 0.6)) ** 2)); px(x - hw, y + dy, hw * 2, dy < -r * 0.35 ? stein[1] : stein[0]); } px(x - r * 0.3, y - r * 0.55, r * 0.4, stein[2]); };
     const gesperrt = [...VORSTADT, ...(LAND.SEITE || [])].filter((p) => p.ab > st).sort((a, b) => a.y - b.y);

@@ -1,8 +1,9 @@
 // Die Welt von Mossheart: Geografie (Küste, Gebirge, Flüsse, Seen, Wälder, Moor, Heide), Reiche und Orte.
 // Eine Quelle für alles: Die Karte zeichnet daraus das Gelände, tools/welt_sql.mjs erzeugt daraus die Orte in der Datenbank.
-// Koordinaten in Welt-Einheiten: 0..5600 (West→Ost) × 0..3000 (Nord→Süd).
+// Koordinaten in Welt-Einheiten: -1536..5600 (West→Ost; links vom alten Kartenrand bei 0 liegen die Sonneninseln) × 0..3000 (Nord→Süd).
 
-export const WELT = { w: 5600, h: 3000, name: 'Das Moosland' };
+// x0 = linker Rand, w = rechter Rand, b = Breite
+export const WELT = { x0: -1536, w: 5600, b: 7136, h: 3000, name: 'Das Moosland' };
 
 // Festland (im Uhrzeigersinn); außerhalb liegt Meer. Der Norden geht in ewiges Eis über (Kartenrand).
 export const KUESTE = [
@@ -17,6 +18,12 @@ export const INSELN = [{ x: 170, y: 1340, r: 75 }, { x: 240, y: 2560, r: 55 }, {
 
 // Gebirgszüge: Grat als Linie, Breite (Einwirkung) und Höhe; „senken“ = Pässe
 export const GEBIRGE = [
+  { id: 'feuerhaupt', name: 'Feuerhaupt', pts: [[-1165, 1462], [-1130, 1478]], breite: 285, hoehe: 1.0, senken: [] },
+  { id: 'feuerruecken', name: 'Feuerhaupt', pts: [[-1120, 1480], [-1000, 1400], [-860, 1330]], breite: 120, hoehe: 0.42, senken: [] },
+  { id: 'mandelkuppe', name: 'Mandelkuppe', pts: [[-800, 1985], [-770, 1995]], breite: 190, hoehe: 0.62, senken: [] },
+  { id: 'lorbeerspitze', name: 'Lorbeerspitze', pts: [[-1290, 2085], [-1270, 2100]], breite: 125, hoehe: 0.6, senken: [] },
+  { id: 'schlackenkegel', name: 'Schlackenkegel', pts: [[-520, 1135], [-440, 1085], [-370, 1040]], breite: 75, hoehe: 0.4, senken: [] },
+  { id: 'zacken', name: 'Die Zacken', pts: [[-1110, 2500], [-1010, 2460], [-930, 2510]], breite: 95, hoehe: 0.62, senken: [] },
   { id: 'graukamm', name: 'Graukamm', pts: [[420, 230], [900, 380], [1300, 420], [1700, 370], [2000, 330], [2400, 380], [2900, 330], [3400, 420], [3800, 290], [4050, 260], [4400, 330], [4800, 270], [5150, 330], [5420, 260]], breite: 300, hoehe: 1.0,
     senken: [{ x: 1960, y: 350, r: 150, f: 0.42 }] },
   { id: 'ostkamm', name: 'Ostkamm', pts: [[3400, 420], [3350, 800], [3420, 1200], [3380, 1600], [3450, 2000], [3400, 2320]], breite: 230, hoehe: 0.85,
@@ -45,6 +52,7 @@ export const FLUESSE = [
 export const SEEN = [
   { id: 'spiegelsee', name: 'Spiegelsee', x: 2590, y: 1520, rx: 230, ry: 120, rot: -0.12 },
   { id: 'unkensee', name: 'Unkensee', x: 1110, y: 1520, rx: 95, ry: 60, rot: 0.4 },
+  { id: 'kratersee', name: 'Salzauge', x: -1288, y: 1012, rx: 34, ry: 26, rot: 0.3 },
   { id: 'traenke', name: 'Große Tränke', x: 4480, y: 1170, rx: 120, ry: 62, rot: 0.25 },
   { id: 'bracksee', name: 'Bracksee', x: 4930, y: 2300, rx: 95, ry: 50, rot: -0.3 },
   { id: 'schwarzweiher', name: 'Schwarzweiher', x: 3180, y: 2470, rx: 70, ry: 45, rot: 0.2 },
@@ -57,6 +65,8 @@ export const WAELDER = [
   { id: 'gruenhag', name: 'Grünhag', d: 0.85, laub: 0.9, pts: [[760, 1160], [1150, 1110], [1380, 1480], [1260, 1960], [900, 2010], [700, 1620]] },
   { id: 'foehrensaum', name: 'Föhrensaum', d: 0.7, laub: 0.1, pts: [[560, 560], [3300, 560], [3300, 760], [2400, 700], [1700, 690], [600, 860]] },
   { id: 'ostforst', name: 'Ostforst', d: 0.75, laub: 0.4, pts: [[3560, 500], [4060, 480], [4090, 1090], [3620, 980]] },
+  { id: 'lorbeerwald', name: 'Lorbeerwald', d: 1.0, laub: 1, pts: [[-1420, 2100], [-1390, 2010], [-1290, 1970], [-1190, 2000], [-1150, 2100], [-1200, 2190], [-1300, 2220], [-1390, 2180]] },
+  { id: 'wolkenhang', name: 'Wolkenhang', d: 0.9, laub: 1, pts: [[-1330, 1400], [-1180, 1300], [-980, 1240], [-800, 1230], [-860, 1330], [-1020, 1370], [-1200, 1420]] },
   { id: 'windwald', name: 'Windbruch', d: 0.75, laub: 0.6, pts: [[4120, 1420], [4560, 1500], [4980, 1470], [5130, 1620], [4860, 1790], [4380, 1780], [4100, 1700]] },
   { id: 'nordtann', name: 'Nordtann', d: 0.65, laub: 0.1, pts: [[4080, 480], [5340, 480], [5360, 660], [4700, 640], [4120, 690]] },
   { id: 'lichtwald', name: 'Lichtwald', d: 0.6, laub: 1.0, pts: [[1250, 2350], [1480, 2380], [1520, 2600], [1300, 2640]] },
@@ -67,6 +77,18 @@ export const HEIDEN = [{ id: 'ginsterheide', name: 'Ginsterheide', pts: [[2260, 
 // Falbenweite: offenes Grasland der Reiter · Köge: eingedeichtes Land mit geraden Gräben
 export const WEITEN = [{ id: 'falbenweite', name: 'Falbenweite', pts: [[4040, 760], [4300, 680], [4900, 660], [5400, 700], [5480, 1100], [5330, 1480], [4900, 1480], [4300, 1440], [4020, 1240]] }];
 export const KOOGE = [{ id: 'deichlande', name: 'Deichlande', pts: [[4060, 2160], [4460, 2050], [4900, 2000], [5400, 1980], [5420, 2420], [5140, 2860], [4600, 2860], [4060, 2860]] }];
+
+// Die Sonneninseln: warm zu jeder Jahreszeit. art: vulkan (Savanne, Lava, Schneegipfel) · lava (schwarzer Boden) · duene (Sand) · gruen (Lorbeerwald)
+export const SONNENINSELN = [
+  { id: 'feuerhaupt', name: 'Feuerhaupt', art: 'vulkan', pts: [[-1440, 1500], [-1370, 1390], [-1230, 1290], [-1060, 1230], [-880, 1190], [-760, 1215], [-790, 1300], [-880, 1400], [-900, 1530], [-980, 1660], [-1110, 1740], [-1230, 1700], [-1350, 1620]] },
+  { id: 'schwarzsand', name: 'Schwarzsand', art: 'lava', pts: [[-620, 1230], [-640, 1130], [-560, 1030], [-440, 960], [-330, 900], [-240, 920], [-250, 1010], [-320, 1100], [-420, 1180], [-520, 1260]] },
+  { id: 'weissduene', name: 'Weißdüne', art: 'duene', pts: [[-390, 1810], [-430, 1690], [-400, 1560], [-360, 1450], [-270, 1350], [-180, 1380], [-180, 1490], [-230, 1620], [-270, 1740], [-330, 1840]] },
+  { id: 'mandelinsel', name: 'Mandelinsel', art: 'vulkan', pts: [[-1000, 1990], [-960, 1860], [-850, 1780], [-710, 1780], [-600, 1870], [-570, 2000], [-620, 2130], [-740, 2210], [-880, 2190], [-970, 2110]] },
+  { id: 'lorbeerau', name: 'Lorbeerau', art: 'gruen', pts: [[-1430, 2110], [-1400, 2000], [-1290, 1950], [-1170, 1990], [-1130, 2100], [-1190, 2210], [-1300, 2240], [-1400, 2200]] },
+  { id: 'zackeneiland', name: 'Zackeneiland', art: 'lava', pts: [[-1210, 2490], [-1150, 2390], [-1060, 2410], [-1000, 2340], [-900, 2390], [-830, 2470], [-850, 2570], [-950, 2600], [-1030, 2660], [-1130, 2610]] },
+  { id: 'schaedelriff', name: 'Möwenriff', art: 'lava', pts: [[-600, 2560], [-560, 2460], [-450, 2440], [-380, 2510], [-410, 2610], [-510, 2640]] },
+  { id: 'salzauge', name: 'Salzauge', art: 'duene', pts: [[-1400, 1010], [-1340, 930], [-1230, 920], [-1170, 1000], [-1210, 1090], [-1320, 1110]] },
+];
 
 // Beschriftungen der Landschaft (Atlas-Namen). gr = Größe, rot = Drehung, z = ab/bis Zoom
 export const BESCHRIFTUNG = [
@@ -102,6 +124,16 @@ export const BESCHRIFTUNG = [
   { t: 'Falbenstrom', x: 4900, y: 1060, gr: 12, art: 'fluss', rot: 0.4 },
   { t: 'Lange Ach', x: 4650, y: 2290, gr: 12, art: 'fluss', rot: 1.3 },
   { t: 'Morgensee', x: 5540, y: 1800, gr: 24, sp: 8, art: 'meer', rot: 1.5 },
+  { t: 'Die Sonneninseln', x: -760, y: 840, gr: 30, sp: 10, art: 'meer' },
+  { t: 'Feuerhaupt', x: -1150, y: 1395, gr: 18, sp: 5, art: 'berg' },
+  { t: 'Schwarzsand', x: -330, y: 1185, gr: 15, sp: 4, art: 'land' },
+  { t: 'Weißdüne', x: -120, y: 1600, gr: 15, sp: 4, art: 'land', rot: -1.1 },
+  { t: 'Mandelinsel', x: -540, y: 2175, gr: 16, sp: 4, art: 'land' },
+  { t: 'Lorbeerau', x: -1290, y: 2290, gr: 14, sp: 3, art: 'wald' },
+  { t: 'Zackeneiland', x: -1010, y: 2725, gr: 15, sp: 4, art: 'land' },
+  { t: 'Möwenriff', x: -490, y: 2700, gr: 12, sp: 3, art: 'land' },
+  { t: 'Salzauge', x: -1290, y: 1150, gr: 12, sp: 3, art: 'land' },
+  { t: 'Passatsee', x: -690, y: 2350, gr: 20, sp: 9, art: 'meer' },
   { t: 'Hügelland', x: 2300, y: 1350, gr: 14, sp: 6, art: 'land' },
   { t: 'Ewiges Eis', x: 2200, y: 70, gr: 18, sp: 14, art: 'land' },
 ];
