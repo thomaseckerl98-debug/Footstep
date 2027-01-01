@@ -5,8 +5,8 @@ import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=24';
 import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=21';
 import { VILLAGERS } from './villagers.js?v=1';
 import { Village } from './life.js?v=43';
-import { rechneDorf, einwachsen, malLicht, Weidevieh } from './malerisch.js?v=2';
-import { ackerPlaetze, ackerBild, flaechenMaske, FLUR } from './aecker.js?v=3';
+import { rechneDorf, einwachsen, malLicht, Weidevieh } from './malerisch.js?v=3';
+import { ackerPlaetze, ackerBild, flaechenMaske, FLUR } from './aecker.js?v=4';
 import './buildings.js?v=21'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=19'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=3';
@@ -76,7 +76,7 @@ async function cacheGet(key) { const db = await idb(); if (!db) return null; ret
 async function cachePut(key, val) { const db = await idb(); if (!db) return; try { db.transaction('worlds', 'readwrite').objectStore('worlds').put(val, key); } catch { /* egal */ } }
 
 // Nutzflächen am Dorfrand: reine Flächen ohne Haus, große Plätze und Weiden
-const MAL_VERSION = 1, NUR_FLAECHE = new Set(['fischteich', 'obstgarten', 'zitrusgarten', 'gemuesegarten', 'kraeutergarten']), PLATZ_DRAUSSEN = new Set(['steinbruch', 'lehmgrube', 'erzgrube', 'festwiese', 'turnierplatz', 'schiessplatz']), WEIDE = { stall: 'kuh', pferdestall: 'pferd', schweinekoben: 'schwein', huehnerhof: 'huhn' };
+const MAL_VERSION = 2, NUR_FLAECHE = new Set(['fischteich', 'obstgarten', 'zitrusgarten', 'gemuesegarten', 'kraeutergarten']), PLATZ_DRAUSSEN = new Set(['steinbruch', 'lehmgrube', 'erzgrube', 'festwiese', 'turnierplatz', 'schiessplatz']), WEIDE = { stall: 'kuh', pferdestall: 'pferd', schweinekoben: 'schwein', huehnerhof: 'huhn' };
 export class Scene {
   constructor(root, hooks = {}) {
     this.root = root; this.hooks = hooks;
@@ -325,7 +325,7 @@ export class Scene {
     const selbst = () => { try { fertig(rechneDorf(E), true); } catch (e) { console.warn('Dorfbild', e); this.stil = false; this.malWartet = null; this.loader.style.display = 'none'; this.rebuildSprites(); this.makeGrass(); } };
     cacheGet('mal').then((c) => {
       if (this.malWartet !== key) return; if (c?.key === key) return fertig(c.r, false);
-      if (!this.maler) { try { this.maler = new Worker(new URL('./malworker.js?v=2', import.meta.url), { type: 'module' }); this.maler.onmessage = (e) => { const a = this.malAuftrag; if (!a || e.data.id !== a.id) return; if (e.data.ok) a.fertig(e.data.r, true); else { console.warn('Dorfbild', e.data.error); a.selbst(); } }; this.maler.onerror = () => { this.maler = null; this.malAuftrag?.selbst(); }; } catch { this.maler = null; } }
+      if (!this.maler) { try { this.maler = new Worker(new URL('./malworker.js?v=3', import.meta.url), { type: 'module' }); this.maler.onmessage = (e) => { const a = this.malAuftrag; if (!a || e.data.id !== a.id) return; if (e.data.ok) a.fertig(e.data.r, true); else { console.warn('Dorfbild', e.data.error); a.selbst(); } }; this.maler.onerror = () => { this.maler = null; this.malAuftrag?.selbst(); }; } catch { this.maler = null; } }
       if (!this.maler) return selbst(); this.malAuftrag = { id: (this.malAuftrag?.id || 0) + 1, fertig, selbst }; this.maler.postMessage({ id: this.malAuftrag.id, E });
     });
   }

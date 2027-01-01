@@ -97,7 +97,7 @@ export function ackerBild(f, k, { anteil = 1, zaun = false } = {}) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const X = x0 + x, Y = y0 + y, v = (Y - f.y) / f.h, krumm = (N(X * 0.05 + k * 9, Y * (f.natur ? 0.075 : 0.05)) - 0.5) * (f.natur ? 26 : 7), u = (X - f.x - f.sch * (Y - f.y) + krumm) / f.w, ob = (N(X * 0.045 + 40, k * 5) - 0.5) * (f.natur ? 0.4 : 0.16);
     if (v < -0.5 + ob || v > 0.47 + ob || Math.abs(u) > 0.5 || (Math.abs(u) > 0.47 && Math.abs(v) > 0.4) || (f.natur && ((u / 0.53) ** 6 + (v / 0.53) ** 6 > 1))) continue;
-    if (f.natur && Math.min(X - WX0, WX1 - X) < 22 + N(Y * 0.07, k * 3 + 1) * 22) continue;
+    if (f.natur && Math.min(X - WX0, WX1 - X) < 34 + N(Y * 0.07, k * 3 + 1) * 42) continue;
     if (!f.frei(X, Y) || (bau && u + 0.5 > anteil)) continue;
     drin[y * w + x] = 1;
   }
