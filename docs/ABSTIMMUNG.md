@@ -9,7 +9,7 @@ Mehrere Claude-Chats arbeiten gleichzeitig an diesem Repo. Sie können sich nich
 | Chat | Seit | Thema | Migrationen | Dateien |
 |---|---|---|---|---|
 | A „Verbesserungsliste“ | 01.01. 15:20 | Proben, Anmeldung, Doku | 206 bis 209 | `app.js` (Wegweiser, Fundbuch, Nachhall), `game/gerede.js`, `game/questui.js`, `game/lands.js` (nur `makePlots`), `game/buildings.js`, `game/gebaeude_neu.js` |
-| B „Lebendige Welt“ | 01.01. 15:45 | Weltkarte, Länder, Wetter, Geschichten zwischen Orten, Kampfarten | ab 212 | `game/weltkarte.js`, `game/leben.js`, `game/wetter.js`, `game/welt_*.js`, `game/seewege.js`, `game/horde.js` |
+| B „Lebendige Welt“ | 01.01. 15:45 | Weltkarte, Länder, Wetter, Geschichten zwischen Orten, Kampfarten | 212 in Arbeit, ab 213 | `game/weltkarte.js`, `game/leben.js`, `game/wetter.js`, `game/welt_*.js`, `game/seewege.js`, `game/horde.js`, heute auch `game/scene.js`, `game/life.js`, `game/aecker.js` |
 
 Chat B gehören deshalb auch diese Punkte aus `VERBESSERUNGEN.md`: 8 (Kampf), 9 (Karte auf dem Handy), 11 (KI-Dörfer auf der Karte), Startheimaten und Geschichten für Osten und Inseln, Wetter in Schlachten.
 

@@ -8,8 +8,8 @@ import argparse, json, os, sys, threading, functools, http.server, urllib.parse
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LANDE = ['hochtal','seeufer','klamm','heide','urwald','fjord','moor','kueste','aue','weinhang','kalk','birken','alm','flussstadt','hafen','seestadt','insel']
-KERN = ['langhaus','dorfbrunnen','wohnhaus','schmiede','lagerhaus','scheune','stall','schrein','wachturm','gasthaus','holzplatz','baeckerei','feld','wohnhaus','heilerhaus','markt','steinhaus','wohnhaus','saegewerk','imkerei','wohnhaus','steinmetz','holzfaeller']
-VOR = {24:'wohnhaus',25:'wohnhaus',26:'gerberei',27:'wohnhaus',28:'zimmerei',29:'steinhaus',30:'wohnhaus',32:'weberei',34:'kaserne',36:'wohnhaus',48:'bauernhof',49:'feld',50:'muehle',51:'feld',73:'bauernhof',74:'feld',77:'muehle',78:'feld',75:'obstgarten',79:'gemuesegarten'}
+KERN = ['langhaus','dorfbrunnen','wohnhaus','schmiede','lagerhaus','scheune','stall','schrein','wachturm','gasthaus','holzplatz','baeckerei','wohnhaus','wohnhaus','heilerhaus','markt','steinhaus','wohnhaus','saegewerk','imkerei','wohnhaus','steinmetz','holzfaeller']
+VOR = {92:'feld',24:'wohnhaus',25:'wohnhaus',26:'gerberei',27:'wohnhaus',28:'zimmerei',29:'steinhaus',30:'wohnhaus',32:'weberei',34:'kaserne',36:'wohnhaus',48:'bauernhof',50:'muehle',73:'bauernhof',77:'muehle',75:'obstgarten',79:'gemuesegarten'}
 def stadt(mauer='steinmauer', st=2, land=''):
     l = [[t, i + 1] for i, t in enumerate(KERN)]
     if land == 'insel':

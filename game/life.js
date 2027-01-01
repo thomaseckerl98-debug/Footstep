@@ -64,7 +64,7 @@ export class Nav {
     if (this.mauer) for (const w of this.mauer === 'steinmauer' ? ['innen', 'aussen'] : ['aussen']) for (const q of ringPunkte(w)) if (!q.tor) this.fill(q[0] - 2, q[1] - 2, q[0] + 2, q[1] + 1, Infinity);
     // Hausgrundflächen sperren (Felder sind begehbar)
     for (const s of sprites) {
-      if (s.type === 'feld') { this.fill(s.x, s.y, s.x + s.w, s.y + s.h, 1.25, true); continue; }
+      if (s.type === 'feld') { for (let y = s.y; y < s.y + s.h; y += 3) for (let x = s.x; x < s.x + s.w; x += 3) if (s.drin(x, y)) this.fill(x, y, x, y, 1.25, true); continue; }
       const base = s.y + s.h - 1, fh = clamp(s.w * 0.42, 6, 26);
       this.fill(s.x - 3, base - fh, s.x + s.w + 2, base + 1, Infinity);
     }
@@ -200,8 +200,7 @@ export class Village {
     if (place === 'wald') { const f = LAND.FORESTS[0]; if (f && r() < 0.5) { const x = f.x0 + 10 + r() * (Math.min(900, f.x1) - f.x0 - 20); return this.nav.nearestFree(x, f.bottom(x) + 4); } const x = 200 + r() * 560; return this.nav.nearestFree(x, horizonY(x) + 8 + r() * 3); }
     const s = this.spriteOf(place) || this.byType(place)[0];
     if (!s) return this.workSpot('platz', p);
-    if (s.type === 'feld') return this.nav.nearestFree(s.x + 5 + r() * (s.w - 10), s.y + 4 + r() * (s.h - 7));
-    if (place === 'feld') return this.nav.nearestFree(s.x + 5 + r() * (s.w - 10), s.y + 4 + r() * (s.h - 7));
+    if (s.type === 'feld') { const alle = this.byType('feld'), a = alle[Math.floor(r() * alle.length)] || s; return this.nav.nearestFree(...a.punkt()); } // die Arbeit verteilt sich über alle Äcker
     const base = s.y + s.h - 1, opts = [[s.x + 3, base + 5], [s.x + s.w - 4, base + 4], [s.x + s.w * 0.5 + (r() - 0.5) * 14, base + 8]];
     const o = opts[Math.floor(r() * opts.length)]; return this.nav.nearestFree(o[0], o[1]);
   }
@@ -391,35 +390,6 @@ export class Village {
     c.globalAlpha = 1;
   }
   info() { return this.people.map((p) => ({ id: p.id, name: p.name, job: p.job, nebenberufe: p.nebenberufe, stimmung: p.stimmung, wesen: p.wesen, activity: p.activity || '…', erinnerung: p.erinnerung, cv: p.cv, person: p })); }
-}
-
-/* ======================================================================
-   Feld als baubares Objekt auf einem Bauplatz (flach, begehbar)
-   ====================================================================== */
-export function fieldSprite(plot) {
-  const S = CORE.S, w = { L: 70, M: 54, S: 38 }[plot.size] || 54, h = Math.round(w * 0.34), x0 = Math.round(plot.x - w / 2), y0 = Math.round(plot.y - h + 2);
-  const data = new Uint8ClampedArray(w * h * 4), lit = (hx, k) => { const c = CORE.mul(CORE.hex(hx), CORE.add(CORE.AMB, CORE.sc(CORE.LIGHT, k))); return c.map((v) => clamp(v, 0, 1) * 255); };
-  const set = (x, y, c) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = 255; };
-  const season = S.groundSnow ? 'winter' : S.particles === 'petals' ? 'fruehling' : S.particles === 'leaves' ? 'herbst' : 'sommer';
-  const crop = { fruehling: ['#6f9a48', '#8fbc5a'], sommer: ['#c9a14a', '#e8c66a'], herbst: ['#a8905a', '#c8ad6a'], winter: ['#e4e8ee', '#f4f6f8'] }[season];
-  const inside = (x, y) => { const inset = Math.round((h - 1 - y) * 0.35) + (CORE.N3.noise((x0 + x) * 0.2, y * 0.3) > 0.8 ? 1 : 0); return x >= inset && x < w - inset; };
-  // Ackerboden
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (inside(x, y)) {
-    const n = CORE.N4.noise((x0 + x) * 0.7, (y0 + y) * 1.1), furrow = (y % 3) === 0;
-    set(x, y, season === 'winter' ? lit(furrow && n > 0.5 ? '#6a5040' : '#e6eaf0', furrow ? 0.7 : 0.9) : lit(furrow ? '#4e3420' : n > 0.6 ? '#7a5634' : '#6a4a2e', furrow ? 0.55 : 0.75));
-  }
-  // Pflanzen als kleine senkrechte Halme in Reihen (hinten kleiner)
-  if (season !== 'winter') for (let y = 2; y < h - 1; y += 3) for (let x = 0; x < w; x++) {
-    if (!inside(x, y)) continue; const n = CORE.N4.noise((x0 + x) * 1.7, (y0 + y) * 2.3);
-    const tall = season === 'sommer' ? (y > h * 0.5 ? 4 : 3) : season === 'herbst' ? 1 : (n > 0.5 ? 2 : 1);
-    if (season === 'fruehling' && n < 0.35) continue; if (season === 'herbst' && n < 0.3) continue;
-    for (let k = 0; k < tall; k++) set(x, y - k, lit(k === tall - 1 ? crop[1] : crop[0], k === tall - 1 ? 1 : 0.7 + k * 0.1));
-    if (season === 'sommer' && n > 0.75) set(x, y - tall, lit('#f4dc8a', 1));
-  }
-  if (season === 'herbst') for (let k = 0; k < 3; k++) { const bx = Math.round(w * (0.25 + k * 0.25)), by = Math.round(h * 0.6); for (let yy = -3; yy <= 1; yy++) for (let xx = -3; xx <= 3; xx++) if ((xx / 3.2) ** 2 + (yy / 2.6) ** 2 < 1) set(bx + xx, by + yy, lit(yy < -1 ? '#e8cc7a' : '#c9a85a', xx > 0 ? 0.7 : 1)); }
-  // niedriger Zaun vorne
-  for (let x = 0; x < w; x++) { if (x % 6 === 0) { set(x, h - 1, lit('#5a3e28', 0.8)); set(x, h - 2, lit('#6b4a2e', 0.9)); set(x, h - 3, lit('#7a5a38', 1)); } else set(x, h - 2, lit('#6b4a2e', 0.85)); }
-  return { type: 'feld', plotId: plot.id, x: x0, y: y0, w, h, data, info: { chimneys: [], windows: [], forge: null } };
 }
 
 // Was die Leute in der Vorkriegsstimmung tragen: Speer, Bogen, Schild, Schwert oder eine Last (Pfeilbündel, Balken, Säcke)

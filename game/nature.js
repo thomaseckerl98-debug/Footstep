@@ -31,8 +31,8 @@ export class Nature {
     // Hasen tagsüber
     if (day && !rain && season !== 'winter' && count('hase') < 2 && t > this.next.hase) { const x = 220 + R() * 560; this.spawn('hase', x, freeY(x, meadowY(x) + 12, 30)); this.next.hase = t + 20000 + R() * 30000; }
     // Krähen auf dem Feld
-    const field = sprites.find((s) => s.type === 'feld');
-    if (day && field && !rain && count('kraehe') < 4 && t > this.next.kraehe) { for (let i = 0; i < 2 + Math.floor(R() * 3); i++) { const x = field.x + 4 + R() * (field.w - 8), y = field.y + 3 + R() * (field.h - 5); this.spawn('kraehe', x, y - 60, { tx: x, ty: y, state: 'land', life: 50 + R() * 40 }); } this.next.kraehe = t + 70000 + R() * 60000; }
+    const felder = sprites.filter((s) => s.type === 'feld'), field = felder[Math.floor(R() * felder.length)];
+    if (day && field && !rain && count('kraehe') < 4 && t > this.next.kraehe) { for (let i = 0; i < 2 + Math.floor(R() * 3); i++) { const [x, y] = field.punkt(); this.spawn('kraehe', x, y - 60, { tx: x, ty: y, state: 'land', life: 50 + R() * 40 }); } this.next.kraehe = t + 70000 + R() * 60000; }
     // Schmetterlinge im Frühling/Sommer
     if (day && !rain && (season === 'sommer' || season === 'fruehling') && count('falter') < 5 && t > this.next.falter) { this.spawn('falter', 250 + R() * 500, 400 + R() * 110, { col: ['#f4f0e0', '#f0d060', '#e8904a', '#c8d8f0'][Math.floor(R() * 4)], life: 90 }); this.next.falter = t + 8000; }
 
