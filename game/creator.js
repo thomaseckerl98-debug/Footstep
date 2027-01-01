@@ -18,7 +18,7 @@ export function openCreator({ root, name, look, first, roleFocus = false, onSave
   root.hidden = false;
   root.innerHTML = `
     <div class="cr-wrap">
-      <header class="cr-head"><h1>${first ? 'Erschaffe deinen Charakter' : roleFocus ? 'Wähle deine Rolle' : 'Aussehen ändern'}</h1><p class="muted">${esc(name)}${first ? ' – so wirst du im Dorf gesehen. Du kannst es später noch ändern.' : roleFocus ? ' – neu: Deine Rolle bestimmt Ausrüstung und Aussehen. Einmalig bekommst du ihre Startausrüstung.' : ''}</p></header>
+      <header class="cr-head"><h1>${first ? 'Erschaffe deinen Charakter' : roleFocus ? 'Wähle deine Rolle' : 'Aussehen ändern'}</h1><p class="muted">${esc(name)}${first ? ' – so wirst du im Dorf gesehen. Ein Klick genügt, alles lässt sich später ändern.' : roleFocus ? ' – neu: Deine Rolle bestimmt Ausrüstung und Aussehen. Einmalig bekommst du ihre Startausrüstung.' : ''}</p></header>
       <div class="cr-body">
         <section class="cr-preview px-frame">
           <div class="cr-row"><canvas id="cr-portrait" width="${PW}" height="${PH}"></canvas><canvas id="cr-small" width="${SW}" height="${SH}"></canvas></div>

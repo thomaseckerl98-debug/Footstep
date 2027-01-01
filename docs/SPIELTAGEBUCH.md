@@ -1,6 +1,12 @@
 # Spieltagebuch
 Jeden Tag spielt Claude eine frische Figur („Probe Wanda“, `tools/proben/neuer_spieler.sql`, wird immer zurückgerollt) und schreibt höchstens 8 Zeilen dazu, neueste oben. Fragen: Was habe ich zuerst verstanden? Wo wurde es langweilig oder verwirrend? Was fehlte? Fehler? Worauf habe ich mich für morgen gefreut?
 
+## 01.01.2027, zweite Runde (große Verbesserungsrunde)
+- **Geprüft:** 21 Aushänge je viermal gespielt (84 von 84 ohne Sackgasse, mit 46 Minispielen und 16 Rätseln), neue Figur bis zum nächsten Tag, sechs Abende am Feuer, acht Freundschaftsmomente, 32 Tage gemeinsames Werk.
+- **Fehler:** Das Wetter kam seit Migration 200 bei keinem Spieler an (Recht fehlte). Die Gästeliste war leer, weil es keine freien Leute mit Namen mehr gab. Die Sicherung außer Haus schlug zweimal fehl.
+- **Worauf ich mich freue:** wie die Geschichte vom leeren Boot weitergeht.
+- **Nicht geprüft:** echte Klicks mit Anmeldung, Kämpfe von Hand.
+
 ## 01.01.2027 (Nebelmoor, dazu Reisen und Handel in Ostmark und Rabenfels)
 - **Erlebt:** Zoll an der Klamm, Feuer in der Nacht, Räuber vom Hohlweg. Danach zwei Orte besucht, Handel mit fünf Orten angefragt, alle Sonderorte ausprobiert.
 - **Langweilig:** Nach dem Weg zu einem von 20 stillen Orten stand dort nur ein Satz. In 14 Dörfern, Städten und Burgen wohnt niemand. Die Sonderorte hat noch kein Spieler je benutzt (0 Einträge).

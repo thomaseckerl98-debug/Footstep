@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
 import { Scene } from './game/scene.js?v=63';
-import { openCreator } from './game/creator.js?v=26';
+import { openCreator } from './game/creator.js?v=27';
 import { buildTalk } from './game/dialog.js?v=11';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, fertOdds, oddsWord } from './game/rules.js?v=2';
 import { planFromLook, portraitSprite, RACES, PW, PH } from './game/chars.js?v=24';
@@ -3788,7 +3788,7 @@ async function startregionAnbieten() {
   const ov = document.createElement('div'); ov.className = 'amt-overlay ui sr-overlay';
   const box = document.createElement('div'); box.className = 'amt-rolle sr-box'; ov.append(box);
   box.append(h3('Wo soll euer Dorf entstehen?'));
-  box.append(p('Eure Karren sind gepackt. Wähle die Gegend, in der ihr siedelt – jede hat ihre eigenen Herren, Nachbarn und eine kleine Geschichte zum Auftakt. Umziehen kannst du später trotzdem.', 'small muted'));
+  box.append(p('Eure Karren sind gepackt. Jede Gegend beginnt mit einer eigenen kleinen Geschichte. Umziehen kannst du später trotzdem.', 'small muted'));
   const msg = p('', 'small error'), alle = () => ov.querySelectorAll('button');
   for (const r of s.regionen || []) {
     const k = document.createElement('div'); k.className = 'sr-karte'; k.style.setProperty('--sr', r.farbe || '#c8a050');
@@ -3805,6 +3805,8 @@ async function startregionAnbieten() {
     });
     b.disabled = !r.frei; k.append(b); box.append(k);
   }
+  const frei = [...box.querySelectorAll('.sr-karte button:not(:disabled)')];
+  if (frei.length > 1) box.append(row(btn('Mir ist jede recht, überrasch mich', false, () => frei[Math.floor(Math.random() * frei.length)].click())));
   box.append(msg);
   document.body.append(ov); requestAnimationFrame(() => ov.classList.add('auf'));
 }

@@ -1615,3 +1615,5 @@ details.fund summary { cursor: pointer; padding: 6px 0; min-height: 32px; }
 .natur-info { min-height: 3.2em; position: sticky; top: 0; background: #e6cf9e; padding: 6px 4px; z-index: 1; margin: 0; }
 .werk-tafel { margin: 14px 0; padding: 10px 12px; background: #6b4a2c; color: #f4e6c4; border: 3px solid #4a3220; font-size: .92rem; }
 .werk-tafel p { margin: 4px 0 0; line-height: 1.5; } .werk-tafel .tafel-sp { color: #ffd88a; font-weight: 600; }
+.cr-foot { position: sticky; bottom: 0; z-index: 2; background: linear-gradient(rgba(11,15,20,0), #0b0f14 22%); padding: 20px 4px max(12px, env(safe-area-inset-bottom)); }
+@media (max-width: 760px) { .cr-preview #cr-hero { display: none; } .cr-foot .px-btn { flex: 1 1 auto; } }
