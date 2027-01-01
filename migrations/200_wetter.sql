@@ -20,11 +20,11 @@ revoke all on public.welt_wetter, public.wetter_wirkung from anon, authenticated
 create or replace function public.wetter_zone(p_x numeric, p_y numeric) returns text language sql immutable as $f$
   select case when p_x < 0 then 'inseln' when p_x > 3900 then 'osten' when p_y < 750 then 'norden' when p_y > 2000 then 'sueden' else 'mitte' end $f$;
 create or replace function public.wetter_tick() returns integer language plpgsql security definer set search_path to 'public' as $f$
-declare t timestamptz; bis timestamptz := date_trunc('hour', now()) + interval '84 hours'; a text; d int; jz text; st timestamptz; z record; za text; n int := 0; r numeric;
+declare t timestamptz; bis timestamptz := date_trunc('hour', now()) + interval '84 hours'; a text; d int; wjz text; st timestamptz; z record; za text; n int := 0; r numeric;
 begin
   t := coalesce((select max(std) + interval '1 hour' from welt_wetter where zone = 'front'), date_trunc('hour', now()) - interval '24 hours');
   while t < bis loop
-    jz := jahreszeit(t);
+    wjz := jahreszeit(t);
     select coalesce(max(w.std), '-infinity') into st from welt_wetter w join wetter_wirkung x on x.art = w.art where w.zone = 'front' and x.sturm;
     -- Zwischen zwei Stürmen liegt mindestens ein ganzer Tag, und kein Sturm dauert länger als sechs Stunden
     select q.art, q.lo + floor(random() * (q.hi - q.lo + 1))::int into a, d from (values
@@ -32,11 +32,11 @@ begin
       ('fruehling', 'sonne', 24, 6, 14), ('fruehling', 'heiter', 24, 6, 12), ('fruehling', 'wolkig', 20, 4, 10), ('fruehling', 'regen', 23, 3, 8), ('fruehling', 'nebel', 7, 3, 6), ('fruehling', 'gewitter', 9, 2, 4),
       ('sommer', 'sonne', 36, 8, 16), ('sommer', 'heiter', 24, 6, 12), ('sommer', 'wolkig', 12, 4, 8), ('sommer', 'regen', 13, 3, 7), ('sommer', 'gewitter', 12, 2, 4), ('sommer', 'hitze', 7, 6, 10),
       ('herbst', 'sonne', 18, 6, 12), ('herbst', 'heiter', 20, 6, 12), ('herbst', 'wolkig', 22, 5, 11), ('herbst', 'regen', 22, 4, 9), ('herbst', 'nebel', 13, 3, 8), ('herbst', 'sturm', 14, 3, 6)) q(jz, art, w, lo, hi)
-      where q.jz = wetter_tick.jz and not (q.art in ('schneesturm', 'gewitter', 'sturm') and st > t - interval '25 hours') order by -ln(1 - random()) / q.w limit 1;
+      where q.jz = wjz and not (q.art in ('schneesturm', 'gewitter', 'sturm') and st > t - interval '25 hours') order by -ln(1 - random()) / q.w limit 1;
     r := random();
     for z in select * from (values ('front', 0), ('inseln', -4), ('meer', -3), ('norden', 0), ('mitte', 0), ('sueden', 2), ('osten', 5)) v(zone, versatz) loop
       za := case
-        when z.zone = 'norden' and a = 'regen' and (jz = 'winter' or (jz <> 'sommer' and r < 0.35)) then 'schnee'
+        when z.zone = 'norden' and a = 'regen' and (wjz = 'winter' or (wjz <> 'sommer' and r < 0.35)) then 'schnee'
         when z.zone = 'sueden' and a = 'schneesturm' then 'schnee' when z.zone = 'sueden' and a = 'wolkig' and r < 0.4 then 'heiter' when z.zone = 'sueden' and a = 'schnee' and r < 0.3 then 'wolkig'
         when z.zone = 'osten' and a = 'nebel' and r < 0.5 then 'wolkig' when z.zone = 'osten' and a = 'heiter' and r < 0.3 then 'sonne'
         when z.zone = 'meer' then case a when 'schneesturm' then 'sturm' when 'gewitter' then 'sturm' when 'schnee' then 'regen' when 'hitze' then 'sonne' else a end
