@@ -13,7 +13,7 @@ try {
   else Scene.prototype.computeCam = function () { const rw = innerWidth, rh = innerHeight, scale = rw / w; this.view = { w, cx: x0 + w / 2, cy: y0 + rh / scale / 2 }; return { scale, vx: x0, vy: y0, rw, rh, portrait: false, inset: 0 }; };
   const s = window.scene = new Scene(document.getElementById('stage'), { onReady: () => { setTimeout(() => { window.__done = true; }, 700); } });
   if (p.get('held')) { setInterval(() => { const g = s.village.gerede; if (!window.__fest) g.next = 0; if (s.village.people.concat(s.village.crowd).some((q) => q.sagt)) window.__fest = 1; }, 3000); const jetzt = new Date().toISOString(); s.village.gerede.setChronik(['Eine Steinmauer ist fertig.', 'Ingo (Steinbrecher) ist ins Dorf gezogen.', 'Abgaben aus Moosgrund treffen ein.', 'Tommi packt auf der Baustelle an (7 Std.).'].map((text) => ({ text, at: jetzt }))); }
-  s.stufen = JSON.parse(p.get('sf') || '{}'); s.siedlung = +p.get('st') || 0; s.setMood(p.get('t') || 'mittag', p.get('s') || 'sommer', false);
+  if (p.get('stil')) s.stil = +p.get('stil'); s.stufen = JSON.parse(p.get('sf') || '{}'); s.siedlung = +p.get('st') || 0; s.setMood(p.get('t') || 'mittag', p.get('s') || 'sommer', false);
   if (p.get('wt')) { document.head.insertAdjacentHTML('beforeend', '<style>.weather,.fog{display:block!important}</style>'); s.setWeather(p.get('wt'), true); }
 } catch (e) { __err.push(e.stack); window.__done = true; }
 </script></body></html>

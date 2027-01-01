@@ -5,6 +5,8 @@ import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=24';
 import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=21';
 import { VILLAGERS } from './villagers.js?v=1';
 import { Village } from './life.js?v=42';
+import { malDorf, nutzflaechen, malTeich, malKorb, malDinge, einwachsen, malWald, malLicht } from './malerisch.js?v=1';
+import { ringPunkte } from './umfassung.js?v=30';
 import { ackerPlaetze, ackerBild, FLUR } from './aecker.js?v=2';
 import './buildings.js?v=21'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=19'; // die 50 Gebäude aus Migration 077
@@ -267,9 +269,11 @@ export class Scene {
     setMood(this.mood.time, this.mood.season);
     this.mauer = this.layout.some((l) => l[0] === 'steinmauer') ? 'steinmauer' : this.layout.some((l) => l[0] === 'palisade') ? 'palisade' : null;
     if (this.village) { this.village.mauer = this.mauer; this.village._kp = null; }
-    this.sprites = this.layout.filter(([, plotId]) => plotId < 90 && PLOTS.some((p) => p.id === plotId)).map(([type, plotId]) => { const plot = PLOTS.find((p) => p.id === plotId); return buildingSprite(type, plot, this.pal, this.stufen?.[plotId] || 1); }).sort((a, b) => (a.type === 'feld' ? -1 : 0) - (b.type === 'feld' ? -1 : 0) || tiefeVon(a) - tiefeVon(b));
+    const stil = this.stil != null, draussen = stil ? { obstgarten: 'obst', fischteich: 'teich' } : {};
+    if (stil && !VORSTADT.schief) { VORSTADT.schief = true; for (const p of VORSTADT) { p.x += Math.round(Math.sin(p.id * 12.9) * 15); p.y += Math.round(Math.sin(p.id * 78.2) * 10); } }
+    this.sprites = this.layout.filter(([t]) => !draussen[t]).filter(([, plotId]) => plotId < 90 && PLOTS.some((p) => p.id === plotId)).map(([type, plotId]) => { const plot = PLOTS.find((p) => p.id === plotId); return buildingSprite(type, plot, this.pal, this.stufen?.[plotId] || 1); }).sort((a, b) => (a.type === 'feld' ? -1 : 0) - (b.type === 'feld' ? -1 : 0) || tiefeVon(a) - tiefeVon(b));
     const c = this.cv.village.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, WW, H + VH); c.setTransform(1, 0, 0, 1, RAND, 0);
-    this.zeichneVorstadt(c, vst);
+    if (!stil) this.zeichneVorstadt(c, vst);
     // Baustelle eines neuen Gebäudes: wächst mit dem Fortschritt von unten nach oben (kein echtes Gebäude, nur Bild)
     const B = this.baustelle, bplot = B && PLOTS.find((p) => p.id === B.plot);
     let bau = null;
@@ -280,6 +284,16 @@ export class Scene {
     // Laufraster reicht bis zur letzten freigeschalteten Vorstadtgasse; Mauern gelten auch für die Bewohner
     Object.assign(this.village.nav, { tief: vst ? QUERGASSEN[[0, 0, 1, 4][vst]] + 14 : 0, mauer: this.mauer, vorstadt: VORSTADT });
     this.legeAecker(vst, bau);
+    let bild = null, nutz = [];
+    if (stil) {
+      const typen = [...this.layout.filter(([t]) => draussen[t]).flatMap(([t]) => t === 'obstgarten' ? ['obst', 'obst'] : ['teich']), ...(this.layout.some(([t]) => t === 'imkerei') ? ['bienen', 'bienen'] : [])].sort((a, b) => (a === 'bienen' ? 0 : a === 'teich' ? 1 : 2) - (b === 'bienen' ? 0 : b === 'teich' ? 1 : 2));
+      const ec = this.sprites.filter((s) => s.acker), hs = this.sprites.filter((s) => !s.acker); this.village.nav.build(hs);
+      const alle = ackerPlaetze(this.village.nav, hs, ec.length + typen.length, [...VORSTADT, ...(LAND.SEITE || [])].filter((p) => p.ab > vst), (x, y) => (x > 400 && x < 560 && y > 470) || y < 425, this.ackerPl || []); nutz = nutzflaechen(alle.slice(ec.length), typen);
+      const von = (t) => { const s = hs.find((q) => q.type === t); return s ? { x: s.x + s.w * 0.4, y: s.y + s.h + 4 } : null; }; for (const n of nutz) n.von = von(n.art === 'bienen' ? 'imkerei' : n.art === 'teich' ? 'fischerhuette' : 'bauernhof');
+      const mauernPkt = this.mauer ? (this.mauer === 'steinmauer' ? ['innen', 'aussen'] : ['aussen']).flatMap((w) => ringPunkte(w)) : [];
+      malWald(c, this.stil); bild = malDorf(c, this, { sprites: hs, aecker: ec, nutz, wild: this.stil, mauern: mauernPkt }); for (const n of nutz) for (const o of n) if (o.teich) malTeich(c, o);
+      for (const s of hs) s.data = einwachsen(s, this.stil); this.cv.vorn && (this.cv.vorn.style.display = 'none'); this.cv.front.style.display = 'none';
+    }
     const order = bau ? [...this.sprites, bau].sort((a, b) => tiefeVon(a) - tiefeVon(b)) : this.sprites;
     const wallBau = B && B.art === 'neu' && (B.plot === 90 || B.plot === 91) ? B : null;
     // Mauerstücke werden zwischen die Gebäude sortiert: was weiter vorne steht (größeres y am Fuß), wird später gezeichnet
@@ -295,9 +309,13 @@ export class Scene {
     const tiefe = []; let brettDrin = false;
     for (const s2 of reihe) { if (!brettDrin && tiefeVon(s2) > brettY) { tiefe.push({ y: brettY, brett: true }); brettDrin = true; } tiefe.push({ y: tiefeVon(s2), s: s2 }); }
     if (!brettDrin) tiefe.push({ y: brettY, brett: true });
+    if (bild) { for (const b of bild.baeume) tiefe.push({ y: b.y, baum: b }); for (const n of nutz) for (const o of n) if (o.korb) tiefe.push({ y: o.y, korb: o }); tiefe.push(...malDinge(bild.tueren)); tiefe.sort((a, b) => a.y - b.y); }
     let yv = -Infinity;
     for (const it of [...flach.map((s) => ({ s, flach: true })), ...tiefe]) {
       if (!it.flach && it.y > yv) { mauern(yv, it.y); yv = it.y; }
+      if (it.baum) { const o = it.baum.o; c.drawImage(o.cv, Math.round(it.baum.x - o.cx), Math.round(it.baum.y - o.fuss)); continue; }
+      if (it.mal) { it.mal(c); continue; }
+      if (it.korb) { malKorb(c, it.korb); continue; }
       if (it.brett) { this.brett = zeichneBrett(c); continue; }
       const s = it.s;
       const tmp = document.createElement('canvas'); tmp.width = s.w; tmp.height = s.h;
@@ -317,6 +335,7 @@ export class Scene {
       if (B && B.art === 'ausbau' && B.plot === s.plotId && plot) drawScaffold(c, s, plot, 'ausbau', 1);
     }
     mauern(yv, Infinity);
+    if (bild) malLicht(c, this.stil);
     if (this.mauer) zaunDebug(c);
     this.village.bauPlot = this.baustelle?.plot || null;
     this.village.siedlung = vst; this.village.mauerStuecke = mauerStuecke(this.mauer);
@@ -571,7 +590,7 @@ export class Scene {
       }
       this.grassVariants.push(frames);
     }
-    const rnd = CORE.rng(5); this.grass = [];
+    const rnd = CORE.rng(5); this.grass = []; if (this.stil != null) return;
     for (let i = 0; i < 1050; i++) {
       const x = WX0 + rnd() * WW, y = 300 + rnd() * 240;
       if (PLOTS.some((p) => Math.hypot((p.x - x) / (p.rad * 0.9), (p.y - y) / (p.rad * 0.45)) < 1)) continue;

@@ -26,7 +26,7 @@ function zurHuelle(h, x, y) {
 }
 
 // Wo liegen die Äcker? nav = Laufraster ohne Felder, haeuser = Gebäude-Bilder, gesperrt = zugewachsene Plätze
-export function ackerPlaetze(nav, haeuser, n, gesperrt = []) {
+export function ackerPlaetze(nav, haeuser, n, gesperrt = [], weg = null, fest = []) {
   const C = nav.c, cols = nav.cols, rows = nav.rows, zu = new Uint8Array(cols * rows), sperr = (x, y, rx, ry) => { const [a, b] = nav.cell(x - rx, y - ry), [c, d] = nav.cell(x + rx, y + ry); for (let cy = Math.max(0, b); cy <= Math.min(rows - 1, d); cy++) for (let cx = Math.max(0, a); cx <= Math.min(cols - 1, c); cx++) { const [X, Y] = nav.center(cx, cy); if (((X - x) / rx) ** 2 + ((Y - y) / ry) ** 2 <= 1) zu[cy * cols + cx] = 1; } };
   for (let i = 0; i < zu.length; i++) if (nav.cost[i] === Infinity || nav.cost[i] < 0.7) zu[i] = 1;
   { const q = zu.slice(); for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (q[y * cols + x]) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < cols && Y < rows) zu[Y * cols + X] = 1; } }
@@ -48,16 +48,16 @@ export function ackerPlaetze(nav, haeuser, n, gesperrt = []) {
   const marke = new Int32Array(cols * rows); let lauf = 0;
   const stueck = (f, cx, cy, tu) => { const st = [cy * cols + cx]; lauf++; marke[st[0]] = lauf; while (st.length) { const i = st.pop(), x = i % cols, y = (i / cols) | 0; tu(i); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b, j = Y * cols + X; if (X < 0 || Y < 0 || X >= cols || Y >= rows || marke[j] === lauf || zu[j]) continue; const [wx, wy] = nav.center(X, Y); if (!inForm(f, wx, wy)) continue; marke[j] = lauf; st.push(j); } } };
   for (let k = 0; k < n; k++) {
-    let best = null;
+    let best = null; if (fest[k]) { const f = fest[k], m = new Map(); const [bx, by] = nav.cell(f.x, f.y); out.push(f); stueck({ ...f, w: f.w + 14, h: f.h + 8 }, bx, by, (i) => m.set(i, 1)); for (const i of m.keys()) zu[i] = 1; continue; }
     for (let y = nav.y0 + 14; y < nav.y0 + rows * C - 8; y += 5) for (let x = WX0 + 74; x < WX1 - 84; x += 8) {
       const [cx, cy] = nav.cell(x, y); if (cx < 0 || cy < 0 || cx >= cols || cy >= rows || zu[cy * cols + cx]) continue;
-      const sd = zurHuelle(H, x, y * YF); if (sd > 230 || sd < -70) continue;
+      const sd = zurHuelle(H, x, y * YF); if (sd > 230 || sd < (weg ? -22 : -70) || (weg && weg(x, y))) continue;
       const s = depthScale(Math.min(540, y)), t = hash(Math.round(x / 8) * 131 + Math.round(y / 5) * 17 + k * 977), sch = clamp((x - 480) / 900, -0.6, 0.6) * -1;
       const grund = Math.abs(sd - 16) * (sd < 0 ? 1.1 : 0.55) + t * 5; if (best && grund - 52 > best.c) continue;
-      for (const [W, Hh] of [[150, 46], [118, 54], [176, 38], [104, 36]]) {
+      for (const [W, Hh] of weg ? [[120, 44], [100, 36], [84, 30]] : [[150, 46], [118, 54], [176, 38], [104, 36]]) {
         const f = { x, y, w: W * s, h: Hh * s, sch }; let g = 0, v = 0;
         stueck(f, cx, cy, (i) => { g++; if (verdeckt[i]) v++; });
-        const voll = Math.min(1, g * C * C / (f.w * f.h)); if (voll < 0.58) continue;
+        const voll = Math.min(1, g * C * C / (f.w * f.h)); if (voll < (weg ? 0.76 : 0.58)) continue;
         let c = grund + (1 - voll) * 34 + (v / Math.max(1, g)) * 130 - Math.min(700, g / (s * s)) * 0.075 + Math.max(0, 500 - y) * 0.09;
         for (const p of frei) if (Math.abs(p.x - x) < f.w / 2 + p.rad * 0.6 && Math.abs(p.y - y) < f.h / 2 + p.rad * 0.3) c += p.id <= 23 ? 16 : 7; // freie Bauplätze lieber frei lassen
         if (out.length) c += Math.min(...out.map((o) => Math.hypot(o.x - x, (o.y - y) * YF))) * 0.1; // Felder liegen gern beisammen
