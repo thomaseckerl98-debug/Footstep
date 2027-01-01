@@ -94,18 +94,18 @@ g('besuch', 'Der wichtige Besuch', 'reich_bund', 4, {
  2: (1, 2, 'a', 'alltag', ('ritter', 'ab'), ['Ein Zug mit Bannern verlässt {A} in Richtung {B}. Ganz hinten läuft einer, der seine Handschuhe vergessen hat.'], {}, [[3, 1]]),
  3: (.1, .4, 'b', 'fest', None, ['Festtag in {B}! Die Gäste aus {A} tanzen schlecht und gern.'], {'a_wl': 2, 'b_wl': 3}, [])})
 
-A("""-- Geschichten, die sich über Tage zwischen zwei Orten entwickeln. Neue Geschichte: in tools/m201.py ergänzen (Zeilen in faden_vorlagen und faden_schritte)
-create table if not exists public.faden_vorlagen (art text primary key, titel text not null, anlass text not null, gewicht numeric not null, jz text[]);
-create table if not exists public.faden_schritte (art text not null references public.faden_vorlagen(art), nr int not null, ab_tage numeric not null, bis_tage numeric not null, ort text not null, ereignis text not null, reise text, richtung text, texte text[] not null, wirkung jsonb not null default '{}', folge jsonb not null default '[]', primary key (art, nr));
-create table if not exists public.welt_faeden (id bigint generated always as identity primary key, art text not null references public.faden_vorlagen(art), titel text not null, a text not null references public.welt_orte(id), b text not null references public.welt_orte(id), namen jsonb not null default '{}', schritt int not null default 0, folgt int, naechster timestamptz, verlauf jsonb not null default '[]', start timestamptz not null default now(), ende timestamptz);
-create index if not exists welt_faeden_offen on public.welt_faeden (naechster) where ende is null;
-create index if not exists welt_faeden_a on public.welt_faeden (a); create index if not exists welt_faeden_b on public.welt_faeden (b); create index if not exists welt_faeden_art on public.welt_faeden (art);
+A("""-- Geschichten, die sich über Tage zwischen zwei Orten entwickeln. Neue Geschichte: in tools/m201.py ergänzen (Zeilen in welt_geschichten_vorlagen und welt_geschichten_schritte)
+create table if not exists public.welt_geschichten_vorlagen (art text primary key, titel text not null, anlass text not null, gewicht numeric not null, jz text[]);
+create table if not exists public.welt_geschichten_schritte (art text not null references public.welt_geschichten_vorlagen(art), nr int not null, ab_tage numeric not null, bis_tage numeric not null, ort text not null, ereignis text not null, reise text, richtung text, texte text[] not null, wirkung jsonb not null default '{}', folge jsonb not null default '[]', primary key (art, nr));
+create table if not exists public.welt_geschichten (id bigint generated always as identity primary key, art text not null references public.welt_geschichten_vorlagen(art), titel text not null, a text not null references public.welt_orte(id), b text not null references public.welt_orte(id), namen jsonb not null default '{}', schritt int not null default 0, folgt int, naechster timestamptz, verlauf jsonb not null default '[]', start timestamptz not null default now(), ende timestamptz);
+create index if not exists welt_geschichten_offen on public.welt_geschichten (naechster) where ende is null;
+create index if not exists welt_geschichten_a on public.welt_geschichten (a); create index if not exists welt_geschichten_b on public.welt_geschichten (b); create index if not exists welt_geschichten_art on public.welt_geschichten (art);
 -- Was man sich über jedes Reich erzählt, und der Tag, an dem man es auf der Karte sieht
 create table if not exists public.reich_feste (reich text primary key references public.welt_reiche(id), hoeren text not null, texte text[], abstand int, zuletzt timestamptz);
-alter table public.faden_vorlagen enable row level security; alter table public.faden_schritte enable row level security; alter table public.welt_faeden enable row level security; alter table public.reich_feste enable row level security;
-revoke all on public.faden_vorlagen, public.faden_schritte, public.welt_faeden, public.reich_feste from anon, authenticated;""")
-A('insert into public.faden_vorlagen (art, titel, anlass, gewicht, jz) values\n' + ',\n'.join(f"({q(a)}, {q(t)}, {q(an)}, {ge}, {'null' if not jz else 'array[' + ','.join(map(q, jz)) + ']'})" for a, t, an, ge, jz, _ in G) + '\non conflict (art) do update set titel = excluded.titel, anlass = excluded.anlass, gewicht = excluded.gewicht, jz = excluded.jz;')
-A('insert into public.faden_schritte (art, nr, ab_tage, bis_tage, ort, ereignis, reise, richtung, texte, wirkung, folge) values\n' + ',\n'.join(
+alter table public.welt_geschichten_vorlagen enable row level security; alter table public.welt_geschichten_schritte enable row level security; alter table public.welt_geschichten enable row level security; alter table public.reich_feste enable row level security;
+revoke all on public.welt_geschichten_vorlagen, public.welt_geschichten_schritte, public.welt_geschichten, public.reich_feste from anon, authenticated;""")
+A('insert into public.welt_geschichten_vorlagen (art, titel, anlass, gewicht, jz) values\n' + ',\n'.join(f"({q(a)}, {q(t)}, {q(an)}, {ge}, {'null' if not jz else 'array[' + ','.join(map(q, jz)) + ']'})" for a, t, an, ge, jz, _ in G) + '\non conflict (art) do update set titel = excluded.titel, anlass = excluded.anlass, gewicht = excluded.gewicht, jz = excluded.jz;')
+A('insert into public.welt_geschichten_schritte (art, nr, ab_tage, bis_tage, ort, ereignis, reise, richtung, texte, wirkung, folge) values\n' + ',\n'.join(
   f"({q(a)}, {n}, {s[0]}, {s[1]}, {q(s[2])}, {q(s[3])}, {q(s[4][0] if s[4] else None)}, {q(s[4][1] if s[4] else None)}, array[{','.join(map(q, s[5]))}], {q(json.dumps(s[6], ensure_ascii=False))}, {q(json.dumps(s[7]))})" for a, _, _, _, _, ss in G for n, s in ss.items())
   + '\non conflict (art, nr) do update set ab_tage = excluded.ab_tage, bis_tage = excluded.bis_tage, ort = excluded.ort, ereignis = excluded.ereignis, reise = excluded.reise, richtung = excluded.richtung, texte = excluded.texte, wirkung = excluded.wirkung, folge = excluded.folge;')
 FEST = [
@@ -119,15 +119,15 @@ FEST = [
  ('kapitaensrat', 'Auf den Sonneninseln stellen sie Lichter aufs Wasser für die, die nicht da sind. Und manchmal kommen im Morgengrauen Boote, sehr leise, von dort, wo niemand hinsieht.', None, None, None),
  ('freibeuter', 'Sie schwören, dass jede zweite ihrer Schatzkarten stimmt. Trau dem freundlichen Händler mit dem Ohrring. Aber zähl danach deine Finger, er zählt seine auch.', None, None, None)]
 A('insert into public.reich_feste (reich, hoeren, texte, abstand, zuletzt) select * from (values\n' + ',\n'.join(f"({q(r)}, {q(h)}, {'null::text[]' if not t else 'array[' + ','.join(map(q, t)) + ']'}, {a or 'null::int'}, {'null::timestamptz' if z is None else f'now() - interval {q(str(z) + " days")}'})" for r, h, t, a, z in FEST) + '\n) v(reich, hoeren, texte, abstand, zuletzt) where exists (select 1 from public.welt_reiche r where r.id = v.reich) on conflict (reich) do update set hoeren = excluded.hoeren, texte = excluded.texte, abstand = excluded.abstand;')
-A("""create or replace function public.faden_text(p text, f welt_faeden) returns text language sql stable security definer set search_path to 'public' as $f$
+A("""create or replace function public.geschichte_text(p text, f welt_geschichten) returns text language sql stable security definer set search_path to 'public' as $f$
   select replace(replace(replace(replace(p, '{A}', ort_name(f.a)), '{B}', ort_name(f.b)), '{W}', f.namen->>'W'), '{M}', f.namen->>'M') $f$;
 -- Zwei passende Orte für einen Anlass. Was in der Nähe aktiver Spieler passiert, kommt öfter dran
-create or replace function public.faden_paar(p_anlass text, out a text, out b text) returns record language plpgsql stable security definer set search_path to 'public' as $f$
+create or replace function public.geschichte_paar(p_anlass text, out a text, out b text) returns record language plpgsql stable security definer set search_path to 'public' as $f$
 begin
   select q.a, q.b into a, b from (
     with k as (select o.*, coalesce((select min(sqrt(power(o.x - h.x, 2) + power(o.y - h.y, 2))) from profiles p join welt_orte h on h.id = heim_ort(p.id) where coalesce(p.zuletzt_da, p.dorf_gesehen) > now() - interval '10 days'), 1500) nah
         from welt_orte o where o.village_id is null and o.art <> 'sonder'
-          and not exists (select 1 from welt_faeden f where o.id in (f.a, f.b) and (f.ende is null or f.ende > now() - interval '3 days'))
+          and not exists (select 1 from welt_geschichten f where o.id in (f.a, f.b) and (f.ende is null or f.ende > now() - interval '3 days'))
           and not exists (select 1 from schlachten s where s.status <> 'vorbei' and o.id in (s.ort, s.v_ort))),
       sitze as (select r.id rid, k.* from welt_reiche r join k on k.id = r.sitz where r.aufgeloest is null and r.gruender is null and r.id <> 'frei')
     select x.id a, y.id b, x.nah + y.nah nah from k x join k y on x.id <> y.id and p_anlass not like 'reich%'
@@ -153,7 +153,7 @@ begin
         else reich_bez(x.rid, y.rid, 'buendnis') and not reich_bez(x.rid, y.rid, 'rivalitaet') end) q
    order by (1 + q.nah / 700.0) * -ln(1 - random()) limit 1;
 end $f$;
-create or replace function public.faden_bez(p_a text, p_b text, p_art text, p_grund text) returns void language plpgsql security definer set search_path to 'public' as $f$
+create or replace function public.geschichte_bez(p_a text, p_b text, p_art text, p_grund text) returns void language plpgsql security definer set search_path to 'public' as $f$
 declare x welt_beziehungen;
 begin
   select * into x from welt_beziehungen w where (w.a = p_a and w.b = p_b) or (w.a = p_b and w.b = p_a) order by (w.art in ('vasall', 'furcht', 'buendnis')) desc, w.id limit 1;
@@ -161,14 +161,14 @@ begin
   elsif x.art in ('nachbar', 'rivalitaet') or (x.art = 'handel' and p_art = 'handel') then update welt_beziehungen set art = p_art, grund = p_grund, seit = now() where id = x.id and not exists (select 1 from welt_beziehungen w where w.a = x.a and w.b = x.b and w.art = p_art and w.id <> x.id);
   end if;
 end $f$;
-create or replace function public.faden_weiter(p_id bigint) returns text language plpgsql security definer set search_path to 'public' as $f$
+create or replace function public.geschichte_weiter(p_id bigint) returns text language plpgsql security definer set search_path to 'public' as $f$
 #variable_conflict use_variable
-declare f welt_faeden; s faden_schritte; txt text; o text; w jsonb; reise_bis timestamptz; vo text; na text; z numeric; e record; n int; ns faden_schritte; ra text; rb text;
+declare f welt_geschichten; s welt_geschichten_schritte; txt text; o text; w jsonb; reise_bis timestamptz; vo text; na text; z numeric; e record; n int; ns welt_geschichten_schritte; ra text; rb text;
 begin
-  select * into f from welt_faeden where id = p_id and ende is null for update; if f.id is null then return null; end if;
-  select * into s from faden_schritte x where x.art = f.art and x.nr = coalesce(f.folgt, 1); if s.art is null then update welt_faeden set ende = now() where id = f.id; return null; end if;
-  txt := reich_beugen(faden_text(s.texte[1 + floor(random() * cardinality(s.texte))::int], f)); o := case s.ort when 'a' then f.a else f.b end; w := s.wirkung;
-  perform welt_ereignis(o, s.ereignis, txt, interval '22 hours', case s.ort when 'a' then f.b else f.a end, 'faden:' || f.id || ':' || s.nr);
+  select * into f from welt_geschichten where id = p_id and ende is null for update; if f.id is null then return null; end if;
+  select * into s from welt_geschichten_schritte x where x.art = f.art and x.nr = coalesce(f.folgt, 1); if s.art is null then update welt_geschichten set ende = now() where id = f.id; return null; end if;
+  txt := reich_beugen(geschichte_text(s.texte[1 + floor(random() * cardinality(s.texte))::int], f)); o := case s.ort when 'a' then f.a else f.b end; w := s.wirkung;
+  perform welt_ereignis(o, s.ereignis, txt, interval '22 hours', case s.ort when 'a' then f.b else f.a end, 'gesch:' || f.id || ':' || s.nr);
   if s.reise is not null then
     vo := case s.richtung when 'ab' then f.a else f.b end; na := case s.richtung when 'ab' then f.b else f.a end;
     n := least(960, greatest(150, round(reise_minuten(vo, na) * 2.4)))::int; reise_bis := now() + make_interval(mins => n + sturm_warten(vo, na, n));
@@ -176,43 +176,43 @@ begin
   end if;
   update welt_orte set wohlstand = greatest(5, least(98, wohlstand + case when id = f.a then coalesce((w->>'a_wl')::numeric, 0) else coalesce((w->>'b_wl')::numeric, 0) end)),
     haeuser = haeuser + case when id = f.a then coalesce((w->>'a_hs')::int, 0) else coalesce((w->>'b_hs')::int, 0) end where id in (f.a, f.b);
-  if w ? 'bez' then perform faden_bez(f.a, f.b, w->'bez'->>0, w->'bez'->>1); end if;
+  if w ? 'bez' then perform geschichte_bez(f.a, f.b, w->'bez'->>0, w->'bez'->>1); end if;
   if w ? 'weg' then perform weg_nutzen(f.a, f.b, (w->>'weg')::numeric); end if;
   if w ? 'seuche_ende' then update welt_ereignisse set bis = now() where ort = f.a and art = 'seuche' and bis > now(); end if;
   ra := (select reich from welt_orte where id = f.a); rb := (select reich from welt_orte where id = f.b);
   if w ? 'reich_friede' then
     update reich_beziehungen set aktiv = false, ende = now() where aktiv and art = 'rivalitaet' and a = least(ra, rb) and b = greatest(ra, rb);
-    perform faden_bez(f.a, f.b, 'nachbar', f.titel);
+    perform geschichte_bez(f.a, f.b, 'nachbar', f.titel);
   elsif w ? 'reich_streit' and (select count(*) from reich_beziehungen r where r.aktiv and r.art = 'rivalitaet' and ra in (r.a, r.b)) < 3 and (select count(*) from reich_beziehungen r where r.aktiv and r.art = 'rivalitaet' and rb in (r.a, r.b)) < 3 and not reich_bez(ra, rb, 'buendnis') and not reich_bez(ra, rb, 'rivalitaet') then
-    insert into reich_beziehungen (a, b, art, grund, aktiv, seit) values (least(ra, rb), greatest(ra, rb), 'rivalitaet', w->>'reich_streit', true, now()); perform faden_bez(f.a, f.b, 'rivalitaet', w->>'reich_streit');
+    insert into reich_beziehungen (a, b, art, grund, aktiv, seit) values (least(ra, rb), greatest(ra, rb), 'rivalitaet', w->>'reich_streit', true, now()); perform geschichte_bez(f.a, f.b, 'rivalitaet', w->>'reich_streit');
   end if;
   n := null;
   if jsonb_array_length(s.folge) > 0 then
     z := random() * (select sum((x->>1)::numeric) from jsonb_array_elements(s.folge) x);
     for e in select (x->>0)::int nr, (x->>1)::numeric g from jsonb_array_elements(s.folge) x loop z := z - e.g; if z <= 0 then n := e.nr; exit; end if; end loop;
-    n := coalesce(n, (s.folge->0->>0)::int); select * into ns from faden_schritte x where x.art = f.art and x.nr = n;
+    n := coalesce(n, (s.folge->0->>0)::int); select * into ns from welt_geschichten_schritte x where x.art = f.art and x.nr = n;
   end if;
-  update welt_faeden set schritt = s.nr, folgt = n, verlauf = verlauf || jsonb_build_object('at', now(), 'text', txt, 'ort', o), ende = case when n is null then now() end,
+  update welt_geschichten set schritt = s.nr, folgt = n, verlauf = verlauf || jsonb_build_object('at', now(), 'text', txt, 'ort', o), ende = case when n is null then now() end,
     naechster = case when n is not null then coalesce(reise_bis, now()) + make_interval(mins => round((ns.ab_tage + random() * (ns.bis_tage - ns.ab_tage)) * 1440)::int) end where id = f.id;
   return txt;
 end $f$;
-create or replace function public.faden_neu() returns bigint language plpgsql security definer set search_path to 'public' as $f$
-declare v faden_vorlagen; p record; fid bigint; wn text; mn text;
+create or replace function public.geschichte_neu() returns bigint language plpgsql security definer set search_path to 'public' as $f$
+declare v welt_geschichten_vorlagen; p record; fid bigint; wn text; mn text;
 begin
-  for v in select t.* from faden_vorlagen t where (t.jz is null or jahreszeit() = any(t.jz))
-      and not exists (select 1 from welt_faeden f where f.art = t.art and f.start > now() - case when t.anlass in ('brand', 'seuche', 'ueberfall', 'schneesturm', 'seesturm') then interval '4 days' else interval '12 days' end)
+  for v in select t.* from welt_geschichten_vorlagen t where (t.jz is null or jahreszeit() = any(t.jz))
+      and not exists (select 1 from welt_geschichten f where f.art = t.art and f.start > now() - case when t.anlass in ('brand', 'seuche', 'ueberfall', 'schneesturm', 'seesturm') then interval '4 days' else interval '12 days' end)
       order by -ln(1 - random()) / t.gewicht loop
-    select * into p from faden_paar(v.anlass); continue when p.a is null;
+    select * into p from geschichte_paar(v.anlass); continue when p.a is null;
     select x into wn from unnest(array['Hanne', 'Rike', 'Jorunn', 'Wiebke', 'Alma', 'Tilda', 'Swantje', 'Gesa', 'Irmel', 'Bruna', 'Fenna', 'Mechthild']) x where not exists (select 1 from npcs n where n.name like x || '%') order by random() limit 1;
     select x into mn from unnest(array['Jost', 'Arne', 'Veit', 'Lorenz', 'Till', 'Hinnerk', 'Klaas', 'Ruprecht', 'Emmerich', 'Oswin', 'Gernot', 'Lutz']) x where not exists (select 1 from npcs n where n.name like x || '%') order by random() limit 1;
-    insert into welt_faeden (art, titel, a, b, namen, naechster) values (v.art, v.titel, p.a, p.b, jsonb_build_object('W', coalesce(wn, 'Fenna'), 'M', coalesce(mn, 'Lutz')), now()) returning id into fid;
-    update welt_faeden f set titel = faden_text(f.titel, f) where f.id = fid;
+    insert into welt_geschichten (art, titel, a, b, namen, naechster) values (v.art, v.titel, p.a, p.b, jsonb_build_object('W', coalesce(wn, 'Fenna'), 'M', coalesce(mn, 'Lutz')), now()) returning id into fid;
+    update welt_geschichten f set titel = geschichte_text(f.titel, f) where f.id = fid;
     return fid;
   end loop;
   return null;
 end $f$;
 -- Der Takt der Welt: höchstens ein Schritt alle fünf Stunden, höchstens drei Geschichten zugleich. Ist gerade etwas Großes passiert, wartet alles andere
-create or replace function public.faeden_tick() returns text language plpgsql security definer set search_path to 'public' as $f$
+create or replace function public.geschichten_tick() returns text language plpgsql security definer set search_path to 'public' as $f$
 declare fid bigint; r record; letzter timestamptz; n int;
 begin
   -- Ein Fest: nie zwei Reiche kurz nacheinander
@@ -223,18 +223,18 @@ begin
       perform welt_ereignis(r.sitz, 'fest', r.texte[1 + floor(random() * cardinality(r.texte))::int], interval '26 hours', null, 'rfest:' || r.reich || ':' || to_char(now(), 'YYYYMMDD')); return 'fest ' || r.reich;
     end if;
   end if;
-  select max((v->>'at')::timestamptz) into letzter from welt_faeden f, jsonb_array_elements(f.verlauf) v where f.start > now() - interval '40 days';
+  select max((v->>'at')::timestamptz) into letzter from welt_geschichten f, jsonb_array_elements(f.verlauf) v where f.start > now() - interval '40 days';
   if letzter > now() - interval '5 hours' or exists (select 1 from welt_taten t where t.at > now() - interval '2 hours' and t.gross >= 2) then return null; end if;
-  select f.id into fid from welt_faeden f where f.ende is null and f.naechster <= now() order by f.naechster limit 1;
-  if fid is not null then return faden_weiter(fid); end if;
-  select count(*) into n from welt_faeden where ende is null;
-  if n < 3 and not exists (select 1 from welt_faeden where start > now() - interval '14 hours') then fid := faden_neu(); if fid is not null then return faden_weiter(fid); end if; end if;
+  select f.id into fid from welt_geschichten f where f.ende is null and f.naechster <= now() order by f.naechster limit 1;
+  if fid is not null then return geschichte_weiter(fid); end if;
+  select count(*) into n from welt_geschichten where ende is null;
+  if n < 3 and not exists (select 1 from welt_geschichten where start > now() - interval '14 hours') then fid := geschichte_neu(); if fid is not null then return geschichte_weiter(fid); end if; end if;
   return null;
-exception when others then perform tick_fehler_merken('faeden_tick', sqlerrm); return null;
+exception when others then perform tick_fehler_merken('geschichten_tick', sqlerrm); return null;
 end $f$;
 -- Die Welt ist größer geworden. Damit nicht auch mehr Meldungen kommen, werden kleine Zufälle je Ort seltener
 create or replace function public.welt_ruhe() returns numeric language sql stable security definer set search_path to 'public' as $f$ select least(1, 48.0 / greatest(1, count(*))) from welt_orte where village_id is null and art <> 'sonder' $f$;
-revoke all on function public.faden_text(text, welt_faeden), public.faden_paar(text), public.faden_bez(text, text, text, text), public.faden_weiter(bigint), public.faden_neu(), public.faeden_tick(), public.welt_ruhe() from public, anon, authenticated;""")
+revoke all on function public.geschichte_text(text, welt_geschichten), public.geschichte_paar(text), public.geschichte_bez(text, text, text, text), public.geschichte_weiter(bigint), public.geschichte_neu(), public.geschichten_tick(), public.welt_ruhe() from public, anon, authenticated;""")
 patch('welt_tick()', [
  ("    if random() < 0.0013 * dt then", "    if random() < 0.0013 * dt * welt_ruhe() then"), ("random() < 0.0006 * dt * (case", "random() < 0.0006 * dt * welt_ruhe() * (case"),
  ("    elsif random() < 0.002 * dt then", "    elsif random() < 0.002 * dt * welt_ruhe() then"), ("and random() < 0.001 * dt then", "and random() < 0.001 * dt * welt_ruhe() then"),
@@ -244,13 +244,13 @@ patch('ki_doerfer_leben()', [("    if random() < 0.010 * dt then", "    if rando
 A("do $p$ declare d text; begin d := pg_get_functiondef('public.weg_trg_zug()'::regprocedure); if position('new.ziel, 0.25)' in d) = 0 and position('new.ziel, 1.0)' in d) = 0 then raise exception 'weg_trg_zug'; end if; execute replace(d, 'new.ziel, 0.25)', 'new.ziel, 1.0)'); end $p$;")
 patch('welt_karte()', [
  ("'taktik', (select e.taktik from reich_eigenheit e where e.reich = welt_reiche.id), 'brauch', (select e.brauch from reich_eigenheit e where e.reich = welt_reiche.id)", "'fest_seit', (select greatest((select e.brauch_at from reich_eigenheit e where e.reich = welt_reiche.id), (select f.zuletzt from reich_feste f where f.reich = welt_reiche.id)))"),
- ("where art not in ('handelszug', 'bau') order by von desc limit 30) s),", """where art not in ('handelszug', 'bau') and coalesce(ref, '') not like 'faden:%' order by von desc limit 14) s),
+ ("where art not in ('handelszug', 'bau') order by von desc limit 30) s),", """where art not in ('handelszug', 'bau') and coalesce(ref, '') not like 'gesch:%' order by von desc limit 14) s),
     -- Geschichten zwischen den Orten: was läuft, und was in den letzten Tagen zu Ende ging
-    'faeden', (select coalesce(json_agg(json_build_object('id', f.id, 'titel', f.titel, 'a', f.a, 'b', f.b, 'laeuft', f.ende is null, 'verlauf', f.verlauf) order by f.ende is null desc, coalesce(f.ende, (f.verlauf->-1->>'at')::timestamptz) desc), '[]'::json) from (select * from welt_faeden where ende is null or ende > now() - interval '4 days' order by ende nulls first limit 7) f),""")])
-patch('news_postfach()', [("      select 'updates', 'u:' || u.id,", "      select 'welt', 'f:' || f.id, f.titel, (select string_agg(v->>'text', E'\\n\\n' order by v->>'at') from jsonb_array_elements(f.verlauf) v), f.ende, false, null from welt_faeden f where f.ende > now() - interval '21 days'\n      union all\n      select 'updates', 'u:' || u.id,")])
+    'geschichten', (select coalesce(json_agg(json_build_object('id', f.id, 'titel', f.titel, 'a', f.a, 'b', f.b, 'laeuft', f.ende is null, 'verlauf', f.verlauf) order by f.ende is null desc, coalesce(f.ende, (f.verlauf->-1->>'at')::timestamptz) desc), '[]'::json) from (select * from welt_geschichten where ende is null or ende > now() - interval '4 days' order by ende nulls first limit 7) f),""")])
+patch('news_postfach()', [("      select 'updates', 'u:' || u.id,", "      select 'welt', 'f:' || f.id, f.titel, (select string_agg(v->>'text', E'\\n\\n' order by v->>'at') from jsonb_array_elements(f.verlauf) v), f.ende, false, null from welt_geschichten f where f.ende > now() - interval '21 days'\n      union all\n      select 'updates', 'u:' || u.id,")])
 patch('naechster_schritt()', [("  -- 1. etwas Angefangenes\n", """  -- Kurz reingeschaut: ein Satz aus der Welt, seit du zuletzt da warst (lieber aus der Nähe)
   if gruss is null and seit < now() - interval '4 hours' then
-    select 'Inzwischen: ' || (v->>'text') into gruss from welt_faeden f, jsonb_array_elements(f.verlauf) v, welt_orte o, welt_orte h
+    select 'Inzwischen: ' || (v->>'text') into gruss from welt_geschichten f, jsonb_array_elements(f.verlauf) v, welt_orte o, welt_orte h
      where (v->>'at')::timestamptz > greatest(seit, now() - interval '3 days') and o.id = v->>'ort' and h.id = heim_ort(uid) order by sqrt(power(o.x - h.x, 2) + power(o.y - h.y, 2)) - extract(epoch from (v->>'at')::timestamptz - seit) / 120 limit 1;
   end if;
 
@@ -271,6 +271,6 @@ patch('sch_eigenheit(bigint)', [
 patch('schlacht_status()', [("'grund', s.grund, 'gegner', s.gegner,", "'grund', s.grund, 'gegner', s.gegner,\n      -- Gegen wen es geht und bei welchem Wetter: im Kampf sieht man beides\n      'gegner_reich', case when sch_seite(s.id, uid) = 'A' then (select o.reich from welt_orte o where o.id = s.v_ort) else (select o.reich from welt_orte o where o.id = s.a_ort) end, 'wetter', (select (wetter_am(wetter_zone(o.x, o.y))).art from welt_orte o where o.id = s.ort),")])
 patch('herrscher_info()', [("'eigenheit', (select json_build_object('taktik', e.taktik, 'taktik_text', e.taktik_text, 'brauch', e.brauch, 'brauch_text', e.brauch_text) from reich_eigenheit e where e.reich = r.id)", "'hoeren', (select f.hoeren from reich_feste f where f.reich = r.id)")])
 A("""do $n$ begin
-  if not exists (select 1 from cron.job where jobname = 'mossheart-faeden') then perform cron.schedule('mossheart-faeden', '27 * * * *', 'select public.faeden_tick()'); end if;
+  if not exists (select 1 from cron.job where jobname = 'mossheart-geschichten') then perform cron.schedule('mossheart-geschichten', '27 * * * *', 'select public.geschichten_tick()'); end if;
 end $n$;""")
 (R / 'migrations' / '201_lebendige_welt.sql').write_text('-- Lebendige Welt: Geschichten zwischen Orten, Feste der Reiche, ruhiger Takt\n' + '\n'.join(_p))
