@@ -370,3 +370,12 @@ Thomas: „Hätte ich nicht den Fluss nehmen sollen mit einem Boot um direkt zum
 - **205 Natur und Werk:** `natur_arten` (41), nach jeder Arbeit ab einer Stunde eine Beobachtung, passend zu Jahreszeit und Tätigkeit. Gemeinsames Werk (`werke`, fünf nacheinander): höchstens 30 Güter je Spieler und Tag, nie mehr als 30 % des Lagers; Nachbarn bringen täglich 3 bis 5 % (`werk_tick`), ohne Spieler dauert die Brücke etwa 25 Tage. Lohn: Name auf der Tafel, Stimmung +3.
 - **Spielansicht:** Ausbaustufen an Häusern (ab 3 Steinsockel, 5 Wimpel, 6 Anbau, 8 Ecksteine), eigene Dächer für acht Werkstätten, Ortsbilder nach Jahreszeit, Langhaus rückt vom Haus dahinter ab, Infofenster blenden nach 10 Sekunden aus (`game/ausblenden.js`), Bilder in `game/fundbilder.js`.
 - **Bilder:** `python3 tools/appbild.py feuer|werk|neu`, `python3 tools/baubogen.py sommer mittag "cols=7&cw=285&ch=250&sc=1.7&ids=wohnhaus&stufen=1,3,5,8"`.
+
+## Migration 211 (01.01.2027): Umplanen immer vom aktuellen Punkt
+Thomas: „ich hab das Ziel geändert als ich auf see war und wurde plötzlich ganz wo anders hin teleportiert“. Der Server rechnete die Stelle auf der geraden Luftlinie, die Karte zeichnet den echten Weg.
+- **Gemeldeter Weg:** Die Karte rechnet den Weg (`route`), `streckeMelden()` schickt ihn einmal je Reise an `reise_strecke(von, nach, punkte)` → Tabelle `reise_strecken` (höchstens 240 Punkte, geprüft auf Anfang, Ende, Reihenfolge und Länge). `strecke_punkt(...)` liefert die Stelle. Ohne Meldung gilt wie früher die gerade Linie.
+- Gilt für Reisen, Aufbruch zur Schlacht, Gildenaufträge, Anwerbung (`anwerbung_lage`) und abgebrochene Quests (`q_jetzt_pos`).
+- **Reisezeit beim Umplanen** neu in `reise_umleiten_alle(uid)` (alle Ziele in einer Rechnung, `reise_ziele` 15 bis 320 ms): weiterfahren, umkehren, von See zu jedem Ort mit `welt_orte.am_meer`, vom Fluss zu Orten am Ufer. **Neue Küstenorte brauchen `am_meer = true`.**
+- Auf dem Fluss bleibt man im Boot, wenn das neue Ziel am selben Fluss liegt (`bootVonHier`).
+- **Geprüft:** Abweichung zwischen Karte und Server höchstens 2 Schritte (vorher mehrere hundert). Auf halber Strecke Tannhöhe–Sonnhafen (55 %): weiter 36 Min., Tangfurt 6, Salzwacht 24, umkehren 22.
+- Probe: `node tools/proben/strecke.mjs 2445 905 -1010 1610`.
