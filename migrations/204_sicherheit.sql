@@ -5,7 +5,7 @@ begin
   for f in select p.oid, p.proname, p.oid::regprocedure::text sig from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef and p.proowner = 'postgres'::regrole loop
     execute 'grant execute on function ' || f.sig || ' to service_role';
     if f.proname not in ('character_name_available', 'push_holen', 'push_ergebnis') then
-      if has_function_privilege('authenticated', f.oid, 'execute') and f.proname = any(erlaubt) then execute 'grant execute on function ' || f.sig || ' to authenticated'; end if;
+      if f.proname = any(erlaubt) then execute 'grant execute on function ' || f.sig || ' to authenticated'; end if;
       execute 'revoke execute on function ' || f.sig || ' from public, anon'; n_anon := n_anon + 1;
       if not (f.proname = any(erlaubt)) then execute 'revoke execute on function ' || f.sig || ' from authenticated'; n_auth := n_auth + 1; end if;
     end if;

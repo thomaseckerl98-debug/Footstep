@@ -14,6 +14,7 @@ import { drawIcon } from './game/icons.js?v=7';
 import { lehenBild } from './game/lehenbild.js?v=2';
 import { SW, SH } from './game/chars.js?v=24';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=23';
+import { naturBild, werkBild } from './game/fundbilder.js?v=1';
 import { selbstAus } from './game/ausblenden.js?v=2';
 import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=52';
 import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=52';
@@ -816,6 +817,8 @@ function renderDorfUebersicht(body) {
     if (amt?.offen?.length) kachel('quests', 'Aushänge entscheiden', `${amt.offen.length} ${amt.offen.length === 1 ? 'Aushang wartet' : 'Aushänge warten'} am Brett auf dich.`, 'Zum Brett', () => openMenu('quests'), true);
     kachel('training', be?.aktiv ? 'Du bist beschäftigt' : 'Selbst mit anpacken', be?.aktiv ? `${be.aktiv.name} – bis gegen ${clock(be.aktiv.bis)} Uhr.` : 'Holz, Stein, Felder – bringt dem Dorf Rohstoffe und dir Übung.', 'Zum Üben', () => openMenu('training'));
   });
+  // Gemeinsames Werk aller Dörfer
+  body.append(row(btn('Das gemeinsame Werk ansehen', false, showWerk)));
   // Siedlungsstufe
   body.append(h3zu('Siedlungsstufe'));
   const sied = document.createElement('div'); sied.className = 'sied'; body.append(sied); renderSiedlung(sied);
@@ -1663,6 +1666,7 @@ async function wwTun(s) {
   if (s.art === 'ansehen') { wwMerken(s.id); closePanel(); const sp = scene?.sprites.find((q) => q.plotId === s.ziel); if (sp) scene.select({ kind: 'building', sprite: sp }); else openMenu('dorf'); return wegweiser(true); }
   if (s.art === 'ort') { closePanel(); return openOrt(); }
   if (s.art === 'ausflug') { const z = await reiseZiele(true), ziel = (z?.ziele || []).find((q) => q.id === s.ziel); if (!ziel || !ziel.minuten) return toast('Das geht gerade nicht.'); await reisen(ziel, z); return wegweiser(true); }
+  if (s.art === 'werk') { closePanel(); wwMerken(s.id); await showWerk(); return wegweiser(true); }
   if (s.art === 'lagerfeuer') { closePanel(); wwMerken(s.id); await showFeuerabend(); return wegweiser(true); }
   if (s.art === 'freund') { closePanel(); wwMerken(s.id); await showFreund(); return wegweiser(true); }
   if (s.art === 'nachhall') { closePanel(); wwMerken(s.id); showNachhall(s); return wegweiser(true); }
@@ -2020,6 +2024,12 @@ async function showFundbuch() {
   const { box, close } = amtOverlay(); box.classList.add('nachhall');
   box.innerHTML = `<span class="amt-label">Dein Fundbuch</span><h2>${d.funde.length} von ${d.gesamt} Funden</h2>` + (d.funde.length ? d.funde.map((f) => `<div class="fund"><h3>${esc(f.titel)}</h3><p>${esc(f.text)}</p><p class="small muted">${esc(f.ort)}</p></div>`).join('') : '<p>Noch leer. An stillen Orten auf der Karte gibt es etwas zu entdecken, zum Beispiel am Steg oder beim hohlen Baum.</p>');
   const teil = (titel, html) => { const x = document.createElement('div'); x.innerHTML = `<h2 class="fund-teil">${titel}</h2>${html}`; box.append(x); };
+  if (d.natur?.length) {
+    const da = d.natur.filter((n) => n.name), gr = document.createElement('div'); gr.className = 'natur-gitter'; const info = p(da.length ? 'Tippe auf ein Bild.' : 'Wer arbeitet, sieht etwas. Nach jeder Arbeit unter „Üben“ kann hier ein Bild dazukommen.', 'small natur-info');
+    const ZEIT = { fruehling: 'Frühling', sommer: 'Sommer', herbst: 'Herbst', winter: 'Winter' }, WO = { wald: 'beim Holzschlagen oder auf der Pirsch', wiese: 'auf dem Feld oder beim Kräutersammeln', hang: 'am Hang oder im Steinbruch', dorf: 'mitten im Dorf', wasser: 'dort, wo Wasser ist' };
+    for (const n of d.natur) { const b = document.createElement('button'); b.type = 'button'; b.className = 'natur-karte' + (n.name ? '' : ' leer'); b.append(naturBild(n, 48)); b.setAttribute('aria-label', n.name || 'Noch nicht gesehen'); b.onclick = () => { info.innerHTML = n.name ? `<b>${esc(n.name)}</b> ${esc(n.text)} <span class="muted">Zuerst gesehen in ${esc(n.ort || 'der Gegend')}${n.anzahl > 1 ? `, seitdem ${n.anzahl}-mal` : ''}.</span>` : `Noch nicht gesehen. Zu finden ${n.jz.length === 4 ? 'das ganze Jahr' : 'im ' + liste(n.jz.map((z) => ZEIT[z]))}, ${WO[n.wo[0]]}.`; }; gr.append(b); }
+    teil(`Pflanzen und Tiere · ${da.length} von ${d.natur.length}`, ''); box.append(info, gr);
+  }
   if (d.geschichten?.length) teil('Am Feuer gehört', d.geschichten.map((g) => `<details class="fund"><summary><b>${esc(g.titel)}</b> <span class="small muted">${esc(g.name || '')} · ${g.gehoert < g.gesamt ? `${g.gehoert} von ${g.gesamt} Abenden` : 'ganz gehört'}</span></summary>${(g.kapitel || []).map((k) => `<p>${esc(k)}</p>`).join('')}</details>`).join(''));
   if (d.freunde?.length) teil('Von Freunden', d.freunde.map((f) => `<div class="fund"><h3>${esc(f.titel)}</h3><p>${esc(f.text)}</p><p class="small muted">${esc(f.name)}</p></div>`).join(''));
   box.append(row(btn('Zuklappen', true, close)));
@@ -2152,6 +2162,19 @@ function showAbschluss({ abschluss: a, weg }) {
   box.append(row(btn('Weiter', true, () => { close(); if (weg && !weg.daheim && !weg.minuten) openOrt(); })));
   loadAmt(false);
 }
+// Das gemeinsame Werk: alle Dörfer bauen daran, auch wenn gerade niemand spielt
+const WERK_ORT = { bruecke: 'fluss', rasthaus: 'wald', turm: 'wald', tisch: 'dorf', garten: 'dorf' };
+async function showWerk() {
+  const { data: w, error } = await db.rpc('werk_status'); if (error || !w) return toast(esc(error?.message || 'Gerade wird an nichts Gemeinsamem gebaut.'));
+  document.querySelector('.werk-ov')?.remove(); const { ov, box, close } = amtOverlay(); ov.classList.add('werk-ov'); box.classList.add('ort-box'); const jz = scene?.echteZeit || scene?.mood?.season;
+  box.append(werkBild(w.id, Number(w.anteil), ortBildCanvas(WERK_ORT[w.id] || 'wald', jz))); const k = document.createElement('div'), pz = Math.round(w.anteil * 100);
+  k.innerHTML = `<span class="amt-label">Das gemeinsame Werk</span><h2>${esc(w.name)}</h2><p>${esc(w.text)}</p>${w.status === 'im_bau' ? `<div class="bar"><span style="width:${pz}%"></span></div><p class="small muted">${pz} % geschafft. Nachbarn bringen jeden Tag etwas. Es eilt nicht.</p>` : ''}`; box.append(k);
+  if (w.status === 'im_bau') for (const t of w.teile || []) { const z = document.createElement('div'); z.className = 'sonder-row'; z.innerHTML = `<div><b>${esc(t.name)}</b> <span class="small">${t.ist} von ${t.soll}</span><br><span class="small muted">In deinem Lager: ${t.lager}</span></div>`;
+    const m = Math.min(10, t.kann); if (t.ist >= t.soll) z.append(p('Reicht schon', 'small ok')); else if (m < 1) z.append(p(w.rest_heute < 1 ? 'Morgen wieder' : 'Zu knapp im Lager', 'small muted')); else z.append(btn(`${m} schicken`, true, async () => { const { data: d, error: e } = await db.rpc('werk_beitragen', { p_res: t.res, p_menge: m }); toast(esc(e ? e.message : d.text)); loadVillageState(); if (!e) { close(); showWerk(); } })); box.append(z); }
+  const namen = (w.tafel || []).map((t) => `<span class="${t.spieler ? 'tafel-sp' : ''}">${esc(t.name)}${t.ich ? ' (du)' : ''}</span>`); if (namen.length) { const t = document.createElement('div'); t.className = 'werk-tafel'; t.innerHTML = `<b>Auf der Tafel</b><p>${namen.join(' · ')}</p>`; box.append(t); }
+  for (const f of w.fertig || []) { const t = document.createElement('div'); t.className = 'fund'; t.innerHTML = `<h3>${esc(f.name)}</h3><p>${esc(f.ende)}</p>${f.namen?.length ? `<p class="small muted">Gebaut mit ${esc(liste(f.namen))}</p>` : ''}`; box.append(t); }
+  box.append(row(btn('Schließen', false, close)));
+}
 const BRIEF_SAETZE = ['Ich habe oft an Euch gedacht.', 'Schreibt wieder, wenn Ihr mögt.', 'Hier ist immer ein Platz für Euch.'];
 // Geschichten am Feuer: ein Kapitel am Tag, wer fehlt, hört später weiter
 async function showFeuerabend() {
@@ -2209,6 +2232,7 @@ function showFeierabend(r) {
   box.innerHTML = `<span class="amt-label">${r.abbruch ? 'Früher aufgehört' : 'Feierabend'}</span><h2>${esc(r.name)}</h2>
     <p>${esc(dauerText(r.stunden * 60))} gearbeitet${r.mit ? ` – zusammen mit ${esc(r.mit)}` : ''}.</p>${r.ertrag ? `<p>${esc(r.ertrag)}</p>` : ''}
     ${r.beruf_x2 ? '<p class="small ok">Im eigenen Beruf: doppelte Erfahrung und Wirkung.</p>' : ''}<h4>Geübt</h4><ul class="abs-ertrag">${(r.fertigkeiten || []).map((f) => `<li>${esc(FERT_NAME(f.id))}: ${esc(FERT_STUFE[f.nachher] || '')}${f.nachher > f.vorher ? ' <b class="ok">– du bist besser geworden!</b>' : ''}</li>`).join('')}</ul>`;
+  if (r.natur) { const n = document.createElement('div'); n.className = 'natur-fund'; n.append(naturBild(r.natur, 84)); const t = document.createElement('div'); t.innerHTML = `<span class="amt-label">${r.natur.neu ? 'Zum ersten Mal gesehen' : 'Wieder gesehen'}</span><b>${esc(r.natur.name)}</b><br><span class="small">${esc(r.natur.text)}</span>${r.natur.neu ? `<br><span class="small muted">Steht im Fundbuch (${r.natur.gesehen} von ${r.natur.gesamt}).</span>` : ''}`; n.append(t); box.append(n); }
   box.append(row(btn('Gut', true, close)));
   setBesch(null);
 }

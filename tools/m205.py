@@ -54,11 +54,11 @@ alter table public.natur_arten enable row level security; alter table public.nat
 A('insert into public.natur_arten values\n' + ',\n'.join('(' + ', '.join([q(a),q(b),q(c),q(d),q(e),arr([jz[x] for x in f]),arr(g.split(',')),q(h),str(i)]) + ')' for i,(a,b,c,d,e,f,g,h) in enumerate(N)) + '\non conflict (id) do nothing;\n')
 A("""-- Nach jeder Arbeit von mindestens einer Stunde fällt einem etwas auf: zuerst Unbekanntes, das zu Jahreszeit und Tätigkeit passt
 create or replace function public.natur_entdecken(p_uid uuid, p_art text, p_h numeric) returns jsonb language plpgsql security definer set search_path to 'public' as $f$
-declare wo text[] := case when p_art in ('holz', 'jagd') then array['wald', 'wasser'] when p_art in ('kraeuter', 'feld') then array['wiese', 'wasser'] when p_art in ('klettern', 'stein') then array['hang', 'wasser'] else array['dorf'] end;
+declare orte text[] := case when p_art in ('holz', 'jagd') then array['wald', 'wasser'] when p_art in ('kraeuter', 'feld') then array['wiese', 'wasser'] when p_art in ('klettern', 'stein') then array['hang', 'wasser'] else array['dorf'] end;
   a natur_arten; neu boolean;
 begin
   if p_h < 1 then return '{}'; end if;
-  select x.* into a from natur_arten x where jahreszeit(now()) = any(x.jz) and x.wo && wo order by exists (select 1 from natur_funde f where f.player_id = p_uid and f.art = x.id), random() limit 1;
+  select x.* into a from natur_arten x where jahreszeit(now()) = any(x.jz) and x.wo && orte order by exists (select 1 from natur_funde f where f.player_id = p_uid and f.art = x.id), random() limit 1;
   if a.id is null then return '{}'; end if;
   neu := not exists (select 1 from natur_funde f where f.player_id = p_uid and f.art = a.id);
   insert into natur_funde (player_id, art, ort, jz) values (p_uid, a.id, ort_name(heim_ort(p_uid)), jahreszeit(now())) on conflict (player_id, art) do update set anzahl = natur_funde.anzahl + 1;
