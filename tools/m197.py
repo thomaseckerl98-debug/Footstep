@@ -85,7 +85,7 @@ patch('naechster_schritt()', [
 ("    -- 8. gut aufhören können\n", """    -- 7b. ein Spaziergang zu einem stillen Ort in der Nähe, an dem man noch nicht war (ab der ersten Geschichte, höchstens einer am Tag)
     if qn >= 1 and not exists (select 1 from fundbuch where player_id = uid and at > now() - interval '12 hours') then
       for x in select w.id, w.name, reise_minuten(heim_ort(uid), w.id) m from welt_orte w where exists (select 1 from ort_funde f where f.ort = w.id) and not exists (select 1 from fundbuch b where b.player_id = uid and b.ort = w.id) order by 3, 1 limit 1 loop
-        if x.m <= 60 then s := s || jsonb_build_object('p', 8.3, 'id', 'ausflug' || x.id, 'art', 'ausflug', 'ziel', x.id, 'text', 'Lust auf einen Spaziergang? „' || x.name || '“ liegt etwa ' || x.m || ' Minuten von hier. Dort warst du noch nie.', 'knopf', 'Hingehen'); end if;
+        if x.m <= 60 then s := s || jsonb_build_object('p', 8.3, 'id', 'ausflug' || x.id, 'art', 'ausflug', 'ziel', x.id, 'text', 'Lust auf einen Ausflug? „' || x.name || '“ liegt etwa ' || x.m || ' Minuten von hier. Dort warst du noch nie.', 'knopf', 'Hingehen'); end if;
       end loop;
     end if;
     -- 8. gut aufhören können
@@ -111,7 +111,8 @@ begin
     t := regexp_replace(t, '(\\m[Zz]wischen [^.,;:–]{3,60} und )' || r.n, '\\1' || r.d, 'g');
     t := regexp_replace(t, '\\m([Gg]egen|fällt an) ' || r.n, '\\1 ' || r.a, 'g');
   end loop;
-  return t;
+  t := regexp_replace(t, '\\m([Vv])on dem (Salzbund|Königreich|Bund von)', '\\1om \\2', 'g');
+  return regexp_replace(t, '\\m([Vv]on|[Mm]it) Wilderer mit', '\\1 Wilderern mit', 'g');
 end $f$;
 create or replace function public.reich_beugen_trg() returns trigger language plpgsql set search_path to 'public' as $f$
 begin
