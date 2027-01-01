@@ -8,6 +8,12 @@ Anlass war eine Flussmündung, die vor dem Meer aufhörte. Solche Fehler sieht m
 2. **Spielproben:** `tools/proben/*.sql` nach `tools/proben/README.md` (rollen sich zurück), neue Zeilen in `tick_fehler`, Fehler in den Supabase-Logs.
 3. **Kämpfe und Minispiele:** `python3 tools/kampftest.py werte 4`, `python3 tools/spieltest.py`.
 
+## Jede Woche: Schwebendes, Lichter, Tempo (Thomas, 02.01.2027)
+- **Nichts hängt in der Luft.** Keine Briefe, Zeichen, Funken oder kreisenden Punkte über Orten. Was los ist, steht als kleine Szene am Boden (`game/szenen.js`). Ausnahmen: gekreuzte Schwerter bei Schlachten und Fehden, Brieftauben, Vögel, Rauch.
+- **Lichter gehören zu etwas:** Fenster (`bilder.get(id).fenster`), Turm (`.turm`), Fackel in einer Hand, Feuer am Boden. Auch auf Schnee und bei Nacht ansehen.
+- **Tempo:** Was läuft, reitet oder rudert, nutzt `GANG`, `RITT`, `RUDER` in `game/leben.js` (Reisende: etwa 20 Schritte je Minute). Zwei Bilder im Abstand von 10 Sekunden vergleichen.
+- Bilder: `python3 tools/kartenbild.py winter sz0,sz1,wache,kammwacht,salzwacht,raben leben szenen h=21`, ebenso Sommer mit `h=11` (`sz0` bis `sz23` = jede Szene einmal).
+
 ## Jede Woche ein Viertel ansehen (Kalenderwoche modulo 4), nah und fern
 - **0 Weltkarte:** `node tools/gelaendebild.mjs <jz> /tmp/a.ppm "x,y" …` für Küsten, Flüsse, Gebirge, Moor, Inseln; `python3 tools/kartenbild.py <jz> ganz,reise,sonnhafen,falben,wehrhaven,moor,raben`; Straßen, Brücken, Ortsbilder, Beschriftung, Nacht.
 - **1 Dörfer:** `python3 tools/dorfbilder.py alle --bogen` (16 Gegenden), echte Dörfer mit frischem Layout; Zäune, Mauern, Tore, Wege, Brücken, Schatten.
@@ -21,3 +27,4 @@ Gefundenes beheben, Ergebnis unten eintragen (Datum, geprüft, gefunden, behoben
 
 ## Protokoll
 - 01.01.2027: Flüsse und Küste. Behoben: sechs Mündungen, trockene Lücken in Rotbach, Klarbach, Ginsterbach, Haken am Klarbach, Eisquadrate an Einmündungen, harte Schaumkante, harte Schattenkanten an Flüssen und Küste.
+- 02.01.2027 (Hinweis von Thomas): Karte bei Tag und Nacht. Behoben: schwebender Brief, kreisende Punkte bei Festen und Bauten, Überfall-, Trauer- und Sturmzeichen, Nachtwache (neben der Straße, rund 20-mal zu schnell), Stadtlichter neben den Häusern, Turmfeuer neben Rabenfels, Lichtstrahl ohne Leuchtturm in Salzwacht, zu schnelle Reiter, Kähne, Laternen.

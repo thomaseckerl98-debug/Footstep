@@ -5,7 +5,8 @@ import { selbstAus } from './ausblenden.js?v=2';
 import { WELT, BESCHRIFTUNG, ORT_ZIEL, WAELDER, MOORE, HEIDEN, GEBIRGE } from './welt_daten.js?v=8';
 import { punkt, hash2, zeichneAusschnitt, jahreszeit } from './welt_gelaende.js?v=12';
 import { wetterLaden, wetterJetzt, wetterDaten, wetterAb, sturmAufSee, zeichneWetterBild, WETTER_NAME, ZONEN, ZONEN_FELD, STURM } from './wetter.js?v=2';
-import { Leben } from './leben.js?v=4';
+import { szene, platzAm, bildZu } from './szenen.js?v=2';
+import { Leben } from './leben.js?v=5';
 import { seeReise, landmasse, windBei } from './seewege.js?v=6';
 import { flussVerbindung, bootVonHier } from './fluesse.js?v=11';
 import { wegPaare } from './strassen.js?v=10';
@@ -309,7 +310,9 @@ function ortBild(o, reiche, jz = 'sommer') {
   // Türme
   const tz = Math.min(12, o.tuerme || 0);
   for (let k = 0; k < tz; k++) { const a = (k / Math.max(1, tz)) * 6.28 + 0.8, mr = r * (o.mauer ? 0.98 : 0.85); turm(c, cx + Math.cos(a) * mr - 2, cy + 2 + Math.sin(a) * mr * 0.8 - 10, o.mauer >= 2 ? 'schiefer' : stil, farbe); }
-  return { cv: c0, S, r };
+  // Fenster und höchster Turm: dort brennt nachts Licht
+  const tuerme = Array.from({ length: tz }, (_, k) => { const a = (k / Math.max(1, tz)) * 6.28 + 0.8, mr = r * (o.mauer ? 0.98 : 0.85); return [Math.cos(a) * mr, 2 + Math.sin(a) * mr * 0.8 - 10]; });
+  return { cv: c0, S, r, fenster: list.map((h) => [h.x + h.w / 2 - cx, h.y + h.w / 2 + 1 - cy]), turm: sp.has('hof') || o.art === 'burg' || sp.has('burg') ? [0, -15] : tuerme.sort((a, b) => a[1] - b[1])[0] || null };
 }
 
 /* ───────── Spielerdörfer: Bild aus den echten Gebäuden, 16 Ausbaustufen ───────── */
@@ -413,7 +416,7 @@ export function spielerDorfBild(o, reiche, jz = 'sommer') {
   }
   // Siedlerlager: Zelte und Lagerfeuer, solange kaum gebaut ist
   if (st <= 2) { for (let k = 0; k < 2; k++) { const x = cx - 8 + k * 12, y = cy + 4; for (let i = 0; i < 4; i++) px(c, x + 2 - i, y + i, 1 + i * 2, 1, i ? '#c8b89a' : '#e0d4b8'); } px(c, cx, cy + 6, 2, 1, '#c84a2a'); px(c, cx, cy + 5, 1, 1, '#ffd060'); rauch(cx, cy + 3); }
-  return { cv: c0, S, r };
+  return { cv: c0, S, r, fenster: list.map((h) => [h.x - cx, h.y - cy]) };
 }
 
 /* ───────── Wegnetz: Figuren nehmen denselben Weg, mit dem der Server die Reisezeit rechnet ─────────
@@ -1069,14 +1072,15 @@ export class Weltkarte {
     if (this.zeige.wege && this.wege) this.zeichneWege(c, s);
     this.zeichneBeziehungen(c, s, t);
     this.zeichneOrte(c, s, t, now);
+    this.szNr = new Map(); this.szTreffer = [];
     if (!this.leben) { this.leben = new Leben(this); this.x0 = WELT.x0; this.b = WELT.b; this.hh = WELT.h; } this.leben.zeichne(c, s, t, now, sturmAufSee());
+    this.zeichneGeschichten(c, s, t);
     if (this.zeige.ereignisse) this.zeichneEreignisse(c, s, t, now);
-    this.uwTreffer = [];
+    this.uwTreffer = this.szTreffer;
     if (this.zeige.spieler || this.zeige.ereignisse) this.zeichneUnterwegs(c, s, t, jetzt);
     if (this.zeige.ereignisse || this.zeige.handel) this.zeichneZuege(c, s, t, jetzt);
     if (this.zeige.spieler) this.zeichneSpieler(c, s, t);
     this.zeichneWetter(c, s, t);
-    this.zeichneGeschichten(c, s, t);
     this.zeichneNamen(c, s);
     this.zeichneRose(c);
     this.ichPfeil = null; this.zeichneIch(c, t, jetzt);
@@ -1188,7 +1192,7 @@ export class Weltkarte {
       c.drawImage(b.cv, Math.round(x - sz / 2), Math.round(y - sz / 2), Math.round(sz), Math.round(sz));
       // Rauch aus Schornsteinen
       if (s > 0.9 && (o.art !== 'sonder' || ['klause', 'alm', 'hexe', 'faehre', 'muehle'].includes((o.spezial || [])[0]))) { const n = o.art === 'sonder' ? 1 : Math.min(5, 1 + Math.floor((o.haeuser || 0) / 12)), R = rng(hstr(o.id) + 3), rc = this.jz === 'winter' ? '120,118,116' : '200,198,192'; for (let k = 0; k < n; k++) { const ox = (R() - 0.5) * b.r * 0.9, oy = (R() - 0.6) * b.r * 0.6; for (let j = 0; j < 3; j++) { const ph = ((t / 3200 + j / 3 + k * 0.37) % 1); c.fillStyle = `rgba(${rc},${(0.45 * (1 - ph)).toFixed(2)})`; c.beginPath(); c.arc(x + (ox + ph * 4 + Math.sin(ph * 5 + k) * 1.2) * s, y + (oy - 7 - ph * 11) * s, (0.8 + ph * 1.6) * s, 0, 7); c.fill(); } } }
-      if ((o.spezial || []).includes('leuchtturm') && s > 0.5) { const a = (Math.sin(t / 500) + 1) / 2; c.fillStyle = `rgba(255,230,140,${0.2 + 0.4 * a})`; c.beginPath(); c.arc(x - b.r * 0.9 * s + 1.5 * s, y - b.r * 0.2 * s - 3 * s, 8 * s, 0, 7); c.fill(); }
+      if ((o.spezial || []).includes('leuchtturm') && s > 0.5) { const a = (Math.sin(t / 1400) + 1) / 2; c.fillStyle = `rgba(255,214,120,${(0.05 + 0.4 * a) * (this.leben?.nacht || 0)})`; c.beginPath(); c.arc(x - b.r * 0.9 * s + 1.5 * s, y - b.r * 0.2 * s - 3 * s, 8 * s, 0, 7); c.fill(); }
     }
   }
   zeichneEreignisse(c, s, t, now) {
@@ -1197,15 +1201,15 @@ export class Weltkarte {
       const x = this.sx(o.x), y = this.sy(o.y), r = Math.max(8, ortRadius(o) * s);
       if (e.art === 'brand') {
         for (let k = 0; k < 7; k++) { const ph = (t / 900 + k / 7) % 1, fx = x + Math.sin(k * 2.1) * r * 0.4; c.fillStyle = `rgba(90,80,75,${0.55 * (1 - ph)})`; c.beginPath(); c.arc(fx + ph * 10, y - r * 0.2 - ph * 40 * Math.max(0.6, s), (3 + ph * 9) * Math.max(0.6, s), 0, 7); c.fill(); }
-        for (let k = 0; k < 4; k++) { const f = Math.sin(t / 90 + k * 1.7) * 0.5 + 0.5, fx = x + (k - 1.5) * 3 * Math.max(0.7, s) + Math.sin(k * 2.1) * r * 0.3; c.fillStyle = k % 2 ? '#ffb030' : '#e8501e'; c.beginPath(); c.moveTo(fx - 3, y); c.lineTo(fx, y - 6 - f * 6); c.lineTo(fx + 3, y); c.fill(); }
-      } else if (e.art === 'seuche') { c.fillStyle = `rgba(150,170,70,${0.18 + 0.08 * Math.sin(t / 500)})`; c.beginPath(); c.arc(x, y, r * 1.25, 0, 7); c.fill(); c.strokeStyle = 'rgba(120,140,40,.55)'; c.setLineDash([3, 4]); c.beginPath(); c.arc(x, y, r * 1.3, 0, 7); c.stroke(); c.setLineDash([]); }
-      else if (e.art === 'fest') { for (let k = 0; k < 10; k++) { const a = k * 0.63 + t / 1500, ph = (Math.sin(t / 300 + k) + 1) / 2; c.fillStyle = ['#ffd860', '#ff7a5a', '#7ad0ff', '#c890ff'][k % 4]; c.globalAlpha = 0.4 + 0.6 * ph; c.fillRect(x + Math.cos(a) * r * 0.9, y + Math.sin(a) * r * 0.6 - 4, 2, 2); } c.globalAlpha = 1; }
-      else if (e.art === 'ueberfall') { this.schwerter(c, x + r * 0.7, y - r * 0.6, 0.8); }
+        const fe = this.bilder.get(e.ort)?.fenster || [[0, 0]]; for (let k = 0; k < 3; k++) { const q = fe[(k * 5 + 1) % fe.length]; this.leben.feuer(c, x + q[0] * s, y + (q[1] - 2) * s, Math.max(0.7, Math.min(2.2, s * 0.9)), t + k * 400); }
+      } else if (e.art === 'seuche') this.szeneAm(c, s, t, o, 'krank');
+      else if (e.art === 'fest') this.szeneAm(c, s, t, o, 'fest');
+      else if (e.art === 'ueberfall') this.szeneAm(c, s, t, o, 'ueberfallen');
       else if (e.art === 'schlacht') { const pu = 0.5 + 0.5 * Math.sin(t / 260); c.fillStyle = `rgba(200,40,30,${0.12 + 0.12 * pu})`; c.beginPath(); c.arc(x, y, r * 1.35, 0, 7); c.fill(); this.schwerter(c, x + r * 0.6, y - r * 0.7, 1.15); }
-      else if (e.art === 'bau' && s > 0.5) { const bx = x + r * 0.55, by = y - r * 0.35; c.strokeStyle = '#8a6236'; c.lineWidth = 1; for (let k = 0; k < 3; k++) { c.strokeRect(bx + k * 3, by, 3, 6); } c.beginPath(); c.moveTo(bx, by + 6); c.lineTo(bx + 9, by); c.stroke(); }
-      else if (['mauer', 'turm', 'aufstieg', 'abkommen', 'frieden'].includes(e.art)) { for (let k = 0; k < 6; k++) { const a = k * 1.05 + t / 700; c.fillStyle = e.art === 'frieden' ? '#f4f4f0' : '#ffe080'; c.globalAlpha = 0.5 + 0.5 * Math.sin(t / 200 + k); c.fillRect(x + Math.cos(a) * r * 1.1, y + Math.sin(a) * r * 0.8, 2, 2); } c.globalAlpha = 1; }
-      else if (e.art === 'trauer') { c.fillStyle = '#1a1414'; c.fillRect(x - r * 0.7, y - r * 0.9, 1.5, 9); c.fillRect(x - r * 0.7 + 1.5, y - r * 0.9, 5, 3.5); }
-      else if (e.art === 'sturm') { c.strokeStyle = 'rgba(200,210,220,.7)'; for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(x + (k - 1) * 6, y - r * 0.6, 4 + k, t / 200 + k, t / 200 + k + 3.5); c.stroke(); } }
+      else if (['bau', 'mauer', 'turm', 'aufstieg'].includes(e.art)) this.szeneAm(c, s, t, o, 'bau');
+      else if (e.art === 'abkommen' || e.art === 'frieden') this.szeneAm(c, s, t, o, 'fahnen');
+      else if (e.art === 'trauer') this.szeneAm(c, s, t, o, 'trauer');
+      else if (e.art === 'sturm') this.szeneAm(c, s, t, o, 'umgeweht');
       else if (e.art === 'handelszug' && (this.zeige.handel || this.zeige.ereignisse)) {
         const z = this.byId.get(e.ziel); if (!z) continue;
         const pos = spielerPos({ ort: e.ort, unterwegs: { von_pos: o, nach_pos: z, ab: e.von, bis: e.bis } }, this.daten.orte, now), px0 = pos.x, py0 = pos.y, pl = PLANEN[Math.floor(hstr(e.ort + e.ziel) * 7919 % PLANEN.length)] || PLANEN[0];
@@ -1305,7 +1309,7 @@ export class Weltkarte {
         for (let i = 0; i < 3; i++) { const hx = x + (i - 1) * 9 * m, hy = y + (i % 2) * 3 * m; c.fillStyle = '#2a2420'; c.fillRect(Math.round(hx - 3 * m), Math.round(hy - 4 * m), Math.max(1, Math.round(m)), Math.round(4 * m)); c.fillRect(Math.round(hx + 2 * m), Math.round(hy - 3 * m), Math.max(1, Math.round(m)), Math.round(3 * m)); c.fillRect(Math.round(hx - 3 * m), Math.round(hy - 4 * m), Math.round(6 * m), Math.max(1, Math.round(m * 0.7))); c.fillStyle = 'rgba(40,34,30,.4)'; c.fillRect(Math.round(hx - 4 * m), Math.round(hy), Math.round(8 * m), Math.max(1, Math.round(m))); }
         if (s > 0.35) { rauchsaeule(c, x - 4 * m, y - 3 * m, m * 0.7, t, true, 4); rauchsaeule(c, x + 6 * m, y - 2 * m, m * 0.5, t + 900, true, 3); }
       }
-      else if (mk.art === 'fest') { for (let i = 0; i < 8; i++) { const a = i * 0.8 + t / 1500; c.fillStyle = ['#ffd860', '#ff7a5a', '#7ad0ff', '#c890ff'][i % 4]; c.globalAlpha = 0.5 + 0.5 * Math.sin(t / 250 + i); c.fillRect(x + Math.cos(a) * 9 * m, y + Math.sin(a) * 5 * m - 4, 2, 2); } c.globalAlpha = 1; }
+      else if (mk.art === 'fest') szene(this.leben, c, 'fest', x, y, m * 0.72, t, { winter });
       if (mk.text) this.uwTreffer.push({ wx, wy, html: `<span class="small">${ESC(mk.text)}</span>` });
     }
     for (const w of [...(U.karren || []).map((w) => ({ ...w, farbe: '#5a7fae' })), ...(U.boten || []).filter((w) => w.art === 'karren')]) {
@@ -1490,13 +1494,30 @@ export class Weltkarte {
     }
     function o2(o) { return (o.spieler?.ich ? -1 : rang[o.art]); }
   }
-  // Wo gerade eine Geschichte spielt, steckt ein kleiner Brief. Antippen erzählt, was zuletzt war
+  // Stelle auf der Straße zwischen zwei Orten (Anteil 0 bis 1); die Laufrichtung zählt für die rechte Wegseite
+  wegStelle(A, B, p) {
+    const key = A.id + '>' + B.id, alt = this.strassenZug;
+    if (!alt || alt.key !== key || alt.wege !== this.wege) { // kürzester Zug nur über Straßen, einmal gerechnet
+      const d = new Map([[A.id, 0]]), von = new Map(), offen = new Set([A.id]), len = (q) => { let l = 0; for (let i = 1; i < q.length; i++) l += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); return l; }, nb = new Map();
+      for (const w of this.wege || []) { const l = len(w.pts); for (const [x, y] of [[w.a, w.b], [w.b, w.a]]) { if (!nb.has(x)) nb.set(x, []); nb.get(x).push([y, l]); } }
+      while (offen.size) { let u = null; for (const x of offen) if (u == null || d.get(x) < d.get(u)) u = x; offen.delete(u); if (u === B.id) break; for (const [v, l] of nb.get(u) || []) if (d.get(u) + l < (d.get(v) ?? 1e9)) { d.set(v, d.get(u) + l); von.set(v, u); offen.add(v); } }
+      let r = null; if (von.has(B.id)) { const zug = [B.id]; while (zug[0] !== A.id) zug.unshift(von.get(zug[0])); r = []; for (let i = 1; i < zug.length; i++) r.push(...this.wegIndex.get(zug[i - 1] + '>' + zug[i]).slice(i > 1 ? 1 : 0)); const cum = [0]; for (let i = 1; i < r.length; i++) cum.push(cum[i - 1] + Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1])); r.cum = cum; }
+      this.strassenZug = { key, wege: this.wege, r };
+    }
+    const r = this.strassenZug.r; return r ? aufRoute(r, Math.max(0, Math.min(1, p))) : null;
+  }
+  // Szene am Rand eines Ortes; steht schon eine dort, rückt die nächste weiter
+  szeneAm(c, s, t, o, art, html) {
+    if (s < 0.5) return; const nr = this.szNr.get(o.id) || 0; this.szNr.set(o.id, nr + 1); if (nr > 2) return;
+    const p = platzAm(o, ortRadius(o), nr, this.wege), X = this.sx(p.x), Y = this.sy(p.y); if (X < -60 || Y < -60 || X > this.W + 60 || Y > this.H + 60) return;
+    szene(this.leben, c, art, X, Y, Math.max(0.55, Math.min(3, s * 0.92)), t, { winter: this.jz === 'winter' && o.x >= 0, nr: hstr(o.id) % 6 });
+    if (html) this.szTreffer.push({ wx: p.x, wy: p.y - 3, r: Math.max(14, 17 * s), html });
+  }
+  // Wo gerade eine Geschichte spielt, sieht man sie am Dorfrand. Antippen erzählt, was zuletzt war
   zeichneGeschichten(c, s, t) {
     for (const g of this.daten.geschichten || []) {
       if (!g.laeuft || !g.verlauf?.length) continue; const l = g.verlauf[g.verlauf.length - 1], o = this.byId.get(l.ort); if (!o) continue;
-      const X = Math.round(this.sx(o.x) - Math.max(9, ortRadius(o) * s * 0.75)), Y = Math.round(this.sy(o.y) - Math.max(12, ortRadius(o) * s * 0.9) + Math.sin(t / 520 + g.id) * 1.6); if (X < -20 || Y < -20 || X > this.W + 20 || Y > this.H + 20) continue;
-      c.fillStyle = 'rgba(20,12,6,.55)'; c.fillRect(X - 7, Y - 5, 16, 12); c.fillStyle = '#f2e4c0'; c.fillRect(X - 7, Y - 6, 14, 10); c.fillStyle = '#c8b182'; for (let i = 0; i < 6; i++) { c.fillRect(X - 7 + i, Y - 6 + i, 1, 1); c.fillRect(X + 6 - i, Y - 6 + i, 1, 1); } c.fillStyle = '#a8321c'; c.fillRect(X - 1, Y - 1, 3, 3);
-      this.uwTreffer.push({ wx: this.cx + (X - this.W / 2) / s, wy: this.cy + (Y - this.H / 2) / s, html: `<b>${ESC(g.titel)}</b><br><span class="small">${ESC(l.text)}</span>` });
+      this.szeneAm(c, s, t, o, bildZu(g.titel, l.ereignis), `<b>${ESC(g.titel)}</b><br><span class="small">${ESC(l.text)}</span>`);
     }
   }
   // Wetter ist immer zu sehen: von weitem ziehende Wolken, ganz nah ihre Schatten und fallender Regen oder Schnee.
@@ -1551,7 +1572,7 @@ export class Weltkarte {
   treffer(sx, sy) {
     const wx = this.cx + (sx - this.W / 2) / this.s, wy = this.cy + (sy - this.H / 2) / this.s;
     if (this.zeige.spieler) for (const p of this.daten?.spieler || []) { const pos = this.posCache?.get(p.name); if (pos && Math.hypot(pos.x - wx, pos.y - wy) * this.s < 12) return { spieler: p, pos }; }
-    if (this.zeige.spieler) for (const u of this.uwTreffer || []) if (Math.hypot(u.wx - wx, u.wy - wy) * this.s < 12) return { uw: u };
+    if (this.zeige.spieler) for (const u of this.uwTreffer || []) if (Math.hypot(u.wx - wx, u.wy - wy) * this.s < (u.r || 12)) return { uw: u };
     let best = null, bd = 1e9; for (const o of this.daten?.orte || []) { const d = Math.hypot(o.x - wx, o.y - wy), rr = Math.max(ortRadius(o), 12 / this.s); if (d < rr && d < bd) { bd = d; best = o; } }
     return best ? { ort: best } : null;
   }

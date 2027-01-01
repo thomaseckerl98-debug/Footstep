@@ -397,3 +397,9 @@ Thomas: „ich hab das Ziel geändert als ich auf see war und wurde plötzlich g
 - **Nutzflächen** (`flaechenListe`, `legeFlaechen`): Obstwiese, Teich, Bienenkörbe, Weiden mit Tieren, Beete, Holzschlag, Schonung liegen vor der innersten Mauer; Steinbruch, Gruben, Festwiese und Turnierplatz rücken als Ganzes nach draußen. Betriebe bleiben auf ihrem Platz. Reine Flächen belegen auf dem Server weiter ihren Bauplatz (Lösung wie Feld/Platz 92 folgt mit der großen Umstellung).
 - **Wege** entstehen aus den Türen, **Häuser** leicht versetzt (`setzePlaetze`, Original in `p.o`; die Mauer rechnet mit dem Original), Bewohner gehen auf den neuen Pfaden (`nav.geh`).
 - **Geprüft:** vier Jahreszeiten, Mittag/Abend/Nacht, Dorfstufen 0 bis 3, alle Arbeitsplätze erreichbar, Umstellen, Baustelle. Keine Änderung an Ertrag und Kosten.
+
+## Karte ohne schwebende Zeichen (02.01.2027, ohne Migration)
+- **Szenen statt Symbole** (`game/szenen.js`): 23 kleine Bilder am Dorfrand für Geschichten und Ereignisse (leere Karren bei „Korn auf Vertrauen“, Gerüst, Kessel, Gaukler, Kuh, Maibaum …). Antippen erzählt wie bisher den Text. `platzAm` sucht eine trockene Stelle neben der Straße. Neue Geschichte: Titel in `BILD` eintragen.
+- **Nachtwache der Ostmark** geht zu siebt auf der echten Straße (`wegStelle`), im Schritt eines Reisenden, antippbar.
+- **Licht:** Fensterlicht an den gezeichneten Häusern, Turmfeuer auf dem Turm, Leuchtturm in Salzwacht, warmer Schein statt weißer Kugeln auf Schnee. Figuren und Szenen werden nachts dunkler (`ton`).
+- **Tempo:** einheitlich `GANG`, `RITT`, `RUDER`.
