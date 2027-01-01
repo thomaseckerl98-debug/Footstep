@@ -4308,7 +4308,7 @@ async function startGame() {
   const { data } = await db.rpc('get_my_village');
   village = Array.isArray(data) ? data[0] : data;
   $('who').textContent = village ? `Angemeldet als ${village.character_name}` : '';
-  if (village) scene.setLand(landFor(village));
+  if (village) { scene.setLand(landFor(village)); scene.setStil(Number(village.id) === 2); } // gemaltes Dorfbild: zuerst nur Tannhöhe zum Ausprobieren
 }
 function stopGame() { $('game').hidden = true; $('auth-screen').hidden = false; $('password').value = ''; setPwVisible($('pw-toggle'), false); $('gear-menu').hidden = true; }
 db.auth.onAuthStateChange((ev, session) => {

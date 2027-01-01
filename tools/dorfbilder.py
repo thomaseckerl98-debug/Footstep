@@ -19,7 +19,7 @@ def stadt(mauer='steinmauer', st=2, land=''):
     if mauer: l.append(['palisade', 90])
     if mauer == 'steinmauer': l.append(['steinmauer', 91])
     return l
-a = argparse.ArgumentParser(); a.add_argument('was'); a.add_argument('land', nargs='?'); a.add_argument('--stil', default='')
+a = argparse.ArgumentParser(); a.add_argument('was'); a.add_argument('land', nargs='?'); a.add_argument('--stil', default='', help='gemaltes Dorfbild: 1 = wie im Spiel, sonst Wildwuchs 0 bis 0.99')
 a.add_argument('--s', default='sommer'); a.add_argument('--t', default='mittag'); a.add_argument('--mauer', default='steinmauer'); a.add_argument('--st', type=int, default=2)
 a.add_argument('--w', type=int, default=1440); a.add_argument('--x', type=int, default=-240); a.add_argument('--y', type=int, default=300); a.add_argument('--h', type=int, default=0); a.add_argument('--px', type=int, default=1440); a.add_argument('--bogen', action='store_true'); a.add_argument('--held', action='store_true', help='echte Spielansicht mit eigener Figur (--px Breite, --h Höhe des Bildschirms)'); a.add_argument('--dorf'); a.add_argument('--wt', default='', help='Wetter: klar, wolkig, regen, nebel, schnee, gewitter, sturm, schneesturm'); a.add_argument('--warte', type=int, default=300)
 o = a.parse_args()

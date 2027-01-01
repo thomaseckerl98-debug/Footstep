@@ -60,10 +60,13 @@ export class Nav {
       }
       cost[cy * cols + cx] = k;
     }
+    // Gemaltes Dorf: gegangen wird auf den gewachsenen Pfaden, über die neuen Stege und Treppen
+    if (this.geh) { const g = this.geh; for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) { const i = cy * cols + cx, [x, y] = this.center(cx, cy), q = g.geh[Math.min(g.gr - 1, Math.floor(y / 3)) * g.gc + Math.min(g.gc - 1, Math.floor((x - g.x0) / 3))]; if (q === 1 && !(y > 537 && (!this.tief || y > 540 + this.tief - 3))) { if (y >= horizonY(x) + 6) cost[i] = 0.45; } else if (q >= 2) cost[i] = Infinity; else if (cost[i] < 0.7 && !L.inFace(x, y, 2)) cost[i] = 1; } }
     // Mauern sind dicht: hinein und hinaus nur durch die Tore
     if (this.mauer) for (const w of this.mauer === 'steinmauer' ? ['innen', 'aussen'] : ['aussen']) for (const q of ringPunkte(w)) if (!q.tor) this.fill(q[0] - 2, q[1] - 2, q[0] + 2, q[1] + 1, Infinity);
     // Hausgrundflächen sperren (Felder sind begehbar)
     for (const s of sprites) {
+      if (s.flaeche) { for (let y = s.y; y < s.y + s.h; y += 3) for (let x = s.x; x < s.x + s.w; x += 3) if (s.drin(x, y)) this.fill(x, y, x, y, s.art === 'teich' ? Infinity : 1.25, s.art !== 'teich'); continue; }
       if (s.type === 'feld') { for (let y = s.y; y < s.y + s.h; y += 3) for (let x = s.x; x < s.x + s.w; x += 3) if (s.drin(x, y)) this.fill(x, y, x, y, 1.25, true); continue; }
       const base = s.y + s.h - 1, fh = clamp(s.w * 0.42, 6, 26);
       this.fill(s.x - 3, base - fh, s.x + s.w + 2, base + 1, Infinity);
@@ -165,7 +168,7 @@ export class Village {
     for (const p of this.crowd) { p.path = []; [p.x, p.y] = this.nav.nearestFree(p.x, p.y); }
   }
   crowdTarget(hour) {
-    const r = Math.random(), houses = this.sprites.filter((s) => s.type !== 'feld'), fields = this.byType('feld');
+    const r = Math.random(), houses = this.sprites.filter((s) => s.type !== 'feld' && !s.flaeche), fields = this.byType('feld');
     if ((hour >= 21.5 || hour < 6) || this.weather === 'regen' || UNWETTER.has(this.weather)) return houses.length ? { door: houses[Math.floor(r * houses.length)] } : { spot: this.workSpot('platz') };
     if (r < 0.35) return { spot: this.workSpot('platz') };
     if (r < 0.65 && houses.length) { const h = houses[Math.floor(Math.random() * houses.length)]; return Math.random() < 0.3 ? { door: h } : { spot: this.door(h) }; }
@@ -187,7 +190,7 @@ export class Village {
   assignHomes() {
     if (!this.sprites.length) return;
     const homes = []; for (const s of this.sprites) for (let k = 0; k < (CATALOG[s.type]?.wohnraum || 0); k++) homes.push(s);
-    if (!homes.length) for (const s of this.sprites.filter((q) => q.type !== 'feld')) homes.push(s);
+    if (!homes.length) for (const s of this.sprites.filter((q) => q.type !== 'feld' && !q.flaeche)) homes.push(s);
     this.people.forEach((p, i) => { p.home = homes[i % Math.max(1, homes.length)] || null; });
     // Mitspieler mit Beruf wohnen an ihrem Arbeitsplatz (z. B. die Heilerin im Heilerhaus)
     for (const p of this.people) if (p.spieler && p.beruf) { const s = this.sprites.find((q) => jobsAt(q.type).includes(p.beruf)); if (s) p.home = s; }
@@ -201,6 +204,8 @@ export class Village {
     const s = this.spriteOf(place) || this.byType(place)[0];
     if (!s) return this.workSpot('platz', p);
     if (s.type === 'feld') { const alle = this.byType('feld'), a = alle[Math.floor(r() * alle.length)] || s; return this.nav.nearestFree(...a.punkt()); } // die Arbeit verteilt sich über alle Äcker
+    // Draußen auf der Nutzfläche: bei den Körben, Obstbäumen, Tieren; am Teich steht man am Ufer
+    const fl = (this.flaechen || []).filter((q) => q.plotId === s.plotId); if (fl.length && (s.flaeche || r() < 0.5)) { const f = fl[Math.floor(r() * fl.length)]; return f.art === 'teich' ? this.nav.nearestFree(f.x + f.w * (0.2 + r() * 0.6), f.y + f.h + 4) : this.nav.nearestFree(...f.punkt()); }
     const base = s.y + s.h - 1, opts = [[s.x + 3, base + 5], [s.x + s.w - 4, base + 4], [s.x + s.w * 0.5 + (r() - 0.5) * 14, base + 8]];
     const o = opts[Math.floor(r() * opts.length)]; return this.nav.nearestFree(o[0], o[1]);
   }
@@ -246,7 +251,7 @@ export class Village {
       if (daheim) return { kind: 'inside', where: daheim, text: schnee ? 'sitzt am Ofen und wartet den Schneesturm ab' : 'wartet drinnen das Unwetter ab' };
     }
     if (this.weather === 'regen' && (ph === 'arbeit' || ph === 'feierabend' || ph === 'mittag')) {
-      const pl = ph === 'arbeit' ? this.placeFor(p) : 'platz', ws = this.spriteOf(pl), outdoor = !ws || ['feld', 'markt'].includes(ws.type);
+      const pl = ph === 'arbeit' ? this.placeFor(p) : 'platz', ws = this.spriteOf(pl), outdoor = !ws || ws.flaeche || ['feld', 'markt'].includes(ws.type);
       if (outdoor && p.job !== 'Wache') { const where = p.home || this.byType('langhaus')[0] || this.byType('gasthaus')[0]; if (where) return { kind: 'inside', where, text: 'wartet den Regen ab' }; }
     }
     if (p.job === 'Wache' && (ph === 'schlaf' || ph === 'heim')) return { kind: 'work', place: this.placeFor(p) };
@@ -347,7 +352,8 @@ export class Village {
     const list = [...this.visible(), ...this.crowd.filter((p) => p.alpha > 0.01 && !(p.inside > 0))].sort((a, b) => a.y - b.y);
     // Tiefe: Figuren und Häuser nach ihrer Fußlinie sortiert. Kommt ein Haus an die Reihe, wird es nur dort neu gemalt,
     // wo schon gezeichnete (also dahinter stehende) Figuren es überlappen. Wer davor steht, kommt danach und bleibt sichtbar.
-    const haeuser = this.sprites.filter((s) => s.type !== 'feld' && s.canvas && !s.isBau).map((s) => ({ s, y: s.y + s.h - 3 })).concat((this.mauerStuecke || []).map((s) => ({ s, y: s.fuss }))).sort((a, b) => a.y - b.y);
+    if (this._hsv !== this.sprites || this._hmv !== this.mauerStuecke) { this._hsv = this.sprites; this._hmv = this.mauerStuecke; this._hs = this.sprites.filter((s) => s.type !== 'feld' && s.canvas && !s.isBau).map((s) => ({ s, y: s.y + s.h - 3 })).concat((this.mauerStuecke || []).map((s) => ({ s, y: s.fuss }))).sort((a, b) => a.y - b.y); }
+    const haeuser = this._hs;
     const gemalt = []; let hi = 0;
     const deckeAb = (h) => {
       const s = h.s;

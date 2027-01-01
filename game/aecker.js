@@ -26,7 +26,8 @@ function zurHuelle(h, x, y) {
 }
 
 // Wo liegen die Äcker? nav = Laufraster ohne Felder, haeuser = Gebäude-Bilder, gesperrt = zugewachsene Plätze
-export function ackerPlaetze(nav, haeuser, n, gesperrt = [], weg = null, fest = []) {
+// wuensche[k]: eigene Form und Lage für andere Nutzflächen (Obstwiese, Weide, Teich …); findet sich kein Platz, steht dort null
+export function ackerPlaetze(nav, haeuser, n, gesperrt = [], wuensche = []) {
   const C = nav.c, cols = nav.cols, rows = nav.rows, zu = new Uint8Array(cols * rows), sperr = (x, y, rx, ry) => { const [a, b] = nav.cell(x - rx, y - ry), [c, d] = nav.cell(x + rx, y + ry); for (let cy = Math.max(0, b); cy <= Math.min(rows - 1, d); cy++) for (let cx = Math.max(0, a); cx <= Math.min(cols - 1, c); cx++) { const [X, Y] = nav.center(cx, cy); if (((X - x) / rx) ** 2 + ((Y - y) / ry) ** 2 <= 1) zu[cy * cols + cx] = 1; } };
   for (let i = 0; i < zu.length; i++) if (nav.cost[i] === Infinity || nav.cost[i] < 0.7) zu[i] = 1;
   { const q = zu.slice(); for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (q[y * cols + x]) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < cols && Y < rows) zu[Y * cols + X] = 1; } }
@@ -42,29 +43,32 @@ export function ackerPlaetze(nav, haeuser, n, gesperrt = [], weg = null, fest = 
     for (const [ox, oy] of [[0, -12], [s.w, -12], [0, 4], [s.w, 4]]) pts.push([s.x + ox, (b + oy) * YF]);
   }
   pts.push([PLAZA.x - 30, (PLAZA.y - 12) * YF], [PLAZA.x + 30, (PLAZA.y - 12) * YF], [PLAZA.x, (PLAZA.y + 16) * YF]);
+  // Was hinter einer Mauer liegt, sieht man nicht; und draußen heißt: vor der innersten Mauer
+  let innenRing = null; if (wuensche.length && nav.mauer) { for (const w of nav.mauer === 'steinmauer' ? ['innen', 'aussen'] : ['aussen']) { const R = ringPunkte(w); innenRing ??= R; for (const q of R) for (let d = 0; d < 26; d += C) { const [cx, cy] = nav.cell(q[0], q[1] - d); if (cx >= 0 && cy >= 0 && cx < cols && cy < rows) verdeckt[cy * cols + cx] = 1; } } }
+  const drinnen = (x, y) => { let c = false; for (let i = 0, j = innenRing.length - 1; i < innenRing.length; j = i++) { const a = innenRing[i], b = innenRing[j]; if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
   const H = huelle(pts), frei = PLOTS.filter((p) => p.id < 90 && !haeuser.some((s) => s.plotId === p.id)), out = [];
   const inForm = (f, x, y) => { const v = (y - f.y) / f.h; if (v < -0.5 || v > 0.5) return false; const u = (x - f.x - f.sch * (y - f.y)) / f.w; return Math.abs(u) <= 0.5; };
   // Zusammenhängendes freies Stück innerhalb einer Form, vom Mittelpunkt aus: nie über Mauer, Weg oder Bach hinweg
   const marke = new Int32Array(cols * rows); let lauf = 0;
   const stueck = (f, cx, cy, tu) => { const st = [cy * cols + cx]; lauf++; marke[st[0]] = lauf; while (st.length) { const i = st.pop(), x = i % cols, y = (i / cols) | 0; tu(i); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b, j = Y * cols + X; if (X < 0 || Y < 0 || X >= cols || Y >= rows || marke[j] === lauf || zu[j]) continue; const [wx, wy] = nav.center(X, Y); if (!inForm(f, wx, wy)) continue; marke[j] = lauf; st.push(j); } } };
   for (let k = 0; k < n; k++) {
-    let best = null; if (fest[k]) { const f = fest[k], m = new Map(); const [bx, by] = nav.cell(f.x, f.y); out.push(f); stueck({ ...f, w: f.w + 14, h: f.h + 8 }, bx, by, (i) => m.set(i, 1)); for (const i of m.keys()) zu[i] = 1; continue; }
+    const wu = wuensche[k]; let best = null;
     for (let y = nav.y0 + 14; y < nav.y0 + rows * C - 8; y += 5) for (let x = WX0 + 74; x < WX1 - 84; x += 8) {
       const [cx, cy] = nav.cell(x, y); if (cx < 0 || cy < 0 || cx >= cols || cy >= rows || zu[cy * cols + cx]) continue;
-      const sd = zurHuelle(H, x, y * YF); if (sd > 230 || sd < (weg ? -22 : -70) || (weg && weg(x, y))) continue;
+      const sd = zurHuelle(H, x, y * YF); if (sd > 230 || sd < (wu ? (innenRing ? -400 : wu.min ?? -40) : -70)) continue;
       const s = depthScale(Math.min(540, y)), t = hash(Math.round(x / 8) * 131 + Math.round(y / 5) * 17 + k * 977), sch = clamp((x - 480) / 900, -0.6, 0.6) * -1;
-      const grund = Math.abs(sd - 16) * (sd < 0 ? 1.1 : 0.55) + t * 5; if (best && grund - 52 > best.c) continue;
-      for (const [W, Hh] of weg ? [[120, 44], [100, 36], [84, 30]] : [[150, 46], [118, 54], [176, 38], [104, 36]]) {
+      const grund = (wu && innenRing ? (drinnen(x, y) ? 90 : 0) + Math.max(0, sd) * 0.3 + Math.max(0, -sd) * 0.1 : Math.abs(sd - 16) * (sd < 0 ? 1.1 : 0.55)) + t * 5 + (wu?.wert ? wu.wert(x, y, sd) : 0); if (best && grund - 52 > best.c) continue;
+      for (const [W, Hh] of wu?.formen || [[150, 46], [118, 54], [176, 38], [104, 36]]) {
         const f = { x, y, w: W * s, h: Hh * s, sch }; let g = 0, v = 0;
         stueck(f, cx, cy, (i) => { g++; if (verdeckt[i]) v++; });
-        const voll = Math.min(1, g * C * C / (f.w * f.h)); if (voll < (weg ? 0.76 : 0.58)) continue;
+        const voll = Math.min(1, g * C * C / (f.w * f.h)); if (voll < (wu?.voll || 0.58)) continue;
         let c = grund + (1 - voll) * 34 + (v / Math.max(1, g)) * 130 - Math.min(700, g / (s * s)) * 0.075 + Math.max(0, 500 - y) * 0.09;
         for (const p of frei) if (Math.abs(p.x - x) < f.w / 2 + p.rad * 0.6 && Math.abs(p.y - y) < f.h / 2 + p.rad * 0.3) c += p.id <= 23 ? 16 : 7; // freie Bauplätze lieber frei lassen
-        if (out.length) c += Math.min(...out.map((o) => Math.hypot(o.x - x, (o.y - y) * YF))) * 0.1; // Felder liegen gern beisammen
+        if (!wu && out.length) c += Math.min(...out.map((o) => Math.hypot(o.x - x, (o.y - y) * YF))) * 0.1; // Felder liegen gern beisammen
         if (!best || c < best.c) best = { c, f, cx, cy };
       }
     }
-    if (!best) break;
+    if (!best) { if (wu) { out.push(null); continue; } break; }
     const f = best.f, maske = new Map(), [c0, r0] = nav.cell(f.x - f.w / 2 - 14, f.y - f.h / 2 - 3), [c1, r1] = nav.cell(f.x + f.w / 2 + 14, f.y + f.h / 2 + 3);
     f.frei = (X, Y) => { const gx = (X - nav.x0) / C - 0.5, gy = (Y - nav.y0) / C - 0.5, ix = Math.floor(gx), iy = Math.floor(gy), fx = gx - ix, fy = gy - iy, q = (a, b) => maske.get((iy + b) * cols + ix + a) ? 1 : 0; return (q(0, 0) * (1 - fx) + q(1, 0) * fx) * (1 - fy) + (q(0, 1) * (1 - fx) + q(1, 1) * fx) * fy > 0.5; };
     stueck({ ...f, w: f.w + 20, h: f.h + 8 }, best.cx, best.cy, (i) => maske.set(i, 1));
@@ -91,8 +95,9 @@ export function ackerBild(f, k, { anteil = 1, zaun = false } = {}) {
   const jz = S.groundSnow ? 'winter' : S.particles === 'petals' ? 'fruehling' : S.particles === 'leaves' ? 'herbst' : 'sommer', N = (a, b) => CORE.N4.noise(a, b), sand = LAND.id === 'insel';
   const drin = new Uint8Array(w * h), punkte = [], bau = anteil < 1;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const X = x0 + x, Y = y0 + y, v = (Y - f.y) / f.h, krumm = (N(X * 0.05 + k * 9, Y * 0.05) - 0.5) * 7, u = (X - f.x - f.sch * (Y - f.y) + krumm) / f.w, ob = (N(X * 0.045 + 40, k * 5) - 0.5) * 0.16;
-    if (v < -0.5 + ob || v > 0.47 + ob || Math.abs(u) > 0.5 || (Math.abs(u) > 0.47 && Math.abs(v) > 0.4)) continue;
+    const X = x0 + x, Y = y0 + y, v = (Y - f.y) / f.h, krumm = (N(X * 0.05 + k * 9, Y * (f.natur ? 0.075 : 0.05)) - 0.5) * (f.natur ? 26 : 7), u = (X - f.x - f.sch * (Y - f.y) + krumm) / f.w, ob = (N(X * 0.045 + 40, k * 5) - 0.5) * (f.natur ? 0.4 : 0.16);
+    if (v < -0.5 + ob || v > 0.47 + ob || Math.abs(u) > 0.5 || (Math.abs(u) > 0.47 && Math.abs(v) > 0.4) || (f.natur && ((u / 0.53) ** 6 + (v / 0.53) ** 6 > 1))) continue;
+    if (f.natur && Math.min(X - WX0, WX1 - X) < 22 + N(Y * 0.07, k * 3 + 1) * 22) continue;
     if (!f.frei(X, Y) || (bau && u + 0.5 > anteil)) continue;
     drin[y * w + x] = 1;
   }
@@ -133,4 +138,15 @@ export function ackerBild(f, k, { anteil = 1, zaun = false } = {}) {
   const r = Math.random, sprite = { type: 'feld', plotId: FLUR, nr: k, x: x0, y: y0, w, h, data, acker: true, neu: bau, info: { chimneys: [], windows: [], forge: null }, mitte: [f.x, f.y], drin: (X, Y) => !!d(Math.round(X - x0), Math.round(Y - y0)) };
   sprite.punkt = () => punkte.length ? punkte[Math.floor(r() * punkte.length)] : [f.x, f.y];
   return sprite;
+}
+
+// Umriss einer Nutzfläche als Maske (krumme Ränder, nie über Wege, Mauern oder Bäche); rund: Teich
+export function flaechenMaske(f, rund = false) {
+  const N = CORE.N4.noise, x0 = Math.round(f.x - f.w / 2 - 12), y0 = Math.round(f.y - f.h / 2 - 3), w = Math.round(f.w + 24), h = Math.round(f.h + 6), m = new Uint8Array(w * h), pk = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x0 + x, Y = y0 + y, v = (Y - f.y) / f.h, u = (X - f.x - f.sch * (Y - f.y)) / f.w; const r = (N(X * 0.05, Y * 0.08) - 0.5) * 0.16; if ((rund ? Math.hypot(u, v) > 0.5 : Math.max(Math.abs(u), Math.abs(v)) > 0.49 + r - (Math.abs(u) > 0.4 && Math.abs(v) > 0.34 ? 0.07 : 0)) || !f.frei(X, Y)) continue; m[y * w + x] = 1; pk.push(y * w + x); }
+  // nur der genutzte Ausschnitt
+  let a = w, b = h, c = 0, d = 0; for (const i of pk) { const x = i % w, y = (i / w) | 0; a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); d = Math.max(d, y); } if (!pk.length) return null;
+  const W = c - a + 1, Hh = d - b + 1, mm = new Uint8Array(W * Hh); for (const i of pk) mm[(((i / w) | 0) - b) * W + (i % w) - a] = 1;
+  const o = { x: x0 + a, y: y0 + b, w: W, h: Hh, maske: mm }; o.drin = (X, Y) => { const x = Math.round(X - o.x), y = Math.round(Y - o.y); return x >= 0 && y >= 0 && x < W && y < Hh && !!mm[y * W + x]; };
+  const innen = pk.filter((i) => { const x = i % w - a, y = ((i / w) | 0) - b; return x > 7 && x < W - 8 && y > 4 && y < Hh - 3; }); o.punkt = () => { const i = innen.length ? innen[Math.floor(Math.random() * innen.length)] : pk[pk.length >> 1]; return [x0 + i % w, y0 + ((i / w) | 0)]; }; return o;
 }
