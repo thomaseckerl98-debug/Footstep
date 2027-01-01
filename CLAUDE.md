@@ -15,6 +15,8 @@ Mossheart ist das Browser-Multiplayer-Spiel von Thomas („Tommi“) und seinen 
 - Testkonten nur nach Rückfrage. Nichts aus bekannten Werken nachbauen. Keine Magie, keine Götter, keine Untoten.
 - Nichts erfinden: prüfen oder Wahrscheinlichkeit nennen. Bei Unklarheit fragen, Entscheidungen als Auswahl anbieten.
 - Jede Änderung **immer auch am Server und für alle 4 Jahreszeiten** umsetzen (Thomas erwähnt das nicht mehr extra).
+- **Zeigen statt beschriften:** Eigenheiten (Kampfweise, Brauch, Stimmung, Wetter) sieht und spürt man im Spiel, sie stehen nicht als Textzeile mit Namen da. Thomas nennt nur Beispiele; die Idee wird immer für das ganze Spiel zu Ende gedacht.
+- **Ruhiger Takt:** Neue Meldungen nur über `geschichten_tick()` (höchstens ein Schritt alle fünf Stunden). Leben auf der Karte lieber als Bild in `game/leben.js`.
 - **Balance** bei jeder Änderung mitprüfen und mit Zahlen berichten.
 - Am Ende **immer visuell prüfen** (Screenshot) und ob es zum Spielstil passt.
 

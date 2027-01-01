@@ -4,6 +4,7 @@
 import { WELT, BESCHRIFTUNG, ORT_ZIEL, WAELDER, MOORE, HEIDEN, GEBIRGE } from './welt_daten.js?v=8';
 import { punkt, hash2, zeichneAusschnitt, jahreszeit } from './welt_gelaende.js?v=10';
 import { wetterLaden, wetterJetzt, wetterDaten, wetterAb, sturmAufSee, zeichneWetterBild, WETTER_NAME, ZONEN, ZONEN_FELD, STURM } from './wetter.js?v=2';
+import { Leben } from './leben.js?v=2';
 import { seeReise, landmasse, windBei } from './seewege.js?v=3';
 import { flussVerbindung } from './fluesse.js?v=8';
 import { wegPaare } from './strassen.js?v=8';
@@ -569,6 +570,27 @@ export function wegeBerechnen(daten) {
 }
 
 /* ───────── Position eines Spielers unterwegs ───────── */
+// Ein Ort in Worten statt in Zahlenreihen
+const ZAHL = ['keine', 'eine', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf'];
+function leuteText(o) {
+  const n = o.spieler ? (o.spieler.bewohner ?? o.einwohner) : Math.round(o.einwohner / 10) * 10, h = o.spieler ? (o.spieler.ausbau || []).length : o.haeuser, t = o.tuerme || 0, tw = t === 1 ? 'einem Turm' : `${{ 2: 'zwei', 3: 'drei', 4: 'vier', 5: 'fünf', 6: 'sechs' }[t] || t} Türmen`;
+  const wo = o.mauer > 0 ? `hinter ${['', 'einer Palisade', 'einer Steinmauer', 'mächtigen Wehrmauern'][o.mauer]}${t ? ` mit ${tw}` : ''}` : t ? `unter den Augen von ${tw}, ohne Mauer` : 'ganz ohne Mauer';
+  const gut = { 'in Not': 'Das Brot reicht nicht für alle.', karg: 'Man kommt knapp über den Winter.', 'gut versorgt': 'Man hat, was man braucht.', wohlhabend: 'In den Fenstern hängen Vorhänge, und die Keller sind voll.', blühend: 'Hier klingelt es in den Taschen.' }[o.wohlstand] || '';
+  return `${o.spieler ? '' : 'Etwa '}${n} Menschen leben hier in ${o.spieler ? '' : 'rund '}${ZAHL[h] || h} ${o.spieler ? 'Gebäuden' : 'Häusern'}, ${wo}.${gut ? ' ' + gut : ''}`;
+}
+function nachbarnText(o, liste, byId) {
+  const g = { hin: [], her: [], freund: [], feind: [], fern: [] }, und = (l) => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1];
+  for (const b of liste) {
+    if (b.a !== o.id && b.b !== o.id) continue; const z = byId.get(b.a === o.id ? b.b : b.a); if (!z) continue; const L = `<a data-ort="${ESC(z.id)}">${ESC(z.name)}</a>`, gr = ESC(b.grund || '');
+    if (b.art === 'handel') (b.a === o.id ? g.hin : g.her).push([L, gr]); else if (b.art === 'buendnis' || b.art === 'nachbar') g.freund.push([L, gr]); else if (b.art === 'rivalitaet') g.feind.push([L, gr]);
+    else if (b.art === 'furcht') g.fern.push(b.a === o.id ? `In ${L} wird man leise, wenn der Name ${ESC(o.name)} fällt.` : `Über ${L} spricht man hier nur leise.`); else g.fern.push(b.a === o.id ? `Die Abgaben gehen nach ${L}.` : `${L} zahlt hierher Abgaben.`);
+  }
+  const ware = (l) => und(l.slice(0, 4).map(([L, gr]) => /abkommen|^$/i.test(gr) ? L : `${L} <span class="muted">(${gr})</span>`)) + (l.length > 4 ? ' und noch weiter' : ''), t = [];
+  if (g.hin.length) t.push(`Die Wagen fahren nach ${ware(g.hin)}.`); if (g.her.length) t.push(`${g.hin.length ? 'Zurück kommen' : 'Hierher kommen'} Waren aus ${ware(g.her)}.`);
+  for (const [L, gr] of g.freund.slice(0, 2)) t.push(gr ? `Mit ${L} ist man gut Freund. „${gr}“, sagt man dazu.` : `Mit ${L} ist man gut Freund.`);
+  for (const [L, gr] of g.feind.slice(0, 2)) t.push(gr ? `Den Namen ${L} hört man hier nicht gern. „${gr}“, heißt es.` : `Den Namen ${L} hört man hier nicht gern.`);
+  return [...t, ...g.fern.slice(0, 2)].join(' ');
+}
 // Bei Sturm segelt niemand: Wer gerade auf See wäre, liegt im Hafen am näheren Ufer
 function imHafen(q, r, i) {
   if (!q.boot || q.gegend !== 'auf See' || !sturmAufSee()) return q;
@@ -770,9 +792,10 @@ export class Weltkarte {
     el.querySelector('.wk-wo').onclick = (e) => { const z = e.target.closest('[data-z]')?.dataset.z; if (z === 'home') { this.folgen = false; this.zuMeinemDorf(); } else if (z === 'ich') this.michZentrieren(); };
     el.querySelector('.wk-zoom').onclick = (e) => { const z = e.target.closest('[data-z]')?.dataset.z; if (!z) return; if (z === 'in') this.zoomUm(1.6); else if (z === 'out') this.zoomUm(1 / 1.6); else if (z === 'home') { this.folgen = false; this.zuMeinemDorf(); } else if (z === 'ich') this.michZentrieren(); else { this.folgen = false; this.alles(); } };
     const chips = el.querySelector('.wk-chips');
+    const mehr = document.createElement('button'); mehr.type = 'button'; mehr.className = 'px-btn icon wk-mehr'; mehr.textContent = '☰'; mehr.title = 'Was die Karte zeigt'; mehr.onclick = () => { el.classList.toggle('wk-offen'); }; el.querySelector('.wk-zoom').prepend(mehr);
     const CH = [['reiche', 'Reiche'], ['handel', 'Handel & Bündnisse'], ['spannung', 'Spannungen'], ['ereignisse', 'Ereignisse'], ['spieler', 'Spieler'], ['wege', 'Straßen'], ['wetter', 'Wetter']];
     for (const [k, n] of CH) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wk-chip' + (this.zeige[k] ? ' on' : ''); b.textContent = n; b.onclick = () => { this.zeige[k] = !this.zeige[k]; b.classList.toggle('on', this.zeige[k]); try { localStorage.setItem('mh_karte_zeige', JSON.stringify(this.zeige)); } catch { /* egal */ } }; chips.append(b); }
-    const ch = document.createElement('button'); ch.type = 'button'; ch.className = 'wk-chip'; ch.textContent = 'Weltgeschehen'; ch.onclick = () => { const p = el.querySelector('.wk-chronik'); p.hidden = !p.hidden; ch.classList.toggle('on', !p.hidden); if (!p.hidden) this.chronik(); }; chips.append(ch);
+    const ch = document.createElement('button'); ch.type = 'button'; ch.className = 'wk-chip'; ch.textContent = 'Weltgeschehen'; ch.onclick = () => { el.classList.remove('wk-offen'); const p = el.querySelector('.wk-chronik'); p.hidden = !p.hidden; ch.classList.toggle('on', !p.hidden); if (!p.hidden) this.chronik(); }; chips.append(ch);
     // Bedienung: ziehen, Mausrad, zwei Finger, tippen
     const cv = this.cv;
     cv.addEventListener('wheel', (e) => { e.preventDefault(); this.zoomUm(Math.exp(-e.deltaY * 0.0016), e.offsetX, e.offsetY); }, { passive: false });
@@ -1018,12 +1041,14 @@ export class Weltkarte {
     if (this.zeige.wege && this.wege) this.zeichneWege(c, s);
     this.zeichneBeziehungen(c, s, t);
     this.zeichneOrte(c, s, t, now);
+    if (!this.leben) { this.leben = new Leben(this); this.x0 = WELT.x0; this.b = WELT.b; this.hh = WELT.h; } this.leben.zeichne(c, s, t, now, sturmAufSee());
     if (this.zeige.ereignisse) this.zeichneEreignisse(c, s, t, now);
     this.uwTreffer = [];
     if (this.zeige.spieler || this.zeige.ereignisse) this.zeichneUnterwegs(c, s, t, jetzt);
     if (this.zeige.ereignisse || this.zeige.handel) this.zeichneZuege(c, s, t, jetzt);
     if (this.zeige.spieler) this.zeichneSpieler(c, s, t);
     if (this.zeige.wetter !== false) this.zeichneWetter(c, s, t);
+    this.zeichneGeschichten(c, s, t);
     this.zeichneNamen(c, s);
     this.zeichneRose(c);
     this.ichPfeil = null; this.zeichneIch(c, t, jetzt);
@@ -1154,10 +1179,9 @@ export class Weltkarte {
       else if (e.art === 'trauer') { c.fillStyle = '#1a1414'; c.fillRect(x - r * 0.7, y - r * 0.9, 1.5, 9); c.fillRect(x - r * 0.7 + 1.5, y - r * 0.9, 5, 3.5); }
       else if (e.art === 'sturm') { c.strokeStyle = 'rgba(200,210,220,.7)'; for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(x + (k - 1) * 6, y - r * 0.6, 4 + k, t / 200 + k, t / 200 + k + 3.5); c.stroke(); } }
       else if (e.art === 'handelszug' && (this.zeige.handel || this.zeige.ereignisse)) {
-        const pfad = this.wegIndex?.get(e.ort + '>' + e.ziel), z = this.byId.get(e.ziel); if (!z) continue;
-        const k = Math.max(0, Math.min(1, (now - Date.parse(e.von)) / (Date.parse(e.bis) - Date.parse(e.von))));
-        let px0, py0; if (pfad && pfad.length > 1) { const f = k * (pfad.length - 1), i = Math.min(pfad.length - 2, Math.floor(f)), u = f - i; px0 = lerp(pfad[i][0], pfad[i + 1][0], u); py0 = lerp(pfad[i][1], pfad[i + 1][1], u); } else { px0 = lerp(o.x, z.x, k); py0 = lerp(o.y, z.y, k); }
-        if (s > 0.45) { const qx = this.sx(px0), qy = this.sy(py0), m = Math.max(0.9, Math.min(2.4, s * 0.9)), nx = z.x - o.x; c.save(); c.translate(Math.round(qx), Math.round(qy)); c.scale(nx < 0 ? -1 : 1, 1); wagen(c, m, now, false, PLANEN[Math.floor(hstr(e.ort + e.ziel) * 7919 % PLANEN.length)] || PLANEN[0]); c.restore(); }
+        const z = this.byId.get(e.ziel); if (!z) continue;
+        const pos = spielerPos({ ort: e.ort, unterwegs: { von_pos: o, nach_pos: z, ab: e.von, bis: e.bis } }, this.daten.orte, now), px0 = pos.x, py0 = pos.y, pl = PLANEN[Math.floor(hstr(e.ort + e.ziel) * 7919 % PLANEN.length)] || PLANEN[0];
+        if (s > 0.45) { const qx = this.sx(px0), qy = this.sy(py0), m = Math.max(0.9, Math.min(2.4, s * 0.9)); if (qx < -40 || qy < -40 || qx > this.W + 40 || qy > this.H + 40) continue; if (pos.boot) { segler(c, qx, qy, s, pos.richtung || 1, t, pl); continue; } c.save(); c.translate(Math.round(qx), Math.round(qy)); c.scale(pos.richtung || 1, 1); wagen(c, m, now, false, pl); c.restore(); }
         else { c.fillStyle = '#f0d890'; c.beginPath(); c.arc(this.sx(px0), this.sy(py0), 2, 0, 7); c.fill(); }
       }
     }
@@ -1438,6 +1462,15 @@ export class Weltkarte {
     }
     function o2(o) { return (o.spieler?.ich ? -1 : rang[o.art]); }
   }
+  // Wo gerade eine Geschichte spielt, steckt ein kleiner Brief. Antippen erzählt, was zuletzt war
+  zeichneGeschichten(c, s, t) {
+    for (const g of this.daten.geschichten || []) {
+      if (!g.laeuft || !g.verlauf?.length) continue; const l = g.verlauf[g.verlauf.length - 1], o = this.byId.get(l.ort); if (!o) continue;
+      const X = Math.round(this.sx(o.x) - Math.max(9, ortRadius(o) * s * 0.75)), Y = Math.round(this.sy(o.y) - Math.max(12, ortRadius(o) * s * 0.9) + Math.sin(t / 520 + g.id) * 1.6); if (X < -20 || Y < -20 || X > this.W + 20 || Y > this.H + 20) continue;
+      c.fillStyle = 'rgba(20,12,6,.55)'; c.fillRect(X - 7, Y - 5, 16, 12); c.fillStyle = '#f2e4c0'; c.fillRect(X - 7, Y - 6, 14, 10); c.fillStyle = '#c8b182'; for (let i = 0; i < 6; i++) { c.fillRect(X - 7 + i, Y - 6 + i, 1, 1); c.fillRect(X + 6 - i, Y - 6 + i, 1, 1); } c.fillStyle = '#a8321c'; c.fillRect(X - 1, Y - 1, 3, 3);
+      this.uwTreffer.push({ wx: this.cx + (X - this.W / 2) / s, wy: this.cy + (Y - this.H / 2) / s, html: `<b>${ESC(g.titel)}</b><br><span class="small">${ESC(l.text)}</span>` });
+    }
+  }
   // Wetter: ziehende Wolken, Regen und Schnee je Gegend, dazu ein Zeichen in der Mitte (weit herausgezoomt)
   zeichneWetter(c, s, t) {
     if (!wetterDaten()) return;
@@ -1449,7 +1482,7 @@ export class Weltkarte {
       const n = Math.round((x1 - x0) * (y1 - y0) / 190000 * dicht), tempo = STURM.has(art) ? 0.03 : 0.011, bild = this.wolkenBild[dunkel ? 1 : 0], deck = Math.max(0, Math.min(1, (2.4 - s) / 1.2)) * (art === 'nebel' ? 0.7 : 1);
       if (deck > 0.02) for (let i = 0; i < n; i++) {
         const q = (i * 0.754877 + 0.13) % 1, p = (i * 0.569840 + 0.37) % 1, B = x1 - x0, x = x0 + ((q * B + t * tempo) % B), y = y0 + p * (y1 - y0), g = (170 + (i % 5) * 34) * (art === 'nebel' ? 1.5 : 1), X = this.sx(x), Y = this.sy(y); if (X < -b(g) || X > this.W + b(g) || Y < -b(g) || Y > this.H + b(g)) continue;
-        const rand = Math.min(1, (x - x0) / 160, (x1 - x) / 160); c.globalAlpha = Math.max(0, bild.a * deck * rand); c.drawImage(bild, Math.round(X - b(g) / 2), Math.round(Y - b(g) * 0.23), Math.round(b(g)), Math.round(b(g) * 0.47));
+        const rand = Math.min(1, (x - x0) / 160, (x1 - x) / 160); c.globalAlpha = Math.max(0, bild.a * deck * rand * (1 - 0.68 * (this.leben?.nacht || 0))); c.drawImage(bild, Math.round(X - b(g) / 2), Math.round(Y - b(g) * 0.23), Math.round(b(g)), Math.round(b(g) * 0.47));
         if (art !== 'wolkig' && art !== 'heiter' && art !== 'nebel' && b(g) > 26) { const weiss = art === 'schnee' || art === 'schneesturm'; c.globalAlpha = 0.75 * deck * rand; c.fillStyle = weiss ? '#f6f9ff' : '#a8c8ea'; for (let k = 0; k < 9; k++) { const f = ((t / (weiss ? 1700 : 520)) + k * 0.37 + i * 0.21) % 1, rx = X - b(g) * 0.36 + k * b(g) * 0.085 + f * b(g) * (STURM.has(art) ? 0.14 : 0.03), ry = Y + b(g) * (0.14 + f * 0.26); c.fillRect(Math.round(rx), Math.round(ry), weiss ? 2 : 1, weiss ? 2 : 4); } }
       }
       c.globalAlpha = 1;
@@ -1511,26 +1544,18 @@ export class Weltkarte {
       if (this.aktion) { try { this.aktion(o, box); } catch (e) { console.warn('Karte:', e); } }
       return;
     }
-    const bez = this.daten.beziehungen.filter((b) => b.a === o.id || b.b === o.id).map((b) => {
-      const anderer = this.byId.get(b.a === o.id ? b.b : b.a); if (!anderer) return '';
-      const txt = b.art === 'handel' ? (b.a === o.id ? `liefert ${ESC(b.grund)} nach ${ESC(anderer.name)}` : `bekommt ${ESC(b.grund)} aus ${ESC(anderer.name)}`)
-        : b.art === 'furcht' ? (b.a === o.id ? `wird von ${ESC(anderer.name)} gefürchtet` : `fürchtet ${ESC(anderer.name)}`)
-        : b.art === 'vasall' ? (b.a === o.id ? `untertan von ${ESC(anderer.name)}` : `${ESC(anderer.name)} ist untertan`) : `${BEZ_NAME[b.art]} mit ${ESC(anderer.name)}${b.grund ? ' – ' + ESC(b.grund) : ''}`;
-      return `<li class="bz-${b.art}" data-ort="${ESC(anderer.id)}">${txt}</li>`;
-    }).join('');
+    const bez = nachbarnText(o, this.daten.beziehungen, this.byId);
     const ev = this.daten.ereignisse.filter((e) => e.ort === o.id || e.ziel === o.id).map((e) => `<li>${ESC(e.text)} <span class="muted">· ${zeitText(now - Date.parse(e.von))}</span></li>`).join('');
     const ai = o.spieler?.ausbau ? ausbauInfo(o) : null;
-    const gr = o.spieler ? `${(o.spieler.ausbau || []).length} Gebäude, ${o.spieler.bewohner ?? o.einwohner} Bewohner` : `rund ${o.haeuser} Häuser, etwa ${Math.round(o.einwohner / 10) * 10} Einwohner`;
+    const gr = leuteText(o);
     box.innerHTML = `<button class="px-btn icon wk-x" title="Schließen">✕</button>
       <span class="wk-art">${ART_NAME[o.art]}${o.spieler ? ' · Spielerdorf' : ''}</span><h3>${ESC(o.name)}</h3>
       <p class="small"><span class="wk-dot" style="background:${R.farbe || '#999'}"></span>${ESC(R.name || '')}${R.herrscher ? ' · ' + ESC(R.herrscher) : ''}</p>
-      ${R.taktik ? `<p class="small">⚔ Kampfweise: <b>${ESC(R.taktik)}</b> · ❧ Brauch: <b>${ESC(R.brauch)}</b></p>` : ''}
       ${o.herr ? `<p class="small">♛ Unter der Herrschaft von <b>${ESC(o.herr)}</b>${o.herr_ich ? ' (dir)' : ''}</p>` : ''}
       ${ai ? `<p class="small wk-ausbau">Ausbaustufe <b>${ai.stufe} von 16</b> · ${ESC(ai.name)}${ai.naechste ? ` <span class="wk-ausbau-bar"><i style="width:${Math.round(ai.anteil * 100)}%"></i></span>` : ''}</p>` : ''}
       ${o.spieler ? `<p class="small"><b>${ESC(o.spieler.name)}</b>${o.spieler.ich ? ' (du)' : ''} · geführt von ${ESC(o.spieler.fuehrung || '')}</p>` : ''}
-      <p class="small">${gr} · ${MAUER_NAME[o.mauer] || ''}${o.tuerme ? ` · ${o.tuerme} ${o.tuerme === 1 ? 'Turm' : 'Türme'}` : ''} · ${ESC(o.wohlstand)}</p>
-      <p>${ESC(o.text || '')}</p>${o.existenz ? `<p class="small wk-ex"><b>Warum es besteht:</b> ${ESC(o.existenz)}</p>` : ''}${o.wesen ? `<p class="small muted">${ESC(o.wesen)}</p>` : ''}${o.vorhaben ? `<p class="small wk-vorhaben">🔨 <b>Baut gerade ${ESC(o.vorhaben.name)}</b>${o.vorhaben.stockt ? ' – die Baustelle ruht' : ''}<span class="wk-vh-bar"><span style="width:${Math.round((o.vorhaben.fortschritt || 0) * 100)}%"></span></span></p>` : ''}
-      ${bez ? `<h4>Beziehungen</h4><ul class="small wk-bez">${bez}</ul>` : ''}${ev ? `<h4>Gerade jetzt</h4><ul class="small">${ev}</ul>` : ''}`;
+      <p>${ESC(o.text || '')}</p><p class="small">${ESC(gr)}${o.wesen ? ' ' + ESC(o.wesen) : ''}</p>${o.existenz ? `<p class="small wk-ex">${ESC(o.existenz)}</p>` : ''}${o.vorhaben ? `<p class="small wk-vorhaben">🔨 <b>Baut gerade ${ESC(o.vorhaben.name)}</b>${o.vorhaben.stockt ? ' – die Baustelle ruht' : ''}<span class="wk-vh-bar"><span style="width:${Math.round((o.vorhaben.fortschritt || 0) * 100)}%"></span></span></p>` : ''}
+      ${bez ? `<p class="small wk-bez">${bez}</p>` : ''}${ev ? `<h4>Gerade jetzt</h4><ul class="small">${ev}</ul>` : ''}`;
     box.hidden = false; box.querySelector('.wk-x').onclick = () => { box.hidden = true; this.sel = null; };
     if (this.aktion) { try { this.aktion(o, box); } catch (e) { console.warn('Karte:', e); } }
     box.querySelectorAll('[data-ort]').forEach((li) => { li.onclick = () => { const z = this.byId.get(li.dataset.ort); if (z) { this.sel = z.id; this.flieg(z.x, z.y, Math.max(this.s, 0.9)); this.karte(z); } }; });
@@ -1559,7 +1584,9 @@ export class Weltkarte {
   }
   chronik() {
     const box = this.el.querySelector('.wk-chronik'), now = Date.now() + (this.zeit || 0);
-    box.innerHTML = '<h4>Weltgeschehen</h4><ul>' + this.daten.chronik.map((e) => `<li data-ort="${ESC(e.ort || '')}"><span class="wk-ev wk-ev-${ESC(e.art)}"></span>${ESC(e.text)} <span class="muted small">· ${zeitText(now - Date.parse(e.von))}</span></li>`).join('') + '</ul>';
+    const gs = this.daten.geschichten || [], eine = (g) => `<details class="wk-gesch"${g.laeuft ? '' : ' data-alt'}><summary data-hin="${ESC(g.verlauf[g.verlauf.length - 1]?.ort || g.a)}"><b>${ESC(g.titel)}</b><span>${ESC(g.verlauf[g.verlauf.length - 1]?.text || '')}</span><i class="muted small">${zeitText(now - Date.parse(g.verlauf[g.verlauf.length - 1]?.at))}${g.laeuft ? ' · geht weiter' : ''}</i></summary>${g.verlauf.slice(0, -1).reverse().map((v) => `<p class="small">${ESC(v.text)} <span class="muted">· ${zeitText(now - Date.parse(v.at))}</span></p>`).join('')}</details>`, offen = [...box.querySelectorAll('details[open] b')].map((b) => b.textContent);
+    box.innerHTML = '<h4>Was man sich erzählt</h4>' + (gs.length ? gs.map(eine).join('') : '<p class="small muted">Gerade ist es ruhig. Auch das gehört dazu.</p>') + '<h4>Und sonst</h4><ul class="small">' + this.daten.chronik.map((e) => `<li data-ort="${ESC(e.ort || '')}"><span class="wk-ev wk-ev-${ESC(e.art)}"></span>${ESC(e.text)} <span class="muted small">· ${zeitText(now - Date.parse(e.von))}</span></li>`).join('') + '</ul>';
+    box.querySelectorAll('details').forEach((d) => { if (offen.includes(d.querySelector('b').textContent)) d.open = true; d.addEventListener('toggle', () => { const o = d.open && this.byId.get(d.querySelector('summary').dataset.hin); if (o && !offen.includes(d.querySelector('b').textContent)) this.flieg(o.x, o.y, Math.max(this.s, 1)); }); });
     box.querySelectorAll('[data-ort]').forEach((li) => { li.onclick = () => { const o = this.byId.get(li.dataset.ort); if (o) { this.sel = o.id; this.flieg(o.x, o.y, Math.max(this.s, 1)); this.karte(o); } }; });
   }
 }

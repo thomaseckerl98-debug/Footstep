@@ -14,12 +14,12 @@ import { drawIcon } from './game/icons.js?v=7';
 import { lehenBild } from './game/lehenbild.js?v=2';
 import { SW, SH } from './game/chars.js?v=23';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=22';
-import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=49';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=49';
+import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=50';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=50';
 let weltkarte = null;
 import { koennenLaden } from './game/koennen.js?v=2';
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=5';
-import { playBattle } from './game/horde.js?v=37';
+import { playBattle } from './game/horde.js?v=38';
 import { TEILE } from './game/einfuehrung.js?v=3';
 import { iconURL } from './game/kampf_icons.js?v=4';
 const KAMPF = () => `<img class="q-kicon" src="${iconURL('kampf')}" alt="">`;
@@ -1143,7 +1143,7 @@ async function showSchlacht(id) {
     else box.append(p('Je länger du durchhältst, desto besser stehen die Aussichten: Überlebst du die ganze Zeit, hilft das stark – fällst du früh, schadet es. Entschieden wird am Ende trotzdem mit einem Würfel.', 'small'),
       row(btn(`In den Kampf (${s.art === 'zweikampf' ? 10 : 15} Min.)`, true, async () => {
         close(); const dauer = s.art === 'zweikampf' ? 600 : 900; const { data: kw } = await db.rpc('kampf_werte');
-        const res = await playBattle({ titel: `${schArt(s)} bei ${s.ort_name}`, text: s.grund || '', dauer, schwer: anteil >= 60 ? 1 : anteil >= 40 ? 2 : 3, gegner: s.gegner || 'banditen', ort: 'wald', heroPlan: heroPlan(), meta: kw || {} });
+        const res = await playBattle({ titel: `${schArt(s)} bei ${s.ort_name}`, text: s.grund || '', dauer, schwer: anteil >= 60 ? 1 : anteil >= 40 ? 2 : 3, gegner: s.gegner || 'banditen', ort: 'wald', eigen: s.gegner_reich, wetter: s.wetter, stunde: new Date().getHours(), heroPlan: heroPlan(), meta: kw || {} });
         const { data, error } = await db.rpc('schlacht_kampf_ende', { p_id: s.id, p_zeit: Math.round(res?.zeit || 0), p_dauer: dauer, p_sieg: !!res?.sieg });
         if (error) toast(esc(error.message)); else toast(`<b>${data.mod >= 0 ? 'Gut gekämpft!' : 'Hart getroffen.'}</b> ${data.mod >= 0 ? '+' : ''}${Math.round(data.mod)} auf die Aussichten.`, 8000);
         refreshHero(true); setTimeout(() => showSchlacht(s.id), 400);
@@ -3400,7 +3400,7 @@ function renderReiche(body) {
       if (h) {
         const hb = document.createElement('div'); hb.className = 'herrscher-box small';
         hb.innerHTML = `<b>${esc(h.herrscher)}</b> – ${esc(h.worte)}${h.wesen ? `<div class="muted">${esc(h.wesen)}</div>` : ''}${h.haltung ? `<div class="herrscher-haltung">${esc(h.haltung)}.</div>` : ''}` +
-          (h.eigenheit ? `<div class="reich-eigen"><b>⚔ ${esc(h.eigenheit.taktik)}:</b> ${esc(h.eigenheit.taktik_text)}</div><div class="reich-eigen"><b>❧ ${esc(h.eigenheit.brauch)}:</b> ${esc(h.eigenheit.brauch_text)}</div>` : '') +
+          (h.hoeren ? `<p class="reich-hoeren">${esc(h.hoeren)}</p>` : '') +
           (h.taten?.length ? `<ul class="herrscher-taten">${h.taten.map((t) => `<li><span class="pi-zeit">${esc(agoText(t.at))}</span> ${esc(t.text)}</li>`).join('')}</ul>` : '<div class="muted">Hat noch keine Entscheidung getroffen.</div>');
         zeile.append(hb);
       }

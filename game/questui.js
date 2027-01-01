@@ -2,7 +2,7 @@
 // Gewürfelt und entschieden wird nur auf dem Server (quest_choose); hier wird nur gezeigt.
 import { sheetData, SW, SH } from './chars.js?v=23';
 import { playMinigame } from './minigames.js?v=5';
-import { playBattle } from './horde.js?v=37';
+import { playBattle } from './horde.js?v=38';
 import { iconURL } from './kampf_icons.js?v=4';
 
 const LW = 240, LH = 100, GROUND = 88;

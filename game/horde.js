@@ -186,10 +186,13 @@ export async function playBattle(opts = {}) {
   if (opts.dauer !== 0 && !res.aufgegeben) koennenMelden('kampf', !!res.sieg);
   return res;
 }
+// Söldner tragen die Farben ihres Reichs
+const TRACHT = { falbenbund: { top: '#c8a050', cape: '#8a6a34', hat: 'stirnband', hatColor: '#e0c070' }, deichbund: { top: '#4a6fb0', cape: '#33507e', hat: 'hut', hatColor: '#d8c890' }, kapitaensrat: { top: '#f0e6cc', cape: '#9a5ab0', hat: 'kopftuch', hatColor: '#9a5ab0' }, freibeuter: { top: '#3a3034', cape: '#7a2430', hat: 'kopftuch', hatColor: '#a8303a' }, moosherz: { top: '#3e6a3a', cape: '#d9a531', hat: 'helm' }, rabenfels: { top: '#3a4a60', cape: '#1e2632', hat: 'kapuze', hatColor: '#26303e' }, salzbund: { top: '#3a9a96', cape: '#245f5e', hat: 'helm' }, ostmark: { top: '#a8403a', cape: '#6a2420', hat: 'helm' }, nebelmoor: { top: '#6a7a3a', cape: '#48542a', hat: 'kapuze', hatColor: '#4a5630' } };
+const inFarben = (G, reich) => !TRACHT[reich] ? G : Object.fromEntries(Object.entries(G).map(([k, d]) => [k, Array.isArray(d) && d[1] && typeof d[1] === 'object' && k !== 'boss' ? [d[0], { ...d[1], ...TRACHT[reich] }, ...d.slice(2)] : d]));
 function schlachtSpielen(opts = {}) {
   return new Promise((resolve) => {
     const dauer = opts.dauer ?? 180, endlos = !dauer, schwer = opts.schwer || 2, milde = kampfMilde();
-    const GS = GEGNER[opts.gegner] || GEGNER.wald, ort = opts.ort || 'wald';
+    const GS = inFarben(GEGNER[opts.gegner] || GEGNER.wald, opts.eigen), ort = opts.ort || 'wald';
     const meta = metaBoni(opts.meta);
 
     // ── DOM ──
@@ -449,7 +452,7 @@ function schlachtSpielen(opts = {}) {
       if (!o.quiet) fx.push({ k: o.kind || 'ring', x, y, r, t: 0, life: o.life || 0.3, col: o.col || '#ffffff' });
     }
     function tod(e, m = {}) {
-      if (e.dead) return; e.dead = true; kills++;
+      if (e.dead) return; e.dead = true; kills++; eigenTod(e);
       gems.push({ x: e.x, y: e.y, v: e.xp });
       if (e.elite || e.boss || e.spez) pickups.push({ x: e.x, y: e.y, k: 'truhe', n: e.boss ? 6 : e.spez ? 4 : 3, boss: e.boss });
       else if (e.arch === 'tank' && Math.random() < 0.012) pickups.push({ x: e.x, y: e.y, k: 'truhe', n: 2 });
@@ -621,9 +624,58 @@ function schlachtSpielen(opts = {}) {
     }
     let buffT = 0, shake = 0;
 
+    /* ───────── Jeder Gegner kämpft auf seine Art (opts.eigen = Reich). Nichts wird erklärt, man merkt es ───────── */
+    const EIG = opts.eigen && ['falbenbund', 'deichbund', 'kapitaensrat', 'freibeuter', 'moosherz', 'rabenfels', 'salzbund', 'ostmark', 'nebelmoor'].includes(opts.eigen) ? opts.eigen : '';
+    const EG = { t: 18, flucht: 0, jagd: 0, ang: 0, fluten: [], boote: [], ufer: -112, raben: [], spurT: 0 };
+    const sagen = (id, text, farbe) => { if (!EG[id]) { EG[id] = true; meldung(text, farbe); } };
+    const einfach = (e) => !e.boss && !e.elite && !e.spez;
+    if (EIG === 'deichbund') for (let i = 0; i < 9; i++) EG.fluten.push({ x: i < 3 ? [-95, 105, 20][i] : rnd(-420, 420), y: i < 3 ? [70, -60, 150][i] : rnd(-420, 420), r: rnd(40, 85), ph: rnd(0, TAU) });
+    if (EIG === 'kapitaensrat') for (let i = 0; i < 4; i++) EG.boote.push(-170 + i * 115);
+    let zivilS = null; const zivil = () => pick(zivilS || (zivilS = [['#c8a878', '#6a5a3a', 'hut'], ['#7a9a6a', '#4a3e30', 'kopftuch'], ['#b08a5a', '#5a4a3a', null]].map(([top, legs, hat]) => ({ kind: 'mensch', scale: 1, cv: sheetCanvas({ skin: '#d9a27a', hair: '#6b4528', hairStyle: 'kurz', top, legs, boots: '#3a2a1e', belt: '#3a2618', apron: '#d8ccb0', hat, hatColor: '#8a7a5a' }) }))));
+    const imWasser = (x, y) => EIG === 'kapitaensrat' ? x < EG.ufer + Math.sin(y * 0.03) * 8 : EIG === 'deichbund' && EG.fluten.some((f) => { const q = flutR(f); return ((x - f.x) / q) ** 2 + ((y - f.y) / (q * 0.62)) ** 2 < 1; });
+    const flutR = (f) => f.r * Math.min(1, t / 25) * (0.75 + 0.35 * Math.sin(t / 7 + f.ph));
+    function eigenTick(dt) {
+      if (!EIG) return; EG.t -= dt; if (EG.flucht > 0) { EG.flucht -= dt; if (EG.flucht <= 0) eigenKehrt(); } if (EG.jagd > 0) EG.jagd -= dt;
+      if (EIG === 'deichbund') for (const f of EG.fluten) if (Math.abs(f.x - P.x) > 460 || Math.abs(f.y - P.y) > 460) { f.x = P.x + rnd(-400, 400); f.y = P.y + rnd(-400, 400); f.ph = -t / 7 - 1.57; }
+      if (EIG === 'kapitaensrat') EG.boote = EG.boote.map((y) => y < P.y - 260 ? y + 460 : y > P.y + 260 ? y - 460 : y);
+      if (EIG === 'rabenfels') { for (const v of EG.raben) { v.x += v.vx * dt; v.y += v.vy * dt; v.l -= dt; } EG.raben = EG.raben.filter((v) => v.l > 0); }
+      if (EG.t > 0 || enemies.length > 480) return;
+      const a = rnd(0, TAU), n = Math.round(5 + effT() / 60 * 1.3); spawnAcc -= n * 0.8; // kommt statt anderer, nicht dazu
+      if (EIG === 'falbenbund') { EG.t = 44; EG.flucht = 4.2; EG.ang = a; sagen('a', 'Sie laufen davon …', '#e8d8a0'); }
+      else if (EIG === 'moosherz') { EG.t = 34; const c = Math.cos(a), q = Math.sin(a), D = Math.max(VW, VH) * 0.55; for (let i = 0; i < n; i++) { const e = spawn(i % 3 === 1 ? 'tank' : 'laeufer', { ang: a }), v = (i - (n - 1) / 2) * 15; e.x = P.x + c * D - q * v; e.y = P.y + q * D + c * v; e.reihe = [-c, -q]; e.reiheT = 7; } sagen('a', 'Schild an Schild kommen sie näher.', '#e8c878'); }
+      else if (EIG === 'ostmark') { EG.t = 30; const c = Math.cos(a), q = Math.sin(a), D = Math.max(VW, VH) * 0.62; for (let i = 0; i < n; i++) { const e = spawn('schnell', { ang: a }), k = Math.ceil(i / 2), v = (i % 2 ? 1 : -1) * k * 12; e.x = P.x + c * (D + k * 14) - q * v; e.y = P.y + q * (D + k * 14) + c * v; e.reihe = [-c, -q]; e.reiheT = 2.6; e.keil = true; } shake = Math.max(shake, 2); sagen('a', 'Der Boden zittert.', '#f0a080'); }
+      else if (EIG === 'rabenfels') { EG.t = 21; for (let i = 0; i < 7; i++) EG.raben.push({ x: P.x + rnd(-60, 60), y: P.y + rnd(-50, 50), vx: rnd(-130, 130), vy: rnd(-170, -90), l: 1.7 }); sagen('a', 'Die Raben fliegen auf.', '#c8c8d8'); spaeter(0.9, () => { const c = Math.cos(a), q = Math.sin(a); for (let i = -3; i <= 3; i++) gefahr(P.x + c * i * 42 + rnd(-10, 10), P.y + q * i * 32 + rnd(-10, 10), 22, 1.15, 12 * (1 + effT() / 260)); }); }
+      else if (EIG === 'freibeuter') { EG.t = 26; for (let i = 0; i < Math.round(n * 0.7); i++) { const e = spawn(Math.random() < 0.5 ? 'laeufer' : 'schnell', {}); e.maske = true; e.echt = e.spr; e.spr = zivil(); } }
+      else EG.t = 15;
+    }
+    function eigenKehrt() { EG.jagd = 3; const n = Math.round(4 + effT() / 60 * 1.1), a = EG.ang; for (let i = 0; i < n; i++) spawn('schnell', { ang: a + rnd(-0.35, 0.35) }); shake = Math.max(shake, 3); sagen('b', '… und kommen von der anderen Seite zurück!', '#ffc070'); }
+    // liefert den Faktor fürs Tempo und ändert bei Bedarf die Richtung
+    function eigenGang(e, dx, dy, d, v, dt) {
+      if (!EIG) return; let k = 1;
+      if (e.reiheT > 0) { e.reiheT -= dt; const T = e.keil ? 2.3 : 0.9; v[0] = e.reihe[0] * e.spd * T; v[1] = e.reihe[1] * e.spd * T; return; }
+      if (e.maske) { if (d < 62) { e.maske = false; e.spr = e.echt; e.flash = 0.25; e.sq = 0.3; e.dashing = 0.35; e.dvx = dx / d * e.spd * 3; e.dvy = dy / d * e.spd * 3; fx.push({ k: 'ring', x: e.x, y: e.y, r: 16, t: 0, life: 0.3, col: '#f0c850' }); sagen('m', 'Moment. Der hat ja einen Säbel!', '#f0c850'); } else k = 0.55; }
+      if (EG.flucht > 0 && einfach(e)) k = -1.35; else if (EG.jagd > 0 && einfach(e)) k = 1.15;
+      if (imWasser(e.x, e.y)) k *= EIG === 'kapitaensrat' ? 0.9 : 0.66;
+      v[0] *= k; v[1] *= k;
+    }
+    function eigenTod(e) { if (EIG === 'salzbund' && (e.elite || e.spez || e.boss)) { EG.flucht = 0; for (const o of enemies) if (!o.dead && einfach(o) && Math.random() < 0.45) o.geht = 1; sagen('a', 'Der Hauptmann ist gefallen. Die Söldner rechnen neu.', '#a0e0d8'); } }
+    function eigenBoden(cx, cy) {
+      if (EIG === 'deichbund') for (const f of EG.fluten) { const q = flutR(f); if (q < 4) continue; for (let y = -q * 0.62; y < q * 0.62; y += 2) { const w = q * Math.sqrt(Math.max(0, 1 - (y / (q * 0.62)) ** 2)) + Math.sin(y * 0.4 + f.ph) * 3; g.fillStyle = 'rgba(64,112,140,.62)'; g.fillRect(Math.round(f.x - w), Math.round(f.y + y), Math.round(w * 2), 2); } g.fillStyle = 'rgba(210,232,240,.5)'; for (let i = 0; i < 7; i++) { const a = f.ph + i * 2.4; g.fillRect(Math.round(f.x + Math.cos(a) * q * 0.6 + Math.sin(t + i) * 4), Math.round(f.y + Math.sin(a) * q * 0.34), 7, 1); } }
+      if (EIG === 'kapitaensrat' && cx < EG.ufer + 20) { for (let y = Math.floor(cy / 4) * 4; y < cy + VH; y += 4) { const u = EG.ufer + Math.sin(y * 0.03) * 8 + Math.sin(t * 1.3 + y * 0.05) * 3; g.fillStyle = '#d8c48e'; g.fillRect(Math.round(u), y, 26, 4); g.fillStyle = '#2f7f9c'; g.fillRect(cx, y, Math.round(u - cx), 4); g.fillStyle = 'rgba(240,250,250,.75)'; g.fillRect(Math.round(u) - 3, y, 3, 4); } for (const b of EG.boote) { const x = EG.ufer - 24, y = b + Math.sin(t * 1.5 + b) * 1.5; g.fillStyle = '#6a4628'; g.fillRect(x - 18, y, 38, 7); g.fillStyle = '#8a6238'; g.fillRect(x - 20, y - 2, 42, 3); g.fillStyle = '#3a2a1a'; g.fillRect(x - 2, y - 34, 2, 33); g.fillStyle = '#f0e6cc'; for (let i = 0; i < 22; i++) g.fillRect(x, y - 32 + i, 4 + Math.round(Math.sin(i / 22 * 3.1) * 13), 1); g.fillStyle = '#9a5ab0'; g.fillRect(x, y - 24, 14, 4); } }
+    }
+    // Himmel über dem Kampf: Morgengrauen, Nacht, Nebel, Regen und Schnee
+    const regen = ['regen', 'gewitter', 'sturm'].includes(opts.wetter), schneit = ['schnee', 'schneesturm'].includes(opts.wetter), spaet = opts.stunde != null && (opts.stunde >= 18 || opts.stunde < 7);
+    function himmel() {
+      if (EIG === 'kapitaensrat' && t < 110) { const a = 1 - t / 110, q = g.createLinearGradient(0, 0, VW, 0); q.addColorStop(0, `rgba(255,150,110,${0.3 * a})`); q.addColorStop(1, `rgba(40,40,90,${0.34 * a})`); g.fillStyle = q; g.fillRect(0, 0, VW, VH); } else if (spaet) { g.fillStyle = 'rgba(16,22,60,.24)'; g.fillRect(0, 0, VW, VH); }
+      if (EIG === 'nebelmoor' || opts.wetter === 'nebel') { const R = EIG === 'nebelmoor' ? 128 + Math.sin(t / 5) * 22 : 185, q = g.createRadialGradient(VW / 2, VH / 2, R * 0.55, VW / 2, VH / 2, R * 1.35); q.addColorStop(0, 'rgba(190,204,208,0)'); q.addColorStop(1, `rgba(178,194,198,${EIG === 'nebelmoor' ? 0.86 : 0.5})`); g.fillStyle = q; g.fillRect(0, 0, VW, VH); }
+      if (regen) { g.fillStyle = 'rgba(190,212,236,.34)'; const z = opts.wetter === 'sturm' ? 60 : 20; for (let i = 0; i < 90; i++) { const p = (t * 1.7 + i * 0.618) % 1; g.fillRect(((i * 97 + p * z) % VW) | 0, (p * (VH + 20) - 10) | 0, 1, 5); } }
+      if (schneit) { g.fillStyle = 'rgba(246,249,255,.8)'; const st = opts.wetter === 'schneesturm', v = st ? 0.6 : 0.13; for (let i = 0; i < (st ? 170 : 70); i++) { const p = (t * v + i * 0.618) % 1; g.fillRect(((i * 97 + p * (st ? 240 : 30) + Math.sin(t + i) * 5) % VW) | 0, (p * (VH + 20) - 10) | 0, st ? 2 : 1, 1 + i % 2); } }
+    }
+
     /* ───────── Gegner erzeugen ───────── */
     function scale() { const f = zeitS() / 60, fr = effT() / 60, diff = ([0.75, 0.75, 1, 1.35][schwer] || 1) * milde; const erwartet = 1 + fr * 4.5, vor = Math.max(0, (lvl - erwartet) / 10), nach = Math.max(0, (erwartet * 0.7 - lvl) / 10); return (1 + 0.22 * f + 0.09 * f * f) * diff * (1 + Math.min(1.5, vor) * 0.6) * (1 - Math.min(0.35, nach * 0.25)); }
     function spawnPos(ang, extra, opt) {
+      if (EIG === 'kapitaensrat' && !opt.boss && !marsch && (opt.ang != null || Math.random() < 0.55) && P.x - EG.ufer < 620) { const b = pick(EG.boote); return { x: EG.ufer + rnd(-14, 10), y: b + rnd(-26, 26) }; }
       if (!marsch || opt.boss) return { x: P.x + Math.cos(ang) * (VW / 2 + extra), y: P.y + Math.sin(ang) * (VH / 2 + extra) };
       const r = opt.ang != null ? 0.5 : Math.random();
       if (r < 0.68) return { x: P.x + VW / 2 + extra + rnd(0, 60), y: rnd(-KORR + 6, KORR - 6) };
@@ -871,13 +923,14 @@ function schlachtSpielen(opts = {}) {
       if (opts.autopilot) [mx, my] = opts.autopilot({ P, enemies, gems, t, hazards, enemyShots });
       const ml = Math.hypot(mx, my);
       P.moving = ml > 0.05;
-      if (P.moving) { const k = Math.min(1, ml) * (SZ.tempo || 1); P.x += (mx / ml) * ST.speed * k * dt; P.y += (my / ml) * ST.speed * k * dt; P.fx = mx / ml; P.fy = my / ml; P.walk += dt * 8; P.dir = Math.abs(mx) > Math.abs(my) ? (mx > 0 ? 2 : 3) : my > 0 ? 0 : 1; }
+      if (P.moving) { const k = Math.min(1, ml) * (SZ.tempo || 1) * (EIG && imWasser(P.x, P.y) ? 0.86 : 1); P.x += (mx / ml) * ST.speed * k * dt; P.y += (my / ml) * ST.speed * k * dt; P.fx = mx / ml; P.fy = my / ml; P.walk += dt * 8; P.dir = Math.abs(mx) > Math.abs(my) ? (mx > 0 ? 2 : 3) : my > 0 ? 0 : 1; }
+      if (EIG === 'kapitaensrat' && !marsch) P.x = Math.max(P.x, EG.ufer - 12);
       if (marsch) { P.x = Math.max(P.x, -40); P.y = clamp(P.y, -KORR + 8, KORR - 8); fortschritt = Math.max(fortschritt, P.x); }
       if (serieT > 0) { serieT -= dt; if (serieT <= 0) { serie = 0; zeigeSerie(); } }
       if (P.hp / P.maxhp < 0.3 && P.hp > 0) SFX.herzschlag();
       P.inv -= dt; heal(ST.regen * dt); if (buffT > 0) buffT -= dt; if (drumT > 0) drumT -= dt; if (shake > 0) shake = Math.max(0, shake - dt * 12);
       for (let i = queue.length - 1; i >= 0; i--) if (queue[i].at <= t) { const q2 = queue.splice(i, 1)[0]; q2.fn(); }
-      spawnTick(dt);
+      spawnTick(dt); eigenTick(dt);
       rebuildGrid();
       // Waffen
       const buff = (buffT > 0 ? 1.4 : 1) * (drumT > 0 ? 1.25 : 1);
@@ -973,6 +1026,7 @@ function schlachtSpielen(opts = {}) {
         const dx = P.x - e.x, dy = P.y - e.y, d = Math.hypot(dx, dy) || 1;
         let sp = e.spd * (1 - e.slow) * (RM('sturmauge') && d < 75 ? 0.45 : 1);
         let vx = (dx / d) * sp, vy = (dy / d) * sp;
+        if (e.geht) { vx = -vx * 1.2; vy = -vy * 1.2; if (d > Math.max(VW, VH) * 0.75) { e.dead = true; continue; } } else if (EIG) { const v = [vx, vy]; eigenGang(e, dx, dy, d, v, dt); vx = v[0]; vy = v[1]; }
         if (ARCH[e.arch].wobble) { e.wob += dt * 6; vx += Math.cos(e.wob) * 25; vy += Math.sin(e.wob * 1.3) * 25; }
         if (ARCH[e.arch].shoot && !e.boss) { if (d < 110) { vx = -vx * 0.6; vy = -vy * 0.6; } else if (d < 150) { vx *= 0.1; vy *= 0.1; } e.shootT -= dt; if (e.shootT <= 0 && d < 220) { e.shootT = rnd(2.2, 3); if (Math.random() < 0.3 && effT() > 300) gefahr(P.x + P.fx * 20, P.y + P.fy * 20, 24, 1.1, e.dmg * 1.6); else enemyShots.push({ x: e.x, y: e.y, vx: (dx / d) * 130, vy: (dy / d) * 130, life: 2.5, dmg: e.dmg * (effT() < 240 ? 0.6 : 0.85) }); } }
         if ((ARCH[e.arch].charge || e.boss) && !e.dashing) { e.chargeT -= dt; if (e.chargeT <= 0 && d < 180) { e.dashing = 0.55; e.dvx = (dx / d) * sp * 4.2; e.dvy = (dy / d) * sp * 4.2; e.chargeT = e.boss ? 3.5 : rnd(4, 7); } }
@@ -1111,6 +1165,7 @@ function schlachtSpielen(opts = {}) {
         const T0 = Math.floor(cx / 18) - 1; for (let i = T0; i < T0 + VW / 18 + 3; i++) { const h = ((i * 2654435761) >>> 0) % 100; const sp = deko[B.deko[0]]; g.drawImage(sp, i * 18 - 4, -KORR - 30 - (h % 8)); g.drawImage(sp, i * 18 + 5, KORR - 2 + (h % 6)); }
         if (strecke - P.x < VW) { const gx2 = strecke; g.fillStyle = '#e8d070'; g.fillRect(gx2, -KORR, 3, KORR * 2); for (let y = -KORR; y < KORR; y += 26) { g.fillStyle = '#c03a2a'; g.fillRect(gx2 + 3, y, 12, 8); g.fillStyle = '#7a5232'; g.fillRect(gx2 - 1, y, 2, 20); } }
       }
+      eigenBoden(cx, cy);
       // Zonen
       for (const z of zones) {
         if (z.kind === 'wirbel') { const r = z.r; for (let i = 0; i < 6; i++) { const a = t * 9 + i * 1.05, rr = r * (0.3 + 0.12 * i); g.fillStyle = i % 2 ? '#ff9a3a' : '#ffd060'; g.globalAlpha = 0.75; g.fillRect(z.x + Math.cos(a) * rr - 2, z.y - i * 3 + Math.sin(a) * rr * 0.4 - 2, 4, 4); } g.globalAlpha = 0.25; g.fillStyle = '#ff7a2a'; g.beginPath(); ell(z.x, z.y, r, r * 0.5, 0, 0, TAU); g.fill(); g.globalAlpha = 1; continue; }
@@ -1144,11 +1199,13 @@ function schlachtSpielen(opts = {}) {
         const gm = e.gross || (e.elite ? 1.5 : 1);
         if (e.spez) { g.globalAlpha = 0.35 + Math.sin(t * 6) * 0.1; g.fillStyle = e.col; g.beginPath(); ell(e.x, e.y + e.r * 0.5, e.r * 1.3, e.r * 0.5, 0, 0, TAU); g.fill(); g.globalAlpha = 1; }
         if (sp.kind === 'mon') { const s = sp.size * gm; g.save(); g.translate(e.x, e.y + s * 0.35); if (e.face < 0) g.scale(-1, 1); g.scale(sqx, sqy); g.drawImage(scv, fr * sp.size, 0, sp.size, sp.size, -s / 2, -s * 0.85 - s * 0.15, s, s); g.restore(); }
-        else { const sc2 = sp.scale * gm, row = e.face < 0 ? 3 : 2, w2 = SW * sc2 * sqx, h2 = SH * sc2 * sqy; g.drawImage(scv, (e.stunT > 0 ? 0 : Math.floor(e.anim) % 4) * SW, row * SH, SW, SH, Math.round(e.x - w2 / 2), Math.round(e.y - h2 + 4), w2, h2); }
+        else { const reit = (EIG === 'falbenbund' || EIG === 'ostmark') && e.arch === 'schnell' && !e.maske; if (reit) { const f = e.face < 0 ? -1 : 1, q = Math.floor(e.anim * 2) % 2, X = Math.round(e.x), Y = Math.round(e.y); g.fillStyle = e.flash > 0 ? '#fff' : ['#8a5e36', '#c8a064', '#4a3426'][e.id % 3]; g.fillRect(X - 8, Y - 2, 16, 6); g.fillRect(X + (f > 0 ? 7 : -10), Y - 7, 3, 7); g.fillRect(X + (f > 0 ? 8 : -13), Y - 8, 5, 3); g.fillRect(X - 7 + q, Y + 4, 2, 4); g.fillRect(X - 3 - q, Y + 4, 2, 4); g.fillRect(X + 2 + q, Y + 4, 2, 4); g.fillRect(X + 6 - q, Y + 4, 2, 4); g.fillStyle = '#2a1c14'; g.fillRect(X - f * 9 - 1, Y - 2, 2, 6); }
+          const sc2 = sp.scale * gm * (reit ? 0.9 : 1), row = e.face < 0 ? 3 : 2, w2 = SW * sc2 * sqx, h2 = SH * sc2 * sqy; g.drawImage(scv, (e.stunT > 0 ? 0 : Math.floor(e.anim) % 4) * SW, row * SH, SW, SH, Math.round(e.x - w2 / 2), Math.round(e.y - h2 + (reit ? -1 : 4)), w2, h2); }
         // Kleiner Lebensbalken unter großen Gegnern (Boss, Anführer, Spezialgegner, verwundete Brocken)
         if (e.elite || e.boss || e.spez || (e.arch === 'tank' && e.hp < e.maxhp) || (e.hitT > 0 && e.hp < e.maxhp)) { const w = e.boss ? 36 : e.spez ? 28 : e.elite ? 20 : 14, h = e.boss || e.spez ? 3 : 2, y0 = e.y + e.r * (e.boss ? 0.9 : 0.75) + 3, q = Math.max(0, e.hp / e.maxhp); g.fillStyle = 'rgba(20,6,6,.85)'; g.fillRect(Math.round(e.x - w / 2) - 1, Math.round(y0) - 1, w + 2, h + 2); g.fillStyle = e.boss ? '#ff4040' : e.spez ? e.col : e.elite ? '#ffa040' : '#d06a50'; g.fillRect(Math.round(e.x - w / 2), Math.round(y0), Math.max(0, Math.round(w * q)), h); }
         if (e.burnT > 0) { g.fillStyle = '#ff8a3a'; g.fillRect(e.x - 1, e.y - e.r - 4, 2, 2); }
       }
+      for (const v of EG.raben) { const w = Math.sin(t * 22 + v.x) > 0 ? -2 : 1; g.fillStyle = '#1c1a22'; g.fillRect(v.x - 2, v.y - 1, 4, 3); g.fillRect(v.x - 5, v.y + w, 3, 1); g.fillRect(v.x + 2, v.y + w, 3, 1); }
       // Beschwörungen
       for (const s of summons) {
         if (s.kind === 'rabe') { g.fillStyle = '#2a2830'; const wy = Math.sin(t * 20) > 0 ? -2 : 1; g.fillRect(s.x - 2, s.y - 1, 4, 3); g.fillRect(s.x - 4, s.y + wy, 2, 1); g.fillRect(s.x + 2, s.y + wy, 2, 1); g.fillStyle = '#e0c040'; g.fillRect(s.x + 2, s.y, 1, 1); }
@@ -1235,6 +1292,7 @@ function schlachtSpielen(opts = {}) {
       for (const tx of texts) { g.globalAlpha = Math.min(1, 1.6 - tx.t / 0.7 * 1.6); const y = tx.y - tx.t * 18 - (tx.big ? 4 : 0); pixelZahl(g, String(tx.v), tx.x, y, tx.big ? 2 : 1, tx.col); }
       g.globalAlpha = 1;
       g.restore();
+      himmel();
       if (!vignette) { vignette = document.createElement('canvas'); vignette.width = VW; vignette.height = VH; const vg = vignette.getContext('2d'), gr = vg.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.35, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.55); gr.addColorStop(0, 'rgba(8,6,14,0)'); gr.addColorStop(1, 'rgba(8,6,14,.55)'); vg.fillStyle = gr; vg.fillRect(0, 0, VW, VH); }
       g.drawImage(vignette, 0, 0);
       for (const pu of pickups) { if (pu.k !== 'truhe' || onScreen(pu.x, pu.y, -12)) continue; const a = Math.atan2(pu.y - P.y, pu.x - P.x), ex = clamp(VW / 2 + Math.cos(a) * VW, 16, VW - 16), ey = clamp(VH / 2 + Math.sin(a) * VH, 30, VH - 16); g.save(); g.translate(ex, ey); g.rotate(a); g.fillStyle = '#ffd070'; g.beginPath(); g.moveTo(8, 0); g.lineTo(-4, -6); g.lineTo(-4, 6); g.fill(); g.restore(); const im = bild('truhe'); if (im && im.complete) g.drawImage(im, ex - 8 - Math.cos(a) * 14, ey - 8 - Math.sin(a) * 14, 16, 16); }

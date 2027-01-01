@@ -1586,3 +1586,15 @@ body:has(#panel:not([hidden])) #wegweiser, body:has(.amt-overlay) #wegweiser, bo
 .wetter-zonen .wk-chip { display: inline-flex; align-items: center; gap: 4px; }
 #mood-chip { white-space: nowrap; }
 @media (max-width: 700px) { .wetter-wort { display: none; } }
+
+/* ---------- Karte: Geschichten, Orte in Worten, aufgeräumter Kopf am Handy ---------- */
+.wk-bez a { color: #7a2a0a; cursor: pointer; border-bottom: 1px dotted #a8764a; }
+.wk-gesch { border-left: 3px solid #b5862e; padding: 2px 0 6px 10px; margin: 8px 0 12px; } .wk-gesch[data-alt] { border-left-color: #b9a47e; }
+.wk-gesch summary { cursor: pointer; list-style: none; line-height: 1.4; } .wk-gesch summary::-webkit-details-marker { display: none; }
+.wk-gesch summary b { display: block; color: #5a2f0a; } .wk-gesch summary i { display: block; font-style: normal; } .wk-gesch p { margin: 6px 0 0 !important; }
+.reich-hoeren { font-style: italic; margin: 6px 0; line-height: 1.45; }
+.wk-mehr { display: none; }
+@media (max-width: 700px) {
+  .wk-mehr { display: inline-block; } .wk-chips { display: none; order: 3; flex-basis: 100%; } .wk-offen .wk-chips { display: flex; }
+  .wk-zoom [data-z="in"], .wk-zoom [data-z="out"] { display: none; }
+}
