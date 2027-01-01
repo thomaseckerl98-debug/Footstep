@@ -113,7 +113,28 @@ function drawBackground(c, ort, t, travel) {
 }
 
 // Ortsbild für Ortsbesuche (Stadt, Burg, Dorf)
-export function ortBildCanvas(art) { const cv = document.createElement('canvas'); cv.width = LW; cv.height = LH; cv.className = 'q-scene ort-bild'; drawBackground(cv.getContext('2d'), art || 'dorf', 0, false); return cv; }
+export function ortBildCanvas(art, jz) {
+  const cv = document.createElement('canvas'); cv.width = LW; cv.height = LH; cv.className = 'q-scene ort-bild'; const c = cv.getContext('2d'); drawBackground(c, art || 'dorf', 0, false);
+  if (jz && jz !== 'sommer' && !['insel', 'stollen', 'hoehle', 'feuer', 'burg'].includes(art)) jahresFarben(c, jz);
+  return cv;
+}
+// Jahreszeit im Ortsbild: alles Grüne wird weiß, rotgolden oder frisch; im Winter liegt Schnee auf den Kanten, Wasser trägt Eis
+function jahresFarben(c, jz) {
+  const im = c.getImageData(0, 0, LW, LH), d = im.data, src = new Uint8ClampedArray(d), r = rng(77), gruen = (i) => src[i + 1] > src[i] + 6 && src[i + 1] > src[i + 2] + 6 && src[i + 1] < 150;
+  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+    const i = (y * LW + x) * 4, hell = (src[i] + src[i + 1] + src[i + 2]) / 3, boden = y >= GROUND - 10;
+    let z = null, k = 1;
+    if (gruen(i)) {
+      if (jz === 'winter') { if (boden) z = [226, 233, 241]; else { z = y > 0 && !gruen(i - LW * 4) ? [240, 244, 250] : r() < 0.3 ? [214, 224, 234] : [70 + hell * 0.3, 92 + hell * 0.3, 96 + hell * 0.3]; } }
+      else if (jz === 'herbst') { if (boden) { z = r() < 0.08 ? [196, 120, 52] : [134, 122, 66]; } else { const f = [[176, 92, 42], [198, 138, 52], [150, 66, 38], [122, 112, 58]][((x / 9) | 0) * 7 % 4]; const m = hell / 92; z = f.map((v) => v * m); } }
+      else { z = boden ? (r() < 0.05 ? [244, 232, 176] : [126, 168, 78]) : [src[i] * 1.12 + 14, src[i + 1] * 1.18 + 14, src[i + 2] * 0.95]; }
+    } else if (jz === 'winter' && src[i + 2] > src[i] + 40 && y > GROUND - 12) z = [176, 204, 222];
+    else if (jz === 'winter' && y > 2 && y < GROUND - 2 && src[i] > src[i + 2] + 12 && hell < 170) { const o = i - LW * 4; if (src[o + 2] >= src[o] - 4) z = [242, 246, 251]; }
+    else if (jz === 'winter' && y < 46) k = 0.25, z = [206, 214, 224];
+    if (z) for (let q = 0; q < 3; q++) d[i + q] = src[i + q] * (1 - k) + z[q] * k;
+  }
+  c.putImageData(im, 0, 0);
+}
 export function dauerText(min) { min = Math.round(Number(min) || 0); if (min < 60) return `${Math.max(1, min)} Min.`; const h = Math.floor(min / 60), m = Math.round((min % 60) / 5) * 5; return m === 60 ? `${h + 1} Std.` : `${h} Std.${m ? ' ' + m + ' Min.' : ''}`; }
 function drawFire(c, x, y, t) {
   c.fillStyle = '#4a3020'; c.fillRect(x - 6, y - 1, 12, 2);

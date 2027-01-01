@@ -14,7 +14,7 @@ import { drawIcon } from './game/icons.js?v=7';
 import { lehenBild } from './game/lehenbild.js?v=2';
 import { SW, SH } from './game/chars.js?v=23';
 import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=22';
-import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=50';
+import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=51';
 import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=50';
 let weltkarte = null;
 import { koennenLaden } from './game/koennen.js?v=2';
@@ -2024,7 +2024,7 @@ async function openOrt() {
   if (error || !o) { toast(error ? esc(error.message) : 'Du bist gerade nicht in einem fremden Ort.'); return; }
   document.querySelector('.ort-overlay')?.remove();
   const { ov, box, close } = amtOverlay(); ov.classList.add('ort-overlay'); box.classList.add('ort-box');
-  box.append(ortBildCanvas(o.bild));
+  box.append(ortBildCanvas(o.bild, scene?.echteZeit || scene?.mood?.season));
   const kopf = document.createElement('div');
   kopf.innerHTML = `<span class="amt-label">${esc(ORT_ART[o.art] || 'Ort')}${o.reich?.name ? ' · ' + esc(o.reich.name) : ''}</span><h2>${esc(o.name)}</h2><p>${esc(o.text || '')}</p>${o.existenz ? `<p class="small muted">${esc(o.existenz)}</p>` : ''}`;
   if (o.art === 'sonder') {
