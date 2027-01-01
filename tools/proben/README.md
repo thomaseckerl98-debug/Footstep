@@ -8,3 +8,4 @@ Vor jedem Commit mit geänderten Spieldateien genau einmal: `python3 tools/versi
 - `schlacht.sql`: Schlachtaufruf, Nachkommen, Vermummte.
 Kurze Ausgabe ohne Quelltext (eine Datei je Aufruf, Commit-SHA einsetzen):
 `do $w$ declare b text; begin select content into b from http_get('https://raw.githubusercontent.com/thomaseckerl98-debug/Footstep/<SHA>/tools/proben/<datei>.sql'); begin execute b; exception when others then b := sqlerrm; end; raise exception '%', b; end $w$;`
+- `reise_handel.sql`: frische Figur reist, besucht alle Sonderorte, fragt Handel an. Soll: kein FEHLER, kein WIDERSPRUCH.

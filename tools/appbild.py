@@ -26,7 +26,7 @@ os.makedirs('/tmp/dorf', exist_ok=True)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     for n, w, h in (('handy', 400, 860), ('pc', 1280, 760)):
-        g = b.new_page(viewport=dict(width=w, height=h)); er = []; g.on('pageerror', lambda e: er.append(str(e)[:200])); g.goto(f'http://127.0.0.1:{s.server_port}/index.html'); g.wait_for_timeout(12000); g.screenshot(path=f'/tmp/dorf/app_{n}.png')
+        g = b.new_page(viewport=dict(width=w, height=h)); er = []; g.on('pageerror', lambda e: er.append(str(e)[:120] + ' ' + ' '.join((getattr(e, 'stack', '') or '').split('\n')[1:3])[:200])); g.goto(f'http://127.0.0.1:{s.server_port}/index.html'); g.wait_for_timeout(12000); g.screenshot(path=f'/tmp/dorf/app_{n}.png')
         if 'fund' in sys.argv:
             g.click('#wegweiser .px-btn'); g.wait_for_timeout(1500); g.screenshot(path=f'/tmp/dorf/app_{n}_fund.png'); g.click('.ort-overlay .px-btn'); g.wait_for_timeout(300)
             g.click('[data-menu=quest]'); g.wait_for_timeout(700); g.click('.post-tab:has-text("Du")'); g.wait_for_timeout(300); g.click('text=Fundbuch aufschlagen'); g.wait_for_timeout(900); g.screenshot(path=f'/tmp/dorf/app_{n}_fundbuch.png'); print(n, er[:5]); continue

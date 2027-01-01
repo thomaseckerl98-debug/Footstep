@@ -21,19 +21,24 @@ Reihenfolge und Ziele: `docs/PLAN_BIS_30_JANUAR.md` (aktuelle Etappe zuerst). Pr
 14. Nachhall ausbauen: Texte für weitere Geschichten in `nachhall_texte` (noch ohne: g_siegel, g_moor, g_prediger, g_rutger, die übrigen Brett-Aufträge, Orts-Geschichten; KI-Geschichten könnten ihren Nachhall beim Schreiben gleich mitliefern).
 15. Anmeldung und Figur erstellen: Klicks zählen, Texte kürzen; `tools/appbild.py` dafür erweitern.
 16. Nach einer Woche mit `quest_runs` und `profiles.zuletzt_da` messen, ob mehr Leute über die erste Geschichte hinauskommen.
+17. 14 Orte ohne einen einzigen Bewohner (Traubenhang, Eisgrund, Butterau, Brandenstein …): je zwei bis drei Leute mit Namen ansiedeln.
+18. `b_brand` und `b_hohlweg`: eigene Enden je Entscheidung, danach passender Nachhall.
+19. Ortsbilder (`ortBildCanvas`) zeigen immer grüne Wiese: nach Jahreszeit färben.
+20. „Salzbund … brechen ein“, „Stämme … will“: Einzahl und Mehrzahl in Kriegsmeldungen (`krieg_schlacht`).
 
 ## Gründe wiederzukommen (echt, ohne Druck; Reihenfolge = Vorschlag)
 Regel: Vorfreude statt Verlustangst. Keine Serien, die reißen, keine Strafe fürs Wegbleiben, keine Glücksspiel-Kisten, keine künstliche Verknappung, höchstens die Benachrichtigungen, die der Spieler will.
 A. **Lagerfeuer am Abend:** Ein Bewohner erzählt seine Lebensgeschichte in kurzen Kapiteln, eins je Tag, an spannender Stelle offen. Wer fehlt, hört später weiter.
 B. **Nachhall:** erledigt am 31.12. für 51 Enden. Idee dazu: auf einen Brief mit einem Satz antworten können, und Tage später kommt noch einer.
 C. **Freundschaft öffnet Türen:** Ab bestimmten Beziehungsstufen ein persönliches Geheimnis, ein Erbstück oder eine eigene kleine Quest dieser Person.
-D. **Fundbuch:** Pflanzen, Tiere, Fische und Fundstücke je Gegend und Jahreszeit, mit Zeichnung und einem Satz.
+D. **Fundbuch:** Anfang erledigt am 01.01. (20 stille Orte, 40 Funde). Weiter: Pflanzen, Tiere und Fische je Gegend, mit Zeichnung.
 E. **Gemeinsames Werk der Freunde:** Eine Brücke oder Kapelle auf der Weltkarte, an der alle Spieler mitbauen, mit Namen auf einer Tafel.
 
 ## Nur Thomas
 - Supabase-Dashboard: Schutz vor durchgesickerten Passwörtern einschalten.
 
 ## Erledigt
+- 01.01.2027: Stille Orte mit Fundbuch, Sperrzeit der Sonderorte richtig angezeigt, Grammatik der Reiche, Überschriften bei Neuigkeiten im Ort.
 - 31.12.2026: Nachhall (Briefe und Besuche nach Geschichten), Gruß nur einmal je Besuch, Grammatik im ersten Tagebucheintrag.
 - 30.12.2026: Wegweiser, „Das erste Feuer“, erster Bau über Nacht, keine doppelten Bitten.
 - 30.12.2026: Bauaufträge per Brieftaube an Orte im Reich.

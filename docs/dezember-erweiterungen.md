@@ -307,3 +307,10 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - **Client:** Wegweiser-Karte (`showNachhall()`), zum Nachlesen im Tagebuch unter „Du“. Bild: `python3 tools/appbild.py nachhall`.
 - **Balance:** keine Wirkung auf Lager, Erfahrung, Zuneigung oder Kampf.
 - Dazu: Willkommensgruß nur einmal je Besuch; „im Land der Alten vom Moor“ statt „von Die Alte“.
+
+## 01.01.2027 – Stille Orte und Fundbuch (Migration 197)
+- **Was:** An 20 stillen Orten der Weltkarte findet man beim Ankommen etwas Kleines (40 Funde, von Hand geschrieben, Tabelle `ort_funde`). Je Ort und Tag höchstens ein neuer Fund, nichts verfällt. Davor steht ein Satz passend zur Jahreszeit. Sammlung: Tagebuch → „Du“ → „Fundbuch aufschlagen“.
+- **Ablauf:** `ort_umsehen()`, `fundbuch_liste()`, gespeichert in `fundbuch`. Der Wegweiser schlägt ab der ersten Geschichte einen unbesuchten Ort bis 60 Minuten Weg vor (weit hinten in der Reihe). Ohne KI.
+- **Balance:** keine Wirkung auf Lager, Erfahrung oder Kampf. Weg von den Spielerdörfern gemessen: 10 bis 54 Minuten.
+- **Fehler:** `sonder_info()` zeigte im eigenen Reich 7 statt 3 Tage Sperre (die Regel selbst ist unverändert). `reich_beugen()` beugt Reichsnamen beim Eintragen von Weltmeldungen und Hinweisen (Auslöser `reich_beugen_*`). Neues KI-Reich: dort ergänzen. Neuigkeiten im Ort haben Überschriften. Ende von `b_hohlweg` erklärt Erzklamm.
+- **Proben:** `tools/proben/reise_handel.sql`, Bild: `ORTBILD='"fluss"' python3 tools/appbild.py fund`.

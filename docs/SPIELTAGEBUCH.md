@@ -1,6 +1,15 @@
 # Spieltagebuch
 Jeden Tag spielt Claude eine frische Figur („Probe Wanda“, `tools/proben/neuer_spieler.sql`, wird immer zurückgerollt) und schreibt höchstens 8 Zeilen dazu, neueste oben. Fragen: Was habe ich zuerst verstanden? Wo wurde es langweilig oder verwirrend? Was fehlte? Fehler? Worauf habe ich mich für morgen gefreut?
 
+## 01.01.2027 (Nebelmoor, dazu Reisen und Handel in Ostmark und Rabenfels)
+- **Erlebt:** Zoll an der Klamm, Feuer in der Nacht, Räuber vom Hohlweg. Danach zwei Orte besucht, Handel mit fünf Orten angefragt, alle Sonderorte ausprobiert.
+- **Langweilig:** Nach dem Weg zu einem von 20 stillen Orten stand dort nur ein Satz. In 14 Dörfern, Städten und Burgen wohnt niemand. Die Sonderorte hat noch kein Spieler je benutzt (0 Einträge).
+- **Behoben:** Köhlerei und andere Sonderorte im eigenen Reich: erlaubt alle 3 Tage, angezeigt waren 7. „zwischen Salzbund … und Stämme des Nebelmoors“. Neuigkeiten ohne Überschrift („Späher haben sie gesehen“, wen?). Ende vom Hohlweg nannte Erzklamm ohne Erklärung.
+- **Neu:** Fundbuch. 20 stille Orte, 40 kleine Funde, der zweite je Ort an einem anderen Tag. Darauf freue ich mich: Was liegt noch am Steg?
+- **Schwach:** „Feuer in der Nacht“ und „Räuber vom Hohlweg“ enden immer gleich, egal wie man entscheidet.
+- **Klickweg Ausflug:** 3 Klicks (Hingehen, bestätigen, Umsehen), Fundbuch nachschlagen 3 (Tagebuch, Du, Fundbuch).
+- **Nicht geprüft:** Klicks mit echter Anmeldung, Kämpfe, Minispiele von Hand, Handel über mehrere Tage.
+
 ## 31.12.2026 (Nebelmoor, mit einer Woche Pause)
 - **Erlebt:** Moorstamm am Lager, drei Geschichten, Pankraz beim Holz geholfen, am Morgen stand die Holzfällerhütte. Der Junge am Pranger ließ mich nicht los, aber niemand sprach je wieder davon.
 - **Behoben:** Nach einer Pause stand der Willkommensgruß vor jedem einzelnen Vorschlag; „im Land von Die Alte vom Moor“.
