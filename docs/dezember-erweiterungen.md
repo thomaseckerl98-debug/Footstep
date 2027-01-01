@@ -314,3 +314,13 @@ Messung „Nach einer Woche 20.12.2026“ gegen die Grundlinie vom 13.12.: KI-D�
 - **Balance:** keine Wirkung auf Lager, Erfahrung oder Kampf. Weg von den Spielerdörfern gemessen: 10 bis 54 Minuten.
 - **Fehler:** `sonder_info()` zeigte im eigenen Reich 7 statt 3 Tage Sperre (die Regel selbst ist unverändert). `reich_beugen()` beugt Reichsnamen beim Eintragen von Weltmeldungen und Hinweisen (Auslöser `reich_beugen_*`). Neues KI-Reich: dort ergänzen. Neuigkeiten im Ort haben Überschriften. Ende von `b_hohlweg` erklärt Erzklamm.
 - **Proben:** `tools/proben/reise_handel.sql`, Bild: `ORTBILD='"fluss"' python3 tools/appbild.py fund`.
+
+## Migration 198 (01.01.2027): Der Osten
+Wunsch von Thomas: nicht mehr so dominant sein, ohne etwas abzugeben. Darum ist die Welt größer geworden.
+- **Karte** 5600 × 3000 statt 4000 × 3000 (`WELT` in `game/welt_daten.js`). Neu: Falbenweite (`WEITEN`, hohes Gras), Deichlande (`KOOGE`, Gräben und Deiche), Windrücken, Falbenstrom, Lange Ach, Morgensee, Inseln. Alle vier Jahreszeiten. Das alte Land hat unveränderte Koordinaten; die Küste am früheren Ostrand ist jetzt Festland.
+- **35 neue Orte:** im Osten Siedlungen und vier Questorte (drei mit Fundbuch), dazu Dörfer im alten Land für Rabenfels, Salzbund, Ostmark, Moorstämme und Moosherz. Positionen, Straßen, Sperren rechnet `tools/orte_osten.mjs` vor.
+- **Falbenbund der Weite** (Hedda Langzügel, Falbenstatt): Scheinflucht – Feldschlacht +6, Verteidigung +5, Angriff auf Mauern −5; Kundschafter oder Spion heben sie auf. Greift als KI nur auf offenem Feld an. Brauch: Großer Ritt.
+- **Deichbund am Morgensee** (Deichgräfin Imke Bohlen, Wehrhaven): Flutung – belagert +8, im Winter +3, Angriff −3; ein Spion halbiert sie. Brauch: Deichpflicht.
+- Tabelle `reich_eigenheit`, `sch_eigenheit()` in `sch_faktoren`, `brauch_tick()` in `herrscher_tick`, `brauch_anwenden()`. Einladung je Reich alle 14 Tage, nur an Dörfer mit Spielern der letzten 7 Tage; keine Antwort kostet nichts.
+- **Balance:** Anteil der Welligen Gesellen an allen Siedlungen 31 % → 17,4 % (12 Orte, nichts verloren). Macht: Gesellen 1337, Falbenbund 1599, Deichbund 2486, Moosherz 4083. `wege_berechnen` 0,8 s bei 100 Orten.
+- Offen: Als Startheimat sind die neuen Reiche noch nicht wählbar (dafür fehlen Auftakt-Geschichten).

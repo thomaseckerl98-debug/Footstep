@@ -1,6 +1,6 @@
 # Mossheart – Übergabe (für jeden neuen Chat oder eine neue Person)
 
-Stand: 01.01.2027 (Stille Orte mit Fundbuch) · Migration 197 · app.js?v=173 · Versionen zählt `tools/versionen.py` · Fahrplan: `docs/PLAN_BIS_30_JANUAR.md` · Aufgaben: `docs/VERBESSERUNGEN.md` · Änderungen: `docs/dezember-erweiterungen.md`
+Stand: 01.01.2027 (Der Osten: größere Karte, Falbenbund und Deichbund) · Migration 198 · app.js?v=175 · Versionen zählt `tools/versionen.py` · Fahrplan: `docs/PLAN_BIS_30_JANUAR.md` · Aufgaben: `docs/VERBESSERUNGEN.md` · Änderungen: `docs/dezember-erweiterungen.md`
 
 Dieses Dokument reicht, um ohne Vorwissen am Spiel weiterzuarbeiten. Ausführliche Regeln je Bereich stehen in den Projekt-Dokumenten des Claude-Projekts „Mossheart“ (`claude/mossheart-*.md`). Bei Widerspruch gilt der Code.
 

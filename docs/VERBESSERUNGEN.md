@@ -45,3 +45,6 @@ E. **Gemeinsames Werk der Freunde:** Eine Brücke oder Kapelle auf der Weltkarte
 - 30.12.2026: Held klein unten links, selbstausgleichende Schwierigkeit, Dorfgeflüster, Gärten und Teich nach Jahreszeit.
 - 30.12.2026: Innen-/Außenring, Vorstadt, Felder, Hausvarianten, Bauplatz nach Lage.
 - Leute, die in den Kampf gezogen sind, im Dorf ausblenden und bei `dorf_staerke` abziehen (leeres Dorf ist verwundbar).
+
+- [ ] Falbenbund und Deichbund als Startheimat: je eine Auftakt-Geschichte (`auftakt_falbenbund`, `auftakt_deichbund`) und Plätze in `welt_plaetze` (Vorschläge rechnet `tools/orte_osten.mjs` aus).
+- [ ] Eigene Geschichten im Osten: Der Große Ritt zum Mitreiten, eine Sturmnacht am Deich.
