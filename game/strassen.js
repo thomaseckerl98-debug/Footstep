@@ -1,5 +1,5 @@
 // Straßen der Weltkarte: Verlauf über das Gelände (A* auf 20er-Raster), für Karte (Worker) und Server-Vorrechnung (Node) gleich.
-import { kosten, punkt, hash2 } from './welt_gelaende.js?v=10';
+import { kosten, punkt, hash2 } from './welt_gelaende.js?v=11';
 import { WELT } from './welt_daten.js?v=8';
 
 const OX = Math.floor(WELT.x0 / 20) * 20; // linker Kartenrand auf dem Raster

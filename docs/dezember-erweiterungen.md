@@ -355,3 +355,10 @@ Wunsch von Thomas: Die Welt soll leben, aber langsam; man schaut immer mal kurz 
 - **Texte:** Ortskarten und Nachbarschaften stehen in Sätzen statt in Listen. Statt „Kampfweise/Brauch“ steht im Reiche-Fenster, was man sich erzählt (`reich_feste.hoeren`).
 - **Balance:** Kämpfe im Zeitraffer, je 8 Läufe (`python3 tools/kampftest.py werte 8`): ohne Eigenart 198 s überlebt, mit 195 bis 241 s. Alle 16 möglichen Geschichten einmal durchgespielt: Wohlstand im Mittel +1,0.
 - Bilder: `python3 tools/kartenbild.py winter falben,sonnhafen leben fest h=18.6`, Handy mit `handy`; Kämpfe: `python3 tools/kampftest.py bilder`.
+
+## Migration 210 (01.01.2027): Flüsse im Winter
+Thomas: „Hätte ich nicht den Fluss nehmen sollen mit einem Boot um direkt zum Meer zu kommen?“ Ja. Vorher galten im Winter alle Flüsse als zugefroren.
+- **Breite Ströme** (Breite ab 20, `STROM` in `game/welt_gelaende.js`: Silberlauf, Rabenwasser, Ostbach, Falbenstrom, Lange Ach) bleiben das ganze Jahr offen. **Bäche** frieren im Winter zu und liegen auf der Karte sichtbar unter Eis (`punkt().bach`).
+- Seereisen beginnen auch im Winter an der nächsten offenen Flussstelle oder Küste (`einstieg`, `flussZurSee(x, y, winter)`); die Karte zeichnet den Weg in jeder Jahreszeit direkt. Server: `welt_seewege` (winter) neu aus `tools/seewege_winter.mjs`, `welt_flusswege.offen` (12 Fahrten auch im Winter).
+- **Balance** (Wegekosten im Winter): Festland im Mittel 2014 → 2002, Festland zu den Inseln 3139 → 2993 (−5 %). Tannhöhe–Sonnhafen 182 → 160 Min. ohne Pferde. Zurück gegen den Strom unverändert 183 Min. Karte 170 → 163 kB.
+- Bild: `python3 tools/kartenbild.py winter reise,moosherz`.

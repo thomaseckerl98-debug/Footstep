@@ -1,7 +1,7 @@
 // Bootsfahrten auf den Flüssen: Anleger, Flussnetz und Wege zwischen zwei Orten am Wasser.
 // Reine Funktionen (Browser und Node) – der Server bekommt die Ergebnisse aus tools/flusswege.mjs,
 // die Karte rechnet dieselben Linien, damit Figur und Reisezeit zusammenpassen.
-import { FLUSSLINIEN, STROM, punkt } from './welt_gelaende.js?v=10';
+import { FLUSSLINIEN, STROM, punkt } from './welt_gelaende.js?v=11';
 
 export const BOOT = { ab: 0.38, auf: 0.85, einsteigen: 120, zufuss: 1.5 };
 // Wie weit ein Ort vom Ufer weg sein darf, um einen Anleger zu haben
