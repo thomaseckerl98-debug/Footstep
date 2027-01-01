@@ -1,6 +1,6 @@
 # Mossheart – Übergabe (für jeden neuen Chat oder eine neue Person)
 
-Stand: 02.01.2027 (Menschen, Lagerfeuer, Freundschaft, Natur, gemeinsames Werk, Rechte) · Migration 212 · gemaltes Dorfbild in Tannhöhe · app.js?v=191 · Parallele Chats: `docs/ABSTIMMUNG.md` · Versionen zählt `tools/versionen.py` · Fahrplan: `docs/PLAN_BIS_30_JANUAR.md` · Aufgaben: `docs/VERBESSERUNGEN.md` · Änderungen: `docs/dezember-erweiterungen.md`
+Stand: 02.01.2027 (Menschen, Lagerfeuer, Freundschaft, Natur, gemeinsames Werk, Rechte) · Migration 212 · gemaltes Dorfbild in Tannhöhe · app.js?v=192 · Parallele Chats: `docs/ABSTIMMUNG.md` · Versionen zählt `tools/versionen.py` · Fahrplan: `docs/PLAN_BIS_30_JANUAR.md` · Aufgaben: `docs/VERBESSERUNGEN.md` · Änderungen: `docs/dezember-erweiterungen.md`
 
 Dieses Dokument reicht, um ohne Vorwissen am Spiel weiterzuarbeiten. Ausführliche Regeln je Bereich stehen in den Projekt-Dokumenten des Claude-Projekts „Mossheart“ (`claude/mossheart-*.md`). Bei Widerspruch gilt der Code.
 

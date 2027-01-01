@@ -27,4 +27,4 @@ Gefundenes beheben, Ergebnis unten eintragen (Datum, geprüft, gefunden, behoben
 
 ## Protokoll
 - 01.01.2027: Flüsse und Küste. Behoben: sechs Mündungen, trockene Lücken in Rotbach, Klarbach, Ginsterbach, Haken am Klarbach, Eisquadrate an Einmündungen, harte Schaumkante, harte Schattenkanten an Flüssen und Küste.
-- 02.01.2027 (Hinweis von Thomas): Karte bei Tag und Nacht. Behoben: schwebender Brief, kreisende Punkte bei Festen und Bauten, Überfall-, Trauer- und Sturmzeichen, Nachtwache (neben der Straße, rund 20-mal zu schnell), Stadtlichter neben den Häusern, Turmfeuer neben Rabenfels, Lichtstrahl ohne Leuchtturm in Salzwacht, zu schnelle Reiter, Kähne, Laternen.
+- 02.01.2027 (Hinweis von Thomas): Karte bei Tag und Nacht. Behoben: schwebender Brief, kreisende Punkte bei Festen und Bauten, Überfall-, Trauer- und Sturmzeichen, Nachtwache (neben der Straße, rund 20-mal zu schnell), Stadtlichter neben den Häusern, Turmfeuer neben Rabenfels, Lichtstrahl ohne Leuchtturm in Salzwacht, zu schnelle Reiter, Kähne, Laternen. Dazu Wolken und Nebel aus der Nähe weich statt stufig.

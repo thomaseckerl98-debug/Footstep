@@ -1525,17 +1525,19 @@ export class Weltkarte {
   zeichneWetter(c, s, t) {
     if (!wetterDaten()) return;
     if (!this.wolkenBild) this.wolkenBild = [['#ffffff', 0.5], ['#5a6478', 0.62]].map(([f, a]) => { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 30; const g = cv.getContext('2d'); g.fillStyle = f; for (const [x, y, rx, ry] of [[20, 18, 18, 8], [40, 17, 20, 9], [30, 11, 14, 8], [46, 20, 15, 6]]) for (let yy = -ry; yy <= ry; yy++) { const w = Math.round(rx * Math.sqrt(1 - (yy / ry) ** 2) / 2) * 2; g.fillRect(x - w, Math.round((y + yy) / 2) * 2, w * 2, 2); } cv.a = a; return cv; });
+    // Aus der Nähe weiche Schwaden: das kleine Pixelbild würde beim Vergrößern zu groben Stufen
+    if (!this.wolkenWeich) this.wolkenWeich = ['255,255,255', '70,80,100'].map((f) => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 60; const g = cv.getContext('2d'); for (const [x, y, rx, ry] of [[34, 34, 32, 17], [60, 27, 34, 20], [88, 32, 36, 18], [52, 41, 38, 14], [80, 43, 34, 13]]) { g.save(); g.translate(x, y); g.scale(1, ry / rx); const v = g.createRadialGradient(0, 0, 0, 0, 0, rx); v.addColorStop(0, `rgba(${f},.55)`); v.addColorStop(0.55, `rgba(${f},.3)`); v.addColorStop(1, `rgba(${f},0)`); g.fillStyle = v; g.fillRect(-rx, -rx, rx * 2, rx * 2); g.restore(); } return cv; });
     const b = (x) => x * s;
     for (const z of Object.keys(ZONEN_FELD)) {
       const art = wetterJetzt(z), [x0, y0, x1, y1, mx, my] = ZONEN_FELD[z]; if (!art) continue;
       const dunkel = STURM.has(art) || art === 'regen', dicht = { heiter: 0.25, wolkig: 0.8, regen: 1, schnee: 0.9, nebel: 1, gewitter: 1.3, sturm: 1.3, schneesturm: 1.4 }[art] || 0;
-      const n = Math.round((x1 - x0) * (y1 - y0) / 190000 * dicht), tempo = STURM.has(art) ? 0.03 : 0.011, bild = this.wolkenBild[dunkel ? 1 : 0], deck = Math.max(0, Math.min(1, (2.4 - s) / 1.2)) * (art === 'nebel' ? 0.7 : 1);
+      const n = Math.round((x1 - x0) * (y1 - y0) / 190000 * dicht), tempo = STURM.has(art) ? 0.03 : 0.011, pixel = this.wolkenBild[dunkel ? 1 : 0], bild = s > 0.85 ? Object.assign(this.wolkenWeich[dunkel ? 1 : 0], { a: pixel.a * 1.15 }) : pixel, deck = Math.max(0, Math.min(1, (2.4 - s) / 1.2)) * (art === 'nebel' ? 0.7 : 1);
       const nah = Math.max(0, Math.min(1, (s - 1.3) / 1.1));
       if (nah > 0.02) {
         const X0 = Math.max(0, this.sx(x0)), X1 = Math.min(this.W, this.sx(x1)), Y0 = Math.max(0, this.sy(y0)), Y1 = Math.min(this.H, this.sy(y1)), BX = X1 - X0, BY = Y1 - Y0;
         if (BX > 4 && BY > 4) {
           c.save(); c.beginPath(); c.rect(X0, Y0, BX, BY); c.clip();
-          for (let i = 0; i < n; i++) { const q = (i * 0.754877 + 0.13) % 1, B = x1 - x0, x = x0 + ((q * B + t * tempo) % B), y = y0 + ((i * 0.569840 + 0.37) % 1) * (y1 - y0), g = (190 + (i % 5) * 40) * s, X = this.sx(x), Y = this.sy(y); if (X < -g || X > this.W + g || Y < -g || Y > this.H + g) continue; c.globalAlpha = (art === 'nebel' ? 0.3 : 0.16) * nah; c.drawImage(this.wolkenBild[art === 'nebel' ? 0 : 1], Math.round(X - g / 2), Math.round(Y - g * 0.23), Math.round(g), Math.round(g * 0.47)); }
+          for (let i = 0; i < n; i++) { const q = (i * 0.754877 + 0.13) % 1, B = x1 - x0, x = x0 + ((q * B + t * tempo) % B), y = y0 + ((i * 0.569840 + 0.37) % 1) * (y1 - y0), g = (190 + (i % 5) * 40) * s, X = this.sx(x), Y = this.sy(y); if (X < -g || X > this.W + g || Y < -g || Y > this.H + g) continue; c.globalAlpha = (art === 'nebel' ? 0.4 : 0.22) * nah; c.imageSmoothingEnabled = true; c.drawImage(this.wolkenWeich[art === 'nebel' ? 0 : 1], Math.round(X - g / 2), Math.round(Y - g * 0.23), Math.round(g), Math.round(g * 0.47)); }
           if (art === 'nebel') { c.globalAlpha = 0.16 * nah; c.fillStyle = '#e8eef2'; c.fillRect(X0, Y0, BX, BY); }
           const regen = art === 'regen' || art === 'gewitter' || art === 'sturm', schnee = art === 'schnee' || art === 'schneesturm';
           if (regen || schnee) { const wind = STURM.has(art) ? (schnee ? 190 : 120) : schnee ? 18 : 30, fall = schnee ? (STURM.has(art) ? 130 : 46) : 520, m = Math.min(420, Math.round(this.W * this.H / 9000 * (STURM.has(art) ? 2.4 : 1.1))), k = t / 1000; c.globalAlpha = (schnee ? 0.85 : 0.5) * nah; c.fillStyle = schnee ? '#f6f9ff' : '#b4d0ee';
@@ -1545,7 +1547,7 @@ export class Weltkarte {
       }
       if (deck > 0.02) for (let i = 0; i < n; i++) {
         const q = (i * 0.754877 + 0.13) % 1, p = (i * 0.569840 + 0.37) % 1, B = x1 - x0, x = x0 + ((q * B + t * tempo) % B), y = y0 + p * (y1 - y0), g = (170 + (i % 5) * 34) * (art === 'nebel' ? 1.5 : 1), X = this.sx(x), Y = this.sy(y); if (X < -b(g) || X > this.W + b(g) || Y < -b(g) || Y > this.H + b(g)) continue;
-        const rand = Math.min(1, (x - x0) / 160, (x1 - x) / 160); c.globalAlpha = Math.max(0, bild.a * deck * rand * (1 - 0.68 * (this.leben?.nacht || 0))); c.drawImage(bild, Math.round(X - b(g) / 2), Math.round(Y - b(g) * 0.23), Math.round(b(g)), Math.round(b(g) * 0.47));
+        const rand = Math.min(1, (x - x0) / 160, (x1 - x) / 160); c.globalAlpha = Math.max(0, bild.a * deck * rand * (1 - 0.68 * (this.leben?.nacht || 0))); c.imageSmoothingEnabled = s > 0.85; c.drawImage(bild, Math.round(X - b(g) / 2), Math.round(Y - b(g) * 0.23), Math.round(b(g)), Math.round(b(g) * 0.47));
         if (art !== 'wolkig' && art !== 'heiter' && art !== 'nebel' && b(g) > 26) { const weiss = art === 'schnee' || art === 'schneesturm'; c.globalAlpha = 0.75 * deck * rand; c.fillStyle = weiss ? '#f6f9ff' : '#a8c8ea'; for (let k = 0; k < 9; k++) { const f = ((t / (weiss ? 1700 : 520)) + k * 0.37 + i * 0.21) % 1, rx = X - b(g) * 0.36 + k * b(g) * 0.085 + f * b(g) * (STURM.has(art) ? 0.14 : 0.03), ry = Y + b(g) * (0.14 + f * 0.26); c.fillRect(Math.round(rx), Math.round(ry), weiss ? 2 : 1, weiss ? 2 : 4); } }
       }
       c.globalAlpha = 1;
@@ -1556,6 +1558,7 @@ export class Weltkarte {
         this.uwTreffer.push({ wx: mx, wy: my, html: `<b>${ZONEN[z]}: ${WETTER_NAME[art]}</b> <span class="small">· bis ${uhr(l[0][2])} Uhr${f ? `, dann ${WETTER_NAME[f[0]]}` : ''}${z === 'meer' && STURM.has(art) ? ' · kein Schiff läuft aus' : st ? ` · Sturm ab ${uhr(st[1])} Uhr` : ''}</span>` });
       }
     }
+    c.imageSmoothingEnabled = false;
   }
   zeichneRose(c) {
     const x = 54, y = this.H - 64;
