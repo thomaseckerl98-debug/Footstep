@@ -278,9 +278,20 @@ D.erzgrube = (L, x, y, o) => {
   const wx = x + 20 * s; box(g, Math.round(wx), y, Math.round(10 * s), Math.round(6 * s), '#5a3e28', '#8a5a36');
   for (let i = 1; i < 9 * s; i++) g.P(wx + i, y - 6 * s, g.LT(N3.noise(i, 3) > 0.5 ? '#8a5a4a' : '#6a6a72', TP));
 };
+// Eigene Dächer je Handwerk, damit man die Werkstätten schon von Weitem auseinanderhält
+const schindeln = (a, b, fuge, hoch = 4) => (xx, yy) => (Math.floor(yy) % hoch === 0 ? fuge : N4.noise(xx * 0.4, Math.floor(yy / hoch)) > 0.5 ? a : b);
+const DACH = {
+  halbfertig: (xx, yy, i = 0) => (i > 17 ? ((i % 6) < 2 || Math.floor(yy) % 9 === 0 ? '#ae9468' : '#2a2016') : schindeln('#ae9468', '#9f835a', '#8a6440')(xx, yy)), // frisches Holz, hinten noch offene Sparren
+  reet: (xx, yy) => (N4.noise(xx * 1.1, yy * 0.22) > 0.55 ? '#86846c' : N4.noise(xx * 0.9, yy * 0.2) > 0.35 ? '#706e58' : '#585644'),
+  ziegelrot: schindeln('#7c4638', '#703e32', '#50281f', 3),
+  gruen: schindeln('#4e5c42', '#465339', '#313a29'),
+  dunkel: schindeln('#5a4638', '#4e3c30', '#33261e'),
+  blau: schindeln('#46565e', '#3e4c54', '#2b363c', 3),
+};
+KIT_COLORS.push('#ae9468', '#9f835a', '#86846c', '#706e58', '#585644', '#7c4638', '#703e32', '#4e5c42', '#465339', '#313a29', '#5a4638', '#4e3c30', '#46565e', '#3e4c54');
 D.zimmerei = (L, x, y, o) => {
   const post = (i, k, W2) => (Math.abs(i) > W2 - 2 || Math.abs(i) < 1 || k > 13 ? '#7a5634' : '#241a12');
-  const g = house(L, x, y, o, { front: 22, wallH: 16, roofH: 20, depth: 34, wallF: post, wallS: (i, k) => (i % 12 < 2 || k > 13 ? '#7a5634' : '#2a2016'), roof: MAT.shingle, gable: () => '#6b4b2e', door: false });
+  const g = house(L, x, y, o, { front: 22, wallH: 16, roofH: 20, depth: 34, wallF: post, wallS: (i, k) => (i % 12 < 2 || k > 13 ? '#7a5634' : '#2a2016'), roof: DACH.halbfertig, gable: () => '#6b4b2e', door: false });
   const s = g.s, ax = x - g.W2 - 22 * s;
   for (let t = 0; t <= 18 * s; t++) { g.P(ax - 12 * s + t * 0.66, y - t, g.LT('#c9a26a', FR)); g.P(ax + 12 * s - t * 0.66, y - t, g.LT('#c9a26a', FR)); }
   for (let i = -8 * s; i <= 8 * s; i++) g.P(ax + i, y - 6 * s, g.LT('#a8804a', FR));
@@ -296,7 +307,7 @@ D.pechsiederei = (L, x, y, o) => {
 };
 // ── Handwerk und Waren ──
 D.seilerei = (L, x, y, o) => {
-  const g = house(L, x + 14 * o.s, y, o, { scale: 0.8, front: 14, wallH: 11, roofH: 16, depth: 56, wallF: timberFront, wallS: timberSide, roof: MAT.shingle, gable: gable('#8d775c'), winS: [{ y: 7, n: 3, gap: 16 }] });
+  const g = house(L, x + 14 * o.s, y, o, { scale: 0.8, front: 14, wallH: 11, roofH: 16, depth: 56, wallF: timberFront, wallS: timberSide, roof: DACH.reet, gable: gable('#8d775c'), winS: [{ y: 7, n: 3, gap: 16 }] });
   const s = o.s;
   for (const dx of [-40, -26, -12]) pole(g, Math.round(x + dx * s), y + 3, Math.round(10 * s));
   for (let i = -40 * s; i <= 0; i++) { g.P(x + i, y - 8 * s + Math.round(Math.sin(i * 0.15)), g.LT('#c8a070', FR)); g.P(x + i, y - 6 * s + Math.round(Math.sin(i * 0.15 + 1)), g.LT('#a07a4a', FR)); }
@@ -308,7 +319,7 @@ D.korbflechterei = (L, x, y, o) => {
   for (let j = 0; j < 3; j++) for (let k = 0; k < 12 * s; k++) g.P(x + g.W2 + (20 + j * 2) * s, y - k, g.LT('#8a7a4a', FR));
 };
 D.tischlerei = (L, x, y, o) => {
-  const g = house(L, x, y, o, { scale: 0.95, front: 17, wallH: 15, roofH: 22, depth: 24, wallF: timberFront, wallS: timberSide, roof: MAT.shingle, gable: gable('#8d775c'), winF: [[9, 11]], winS: [{ y: 11, n: 1 }], chim: [16] });
+  const g = house(L, x, y, o, { scale: 0.95, front: 17, wallH: 15, roofH: 22, depth: 24, wallF: timberFront, wallS: timberSide, roof: DACH.ziegelrot, gable: gable('#8d775c'), winF: [[9, 11]], winS: [{ y: 11, n: 1 }], chim: [16] });
   const s = g.s, tx = x - g.W2 - 20 * s;
   for (let i = 0; i < 12 * s; i++) g.P(tx + i, y - 6 * s, g.LT('#a8804a', TP));
   for (const dx of [1, 10]) for (let k = 0; k < 6 * s; k++) g.P(tx + dx * s, y - k, g.LT('#6b4a2e', FR));
@@ -322,7 +333,7 @@ D.faerberei = (L, x, y, o) => {
   for (const [dx, c] of [[24, '#7a6a9a'], [32, '#c04040']]) { const cx = x + g.W2 + dx * s; for (let k = 0; k < 5 * s; k++) for (let i = -3 * s; i <= 3 * s; i++) g.P(cx + i, y - k, g.LT(k > 4 * s - 1 ? c : '#6b4a2e', k > 4 * s - 1 ? TP : FR)); }
 };
 D.kuerschnerei = (L, x, y, o) => {
-  const g = house(L, x, y, o, { scale: 0.9, front: 16, wallH: 13, roofH: 21, depth: 22, wallF: MAT.logs, wallS: MAT.logs, roof: MAT.shingle, gable: (i, k) => MAT.logs(i, k), winS: [{ y: 9, n: 1 }] });
+  const g = house(L, x, y, o, { scale: 0.9, front: 16, wallH: 13, roofH: 21, depth: 22, wallF: MAT.logs, wallS: MAT.logs, roof: DACH.dunkel, gable: (i, k) => MAT.logs(i, k), winS: [{ y: 9, n: 1 }] });
   rack(g, x - g.W2 - 34 * o.s, y, o.s, ['#d8d4c8', '#7a6a5a', '#a07040'], 9);
 };
 D.glashuette = (L, x, y, o) => {
@@ -341,14 +352,14 @@ D.werkzeugmacherei = (L, x, y, o) => {
   for (let j = 0; j < 4; j++) for (let k = 0; k < 8 * s; k++) g.P(rx + (2 + j * 3.5) * s, y - 10 * s + k, g.LT(k > 6 * s ? '#a8acb4' : '#6b4a2e', FR));
 };
 D.bognerei = (L, x, y, o) => {
-  const g = house(L, x, y, o, { scale: 0.9, front: 16, wallH: 13, roofH: 21, depth: 22, wallF: timberFront, wallS: timberSide, roof: MAT.shingle, gable: gable('#8d775c'), winS: [{ y: 9, n: 1 }] });
+  const g = house(L, x, y, o, { scale: 0.9, front: 16, wallH: 13, roofH: 21, depth: 22, wallF: timberFront, wallS: timberSide, roof: DACH.gruen, gable: gable('#8d775c'), winS: [{ y: 9, n: 1 }] });
   const s = g.s, bx = x - g.W2 - 26 * s;
   for (let j = 0; j < 3; j++) { const cx = bx + j * 6 * s; for (let k = 0; k < 16 * s; k++) { const off = Math.round(Math.sin((k / (16 * s)) * Math.PI) * 3 * s); g.P(cx + off, y - 2 - k, g.LT('#8a5a32', FR)); g.P(cx, y - 2 - k, g.LT('#d8d4c8', FR)); } }
   target(g, x + g.W2 + 28 * s, y, s);
 };
 D.salzsiede = (L, x, y, o) => {
   const wall = (i, k, W2, wallH) => (k < 6 ? MAT.stone(i + 40, k) : timberFront(i, k, W2, wallH));
-  const g = house(L, x, y, o, { front: 18, wallH: 14, roofH: 20, depth: 38, wallF: wall, wallS: (i, k, wallH) => (k < 6 ? MAT.stone(i, k) : timberSide(i, k, wallH)), roof: MAT.shingle, gable: gable('#8d775c'), winS: [{ y: 10, n: 2, gap: 16 }], chim: [10, 26] });
+  const g = house(L, x, y, o, { front: 18, wallH: 14, roofH: 20, depth: 38, wallF: wall, wallS: (i, k, wallH) => (k < 6 ? MAT.stone(i, k) : timberSide(i, k, wallH)), roof: DACH.reet, gable: gable('#8d775c'), winS: [{ y: 10, n: 2, gap: 16 }], chim: [10, 26] });
   const s = g.s;
   for (const dx of [-26, -12]) { const cx = x - g.W2 + dx * s; box(g, Math.round(cx - 5 * s), y + 1, Math.round(10 * s), Math.round(4 * s), '#767a84', '#8a8e96'); for (let i = -6 * s; i <= 6 * s; i++) { g.P(cx + i, y - 4 * s, g.LT('#3a3a3a', FR)); g.P(cx + i, y - 4 * s - 1, g.LT(N3.noise(i, dx) > 0.3 ? '#f0f0f0' : '#d8d4c8', TP)); } glow(g, cx - 1, y - 1, o, 3, 1); chim(o, cx, y - 6 * s); }
 };
@@ -361,7 +372,7 @@ D.ruestkammer = (L, x, y, o) => {
 };
 // ── Gemeinschaft ──
 D.badehaus = (L, x, y, o) => {
-  const g = house(L, x, y, o, { front: 19, wallH: 15, roofH: 22, depth: 30, wallF: MAT.plasterF, wallS: MAT.plasterS, roof: MAT.shingle, gable: gable('#c8bca4'), winF: [[10, 11]], winS: [{ y: 11, n: 2 }], doorCol: '#3a5a6a' });
+  const g = house(L, x, y, o, { front: 19, wallH: 15, roofH: 22, depth: 30, wallF: MAT.plasterF, wallS: MAT.plasterS, roof: DACH.blau, gable: gable('#c8bca4'), winF: [[10, 11]], winS: [{ y: 11, n: 2 }], doorCol: '#3a5a6a' });
   const s = g.s; for (const off of [8, 20]) chim(o, x + g.W2 + off * s, g.peakY + 4 * s - off * s * g.dd);
   const tx = x - g.W2 - 14 * s;
   for (let k = 0; k < 6 * s; k++) for (let i = -6 * s; i <= 6 * s; i++) g.P(tx + i, y - k, g.LT(k % Math.max(2, Math.round(3 * s)) === 0 ? '#4a4a4a' : '#8a5a32', i > 0 ? SD : FR));
@@ -395,7 +406,7 @@ D.kraeutergarten = (L, x, y, o) => {
   rack(g, x + 14 * s, y, s, ['#6b8a3a', '#8a9a4a'], 7);
 };
 D.dorfschule = (L, x, y, o) => {
-  const g = house(L, x, y, o, { front: 19, wallH: 16, roofH: 22, depth: 30, wallF: timberFront, wallS: timberSide, roof: MAT.shingle, gable: gable('#8d775c'), winF: [[-12, 12], [10, 12]], winS: [{ y: 12, n: 2 }] });
+  const g = house(L, x, y, o, { front: 19, wallH: 16, roofH: 22, depth: 30, wallF: timberFront, wallS: timberSide, roof: DACH.ziegelrot, gable: gable('#8d775c'), winF: [[-12, 12], [10, 12]], winS: [{ y: 12, n: 2 }] });
   const s = g.s, bx = x + Math.round(4 * s), by = g.peakY - Math.round(2 * s * g.dd);
   for (const dx of [-3, 3]) for (let k = 0; k < 8 * s; k++) g.P(bx + dx * s, by - k, g.LT('#5a3e28', FR));
   dome(g, bx, by - 3 * s, Math.round(2 * s), Math.round(3 * s), () => '#c8a040');
