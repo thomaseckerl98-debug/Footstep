@@ -1,10 +1,10 @@
 // Die große Weltkarte: zoombar, live, für alle Spieler gleich.
 // Gelände aus welt_gelaende.js (im Worker gerechnet), Orte als Pixel-Bilder, die mit Häusern, Mauern und Türmen wachsen,
 // Straßen, Reiche, Beziehungen, Ereignisse (Feuer, Feste, Fehden, Handelszüge) und Spieler unterwegs.
-import { WELT, BESCHRIFTUNG, ORT_ZIEL, WAELDER, MOORE, HEIDEN, GEBIRGE } from './welt_daten.js?v=5';
-import { punkt, hash2, zeichneAusschnitt, jahreszeit } from './welt_gelaende.js?v=7';
-import { flussVerbindung } from './fluesse.js?v=5';
-import { wegPaare } from './strassen.js?v=5';
+import { WELT, BESCHRIFTUNG, ORT_ZIEL, WAELDER, MOORE, HEIDEN, GEBIRGE } from './welt_daten.js?v=6';
+import { punkt, hash2, zeichneAusschnitt, jahreszeit } from './welt_gelaende.js?v=8';
+import { flussVerbindung } from './fluesse.js?v=6';
+import { wegPaare } from './strassen.js?v=6';
 
 export const ART_NAME = { dorf: 'Dorf', stadt: 'Stadt', grossstadt: 'Großstadt', burg: 'Burg', kloster: 'Kloster', sonder: 'Ort' };
 // Sonderorte: mit Aktion (einmal pro Woche) oder reine Quest-Orte (nur der Name)
@@ -34,7 +34,7 @@ let worker = null, wid = 0; const wait = new Map();
 function startWorker() {
   if (worker !== null) return;
   try {
-    worker = new Worker(new URL('./welt_worker.js?v=15', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./welt_worker.js?v=16', import.meta.url), { type: 'module' });
     worker.onmessage = (e) => { const r = wait.get(e.data.id); wait.delete(e.data.id); r?.(e.data); };
     worker.onerror = () => { worker = false; for (const [, r] of wait) r({ fehler: 'worker' }); wait.clear(); };
   } catch { worker = false; }
@@ -793,7 +793,7 @@ export class Weltkarte {
   }
   ortListe() { return this.daten.orte.map((o) => ({ x: o.x, y: o.y, r: ortRadius(o) })); }
   async grundbild() {
-    const W = 1000, H = 750, jz = this.jz, buf = await raster(0, 0, W, H, 4, this.ortListe(), jz); if (jz !== this.jz) return;
+    const W = Math.ceil(WELT.w / 4), H = Math.ceil(WELT.h / 4), jz = this.jz, buf = await raster(0, 0, W, H, 4, this.ortListe(), jz); if (jz !== this.jz) return;
     this.base = toCanvas(buf, W, H); this.el.querySelector('.wk-laden').hidden = true;
   }
   kachel(tx, ty) {

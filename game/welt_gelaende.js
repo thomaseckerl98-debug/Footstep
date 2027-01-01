@@ -1,7 +1,7 @@
 // Gelände der Weltkarte: reine Funktionen (laufen im Worker, im Browser und in Node).
 // Aus den Formen in welt_daten.js entstehen Felder (Küstenabstand, Gebirge, Flüsse, Wälder …),
 // daraus Höhe, Wasser und Farbe für jeden Punkt – immer gleich, für alle Spieler.
-import { WELT, KUESTE, INSELN, GEBIRGE, FLUESSE, SEEN, WAELDER, MOORE, HEIDEN, WEITEN, KOOGE } from './welt_daten.js?v=5';
+import { WELT, KUESTE, INSELN, GEBIRGE, FLUESSE, SEEN, WAELDER, MOORE, HEIDEN, WEITEN, KOOGE } from './welt_daten.js?v=6';
 
 /* ---------- Rauschen ---------- */
 const P = new Uint8Array(512);

@@ -1,7 +1,7 @@
 // Rechnet Geländebilder und Straßen der Weltkarte im Hintergrund, damit das Spiel flüssig bleibt.
-import { zeichneAusschnitt, felder, kosten, punkt, hash2 } from './welt_gelaende.js?v=7';
+import { zeichneAusschnitt, felder, kosten, punkt, hash2 } from './welt_gelaende.js?v=8';
 
-import { strassenNetz } from './strassen.js?v=5';
+import { strassenNetz } from './strassen.js?v=6';
 
 self.onmessage = (e) => {
   const m = e.data;
