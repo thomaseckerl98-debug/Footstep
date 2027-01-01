@@ -1659,6 +1659,8 @@ async function wwTun(s) {
   if (s.art === 'quest' || s.art === 'feuer') { const { data, error } = s.art === 'feuer' ? await db.rpc('erstes_feuer_start') : await db.rpc('quest_start', { p_quest: s.ziel, p_begleiter: [] }); if (error) return fehler(error); if (!data?.ok) return toast(esc(data?.grund || 'Das geht gerade nicht.')); return launchQuest(data.view); }
   if (s.art === 'heim') { const { data, error } = await db.rpc('reise_start', { p_ziel: 'heim' }); if (error) return fehler(error); toast(`Du machst dich auf den Heimweg. Ankunft gegen ${clock(data.ankunft)} Uhr.`, 7000); await loadAmt(false); return wegweiser(true); }
   if (s.art === 'ansehen') { wwMerken(s.id); closePanel(); const sp = scene?.sprites.find((q) => q.plotId === s.ziel); if (sp) scene.select({ kind: 'building', sprite: sp }); else openMenu('dorf'); return wegweiser(true); }
+  if (s.art === 'ort') { closePanel(); return openOrt(); }
+  if (s.art === 'ausflug') { const z = await reiseZiele(true), ziel = (z?.ziele || []).find((q) => q.id === s.ziel); if (!ziel || !ziel.minuten) return toast('Das geht gerade nicht.'); await reisen(ziel, z); return wegweiser(true); }
   if (s.art === 'nachhall') { closePanel(); wwMerken(s.id); showNachhall(s); return wegweiser(true); }
   if (s.art === 'reden') { closePanel(); const w = scene?.village.people.find((q) => q.id === s.ziel); if (!w) { openMenu('bewohner'); return; } wwMerken(s.id); scene.select({ kind: 'villager', person: w }); return startTalk(w, s.thema || null); }
   if (s.art === 'helfen') {
@@ -1736,6 +1738,7 @@ function renderPostfach(body) {
       const k = postCache.kapitel;
       const pi = p('', 'small post-intro'); pi.innerHTML = `<b>Die Krone des Mooslands</b> – eine Geschichte für alle Abenteurer zugleich. ${k?.nr ? `Gerade läuft Kapitel ${k.nr} von 12.` : ''} ${k?.naechstes && k.nr < 12 ? `Das nächste Kapitel folgt ${esc(whenText(k.naechstes))}.` : ''} Was ihr tut, verändert, wie sie ausgeht.`; inhalt.append(pi);
     }
+    if (postReiter === 'charakter') inhalt.append(row(btn('Fundbuch aufschlagen', false, showFundbuch)));
     const ung = items.filter((x) => !x.gelesen);
     if (ung.length > 1) inhalt.append(row(btn(`Alle ${ung.length} als gelesen markieren`, false, async () => { await postGelesen(ung.map((x) => x.key)); zeichne(); })));
     if (!items.length) { inhalt.append(p(POST_LEER[postReiter], 'muted small')); return; }
@@ -2000,6 +2003,19 @@ async function kartenKampf(k) {
   toast(error ? esc(error.message) : `<b>${ok ? 'Gesiegt!' : 'Zurückgeschlagen.'}</b> ${esc(data?.text || '')}`, 8000);
   loadAmt(false); refreshHero(true);
 }
+// Stiller Ort: sich umsehen. Was man entdeckt, steht im Fundbuch (Tagebuch → „Du“)
+async function fundZeigen(box) {
+  const { data: f, error } = await db.rpc('ort_umsehen'); if (!box.isConnected) return;
+  if (error || !f) { if (error) console.warn('Umsehen:', error.message); box.append(p('Ein stiller Ort. Du bleibst eine Weile und lauschst.', 'small')); return; }
+  box.className = 'fund';
+  box.innerHTML = `<p>${esc(f.stimmung)}</p><h3>${esc(f.titel)}</h3><p class="nh-text">${esc(f.text)}</p><p class="small muted">${f.neu ? 'Steht jetzt in deinem Fundbuch' : 'Das kennst du schon aus deinem Fundbuch'} (${f.gefunden} von ${f.gesamt}).${f.rest ? ' Hier gibt es noch etwas zu entdecken, an einem anderen Tag.' : ''}</p>`;
+}
+async function showFundbuch() {
+  const { data: d, error } = await db.rpc('fundbuch_liste'); if (error || !d) { toast(esc(error?.message || 'Das Fundbuch klemmt gerade.')); return; }
+  const { box, close } = amtOverlay(); box.classList.add('nachhall');
+  box.innerHTML = `<span class="amt-label">Dein Fundbuch</span><h2>${d.funde.length} von ${d.gesamt} Funden</h2>` + (d.funde.length ? d.funde.map((f) => `<div class="fund"><h3>${esc(f.titel)}</h3><p>${esc(f.text)}</p><p class="small muted">${esc(f.ort)}</p></div>`).join('') : '<p>Noch leer. An stillen Orten auf der Karte gibt es etwas zu entdecken, zum Beispiel am Steg oder beim hohlen Baum.</p>');
+  box.append(row(btn('Zuklappen', true, close)));
+}
 // Ein fremder Ort: Leute, Spieler, Aufgaben, Weiterreise
 async function openOrt() {
   const { data: o, error } = await db.rpc('ort_besuch');
@@ -2012,15 +2028,15 @@ async function openOrt() {
   if (o.art === 'sonder') {
     box.append(kopf);
     const typ = (o.spezial || [])[0];
-    if (!SONDER_AKTION.has(typ)) { box.append(p('Ein stiller Ort. Was es hier zu tun gibt, erzählt dir eine Geschichte.', 'muted small')); box.append(btn('Schließen', false, close)); return; }
+    if (!SONDER_AKTION.has(typ)) { const fd = document.createElement('div'); box.append(fd, btn('Weiter', true, close)); fundZeigen(fd); return; }
     box.append(h3('Was man hier tun kann'));
     const ak = document.createElement('div'); ak.className = 'sonder-aktionen'; box.append(ak, btn('Schließen', false, close)); ak.append(p('…', 'muted small'));
     const { data: si } = await db.rpc('sonder_info', { p_ort: o.id });
     ak.innerHTML = '';
     if (!si) return;
-    if (si.frei_ab) { ak.append(p(`Das hast du diese Woche hier schon getan. Wieder möglich ab ${new Date(si.frei_ab).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}.`, 'muted small')); return; }
+    if (si.frei_ab) { ak.append(p(`Das hast du hier vor Kurzem schon getan. Wieder möglich ab ${new Date(si.frei_ab).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}.`, 'muted small')); return; }
     const tun = async (wahl, titel) => {
-      if (!(await bestaetige({ titel: `${titel}?`, text: 'Das geht hier nur einmal pro Woche.', ja: 'Ja' }))) return;
+      if (!(await bestaetige({ titel: `${titel}?`, text: si.tage === 3 ? 'Das geht hier alle drei Tage.' : 'Das geht hier nur einmal pro Woche.', ja: 'Ja' }))) return;
       const { data: r, error } = await db.rpc('sonder_aktion', { p_ort: o.id, p_wahl: wahl });
       if (error) { toast(esc(error.message)); return; }
       ak.innerHTML = ''; ak.append(p(esc(r.text)));
@@ -2052,11 +2068,11 @@ async function openOrt() {
       startTalk({ id: n.id, name: n.name, job: n.beruf, plan: planFromLook(n.look, n.name), wesen: n.wesen, stimmung: n.kennt ? n.stimmung : 'fremd', fremd: true, onEnde: () => setTimeout(openOrt, 250) });
     }));
   }
-  if (!(o.spieler || []).length && !(o.bewohner || []).length) grid.append(p('Niemand zu sehen.', 'muted small'));
+  if (!(o.spieler || []).length && !(o.bewohner || []).length) grid.append(p('Gerade ist niemand vor der Tür, der Zeit für dich hat.', 'muted small'));
   if ((o.neuigkeiten || []).length) {
     box.append(h3('Was man sich hier erzählt'));
     const ul = document.createElement('ul'); ul.className = 'ort-news';
-    ul.innerHTML = o.neuigkeiten.map((n) => `<li>${esc(n.text)} <span class="small muted">· ${esc(n.quelle)}</span></li>`).join('');
+    ul.innerHTML = o.neuigkeiten.map((n) => `<li>${n.titel ? `<b>${esc(n.titel)}</b><br>` : ''}${esc(n.text)} <span class="small muted">· ${esc(n.quelle)}</span></li>`).join('');
     box.append(ul);
   }
   if ((o.quests || []).length) {
