@@ -487,10 +487,9 @@ export function route(x0, y0, x1, y1, ab = Date.now()) {
   let erg = direkt;
   if (NETZ && D >= 40) {
     const wk = Math.floor(ab / 21600000), key = [x0, y0, x1, y1].map(Math.round).join(',') + '|' + wk; const alt = ROUTEN.get(key); if (alt) return alt;
-    // Auf eine andere Insel: zum nächsten Wasser mit Anschluss ans Meer und von dort im Boot. Im Winter sind die Flüsse zu,
-    // dann geht es vom Festland aus über die Straßen zum nächsten Hafen (unten im Netz)
+    // Auf eine andere Insel: zum nächsten Wasser mit Anschluss ans Meer und von dort im Boot (im Winter sind nur die breiten Ströme offen)
     const m0 = landmasse(x0, y0), m1 = landmasse(x1, y1), anders = m0 !== m1 || m0 === 'see';
-    if (anders && (!NETZ.winter || (m0 !== 'fest' && m1 !== 'fest'))) {
+    if (anders) {
       const q = seeReise(x0, y0, x1, y1, { winter: NETZ.winter, wind: windBei(ab) });
       if (q) { erg = q.pts; erg.boot = q.boot; laengen(erg); if (ROUTEN.size > 300) ROUTEN.clear(); ROUTEN.set(key, erg); return erg; }
     }
@@ -1345,7 +1344,7 @@ export class Weltkarte {
       let wx = v.p0.x + (v.p1.x - v.p0.x) * f, wy = v.p0.y + (v.p1.y - v.p0.y) * f;
       if (!v.geht) [wx, wy] = this.trocken(v.id, wx, wy);
       const dir = v.p1.x < v.p0.x ? -1 : 1;
-      if (v.geht && this.jz !== 'winter' && s > 0.3 && punkt(wx, wy).wasser) { c.save(); c.translate(Math.round(this.sx(wx)), Math.round(this.sy(wy))); c.scale(k / 2 * dir, k / 2); imBoot(c, t, '#38324a'); c.restore(); }
+      if (v.geht && s > 0.3 && ((w) => w.wasser === 1 || (w.wasser && (this.jz !== 'winter' || (w.wasser === 2 && !w.bach))))(punkt(wx, wy))) { c.save(); c.translate(Math.round(this.sx(wx)), Math.round(this.sy(wy))); c.scale(k / 2 * dir, k / 2); imBoot(c, t, '#38324a'); c.restore(); }
       else truppe(c, this.sx(wx), this.sy(wy), s, v.gr, v.geht ? t : 0, { dir, vermummt: true });
       if (v.eigen) { const e = v.eigen; this.uwTreffer.push({ wx, wy, html: `<b>Eure Vermummten</b> <span class="small">· ${e.anzahl} ${e.anzahl === 1 ? 'Kopf' : 'Köpfe'} · ${v.geht ? `nach ${ESC(e.ziel)}, da in ${rest(Date.parse(e.bis))}` : `warten abseits von ${ESC(e.ziel)} auf ihre Gelegenheit`} (nur für euch erkennbar)</span>` }); }
     }

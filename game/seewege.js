@@ -43,12 +43,12 @@ function ufer(x, y, max = 2600) {
   }
   return best;
 }
-// Wo geht man an Bord? Nächste Küste oder nächster Fluss mit Verbindung zum Meer (im Winter liegen die Flüsse unter Eis)
+// Wo geht man an Bord? Nächste Küste oder nächster Fluss mit Verbindung zum Meer (im Winter nur die breiten Ströme, die Bäche liegen unter Eis)
 export function einstieg(x, y, winter = false) {
   const wo = landmasse(x, y); if (wo === 'see') return { art: 'see', q: [x, y], land: 0, fluss: 0, pts: [[x, y]] };
   const k = ufer(x, y); if (!k) return null;
-  if (wo === 'fest' && !winter) {
-    const f = flussZurSee(x, y);
+  if (wo === 'fest') {
+    const f = flussZurSee(x, y, winter);
     if (f && f.d < k.d) { const m = f.pts[f.pts.length - 1], u = ufer(m[0], m[1], 400); if (u) return { art: 'fluss', name: f.name, land: f.d, fluss: f.L, q: u.q, pts: [...f.pts, u.q] }; }
   }
   return { art: 'kueste', land: k.d, fluss: 0, q: k.q, pts: [k.q] };

@@ -1,12 +1,14 @@
 // Bootsfahrten auf den Flüssen: Anleger, Flussnetz und Wege zwischen zwei Orten am Wasser.
 // Reine Funktionen (Browser und Node) – der Server bekommt die Ergebnisse aus tools/flusswege.mjs,
 // die Karte rechnet dieselben Linien, damit Figur und Reisezeit zusammenpassen.
-import { FLUSSLINIEN, punkt } from './welt_gelaende.js?v=10';
+import { FLUSSLINIEN, STROM, punkt } from './welt_gelaende.js?v=10';
 
 export const BOOT = { ab: 0.38, auf: 0.85, einsteigen: 120, zufuss: 1.5 };
 // Wie weit ein Ort vom Ufer weg sein darf, um einen Anleger zu haben
 const REICHWEITE = { grossstadt: 170, stadt: 140, burg: 110, kloster: 100, dorf: 100, sonder: 70 };
 
+// Breite Ströme bleiben das ganze Jahr offen; Bäche liegen im Winter unter Eis
+const OFFEN = new Set(FLUSSLINIEN.filter((f) => f.b >= STROM).map((f) => f.id));
 // Flusslinien mit Länge je Punkt (Laufrichtung: Quelle → Mündung) und Einmündungen der Nebenflüsse
 let NETZ = null;
 function netz() {
@@ -66,7 +68,7 @@ function fahrt(a, b) {
   { const f = byId.get(ka[ia].fluss), s0 = ka[ia].s, s1 = kb[ib].s; add(stueck(f, s0, s1)); if (s1 >= s0) ab += s1 - s0; else auf += s0 - s1; }
   // flussauf in B's Nebenflüsse hinein
   for (let j = ib - 1; j >= 0; j--) { const f = byId.get(kb[j].fluss), s1 = kb[j].s; add(stueck(f, f.L, s1)); auf += f.L - s1; }
-  return { pts, ab, auf, L: ab + auf };
+  return { pts, ab, auf, L: ab + auf, offen: [...ka.slice(0, ia + 1), ...kb.slice(0, ib + 1)].every((e) => OFFEN.has(e.fluss)) };
 }
 // Alle Bootsverbindungen zwischen Orten mit Anleger (je Paar die günstigste)
 export function flusswege(orte) {
@@ -77,7 +79,7 @@ export function flusswege(orte) {
     const kab = a.d * BOOT.zufuss + b.d * BOOT.zufuss + BOOT.einsteigen + f.ab * BOOT.ab + f.auf * BOOT.auf;
     const kba = a.d * BOOT.zufuss + b.d * BOOT.zufuss + BOOT.einsteigen + f.auf * BOOT.ab + f.ab * BOOT.auf;
     const k = a.ort + '|' + b.ort, alt = best.get(k);
-    if (!alt || kab + kba < alt.kab + alt.kba) best.set(k, { a: a.ort, b: b.ort, kab, kba, L: f.L, an_a: a, an_b: b });
+    if (!alt || kab + kba < alt.kab + alt.kba) best.set(k, { a: a.ort, b: b.ort, kab, kba, L: f.L, offen: f.offen, an_a: a, an_b: b });
   }
   return [...best.values()];
 }
@@ -102,10 +104,10 @@ export function flussVerbindung(orte, a, b) {
 
 // Nächste Flussstelle, von der aus ein Boot bis ans Meer kommt: Uferpunkt und Lauf bis zur letzten Mündung
 let ZUR_SEE = null;
-export function flussZurSee(x, y) {
+export function flussZurSee(x, y, winter = false) {
   const { fl, byId } = netz();
   if (!ZUR_SEE) { ZUR_SEE = new Map(); for (const f of fl) { let g = f, n = 0; while (g.muendung && n++ < 6) g = byId.get(g.muendung.in); const e = g.line[g.line.length - 1]; ZUR_SEE.set(f.id, punkt(e[0], e[1]).coast < 75); } }
-  let best = null; for (const f of fl) if (ZUR_SEE.get(f.id)) { const a = amFluss(f, x, y); if (a && (!best || a.d < best.d)) best = a; }
+  let best = null; for (const f of fl) if (ZUR_SEE.get(f.id) && (!winter || OFFEN.has(f.id))) { const a = amFluss(f, x, y); if (a && (!best || a.d < best.d)) best = a; }
   if (!best) return null;
   const pts = []; let f = byId.get(best.fluss), s0 = best.s, L = 0;
   for (let n = 0; n < 7; n++) { const ende = f.muendung ? f.L : f.L; pts.push(...stueck(f, s0, ende)); L += ende - s0; if (!f.muendung) break; s0 = f.muendung.s; f = byId.get(f.muendung.in); }

@@ -53,6 +53,8 @@ for (let k = 1; k < FLUSSLINIEN.length; k++) {
 const OX = WELT.x0, G = 8, GW = Math.ceil(WELT.b / G) + 1, GH = Math.ceil(WELT.h / G) + 1;
 const RG = 4, RW = Math.ceil(WELT.b / RG) + 1, RH = Math.ceil(WELT.h / RG) + 1;
 let F = null;
+// Ab dieser Breite bleibt ein Fluss auch im Winter offen und befahrbar
+export const STROM = 20;
 export function felder() {
   if (F) return F;
   const coast = new Float32Array(GW * GH), ridge = new Float32Array(GW * GH), forest = new Float32Array(GW * GH), laub = new Float32Array(GW * GH), moor = new Float32Array(GW * GH), heide = new Float32Array(GW * GH), weite = new Float32Array(GW * GH), koog = new Float32Array(GW * GH), boden = new Uint8Array(GW * GH);
@@ -82,7 +84,7 @@ export function felder() {
       }
     }
   }
-  const river = new Float32Array(RW * RH).fill(999);
+  const river = new Float32Array(RW * RH).fill(999), bach = new Uint8Array(RW * RH); // bach: schmal genug, um im Winter zuzufrieren
   for (const f of FLUSSLINIEN) {
     const L = f.line, n = L.length - 1;
     for (let k = 0; k < n; k++) {
@@ -91,11 +93,11 @@ export function felder() {
       const y0 = Math.max(0, Math.floor((Math.min(ay, by) - R) / RG)), y1 = Math.min(RH - 1, Math.ceil((Math.max(ay, by) + R) / RG));
       for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
         const [d, t] = segDist(gx * RG + OX, gy * RG, ax, ay, bx, by), v = d - (w0 + (w1 - w0) * t), i = gy * RW + gx;
-        if (v < river[i]) river[i] = v;
+        if (v < river[i]) { river[i] = v; bach[i] = f.b < STROM ? 1 : 0; }
       }
     }
   }
-  F = { coast, ridge, forest, laub, moor, heide, weite, koog, boden, river };
+  F = { coast, ridge, forest, laub, moor, heide, weite, koog, boden, river, bach };
   return F;
 }
 function samp(a, w, h, g, x, y) {
@@ -144,7 +146,7 @@ export function punkt(x, y) {
   if (frost > 0) wald *= 1 - frost * 0.9;
   let boden = 0;
   if (insel) { const bx = Math.max(0, Math.min(GW - 1, Math.round((x - OX) / G))), by = Math.max(0, Math.min(GH - 1, Math.round(y / G))); boden = f.boden[by * GW + bx]; if (boden === 1) wald *= 0.25; else if (boden === 2) wald *= 0.12; else if (boden === 0) wald = Math.max(wald * (0.3 + 0.7 * sstep(0.2, 0.32, h)), h < 0.3 ? Math.max(0, fbm(x / 80 + 21, y / 80, 3) - 0.02) * 0.9 : 0); if (coast < 45) wald *= 0.4; }
-  return { h, coast, warm, insel, boden, wasser, tiefe: wasser === 1 ? -coast : wasser === 3 ? lsd : 0, ridge, wald: Math.max(0, Math.min(1, wald)), laub: insel ? 1 : samp(f.laub, GW, GH, G, wx, wy) * (1 - frost), moor, heide, weite, koog, rsd, frost };
+  return { h, coast, warm, insel, boden, wasser, tiefe: wasser === 1 ? -coast : wasser === 3 ? lsd : 0, ridge, wald: Math.max(0, Math.min(1, wald)), laub: insel ? 1 : samp(f.laub, GW, GH, G, wx, wy) * (1 - frost), moor, heide, weite, koog, rsd, frost, bach: wasser === 2 && f.bach[Math.max(0, Math.min(RH - 1, Math.round(y / RG))) * RW + Math.max(0, Math.min(RW - 1, Math.round((x - OX) / RG)))] === 1 };
 }
 
 /* ---------- Farben ---------- */
@@ -174,8 +176,8 @@ function saisonGrund(c, p, x, y, jz) {
   if (jz === 'sommer') return c;
   if (jz === 'winter') {
     if (p.wasser === 1) return mix(c, [58, 78, 92], 0.25 * (1 - p.warm));
-    if (p.wasser === 3 || p.wasser === 4) { const n = fbm(x / 18, y / 18, 2), riss = Math.abs(fbm(x / 7 + 3, y / 7, 2)) < 0.03; let e = mix(SZ.eisD, SZ.eis, n * 0.5 + 0.5); if (p.tiefe < 5) e = mix(e, SZ.schnee, 0.6); return riss ? mix(e, [120, 150, 165], 0.5) : e; }
-    if (p.wasser === 2) return p.rsd > -2 ? mix(SZ.eis, SZ.schnee, 0.3) : mix(c, SZ.eis, 0.3);
+    if (p.wasser === 3 || p.wasser === 4 || p.bach) { const n = fbm(x / 18, y / 18, 2), riss = Math.abs(fbm(x / 7 + 3, y / 7, 2)) < 0.03; let e = mix(SZ.eisD, SZ.eis, n * 0.5 + 0.5); if (p.bach ? p.rsd > -1.5 : p.tiefe < 5) e = mix(e, SZ.schnee, 0.6); return riss ? mix(e, [120, 150, 165], 0.5) : e; }
+    if (p.wasser === 2) return p.rsd > -2 ? mix(SZ.eis, SZ.schnee, 0.3) : mix(c, SZ.eis, 0.08);
     const fels = p.h > 0.47 ? sstep(0.47, 0.62, p.h) : 0, steil = fels * (fbm(x / 14, y / 40, 2) > 0.25 ? 0.45 : 0.1);
     const fleck = fbm(x / 60 + 9, y / 60, 3) > 0.42 && p.h < 0.4 ? 0.25 : 0;
     let w = mix(SZ.schneeS, SZ.schnee, fbm(x / 30, y / 30, 2) * 0.5 + 0.6);
