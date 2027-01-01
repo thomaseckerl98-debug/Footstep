@@ -587,6 +587,23 @@ function makePlots(L) {
       }
     }
   }
+  // Zum Schluss: Das Langhaus (Platz 1) und danach die Häuser direkt dahinter rücken so, dass das große Dach möglichst wenig verdeckt.
+  // Die Nummern bleiben gleich, jeder Platz wandert höchstens ein paar Schritte.
+  const kasten = (p, gross) => gross ? [p.x - 34 * p.s, p.x + 96 * p.s, p.y - 88 * p.s, p.y] : [p.x - 27 * p.s, p.x + 57 * p.s, p.y - 64 * p.s, p.y];
+  const anteil = (r, b) => Math.max(0, Math.min(r[1], b[1]) - Math.max(r[0], b[0])) * Math.max(0, Math.min(r[3], b[3]) - Math.max(r[2], b[2])) / ((b[1] - b[0]) * (b[3] - b[2]));
+  const P1 = plots[0], brett = [L.PLAZA.x + 24, L.PLAZA.x + 52, L.PLAZA.y - 30, L.PLAZA.y + 4];
+  const kosten = () => { const r = kasten(P1, true); let k = 0; for (const q of plots) if (q !== P1 && q.id <= 9 && q.y < P1.y) k += Math.max(0, anteil(r, kasten(q)) - 0.12) * (q.id === 3 ? 6 : q.id === 2 ? 2 : 1); return k + (P1.y > L.PLAZA.y ? anteil(r, brett) * 1.5 : 0); };
+  const frei = (p, x, y, rad) => plots.every((q) => q === p || Math.hypot((q.x - x) * 0.8, (q.y - y) * 1.6) > (q.rad + rad) * 0.94) && ok0(x, y, rad * 0.94);
+  if (P1) for (const p of [plots[2], P1, plots[2], plots[1], plots[5], P1]) {
+    if (!p) continue;
+    const alt = { x: p.x, y: p.y, s: p.s, rad: p.rad }, mx = p === P1 ? 48 : 56, my = p === P1 ? 28 : 28; let best = kosten(), wahl = alt;
+    if (best < 0.05) break;
+    for (let dy = -my; dy <= my; dy += 4) for (let dx = -mx; dx <= mx; dx += 4) {
+      const x = alt.x + dx, y = alt.y + dy, s = L.depthScale(y + L.lift(x, y) * 0.5), rad = alt.rad / alt.s * s; if (!frei(p, x, y, rad)) continue;
+      Object.assign(p, { x, y, s, rad }); const k = kosten() + Math.hypot(dx, dy * 1.5) * 0.002; if (k < best - 0.02) { best = k; wahl = { x, y, s, rad }; }
+    }
+    Object.assign(p, wahl);
+  }
   return plots;
 }
 

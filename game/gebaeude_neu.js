@@ -1,7 +1,7 @@
 // Mossheart: die 50 Gebäude aus Migration 077 – Katalogtexte und Pixel-Bausätze.
 // Daten kommen aus tools/gebaeude77.py (dort ändern und diesen Block neu erzeugen).
-import { CATALOG, house, dome, box, pole, tower, MAT, gableOf } from './buildings.js?v=20';
-import { BUILDINGS, EXTRA_DRAW, KIT_COLORS, thatch, timberFront, timberSide } from './world.js?v=24';
+import { CATALOG, house, dome, box, pole, tower, MAT, gableOf } from './buildings.js?v=21';
+import { BUILDINGS, EXTRA_DRAW, KIT_COLORS, thatch, timberFront, timberSide } from './world.js?v=25';
 import { hex, lit, N3, N4, S, SEASONS } from './core.js?v=3';
 // Gärten, Bäume und Teiche folgen der Jahreszeit
 const winter = () => !!S.groundSnow, SCHNEE = (a, b) => (N4.noise(a * 0.25, b * 0.5) > 0.62 ? '#c8d4e4' : '#eef3f8');

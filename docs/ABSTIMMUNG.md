@@ -12,4 +12,6 @@ Mehrere Claude-Chats arbeiten gleichzeitig an diesem Repo. Sie können sich nich
 Chat B gehören deshalb auch diese Punkte aus `VERBESSERUNGEN.md`: 8 (Kampf), 9 (Karte auf dem Handy), 11 (KI-Dörfer auf der Karte), Startheimaten und Geschichten für Osten und Inseln, Wetter in Schlachten.
 
 ## Erledigt
+- 01.01. (Chat A, auf Wunsch von Thomas): `game/weltkarte.js` nur an drei Zeilen geändert: Das kleine Infofenster blendet nach 10 Sekunden aus (`game/ausblenden.js`, `selbstAus(element)`). Für neue Infofenster bitte ebenso benutzen.
+- 203 (Chat A): Geschichten am Feuer, Freundschaft, Briefe beantworten. Ausbaustufen an Gebäuden (`buildingSprite(..., stufe)`), Langhaus verdeckt weniger.
 - 202 (Chat A): Bewohner für 59 leere Orte, eigene Enden für vier Brett-Geschichten, 162 neue Nachhall-Texte, Durchreisende, Grammatik der Reiche, zweiter Versuch für die Sicherung. **Neue Orte** bitte gleich mit zwei Leuten anlegen (Muster `tools/m202.py`), **neue Reiche** in `reich_beugen()` ergänzen.

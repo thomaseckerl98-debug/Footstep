@@ -1,25 +1,26 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene } from './game/scene.js?v=62';
-import { openCreator } from './game/creator.js?v=25';
+import { Scene } from './game/scene.js?v=63';
+import { openCreator } from './game/creator.js?v=26';
 import { buildTalk } from './game/dialog.js?v=11';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, fertOdds, oddsWord } from './game/rules.js?v=2';
-import { planFromLook, portraitSprite, RACES, PW, PH } from './game/chars.js?v=23';
-import { gearFromInventory } from './game/hero.js?v=20';
-import { landFor } from './game/lands.js?v=13';
+import { planFromLook, portraitSprite, RACES, PW, PH } from './game/chars.js?v=24';
+import { gearFromInventory } from './game/hero.js?v=21';
+import { landFor } from './game/lands.js?v=14';
 import { setMood } from './game/core.js?v=3';
-import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=20';
+import { CATALOG, KATEGORIEN, STUFEN, summary } from './game/buildings.js?v=21';
 import { wetterLaden, wetterDaten, wetterJetzt, wetterAb, naechsterSturm, wetterBild, szeneArt, grad, WETTER_NAME, ZONEN, STURM } from './game/wetter.js?v=2';
 import { drawIcon } from './game/icons.js?v=7';
 import { lehenBild } from './game/lehenbild.js?v=2';
-import { SW, SH } from './game/chars.js?v=23';
-import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=22';
-import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=51';
-import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=50';
+import { SW, SH } from './game/chars.js?v=24';
+import { hochzeitEinladung, hochzeitFeier } from './game/hochzeit.js?v=23';
+import { selbstAus } from './game/ausblenden.js?v=2';
+import { openQuest, ortBildCanvas, dauerText } from './game/questui.js?v=52';
+import { Weltkarte, reiseDaten, reiseZeichner, SONDER_AKTION, SONDER_NAME, istQuestOrt } from './game/weltkarte.js?v=51';
 let weltkarte = null;
 import { koennenLaden } from './game/koennen.js?v=2';
 import { playMinigame, erklaerungenZuruecksetzen } from './game/minigames.js?v=5';
-import { playBattle } from './game/horde.js?v=38';
+import { playBattle } from './game/horde.js?v=39';
 import { TEILE } from './game/einfuehrung.js?v=3';
 import { iconURL } from './game/kampf_icons.js?v=4';
 const KAMPF = () => `<img class="q-kicon" src="${iconURL('kampf')}" alt="">`;
@@ -137,7 +138,7 @@ function buildDock() {
   }
 }
 function showTip(html, anchorOrPoint) {
-  const t = $('tooltip'); t.innerHTML = html; t.hidden = false;
+  const t = $('tooltip'); selbstAus(t); t.innerHTML = html; t.hidden = false;
   let x, y;
   if (anchorOrPoint instanceof Element) { const r = anchorOrPoint.getBoundingClientRect(); x = r.left + r.width / 2 - t.offsetWidth / 2; y = r.top - t.offsetHeight - 10; }
   else { x = anchorOrPoint.x + 16; y = anchorOrPoint.y + 16; if (x + t.offsetWidth > innerWidth - 8) x = anchorOrPoint.x - t.offsetWidth - 12; if (y + t.offsetHeight > innerHeight - 90) y = anchorOrPoint.y - t.offsetHeight - 12; }
@@ -321,7 +322,7 @@ function agoText(iso) {
 }
 function toast(html, ms = 6000) {
   let t = $('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast ui'; document.body.append(t); t.onclick = () => { t.hidden = true; }; }
-  t.innerHTML = html; t.hidden = false; clearTimeout(t._tm); t._tm = setTimeout(() => { t.hidden = true; }, ms);
+  t.innerHTML = html; t.hidden = false; t.classList.remove('blendet-aus'); clearTimeout(t._tm); t._tm = setTimeout(() => { t.classList.add('blendet-aus'); t._tm = setTimeout(() => { t.hidden = true; t.classList.remove('blendet-aus'); }, 700); }, ms);
 }
 // „Mit anpacken“ führt direkt zur Baustellen-Arbeit unter Üben (dort zählt jede Stunde wie drei Stunden Dorfarbeit)
 let uebenFokus = null;
@@ -1551,7 +1552,7 @@ async function loadVillageState() {
   const { data, error } = await db.rpc('get_village_state');
   if (error || !data) { if (error) console.warn('Dorf:', error.message); return; }
   villageState = data; wegweiser();
-  if (Array.isArray(data.layout) && data.layout.length) scene.setLayout(data.layout);
+  if (Array.isArray(data.layout) && data.layout.length) { scene.stufen = scene.stufen || {}; scene.setLayout(data.layout); scene.setStufen?.(data.dorf?.stufen); }
   scene.setBaustelle?.(data.baustelle || null);
   scene.setSiedlung?.(data.siedlung || 0);
   layoutSynced = true;

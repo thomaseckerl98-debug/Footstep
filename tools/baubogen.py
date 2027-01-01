@@ -9,5 +9,5 @@ s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, direc
 os.makedirs('/tmp/dorf', exist_ok=True)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox']); g = b.new_page(viewport={'width': 2000, 'height': 1500})
-    g.goto(f"http://127.0.0.1:{s.server_port}/bautest.html?s={(sys.argv + ['sommer'])[1]}&t={(sys.argv + ['', 'mittag'])[2] or 'mittag'}&cols=12&cw=166&ch=165&sc=1"); g.wait_for_function('window.__done', timeout=60000)
+    g.goto(f"http://127.0.0.1:{s.server_port}/bautest.html?s={(sys.argv + ['sommer'])[1]}&t={(sys.argv + ['', 'mittag'])[2] or 'mittag'}{("&" + sys.argv[3]) if len(sys.argv) > 3 else "&cols=12&cw=166&ch=165&sc=1"}"); g.wait_for_function('window.__done', timeout=60000)
     g.screenshot(path='/tmp/dorf/bau.png'); print(g.evaluate('window.__err')); b.close()

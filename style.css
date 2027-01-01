@@ -1606,3 +1606,4 @@ body:has(#panel:not([hidden])) #wegweiser, body:has(.amt-overlay) #wegweiser, bo
 .feuer-bild { width: 100%; height: auto; max-height: 30vh; object-fit: cover; image-rendering: pixelated; border: 3px solid #6b4a2e; display: block; margin: -6px 0 8px; }
 .fund-teil { margin-top: 20px; }
 details.fund summary { cursor: pointer; padding: 6px 0; min-height: 32px; }
+.blendet-aus { opacity: 0 !important; transition: opacity .7s ease; }

@@ -4,7 +4,7 @@ import {
   conifer, blobTree, buildPalette, toImage,
 } from './core.js?v=3';
 import * as CORE from './core.js?v=3';
-import { buildLand, roadPoint, distPoly, LAND_IDS } from './lands.js?v=13';
+import { buildLand, roadPoint, distPoly, LAND_IDS } from './lands.js?v=14';
 import { BACKDROP, FRINGE, FRONT, bush, birch, boulder, palme, agave, kaktus } from './backdrops.js?v=11';
 export { W, H, setMood, LAND_IDS, WX0, WX1, WW, RAND };
 
@@ -309,7 +309,30 @@ const hell = (h) => { const n = parseInt(h.slice(1), 16); return (((n >> 16) & 2
 const KALK = ['#b8a888', '#d8ccb0', '#ece2cc', '#f8f2e4'], ZIEGEL = ['#8e4630', '#b05a3a', '#c9704a', '#dc8858'];
 const kalk = (f) => f && ((...a) => { const v = hell(f(...a)); return KALK[v < 0.2 ? 0 : v < 0.38 ? 2 : v < 0.55 ? 2 : 3]; });
 const tonziegel = (xx, yy) => (Math.floor(yy) % 4 === 0 ? ZIEGEL[0] : Math.floor(xx) % 4 === 0 ? ZIEGEL[1] : ZIEGEL[2 + (N4.noise(Math.floor(xx / 4), Math.floor(yy / 4)) > 0.6 ? 1 : 0)]);
+// Ausbaustufe des gerade gezeichneten Gebäudes: ab 2 höher, ab 3 Steinsockel, ab 4 Erdgeschoss aus Stein, ab 5 Wimpel, ab 6 Anbau, ab 8 Ecksteine und zweiter Wimpel
+let STUFE = 1, IM_ANBAU = false;
+const BRUCH = (i, k) => { const row = Math.floor(k / 3), v = (row % 2) * 3, b = Math.floor((i + v) / 6); return k % 3 === 0 || (i + v) % 6 === 0 ? '#6a6c72' : N4.noise(b * 1.7, row * 1.3) > 0.5 ? '#9a9ca0' : '#868a92'; };
+function ausbau(c) {
+  const st = STUFE, hoehe = Math.round(c.wallH * (1 + Math.min(st - 1, 6) * 0.05)), sockel = (st >= 8 ? 0.72 : st >= 6 ? 0.58 : st >= 4 ? 0.46 : 0.24) * hoehe * c.s, ecke = Math.round(4 * c.s);
+  const um = (f, seite) => f && ((i, k, a, b) => (k < sockel ? BRUCH(i + 60, k) : st >= 8 && (seite ? i < ecke : Math.abs(i) > a - ecke) && Math.floor(k / 4) % 2 === 0 ? '#9a9ca0' : k < sockel + 1.5 ? '#4a3424' : f(i, k, a, b)));
+  return st < 3 ? { ...c, wallH: hoehe } : { ...c, wallH: hoehe, wallFront: um(c.wallFront, false), wallSide: um(c.wallSide, true), base: '#5f6470' };
+}
+function wimpel(g, x, y, hoch, farbe) {
+  for (let k = 0; k < hoch; k++) g.P(x, y - k, g.LT('#6b4b2e', g.FRONT));
+  for (let i = 1; i < hoch * 0.8; i++) { const h = Math.max(1, Math.round((1 - i / (hoch * 0.8)) * hoch * 0.45)); for (let k = 0; k < h; k++) g.P(x + i, y - hoch + 1 + k + (i % 5 > 2 ? 1 : 0), g.LT(k === 0 ? '#d8a531' : farbe, g.FRONT)); }
+}
 export function boxBuilding(L, x, y, c) {
+  if (STUFE < 2 || IM_ANBAU) return kasten(L, x, y, c);
+  const s = c.s;
+  if (STUFE >= 6) { // Anbau links hinten: dieselben Wände und dasselbe Dach, nur klein
+    IM_ANBAU = true; try { const vorne = Math.round(c.front * 0.42), ab = ausbau({ ...c, front: vorne, wallH: c.wallH * 0.62, roofH: c.roofH * 0.42, depth: Math.min(c.depth, 20) * 0.9 }); kasten(L, x - Math.round((c.front + vorne * 0.62) * s), y - Math.round(5 * s), ab); } finally { IM_ANBAU = false; }
+  }
+  const g = kasten(L, x, y, ausbau(c));
+  if (STUFE >= 5) wimpel(g, Math.round(x), Math.round(g.peakY - 2), Math.round(11 * s), '#a8392e');
+  if (STUFE >= 8) wimpel(g, Math.round(x + g.depth * 0.9), Math.round(g.peakY - g.depth * 0.9 * g.dd - 2), Math.round(10 * s), '#3f5878');
+  return g;
+}
+function kasten(L, x, y, c) {
   if (LAND.id === 'insel' && !c.eigen) c = { ...c, wallFront: kalk(c.wallFront), wallSide: kalk(c.wallSide), gable: kalk(c.gable) || (() => KALK[3]), roof: tonziegel, moss: false, ridge: '#dc8858', base: '#5a4e4c' };
   // c: s, wallH, roofH, front (half width), depth, wallFront(i,k), wallSide(i,k), roof(xx,yy,n,i), shadow, moss
   const { s, shadow = 0, moss = false } = c, snow = S().groundSnow;
@@ -351,7 +374,7 @@ export const timberFront = (i, k, W2, wallH) => (Math.abs(i) > W2 - 2 || k < 2 |
 export const timberSide = (i, k, wallH) => (i % 10 < 2 || k < 2 || k > wallH - 3 ? '#4a3424' : '#9b8467');
 
 const mixHex = (h, k) => (N4.noise(k * 0.7, 3) > 0.7 ? '#a8906c' : h);
-KIT_COLORS.push('#f8f2e4', '#ece2cc', '#d8ccb0', '#b8a888', '#c9704a', '#dc8858', '#b05a3a', '#8e4630', '#a8305a', '#3a8a9a', '#f0c040', '#5a8a3a', '#c8b48c', '#b08a68', '#a8a494', '#c0a070', '#b8a07c', '#7e4a34', '#6e3e2c', '#4a6a58', '#3f5878', '#7a3a2e', '#7f97a8', '#d85a6a', '#5e8a3a', '#e8c050');
+KIT_COLORS.push('#9a9ca0', '#868a92', '#6a6c72', '#a8392e', '#d8a531', '#f8f2e4', '#ece2cc', '#d8ccb0', '#b8a888', '#c9704a', '#dc8858', '#b05a3a', '#8e4630', '#a8305a', '#3a8a9a', '#f0c040', '#5a8a3a', '#c8b48c', '#b08a68', '#a8a494', '#c0a070', '#b8a07c', '#7e4a34', '#6e3e2c', '#4a6a58', '#3f5878', '#7a3a2e', '#7f97a8', '#d85a6a', '#5e8a3a', '#e8c050');
 export function drawBuilding(L, type, x, y, opts = {}) {
   const s = opts.s || 1, shadow = opts.shadow || 0, moss = opts.moss || false, night = T().body === 'moon';
   const info = { chimneys: [], windows: [], forge: null };
@@ -421,11 +444,11 @@ export function drawBuilding(L, type, x, y, opts = {}) {
   }
   return info;
 }
-export function buildingSprite(type, plot, pal) {
+export function buildingSprite(type, plot, pal, stufe = 1) {
   const s = plot.s, w = Math.round(170 * s), h = Math.round(175 * s);
   const sp = new Sprite(w, h, plot.x - Math.round(70 * s), plot.y - Math.round(155 * s));
-  FUSS = [];
-  let info; try { info = drawBuilding(sp, type, plot.x, plot.y, { s, shadow: T().body === 'sun' ? plot.shadow : 0, moss: plot.shadow ? true : false }); } finally { var fuss = FUSS; FUSS = null; }
+  FUSS = []; STUFE = Math.max(1, stufe | 0);
+  let info; try { info = drawBuilding(sp, type, plot.x, plot.y, { s, shadow: T().body === 'sun' ? plot.shadow : 0, moss: plot.shadow ? true : false }); } finally { var fuss = FUSS; FUSS = null; STUFE = 1; }
   // auf genutzten Bereich zuschneiden
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (sp.a[y * w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }

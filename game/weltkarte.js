@@ -1,6 +1,7 @@
 // Die große Weltkarte: zoombar, live, für alle Spieler gleich.
 // Gelände aus welt_gelaende.js (im Worker gerechnet), Orte als Pixel-Bilder, die mit Häusern, Mauern und Türmen wachsen,
 // Straßen, Reiche, Beziehungen, Ereignisse (Feuer, Feste, Fehden, Handelszüge) und Spieler unterwegs.
+import { selbstAus } from './ausblenden.js?v=2';
 import { WELT, BESCHRIFTUNG, ORT_ZIEL, WAELDER, MOORE, HEIDEN, GEBIRGE } from './welt_daten.js?v=8';
 import { punkt, hash2, zeichneAusschnitt, jahreszeit } from './welt_gelaende.js?v=10';
 import { wetterLaden, wetterJetzt, wetterDaten, wetterAb, sturmAufSee, zeichneWetterBild, WETTER_NAME, ZONEN, ZONEN_FELD, STURM } from './wetter.js?v=2';
@@ -796,6 +797,7 @@ export class Weltkarte {
     const CH = [['reiche', 'Reiche'], ['handel', 'Handel & Bündnisse'], ['spannung', 'Spannungen'], ['ereignisse', 'Ereignisse'], ['spieler', 'Spieler'], ['wege', 'Straßen'], ['wetter', 'Wetter']];
     for (const [k, n] of CH) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wk-chip' + (this.zeige[k] ? ' on' : ''); b.textContent = n; b.onclick = () => { this.zeige[k] = !this.zeige[k]; b.classList.toggle('on', this.zeige[k]); try { localStorage.setItem('mh_karte_zeige', JSON.stringify(this.zeige)); } catch { /* egal */ } }; chips.append(b); }
     const ch = document.createElement('button'); ch.type = 'button'; ch.className = 'wk-chip'; ch.textContent = 'Weltgeschehen'; ch.onclick = () => { el.classList.remove('wk-offen'); const p = el.querySelector('.wk-chronik'); p.hidden = !p.hidden; ch.classList.toggle('on', !p.hidden); if (!p.hidden) this.chronik(); }; chips.append(ch);
+    selbstAus(this.el.querySelector('.wk-tip'));
     // Bedienung: ziehen, Mausrad, zwei Finger, tippen
     const cv = this.cv;
     cv.addEventListener('wheel', (e) => { e.preventDefault(); this.zoomUm(Math.exp(-e.deltaY * 0.0016), e.offsetX, e.offsetY); }, { passive: false });
@@ -1525,6 +1527,7 @@ export class Weltkarte {
     else tip.innerHTML = `<b>${ESC(h.spieler.name)}</b> <span class="small">${h.pos.daheim ? '' : h.pos.live ? 'unterwegs ' : ''}${ESC(h.pos.gegend)}</span>`;
   }
   tippen(sx, sy) {
+    this.el.querySelector('.wk-tip').hidden = true; // jedes Antippen schließt das vorige Infofenster
     if (this.ichPfeil && Math.hypot(sx - this.ichPfeil.x, sy - this.ichPfeil.y) < 20) { this.ichPfeil = null; this.michZentrieren(); return; }
     const sw = (this.schwertPos || []).find((q) => Math.hypot(sx - q.x, sy - q.y) < 14); if (sw) { this.sel = null; this.karteFehde(sw.e); return; }
     const h = this.treffer(sx, sy);

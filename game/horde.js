@@ -3,7 +3,7 @@
 // opts: { titel, text, dauer (Sekunden, 0 = endlos), schwer (1–3), gegner ('wald'|'banditen'|'gruft'|'berg'|'tiere'), ort, heroPlan, helfer: [{name, beruf, look}], meta }
 import { koennenMelden, kampfMilde } from './koennen.js?v=2';
 import { ITEMS, ITEM, PRAEG, MERKMALE, LEGENDEN, SELTEN, RELIKTE, partnerVon } from './kampf_items.js?v=4';
-import { sheetData, SW, SH } from './chars.js?v=23';
+import { sheetData, SW, SH } from './chars.js?v=24';
 import { iconURL } from './kampf_icons.js?v=4';
 import { SFX } from './sfx.js?v=1';
 

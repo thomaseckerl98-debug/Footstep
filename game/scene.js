@@ -1,15 +1,15 @@
 // Szene: Kamera, Ebenen, Filmeffekte, Leben (Wind, Vögel, Wetter, Rauch, Atmung) und Testmodus.
-import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND, groundCol, STREAMS } from './world.js?v=24';
-import { Nature } from './nature.js?v=19';
-import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=23';
-import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=20';
+import { W, H, setMood, PLOTS, ROADS, TREES, PLAZA, BUILDINGS, buildingSprite, WORLD_VERSION, depthScale, LANTERNS, LAND, setLand, LAND_IDS, horizonY, WX0, WX1, WW, RAND, groundCol, STREAMS } from './world.js?v=25';
+import { Nature } from './nature.js?v=20';
+import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=24';
+import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=21';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village, fieldSprite } from './life.js?v=40';
-import './buildings.js?v=20'; // meldet die zusätzlichen Bausätze an
-import './gebaeude_neu.js?v=18'; // die 50 Gebäude aus Migration 077
+import { Village, fieldSprite } from './life.js?v=41';
+import './buildings.js?v=21'; // meldet die zusätzlichen Bausätze an
+import './gebaeude_neu.js?v=19'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=3';
 import { drawExtra, drawScaffold } from './extras.js?v=4';
-import { zeichneUmfassung, umfassungPunkte, zaunDebug, mauerHoehe, mauerStuecke, istAussen } from './umfassung.js?v=29';
+import { zeichneUmfassung, umfassungPunkte, zaunDebug, mauerHoehe, mauerStuecke, istAussen } from './umfassung.js?v=30';
 import { baecheUnten, QUERGASSEN } from './unten_wege.js?v=2';
 import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=10';
 
@@ -103,7 +103,7 @@ export class Scene {
     { let l0 = 'hochtal'; try { l0 = localStorage.getItem('mossheart_land') || l0; } catch { /* */ } this.land = LAND_IDS.includes(l0) ? l0 : 'hochtal'; setLand(this.land); }
     this.village = new Village(); this.nature = new Nature(); this.showNames = false; this.residentsSet = false; this.selection = null; this.camTarget = null;
     this.build();
-    this.worker = new Worker(new URL('./worker.js?v=21', import.meta.url), { type: 'module' });
+    this.worker = new Worker(new URL('./worker.js?v=22', import.meta.url), { type: 'module' });
     this.worker.onmessage = (e) => this.onWorld(e.data);
     this.loadMood(this.mood.time, this.echteZeit || this.mood.season);
     window.addEventListener('resize', () => this.applyCamera(true));
@@ -124,6 +124,8 @@ export class Scene {
   loadLayout() { try { const v = JSON.parse(localStorage.getItem(LAYOUT_KEY)); if (Array.isArray(v) && v.length) return v; } catch { /* */ } return DEFAULT_LAYOUT.map((x) => x.slice()); }
   saveLayout() { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(this.layout)); } catch { /* */ } }
   // Anordnung aus der Datenbank übernehmen (ohne erneut zu speichern)
+  // Ausbaustufen je Bauplatz ({ '3': 4 }): größere Stufen sieht man den Häusern an
+  setStufen(d) { const neu = d || {}; if (JSON.stringify(neu) === JSON.stringify(this.stufen || {})) return; this.stufen = neu; this.rebuildSprites(); }
   setLayout(layout) { if (!Array.isArray(layout) || !layout.length || JSON.stringify(layout) === JSON.stringify(this.layout)) return; this.layout = layout.map((x) => x.slice()); this.saveLayout(); this.rebuildSprites(); }
   setBaustelle(b) { const k = JSON.stringify(b); if (k === this._bauKey) return; this._bauKey = k; this.baustelle = b; this.rebuildSprites(); }
   setExtras(list) { const k = JSON.stringify(list || []); if (k === this._extrasKey) return; this._extrasKey = k; this.extras = list || []; this.rebuildSprites(); }
@@ -269,7 +271,7 @@ export class Scene {
     setMood(this.mood.time, this.mood.season);
     this.mauer = this.layout.some((l) => l[0] === 'steinmauer') ? 'steinmauer' : this.layout.some((l) => l[0] === 'palisade') ? 'palisade' : null;
     if (this.village) { this.village.mauer = this.mauer; this.village._kp = null; }
-    this.sprites = this.layout.filter(([, plotId]) => plotId < 90 && PLOTS.some((p) => p.id === plotId)).map(([type, plotId]) => { const plot = PLOTS.find((p) => p.id === plotId); return type === 'feld' ? fieldSprite(plot) : buildingSprite(type, plot, this.pal); }).sort((a, b) => (a.type === 'feld' ? -1 : 0) - (b.type === 'feld' ? -1 : 0) || tiefeVon(a) - tiefeVon(b));
+    this.sprites = this.layout.filter(([, plotId]) => plotId < 90 && PLOTS.some((p) => p.id === plotId)).map(([type, plotId]) => { const plot = PLOTS.find((p) => p.id === plotId); return type === 'feld' ? fieldSprite(plot) : buildingSprite(type, plot, this.pal, this.stufen?.[plotId] || 1); }).sort((a, b) => (a.type === 'feld' ? -1 : 0) - (b.type === 'feld' ? -1 : 0) || tiefeVon(a) - tiefeVon(b));
     const c = this.cv.village.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, WW, H + VH); c.setTransform(1, 0, 0, 1, RAND, 0);
     this.zeichneVorstadt(c, vst);
     // Baustelle eines neuen Gebäudes: wächst mit dem Fortschritt von unten nach oben (kein echtes Gebäude, nur Bild)

@@ -25,19 +25,19 @@ a.add_argument('--w', type=int, default=1440); a.add_argument('--x', type=int, d
 o = a.parse_args()
 os.makedirs('/tmp/dorf', exist_ok=True)
 if o.was == 'spieler':
-    J = json.load(open(ROOT + '/tools/dorf_layouts.json')); jobs = [(d['name'], d['land'], d['st'], d['layout']) for d in J if not o.dorf or d['name'] == o.dorf]
+    J = json.load(open(ROOT + '/tools/dorf_layouts.json')); jobs = [(d['name'], d['land'], d['st'], d['layout'], d.get('stufen') or {}) for d in J if not o.dorf or d['name'] == o.dorf]
 else:
-    jobs = [(x, x, o.st, stadt(None if o.mauer == 'keine' else o.mauer, o.st, x)) for x in ([o.land] if o.was == 'eins' else LANDE)]
+    jobs = [(x, x, o.st, stadt(None if o.mauer == 'keine' else o.mauer, o.st, x), {}) for x in ([o.land] if o.was == 'eins' else LANDE)]
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *k): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, directory=ROOT)); threading.Thread(target=srv.serve_forever, daemon=True).start()
 files = []
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-    for name, land, st, lay in jobs:
+    for name, land, st, lay, sf in jobs:
         h = o.h or int((540 + [100, 172, 380, 380][st] - o.y))
         pg = b.new_page(viewport={'width': o.px, 'height': h if o.held else int(h * o.px / o.w)})
-        q = urllib.parse.urlencode({'land': land, 's': o.s, 't': o.t, 'st': st, 'l': json.dumps(lay), 'w': o.w, 'x0': o.x, 'y0': o.y, **({'held': 1} if o.held else {}), **({'wt': o.wt} if o.wt else {})})
+        q = urllib.parse.urlencode({'land': land, 's': o.s, 't': o.t, 'st': st, 'l': json.dumps(lay), 'sf': json.dumps(sf), 'w': o.w, 'x0': o.x, 'y0': o.y, **({'held': 1} if o.held else {}), **({'wt': o.wt} if o.wt else {})})
         pg.goto(f'http://127.0.0.1:{srv.server_port}/dorftest.html?{q}'); pg.wait_for_function('window.__done||window.__err?.length', timeout=120000); pg.wait_for_timeout(o.warte)
         f = f'/tmp/dorf/{name}_{o.s}_{o.t}{'_' + o.wt if o.wt else ''}.png'; pg.screenshot(path=f); files.append((name, f)); e = pg.evaluate('window.__err'); print(f, e or 'ok'); pg.close()
     b.close()

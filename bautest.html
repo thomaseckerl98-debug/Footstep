@@ -12,20 +12,21 @@ window.__err = [];
 try {
   const res = renderWorld(time, season, p.get('land') || undefined);
   setMood(time, season);
-  const ids = (p.get('ids') || Object.keys(NEU).join(',')).split(',');
+  const st = +(p.get('st') || 1), stufen = p.get('stufen')?.split(',').map(Number);
+  const ids = (stufen ? (p.get('ids') || 'wohnhaus').split(',').flatMap((i) => stufen.map((q) => i + ':' + q)).join(',') : p.get('ids') || Object.keys(NEU).join(',')).split(',');
   const c = document.getElementById('c'), x = c.getContext('2d');
   x.imageSmoothingEnabled = false;
   const plot = PLOTS.find((q) => q.s >= 0.95) || PLOTS[0];
   const cols = +(p.get('cols') || 6), cw = +(p.get('cw') || 250), ch = +(p.get('ch') || 230);
   ids.forEach((id, n) => {
     try {
-      const sp = buildingSprite(id, { ...plot, shadow: 0 }, res.pal);
+      const sp = buildingSprite(id.split(':')[0], { ...plot, shadow: 0 }, res.pal, +(id.split(':')[1] || st));
       const img = new ImageData(sp.data, sp.w, sp.h);
       const cv = new OffscreenCanvas(sp.w, sp.h); cv.getContext('2d').putImageData(img, 0, 0);
       const gx = (n % cols) * cw, gy = Math.floor(n / cols) * ch;
       const sc = +(p.get('sc') || 1.25);
       x.drawImage(cv, gx + (cw - sp.w * sc) / 2, gy + ch - 30 - sp.h * sc, sp.w * sc, sp.h * sc);
-      x.fillStyle = '#fff'; x.font = '13px sans-serif'; x.fillText(NEU[id]?.name || id, gx + 6, gy + ch - 10);
+      x.fillStyle = '#fff'; x.font = '13px sans-serif'; x.fillText((NEU[id.split(':')[0]]?.name || id) + (id.includes(':') ? ' ' + id.split(':')[1] : ''), gx + 6, gy + ch - 10);
     } catch (e) { window.__err.push(id + ': ' + e.message); }
   });
 } catch (e) { window.__err.push('init: ' + e.stack); }
