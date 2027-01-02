@@ -19,18 +19,32 @@ export function wegeUnten(roads, H, tief) {
   });
 }
 // Bäche schlängeln sich durch die Lücken zwischen den Bauplätzen der Vorstadt
+// Ein Haus reicht vom Platzpunkt etwa 30 nach links und 70 nach rechts (Giebel vorn, Längsseite nach rechts hinten).
+// Neben den Häusern und unter den Stegen fließt der Bach gerade, dazwischen schwenkt er nur so weit wie nötig.
+// Bäche, die in einen See am oberen Bildrand münden (toLake), kommen von unten ins Dorf.
+const HAUS_L = 30, HAUS_R = 70;
 export function baecheUnten(streams, H, tief, plaetze) {
   const reihen = []; for (const p of plaetze) { const r = reihen.find((q) => Math.abs(q.y - p.y) < 12); if (r) r.xs.push(p.x); else reihen.push({ y: p.y, xs: [p.x] }); }
   reihen.sort((a, b) => a.y - b.y);
-  return streams.filter((s) => !s.toLake && s.pts[s.pts.length - 1][1] >= H - 6).map((s) => {
-    let x = s.pts[s.pts.length - 1][0]; const st = [[x, H]];
+  return streams.map((s) => ({ s, rand: s.toLake ? s.pts[0] : s.pts[s.pts.length - 1] })).filter((q) => q.rand[1] >= H - 6).map(({ s, rand }) => {
+    const w = s.w(s.toLake ? 0 : 1) + 1, luft = w / 2 + 2; let x = rand[0]; const st = [[x, H]];
     for (const r of reihen) {
       const xs = r.xs.slice().sort((a, b) => a - b); let best = null;
-      for (let i = 0; i < xs.length - 1; i++) { const m = (xs[i] + xs[i + 1]) / 2; if (Math.abs(m - GASSE_X) < 45) continue; if (xs[i + 1] - xs[i] < 90) continue; if (best == null || Math.abs(m - x) < Math.abs(best - x)) best = m; }
-      if (best != null) x = best; st.push([x, r.y - 8]);
+      for (let i = 0; i < xs.length - 1; i++) {
+        if (xs[i + 1] - xs[i] < 90) continue;
+        const a = xs[i] + HAUS_R + luft, b = xs[i + 1] - HAUS_L - luft, m = a < b ? Math.max(a, Math.min(b, x)) : (a + b) / 2;
+        if (Math.abs(m - GASSE_X) < 45) continue;
+        if (best == null || Math.abs(m - x) < Math.abs(best - x)) best = m;
+      }
+      if (best != null) x = best; st.push([x, r.y - 12], [x, r.y + 20]);
     }
     st.push([x, H + tief]);
-    const pts = []; for (let i = 0; i < st.length - 1; i++) { const [ax, ay] = st[i], [bx, by] = st[i + 1]; for (let y = ay; y < by; y += 2) pts.push([ax + (bx - ax) * weich((y - ay) / (by - ay)) + Math.sin(y / 11) * 2, y]); }
-    return { pts, w: s.w(1) + 1 };
+    const pts = []; let i = 0;
+    for (let y = H; y < H + tief; y += 2) {
+      while (i < st.length - 2 && y >= st[i + 1][1]) i++;
+      const [ax, ay] = st[i], [bx, by] = st[i + 1];
+      pts.push([ax + (bx - ax) * weich((y - ay) / Math.max(1, by - ay)) + Math.sin(y / 11) * 2, y]);
+    }
+    return { pts, w };
   });
 }

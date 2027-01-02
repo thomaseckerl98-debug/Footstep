@@ -4,16 +4,16 @@ import { Nature } from './nature.js?v=22';
 import { HERO_PLAN, sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=24';
 import { heroSprite, HERO_W, HERO_H, HERO_OXL, HERO_TW, HERO_TH, poseOfDay } from './hero.js?v=21';
 import { VILLAGERS } from './villagers.js?v=1';
-import { Village } from './life.js?v=43';
-import { rechneDorf, einwachsen, malLicht, Weidevieh } from './malerisch.js?v=3';
-import { ackerPlaetze, ackerBild, flaechenMaske, FLUR } from './aecker.js?v=4';
+import { Village } from './life.js?v=44';
+import { rechneDorf, einwachsen, malLicht, Weidevieh } from './malerisch.js?v=4';
+import { ackerPlaetze, ackerBild, flaechenMaske, FLUR } from './aecker.js?v=5';
 import './buildings.js?v=21'; // meldet die zusätzlichen Bausätze an
 import './gebaeude_neu.js?v=19'; // die 50 Gebäude aus Migration 077
 import * as CORE from './core.js?v=3';
 import { drawExtra, drawScaffold } from './extras.js?v=4';
-import { ringPunkte, zeichneUmfassung, umfassungPunkte, zaunDebug, mauerHoehe, mauerStuecke, istAussen } from './umfassung.js?v=31';
-import { baecheUnten, QUERGASSEN } from './unten_wege.js?v=2';
-import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=10';
+import { ringPunkte, zeichneUmfassung, umfassungPunkte, zaunDebug, mauerHoehe, mauerStuecke, istAussen } from './umfassung.js?v=32';
+import { baecheUnten, QUERGASSEN } from './unten_wege.js?v=4';
+import { zeichneOben, zeichneUnten, sonneWeich, OBEN_H, UNTEN_H, OBEN_UEBER } from './filler.js?v=11';
 
 const ZOOMS = { dorf: { w: 680, cx: 470, cy: 362 }, grossdorf: { w: 820, cx: 480, cy: 316 }, stadt: { w: 960, cx: 480, cy: 270 }, umland: { w: 1440, cx: 480, cy: 330 } };
 const LAYOUT_KEY = 'mossheart_test_layout_v2';
@@ -325,7 +325,7 @@ export class Scene {
     const selbst = () => { try { fertig(rechneDorf(E), true); } catch (e) { console.warn('Dorfbild', e); this.stil = false; this.malWartet = null; this.loader.style.display = 'none'; this.rebuildSprites(); this.makeGrass(); } };
     cacheGet('mal').then((c) => {
       if (this.malWartet !== key) return; if (c?.key === key) return fertig(c.r, false);
-      if (!this.maler) { try { this.maler = new Worker(new URL('./malworker.js?v=3', import.meta.url), { type: 'module' }); this.maler.onmessage = (e) => { const a = this.malAuftrag; if (!a || e.data.id !== a.id) return; if (e.data.ok) a.fertig(e.data.r, true); else { console.warn('Dorfbild', e.data.error); a.selbst(); } }; this.maler.onerror = () => { this.maler = null; this.malAuftrag?.selbst(); }; } catch { this.maler = null; } }
+      if (!this.maler) { try { this.maler = new Worker(new URL('./malworker.js?v=4', import.meta.url), { type: 'module' }); this.maler.onmessage = (e) => { const a = this.malAuftrag; if (!a || e.data.id !== a.id) return; if (e.data.ok) a.fertig(e.data.r, true); else { console.warn('Dorfbild', e.data.error); a.selbst(); } }; this.maler.onerror = () => { this.maler = null; this.malAuftrag?.selbst(); }; } catch { this.maler = null; } }
       if (!this.maler) return selbst(); this.malAuftrag = { id: (this.malAuftrag?.id || 0) + 1, fertig, selbst }; this.maler.postMessage({ id: this.malAuftrag.id, E });
     });
   }

@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PUSH_PUBLIC_KEY } from './config.js?v=8';
-import { Scene } from './game/scene.js?v=66';
+import { Scene } from './game/scene.js?v=67';
 import { openCreator } from './game/creator.js?v=27';
 import { buildTalk } from './game/dialog.js?v=11';
 import { CHECKS, ATTRS, HERKUNFT, charAttrs, checkOdds, fertOdds, oddsWord } from './game/rules.js?v=2';

@@ -1,7 +1,7 @@
 // Gemaltes Dorfbild: gewachsene Trampelpfade, lebendige Wiesen, Schatten, alte Bäume, gemalte Geländestufen, Nutzflächen am Dorfrand.
 // Reine Rechnung ohne Browser-Zeichenfläche (läuft in game/malworker.js). Gemalt wird bei Mittagslicht; die Tageszeit legt scene.js als Ton darüber.
 import { PLAZA, LAND, STREAMS, ROADS, WX0, WX1, H, horizonY, depthScale, setLand } from './world.js?v=25';
-import { baecheUnten } from './unten_wege.js?v=3';
+import { baecheUnten } from './unten_wege.js?v=4';
 import { makeNoise, rng } from './core.js?v=3';
 
 export const VH = 380, HH = H + VH, W0 = WX1 - WX0;

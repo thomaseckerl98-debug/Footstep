@@ -3,7 +3,7 @@
 // Alle Punkte sind Bodenpunkte im Bild; die Stücke werden nach ihrem Fußpunkt zwischen die Gebäude sortiert.
 import { PLOTS, ROADS, PLAZA, LAND, depthScale, W, H, WX0, WX1, horizonY } from './world.js?v=25';
 import * as CORE from './core.js?v=3';
-import { wegeUnten, QUERGASSEN } from './unten_wege.js?v=2';
+import { wegeUnten, QUERGASSEN } from './unten_wege.js?v=4';
 
 function huelle(pts) {
   pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);

@@ -1,7 +1,7 @@
 // Landschaft über und unter der eigentlichen Dorfwelt: Himmel oben, Boden mit Wegen, Steinen und Büschen unten.
 // Beides schließt farblich nahtlos an die Weltbilder an (Farben werden aus der obersten bzw. untersten Zeile gelesen).
 import { TIMES, K } from './core.js?v=3';
-import { wegeUnten, baecheUnten, QUER_1, QUERGASSEN } from './unten_wege.js?v=2';
+import { wegeUnten, baecheUnten, QUER_1, QUERGASSEN } from './unten_wege.js?v=4';
 export const OBEN_H = 360, UNTEN_H = 380;
 // So viele Zeilen reicht der Himmel unter den Rand der Welt; dort blendet das Weltbild weich ein (CSS-Maske)
 export const OBEN_UEBER = 28;
@@ -154,8 +154,9 @@ export function zeichneUnten(cv, layers, W, H, { season = 'sommer', land = '', r
   // Bäche fließen durch die Vorstadt weiter
   const wasser = winter ? ['#8fb0cc', '#b8d0e2', '#e8f0f6'] : ['#3f74ae', '#6ba2d2', '#d8ecf6'], ufer = winter ? '#a8b4c2' : '#5a5a48', licht = Math.min(1, Math.max(0.3, (mitte[0] + mitte[1] + mitte[2]) / (winter ? 520 : 260)));
   const dunkel = (hx) => { const n = parseInt(hx.slice(1), 16); return css([(n >> 16) * licht, ((n >> 8) & 255) * licht, (n & 255) * Math.min(1, licht * 1.12)]); };
-  for (const b of bach0) for (const [bx, by] of b.pts) {
-    const x = bx + ox, y = Math.round(by - H), w = b.w + y * 0.012; if (y < 0 || y >= UH) continue;
+  for (const b of bach0) for (let k = 0; k < b.pts.length; k++) {
+    const [bx, by] = b.pts[k], quer = Math.min(6, Math.abs((b.pts[k + 1] || b.pts[k])[0] - (b.pts[k - 1] || b.pts[k])[0]) * 0.7); // schräge Stücke werden sonst zu dünn
+    const x = bx + ox, y = Math.round(by - H), w = b.w + y * 0.012 + quer; if (y < 0 || y >= UH) continue;
     c.fillStyle = dunkel(ufer); c.fillRect(Math.round(x - w / 2 - 2), y, Math.round(w + 4), 2);
     c.fillStyle = dunkel(wasser[0]); c.fillRect(Math.round(x - w / 2), y, Math.round(w), 2);
     c.fillStyle = dunkel(wasser[1]); c.fillRect(Math.round(x - w / 4 + Math.sin(by / 5) * 2), y, Math.round(w / 3), 2);

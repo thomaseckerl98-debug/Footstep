@@ -2,7 +2,7 @@
 // Die Stücke schmiegen sich in die freien Flächen zwischen Gebäuden, Wegen, Bächen und Geländestufen; wächst das Dorf, wandern sie mit hinaus.
 import * as CORE from './core.js?v=3';
 import { PLOTS, PLAZA, LAND, depthScale, WX0, WX1, horizonY } from './world.js?v=25';
-import { ringPunkte } from './umfassung.js?v=31';
+import { ringPunkte } from './umfassung.js?v=32';
 
 export const FLUR = 92; // Platznummer des Feldes (wie 90/91 bei den Mauern: kein Bauplatz)
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

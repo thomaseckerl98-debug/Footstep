@@ -5,8 +5,8 @@ import * as CORE from './core.js?v=3';
 import { sheetData, SW, SH, FOOT, DIRS } from './chars.js?v=24';
 import { CATALOG, jobsAt } from './buildings.js?v=21';
 import { Gerede } from './gerede.js?v=3';
-import { umfassungPunkte, ringPunkte } from './umfassung.js?v=31';
-import { wegeUnten, baecheUnten, QUERGASSEN } from './unten_wege.js?v=2';
+import { umfassungPunkte, ringPunkte } from './umfassung.js?v=32';
+import { wegeUnten, baecheUnten, QUERGASSEN } from './unten_wege.js?v=4';
 const FEM = new Set(['huette', 'muehle', 'baeckerei', 'brauerei', 'imkerei', 'jagdhuette', 'holzfaeller', 'steinmetz', 'koehlerei', 'schmiede', 'gerberei', 'weberei', 'toepferei', 'scheune', 'kaserne', 'schreibstube']);
 const ORT = (t) => t === 'feld' ? 'auf dem Feld' : t === 'markt' ? 'auf dem Marktplatz' : ((CATALOG[t]?.genus ? CATALOG[t].genus === 'f' : FEM.has(t)) ? 'in der ' : 'im ') + (CATALOG[t]?.name || t);
 

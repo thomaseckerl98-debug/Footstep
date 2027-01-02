@@ -13,7 +13,14 @@ Mehrere Claude-Chats arbeiten gleichzeitig an diesem Repo. Sie können sich nich
 
 Chat B gehören deshalb auch diese Punkte aus `VERBESSERUNGEN.md`: 8 (Kampf), 9 (Karte auf dem Handy), 11 (KI-Dörfer auf der Karte), Startheimaten und Geschichten für Osten und Inseln, Wetter in Schlachten.
 
+## Fundstücke der Wochenprüfung für Chat B (02.01., nicht angefasst, weil eure Dateien)
+- **Großer Hof steht auf der Palisade:** Ein großes Gebäude auf Platz 48 (links außen) ragt in allen Gegenden über die Palisade, der Zaun endet am Haus. Ursache: Platz bei x = -158 (`VS_SEITE_X` in `game/scene.js`), Palisade bei x = -86 (`ringPunkte` in `game/umfassung.js`). Bild: `python3 tools/dorfbilder.py eins hochtal --s herbst --x -240 --y 480 --w 400 --h 260 --px 760`.
+- **Kein Wassertor in der Palisade unten:** Der Bach verschwindet davor und kommt dahinter wieder heraus. `p.wasser` in `ringPunkte` kennt nur `LAND.onStream`, nicht `baecheUnten`.
+- **Farbsprung am alten Bildrand (y = 540):** Oben ist das Wasser heller als unten, gut zu sehen in Aue.
+- Zur Kenntnis: `baecheUnten` führt Bäche jetzt neben den Häusern vorbei und auch Seezuflüsse nach unten. Im gemalten Dorf Tannhöhe liegen dadurch Bach, Steg, Trampelpfade und einige Bäume unterhalb der Mauer anders.
+
 ## Erledigt
+- 02.01. (Wochenprüfung): Dorfbäche, `game/unten_wege.js`, `game/filler.js`, Regel in `tools/weltpruefung.mjs`.
 - 02.01. (Chat B): Keine schwebenden Zeichen mehr auf der Karte, Szenen in `game/szenen.js`. Neue Ereignisse bitte dort als Bild ergänzen.
 - 01.01. (Chat B): Gemaltes Dorfbild, nur Dorf 2 (`docs/DORFBILD.md`). In `app.js` eine Zeile in `startGame`-Nähe (`scene.setStil`).
 - 212 (Chat B, Wunsch von Thomas): Feld auf Platz 92 ohne Bauplatz, `game/aecker.js`; berührt `game/scene.js`, `game/life.js`, `game/nature.js`. Platznummern ab 90 sind keine Bauplätze.

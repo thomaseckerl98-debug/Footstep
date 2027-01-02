@@ -4,7 +4,7 @@ Wunsch von Thomas (01.01.2027): optische Fehler regelmäßig selbst finden und b
 Anlass war eine Flussmündung, die vor dem Meer aufhörte. Solche Fehler sieht man nur, wenn man **nah herangeht und auf Übergänge achtet**: Wo endet etwas? Wo stößt etwas aneinander? Steht etwas in der Luft oder im Wasser? Gibt es harte Kanten, Lücken, Quadrate?
 
 ## Jede Woche
-1. **Weltkarte, automatisch:** `node tools/weltpruefung.mjs` (Mündungen, Lücken, Knicke, Orte im Wasser, Boote über Land). Neue Fehlerarten dort als Regel ergänzen, damit sie nie wiederkommen.
+1. **Weltkarte, automatisch:** `node tools/weltpruefung.mjs` (Mündungen, Lücken, Knicke, Orte im Wasser, Boote über Land, Dorfbäche unter Häusern oder mit losem Ende). Neue Fehlerarten dort als Regel ergänzen, damit sie nie wiederkommen.
 2. **Spielproben:** `tools/proben/*.sql` nach `tools/proben/README.md` (rollen sich zurück), neue Zeilen in `tick_fehler`, Fehler in den Supabase-Logs.
 3. **Kämpfe und Minispiele:** `python3 tools/kampftest.py werte 4`, `python3 tools/spieltest.py`.
 
@@ -28,3 +28,4 @@ Gefundenes beheben, Ergebnis unten eintragen (Datum, geprüft, gefunden, behoben
 ## Protokoll
 - 01.01.2027: Flüsse und Küste. Behoben: sechs Mündungen, trockene Lücken in Rotbach, Klarbach, Ginsterbach, Haken am Klarbach, Eisquadrate an Einmündungen, harte Schaumkante, harte Schattenkanten an Flüssen und Küste.
 - 02.01.2027 (Hinweis von Thomas): Karte bei Tag und Nacht. Behoben: schwebender Brief, kreisende Punkte bei Festen und Bauten, Überfall-, Trauer- und Sturmzeichen, Nachtwache (neben der Straße, rund 20-mal zu schnell), Stadtlichter neben den Häusern, Turmfeuer neben Rabenfels, Lichtstrahl ohne Leuchtturm in Salzwacht, zu schnelle Reiter, Kähne, Laternen. Dazu Wolken und Nebel aus der Nähe weich statt stufig.
+- 02.01.2027 (KW 53, Viertel 1 Dörfer, Frühling und Herbst, 16 Gegenden): Weltprüfung, Kampf- und Minispieltest sowie alle sechs Proben ohne Fehler, in `tick_fehler` nichts aus den letzten 7 Tagen. Behoben (`game/unten_wege.js`, `game/filler.js`): Bäche liefen in 12 Gegenden unter Häusern der Vorstadt durch; in Seeufer, Flussstadt, Hafen und Seestadt hörte der Bach mitten in der Wiese auf; schräge Stücke waren zu dünn. Neue Regel dazu in `tools/weltpruefung.mjs`. Offen: Punkte für Chat B in `ABSTIMMUNG.md`; `dorf_rangliste` 1,0 s und `gilde_brett` 0,8 s (einmal gemessen). Nicht geprüft: Supabase-Logs, `tools/proben/strecke.mjs`.

@@ -403,3 +403,9 @@ Thomas: „ich hab das Ziel geändert als ich auf see war und wurde plötzlich g
 - **Nachtwache der Ostmark** geht zu siebt auf der echten Straße (`wegStelle`), im Schritt eines Reisenden, antippbar.
 - **Licht:** Fensterlicht an den gezeichneten Häusern, Turmfeuer auf dem Turm, Leuchtturm in Salzwacht, warmer Schein statt weißer Kugeln auf Schnee. Figuren und Szenen werden nachts dunkler (`ton`).
 - **Tempo:** einheitlich `GANG`, `RITT`, `RUDER`.
+
+## 02.01.2027 – Wochenprüfung: Bäche in den Dörfern (ohne Migration)
+- Bäche fließen in der Vorstadt neben den Häusern vorbei statt darunter durch, mit Steg an jeder Gasse (`baecheUnten` in `game/unten_wege.js`). Gilt für alle 16 Gegenden und alle Jahreszeiten.
+- Seeufer, Flussstadt, Hafen, Seestadt: Der Bach kommt jetzt von unten ins Dorf und beginnt nicht mehr mitten in der Wiese.
+- Nur Darstellung und Laufwege der Bewohner; keine Werte, Kosten oder Serverfunktionen geändert, Balance unverändert.
+- `tools/weltpruefung.mjs` prüft die Dorfbäche mit. Frische Layouts von Tannhöhe und Seewinkel in `tools/dorf_layouts.json`.
